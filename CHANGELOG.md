@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.28.0
+
+- **Skill-Up Odds: a craft that sells for more than it costs now shows.** The Next Skill Point
+  panel priced reagents from Auctionator but valued what you make at its vendor price, unless you
+  had found the option Value The Result At Auction. That option is now on by default. A recipe
+  like Swim Speed Potion, whose potion sells at auction for more than its herbs cost, shows its
+  gain in green and ranks ahead of every recipe that costs gold.
+  - This update turns the option on once for everyone. Turn it off in the options if you vendor
+    what you craft, and it stays off.
+- **Skill-Up Odds: gear still counts at its vendor price.** An auction price counts only for a
+  result that stacks (potions, bars, bolts). One listing sets the price of a piece of armor, a
+  weapon or a bag, so those count at auction only with the new option Value Gear At Auction Too.
+  The tooltip says what the auction lists it for.
+- **Skill-Up Odds: the tooltip says how old the result's auction price is**, and the side tab's
+  tooltip says how results are valued.
+- **Skill-Up Odds: a result the game had not loaded yet** counted for nothing until something else
+  refreshed the panel. It is priced as soon as the item loads.
+
 ## 0.27.0
 
 - **Quest Trash: only quest items are told to delete.** The window listed every item no quest
