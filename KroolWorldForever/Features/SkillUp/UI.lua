@@ -87,6 +87,28 @@ local function SourceText(rg)
 	return ("auction, %d days old"):format(rg.age)
 end
 
+-- "auction, today" for what the result sells for; "vendor" otherwise.
+local function ResaleSource(c)
+	if c.resaleSource == "ah" then
+		return SourceText({ source = "ah", age = c.resaleAge })
+	end
+	return SOURCE[c.resaleSource] or "vendor"
+end
+
+-- One line on what a crafted item counts for, for the side tab.
+local function ResaleText()
+	if not ns.db.resale then
+		return "Results count for nothing: a craft costs its reagents."
+	end
+	if ns.db.resaleAH and root.HasAuctionator() then
+		if ns.db.resaleGear then
+			return "Results count at their auction price after the 5% cut, or the vendor's when that pays more."
+		end
+		return "Results that stack count at their auction price after the 5% cut, the rest at the vendor's. A craft that pays shows in green."
+	end
+	return "Results count at their vendor price."
+end
+
 -- Tooltip title and lines for one evaluated recipe.
 function ns.TipLines(o)
 	local lines = {}
@@ -179,7 +201,10 @@ function ns.TipLines(o)
 				add(("|cffff9955Auction prices up to %d days old.|r"):format(c.stale) .. Grey(" Scan the auction house for fresh ones."))
 			end
 			if c.resale and c.resale > 0 then
-				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. (SOURCE[c.resaleSource] or "vendor") .. ")"))
+				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. ResaleSource(c) .. ")"))
+			end
+			if c.unsold then
+				add(Grey("At auction it lists for " .. root.Money(c.unsold) .. " after the cut. Not counted: it does not stack, so one listing sets that price."))
 			end
 			if o.perPoint then
 				add("A point costs " .. PerPointText(o) .. Grey(" on average"))
@@ -451,6 +476,7 @@ local TAB_TIP = "Ranks your recipes by the gold the next skill point costs: a cr
 local function TabLines()
 	return {
 		TAB_TIP,
+		ResaleText(),
 		ScaleText(ns.Scale()),
 		Grey(ns.db.panel and "Click to hide the panel." or "Click to show the panel."),
 	}
@@ -690,7 +716,14 @@ ns.options = {
 		key = "resaleAH",
 		type = "toggle",
 		label = "Value The Result At Auction",
-		tooltip = "Uses the crafted item's Auctionator price (after the 5% cut) when it beats the vendor price and is at most 3 days old. Only if you will really sell it there.",
+		tooltip = "Uses the crafted item's Auctionator price (after the 5% cut) when it beats the vendor price and is at most 3 days old, for results that stack, like potions and bars. A craft that sells for more than its reagents shows in green. Turn it off if you vendor what you craft.",
+		default = true,
+	},
+	{
+		key = "resaleGear",
+		type = "toggle",
+		label = "Value Gear At Auction Too",
+		tooltip = "Also uses the auction price for a result that does not stack, like armor, weapons and bags. One listing sets the price of such an item, so it may never sell for it.",
 		default = false,
 	},
 	{
@@ -799,6 +832,12 @@ end
 function ns.OnLoad()
 	ns.db.vendor = type(ns.db.vendor) == "table" and ns.db.vendor or {}
 	ns.Stats()
+	-- Value The Result At Auction is on by default since 0.28.0. An "off" saved before that cannot be
+	-- told from the old default, so it is turned on once; turning it off afterwards sticks.
+	if ns.db.auctionDefault ~= 1 then
+		ns.db.auctionDefault = 1
+		root.SetOption(ns, "resaleAH", true)
+	end
 	-- A scan that lands while the crafting window is open re-prices the panel at once.
 	ns.auctionHooked = root.OnAuctionPrices(function()
 		if ns.enabled then
@@ -843,6 +882,18 @@ function ns.OnLoad()
 	ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
 		if panel and panel:IsShown() then
 			ns.QueueRefresh()
+		end
+	end)
+	-- A result the client had not cached was valued at nothing: re-price once it arrives. An item
+	-- the server has no answer for ends the wait without a refresh, or the two would chase each other.
+	ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
+		local id = Num(itemID)
+		if id and ns.waiting and ns.waiting[id] then
+			ns.waiting[id] = nil
+			local secret = issecretvalue ~= nil and issecretvalue(success)
+			if secret or success ~= false then
+				ns.QueueRefresh()
+			end
 		end
 	end)
 	ns:RegisterEvent("MERCHANT_SHOW", function()

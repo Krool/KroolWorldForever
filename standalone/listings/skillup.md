@@ -15,6 +15,7 @@ In the crafting window: the chance each recipe gives a skill point, and a Next S
 - The chance follows the usual straight line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters. Hover for the numbers and what a point costs.
 - A Next Skill Point panel ranks your learned recipes by the gold a point costs on average, and only reorders when a recipe is clearly cheaper.
 - Prices come from Auctionator when you have it, and from the vendor prices it has seen.
+- A potion, bar or other stacking result that sells at auction for more than its reagents cost shows as a gain, and ranks ahead of every recipe that costs gold.
 - `/kwu` shows how your crafts sit against the line, overall and range by range.
 
 Settings: Esc > Options > AddOns > KW Skill-Up Odds.

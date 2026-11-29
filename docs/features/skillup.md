@@ -58,9 +58,32 @@ panel that ranks learned recipes by the gold a point costs on average.
 - A craft: each Basic reagent slot at the cheaper of Auctionator's price and the vendor price seen
   at a merchant (`MERCHANT_SHOW`: trade goods and reagents, not extended cost). Optional reagents are
   left out. A reagent with no price leaves the cost unknown and is named.
-- Minus the result's vendor price (option), or its auction price after the 5% cut when higher
-  (option, off by default).
+- Minus the result's vendor price (option `resale`), or its auction price after the 5% cut when
+  higher (option `resaleAH`).
 - Gold a point = net cost / points a craft gives on average (orange counts 1 until measured).
+
+## The result at auction (0.28.0)
+
+- **On by default.** Until 0.27.0 `resaleAH` was off by default, so the panel never showed that a
+  craft paid for itself. The owner hit it on Swim Speed Potion (2026-11-29): Swiftthistle 3s 87c,
+  Blackmouth Oil 2s 70c and a vial against a potion listed at 15s 99c, about 8s 58c gained a
+  craft, shown as a cost of 6s.
+- **The one-time switch.** Defaults are written into the slice on first load, so a saved "off"
+  cannot be told from the old default. `OnLoad` turns it on once and marks `db.auctionDefault = 1`
+  (learned data, not an option); an "off" set after that stays.
+- **Only results that stack**, by `C_Item.GetItemInfo`'s stack size. Many sellers make the price of
+  a potion or a bar; one listing makes the price of a piece of armor, and Auctionator's API gives
+  the lowest listing only, with no count. A result that does not stack counts at auction only with
+  `resaleGear` (off by default); otherwise `CraftCost` keeps what the auction would bring in
+  `unsold` and the tooltip says it is not counted. This rule is a judgment, not a measurement.
+- **A result not in the item cache** has no stack size. It counts for nothing, its id goes in
+  `ns.waiting`, and `GET_ITEM_INFO_RECEIVED` for it re-prices the panel.
+- **Below zero.** A net below zero gives a gold a point below zero, shown green with a plus. A
+  paying recipe near grey shows a bigger gain a point than one at yellow: it takes more crafts to
+  the point and each one pays. Grey recipes are not listed, however well they pay.
+- **Not there:** how many are listed, or how fast they sell. Market Movers keeps the listed count
+  from full scans, but only in the bundle; the standalone has no such data.
+- Not seen in the game yet.
 
 ## Auctionator (0.13.0)
 

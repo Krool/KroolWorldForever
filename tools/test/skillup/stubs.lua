@@ -320,7 +320,7 @@ end
 
 -- ---------------------------------------------------------------- items and prices
 
--- id -> { name=, sell=, class= }
+-- id -> { name=, sell=, class=, stack= } (stack: 20 unless set)
 Items = {}
 C_Item = {
 	GetItemInfo = function(id)
@@ -328,7 +328,7 @@ C_Item = {
 		if not i then
 			return nil
 		end
-		return i.name, "item:" .. id, 1, 10, 1, "", "", 20, "", 0, i.sell or 0, i.class or 7, 0, 0
+		return i.name, "item:" .. id, 1, 10, 1, "", "", i.stack or 20, "", 0, i.sell or 0, i.class or 7, 0, 0
 	end,
 	GetItemNameByID = function(id)
 		return Items[id] and Items[id].name

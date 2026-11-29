@@ -555,15 +555,17 @@ local function ItemName(id)
 end
 ns.ItemName = ItemName
 
-local function SellPrice(id)
+-- A crafted item's vendor price and stack size, and whether the client had it cached (both are nil
+-- until it does).
+local function ItemFacts(id)
 	if not (C_Item and C_Item.GetItemInfo) then
-		return nil
+		return nil, nil, false
 	end
-	local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(C_Item.GetItemInfo, id)
+	local ok, name, _, _, _, _, _, _, stack, _, _, sell = pcall(C_Item.GetItemInfo, id)
 	if ok and name then
-		return Num(sell)
+		return Num(sell), Num(stack), true
 	end
-	return nil
+	return nil, nil, false
 end
 
 -- An auction price older than root.STALE_DAYS (3) is flagged and loses to a vendor price.
@@ -594,8 +596,16 @@ function ns.UnitCost(itemID)
 end
 
 -- What one craft costs: { cost, missing, reagents = { {id, qty, unit, source, age} }, out, outQty,
--- resale, resaleSource, net, stale }. cost (and net) are nil when a reagent has no price; missing
--- names it. stale: the oldest stale auction price used, in days.
+-- resale, resaleSource, resaleAge, unsold, net, stale }. cost (and net) are nil when a reagent has no
+-- price; missing names it. stale: the oldest stale auction price used, in days.
+--
+-- The result is worth its vendor price, or its auction price after the cut when that is more
+-- (option resaleAH, on by default since 0.28.0). An auction price counts only for a result that
+-- stacks (potions, bars, bolts): many sellers make that price. For one that does not (armor,
+-- weapons, bags) a single listing sets it, so it counts only with option resaleGear; unsold holds
+-- what it would have brought, for the tooltip. A result the client has not cached yet has no stack
+-- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
+-- re-prices the panel.
 function ns.CraftCost(id)
 	local T = C_TradeSkillUI
 	local sch = T and Call(T.GetRecipeSchematic, id, false)
@@ -639,14 +649,25 @@ function ns.CraftCost(id)
 		local qmax = Num(sch.quantityMax) or qmin
 		res.out, res.outQty = out, (qmin + qmax) / 2
 		if ns.db.resale then
-			local each, src = SellPrice(out) or 0, "vendor"
-			if ns.db.resaleAH then
+			local sell, stack, cached = ItemFacts(out)
+			if not cached then
+				ns.waiting = ns.waiting or {}
+				ns.waiting[out] = true
+			end
+			local each, src = sell or 0, "vendor"
+			if ns.db.resaleAH and cached then
 				local ah = root.AuctionPrice(out)
-				if ah and ns.Stale(root.AuctionAge(out)) then
+				local age = ah and root.AuctionAge(out)
+				if ah and ns.Stale(age) then
 					ah = nil -- an old price is no promise the result still sells for it
 				end
-				if ah and ah * (1 - CUT) > each then
-					each, src = ah * (1 - CUT), "ah"
+				local after = ah and ah * (1 - CUT)
+				if after and after > each then
+					if ns.db.resaleGear or (stack and stack > 1) then
+						each, src, res.resaleAge = after, "ah", age
+					else
+						res.unsold = after * res.outQty
+					end
 				end
 			end
 			res.resale, res.resaleSource = each * res.outQty, each > 0 and src or nil
