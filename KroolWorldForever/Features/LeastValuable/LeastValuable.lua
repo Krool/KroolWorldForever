@@ -8,7 +8,8 @@
 -- Never marked, since the cheapest slot would otherwise often be something you keep:
 --   - anything worth nothing anywhere (Hearthstone, soul shards, conjured food and water)
 --   - quest items and items that start a quest, keys, ammunition
---   - class reagents (item class 5: Ankhs, candles, runes, seeds, powders; and Light Feathers)
+--   - class reagents (Miscellaneous > Reagent on Forever, class 5 in 1.12: Ankhs, candles, runes,
+--     seeds, powders, Flash Powder; and Light Feathers, Blinding Powder by id)
 --   - profession tools: weapon subclass 14 (Mining Pick, Skinning Knife, Blacksmith Hammer,
 --     Arclight Spanner), fishing poles (subclass 20), and the ids in KEEP (enchanting rods...)
 --   - unopened containers (clams, lockboxes): what they are worth is inside
@@ -27,8 +28,13 @@ local ns = root.Feature("leastvaluable")
 
 local WEAPON = 2
 local UNCOMMON = 2
+local MISC, MISC_REAGENT = 15, 1
 local SKIP_CLASS = { [5] = "reagent", [6] = "ammo", [12] = "quest", [13] = "key" }
 local SKIP_WEAPON = { [14] = "tool", [20] = "tool" } -- misc weapons are the tools; 20 fishing poles
+-- Forever moved the class reagents from class 5 to Miscellaneous > Reagent (15.1, Item table at
+-- 71139: Flash Powder, the candles, runes, powders, seeds and poison reagents; only Ankh is still
+-- 5). Until 0.28.3 a rogue's Flash Powder (6c) was nearly always the slot marked.
+local SKIP_MISC = { [MISC_REAGENT] = "reagent" }
 local KEEP = {
 	[6948] = "nosale", -- Hearthstone (it has no price anyway)
 	[6218] = "tool", -- Runed Copper Rod
@@ -40,6 +46,7 @@ local KEEP = {
 	[10498] = "tool", -- Gyromatic Micro-Adjustor
 	[15846] = "tool", -- Salt Shaker
 	[17056] = "reagent", -- Light Feather (class 15, not 5)
+	[5530] = "reagent", -- Blinding Powder (Blind; Miscellaneous > Junk on Forever, 15.0)
 }
 
 -- What /kwl says it left out (slots, one and many), in this order. "nosale" and empty slots go
@@ -123,7 +130,8 @@ local function Facts(ctx, link, id)
 			quality = type(quality) == "number" and quality or 1,
 			sell = type(sellPrice) == "number" and sellPrice > 0 and sellPrice or nil,
 		}
-		f.skip = KEEP[id] or SKIP_CLASS[classID] or (classID == WEAPON and SKIP_WEAPON[subclassID]) or nil
+		f.skip = KEEP[id] or SKIP_CLASS[classID] or (classID == WEAPON and SKIP_WEAPON[subclassID])
+			or (classID == MISC and SKIP_MISC[subclassID]) or nil
 		if not f.skip then
 			f.auction = root.AuctionPrice(link or id)
 			f.auctionAge = f.auction and root.AuctionAge(link or id) or nil

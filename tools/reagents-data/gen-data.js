@@ -258,7 +258,11 @@ for (const [t, letter] of Object.entries(LOOT)) {
 // Source letters, in display order: S starter (known with the profession), T trainer, V vendor,
 // D drop, F fishing, Q quest, R recipe item from an unknown place.
 const ORDER = "STVDFQR";
-const dropped = { ghostOnly: 0, noReagents: 0 };
+const dropped = { ghostOnly: 0, neverInVanilla: 0, noReagents: 0 };
+// Engineering recipes in the vanilla tables that no trainer, item or quest ever taught: Explosive
+// Arrow, Goblin "Boom" Box, Goblin Radio, Mobile Alarm, Gnomish Ham Radio. Classic Era's table has
+// them with AcquireMethod 0 too, and Forever's client has no item that teaches them.
+const NEVER_LEARNABLE = new Set([12719, 12720, 12722, 12900, 12904]);
 const droppedNames = [];
 let hiddenResults = 0;
 let shifted = 0;
@@ -269,6 +273,15 @@ for (const [spell, rec] of [...recipes]) {
   if (!known && ghostItems.has(spell) && !trainerLevel.has(spell) && !questSpells.has(spell) && rec.acquire === 0) {
     recipes.delete(spell);
     dropped.ghostOnly++;
+    droppedNames.push(spellNames.get(spell) + " (" + spell + ")");
+    continue;
+  }
+  // Vanilla recipes no one could ever learn, and nothing on Forever teaches either (0.28.3). A rule
+  // ("no item, trainer or quest") also caught real ones that an NPC or a quest script teaches
+  // (Smelt Dark Iron, Gordok Ogre Suit, Dimensional Ripper), so these are named.
+  if (NEVER_LEARNABLE.has(spell) && !known && !trainerLevel.has(spell) && !questSpells.has(spell) && rec.acquire === 0) {
+    recipes.delete(spell);
+    dropped.neverInVanilla++;
     droppedNames.push(spellNames.get(spell) + " (" + spell + ")");
     continue;
   }

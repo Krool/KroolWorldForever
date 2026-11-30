@@ -67,6 +67,13 @@ the feature says so at login and `/fqt status` reports it; the rest of the bundl
   otherwise `C_Item.GetItemInfo`'s bind type and vendor price give `trade`, `vendor` or `bound`,
   and `wait` until the client has the item. A bind-on-equip item reads tradable even after it was
   worn: the item id alone cannot say.
+- **Crafting materials** (0.28.3): a reagent whose quests are done, closed or not yours reads
+  "Keep - a crafting material", listed under Keep, never "No use to you", "No quest needs this
+  anymore" or "Can be deleted". Before, Fine Thread (its one quest is Alliance only) told every
+  Horde character "No use to you", and Dig Rat (a quest item, Dig Rat Stew's material) read "Can
+  be deleted". A reagent is the client's `isCraftingReagent` (GetItemInfo's 17th value), or in
+  the bundle a material in Reagent Uses' data. A quest item is told to delete only once the
+  client has it, since until then it cannot say whether it is a reagent.
 - **Keys** (0.27.0): item class Key never reads safe or notyours. Some keys are single-use quest
   keys and really are junk; the Lock table could tell them apart and has not been read.
 - **Repeatables:** QuestieDB's repeatable/daily/weekly/monthly flags plus a list of

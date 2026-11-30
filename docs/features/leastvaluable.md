@@ -40,7 +40,7 @@ Without these rules the cheapest slot would often be something you keep.
 | Quest items | item class 12, or `GetContainerItemQuestInfo` says quest item or starts a quest | Quest Trash judges those |
 | Keys | item class 13 | |
 | Ammunition | item class 6 | arrows and shots are 0-2c each but in use |
-| Class reagents | item class 5, plus Light Feather (17056, class 15) | Ankhs, candles, runes, seeds, powders |
+| Class reagents | Miscellaneous > Reagent (15.1) or item class 5, plus Light Feather (17056) and Blinding Powder (5530) by id | Ankhs, candles, runes, seeds, powders, Flash Powder |
 | Profession tools | weapon subclass 14 (Mining Pick, Skinning Knife, Blacksmith Hammer, Arclight Spanner), 20 (fishing poles), and by id: the five runed enchanting rods, Philosopher's Stone, Gyromatic Micro-Adjustor, Salt Shaker | tools sell for 3-24c |
 | Unopened containers | `hasLoot` (clams, lockboxes) | what they are worth is inside |
 | Equipment-set gear | `GetContainerItemEquipmentSetInfo` | |
@@ -48,8 +48,11 @@ Without these rules the cheapest slot would often be something you keep.
 | Ignored items | `/kwl ignore` | anything else you keep |
 
 Classes and ids come from the 1.12 item data (`tools/killvalue-data`, checked 2026-11-10):
-weapon subclass 14 holds only the tools and test items, every class reagent is class 5 except
-Light Feather, and the rods and stones are trade goods (class 7), so they go by id.
+weapon subclass 14 holds only the tools and test items, and the rods and stones are trade goods
+(class 7), so they go by id. **Class reagents moved on Forever (0.28.3):** in its Item table at
+71139 only Ankh is still class 5; the rest are Miscellaneous > Reagent (15.1), and Blinding Powder
+is Miscellaneous > Junk (15.0). Until then a rogue's Flash Powder (6c) was nearly always the slot
+marked, with the Bags Full card offering to delete it.
 
 A common (white) item with no auction price counts at its vendor price, and the tooltip says "no
 auction price". Without Auctionator everything is vendor priced, so greens are never marked; the

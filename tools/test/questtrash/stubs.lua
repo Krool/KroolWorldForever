@@ -309,6 +309,7 @@ ItemClass = {} -- [itemID] = classID; missing = not cached
 ItemBind = {} -- [itemID] = Enum.ItemBind value (default 0, none; 1 binds when picked up, 4 quest)
 SellPrice = {} -- [itemID] = what a vendor pays, in copper (default 0)
 NoItemInfo = {} -- [itemID] = true: the client knows its class but not the rest yet
+CraftingReagent = {} -- [itemID] = true: GetItemInfo's isCraftingReagent
 C_Item = {
 	GetItemInfoInstant = function(itemID)
 		local classID = ItemClass[itemID]
@@ -318,12 +319,13 @@ C_Item = {
 		return itemID, "type", "subtype", "", 0, classID, 0
 	end,
 	-- name, link, quality, level, minLevel, type, subType, stack, equipLoc, texture, sellPrice,
-	-- classID, subclassID, bindType
+	-- classID, subclassID, bindType, expansionID, setID, isCraftingReagent
 	GetItemInfo = function(itemID)
 		if ItemClass[itemID] == nil or NoItemInfo[itemID] then
 			return nil
 		end
-		return "Item" .. itemID, "link", 1, 1, 0, "type", "subtype", 20, "", 134400, SellPrice[itemID] or 0, ItemClass[itemID], 0, ItemBind[itemID] or 0
+		return "Item" .. itemID, "link", 1, 1, 0, "type", "subtype", 20, "", 134400, SellPrice[itemID] or 0, ItemClass[itemID], 0,
+			ItemBind[itemID] or 0, 0, nil, CraftingReagent[itemID] == true
 	end,
 	GetItemNameByID = function(itemID)
 		return "Item" .. itemID

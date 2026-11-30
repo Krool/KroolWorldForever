@@ -59,6 +59,10 @@ Items[ANKH] = { name = "Ankh", quality = 1, sell = 500, class = 5 }
 Items[ARROW] = { name = "Rough Arrow", quality = 1, sell = 1, class = 6, sub = 2 }
 Items[KEY] = { name = "Old Key", quality = 1, sell = 1, class = 13 }
 Items[QUESTITEM] = { name = "Gnoll Paw", quality = 1, sell = 1, class = 12 }
+-- Forever's class reagents are Miscellaneous > Reagent (15.1); Blinding Powder is 15.0 (Item, 71139).
+local FLASH, BLIND = 5140, 5530
+Items[FLASH] = { name = "Flash Powder", quality = 1, sell = 6, class = 15, sub = 1 }
+Items[BLIND] = { name = "Blinding Powder", quality = 1, sell = 12, class = 15, sub = 0 }
 local CLAM, LETTER, SETGEAR = 900112, 900113, 900114
 Items[CLAM] = { name = "Small Barnacled Clam", quality = 1, sell = 2, class = 15 }
 Items[LETTER] = { name = "A Sealed Letter", quality = 1, sell = 2, class = 15 } -- starts a quest
@@ -214,6 +218,8 @@ local never = {
 	{ ROD, { bound = true }, "tool", "enchanting rod (by id)" },
 	{ FEATHER, {}, "reagent", "Light Feather (class 15, by id)" },
 	{ ANKH, {}, "reagent", "Ankh (class 5)" },
+	{ FLASH, {}, "reagent", "Flash Powder (Miscellaneous > Reagent on Forever)" },
+	{ BLIND, {}, "reagent", "Blinding Powder (Miscellaneous > Junk on Forever, by id)" },
 	{ ARROW, { count = 200 }, "ammo", "arrows" },
 	{ KEY, {}, "key", "keys" },
 	{ QUESTITEM, {}, "quest", "quest item (class 12)" },

@@ -20,7 +20,7 @@ local COIN = "bags-junkcoin"
 local GROUPS = {
 	{ title = "Can Delete", color = { 1, 0.4, 0.35 }, atlas = UI.ATLAS.fail, groups = { delete = true } },
 	{ title = "No Quest Needs It", color = { 1, 0.6, 0.33 }, atlas = COIN, groups = { spare = true } },
-	{ title = "Keep", color = { 0.55, 0.9, 0.55 }, atlas = UI.ATLAS.ok, groups = { active = true, farm = true, maybe = true, keep = true } },
+	{ title = "Keep", color = { 0.55, 0.9, 0.55 }, atlas = UI.ATLAS.ok, groups = { active = true, farm = true, maybe = true, keep = true, reagent = true } },
 	{ title = "Still Checking", color = { 0.7, 0.7, 0.7 }, atlas = UI.ATLAS.search, groups = { pending = true, unknown = true } },
 }
 
@@ -50,6 +50,7 @@ local function Why(e)
 		farm = "Repeatable quest",
 		maybe = "Quest not done",
 		keep = "Key item",
+		reagent = "Crafting material",
 		pending = "Checking...",
 		unknown = "No quest data",
 	})[v] or v

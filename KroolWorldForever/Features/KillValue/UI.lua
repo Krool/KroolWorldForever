@@ -47,13 +47,28 @@ local function TooltipUnit(tooltip)
 	return "mouseover"
 end
 
+-- A player's summon (an enemy warlock's Infernal, a Battle Chicken) has a creature id with loot
+-- gold in the baseline, but drops nothing.
+local function PlayerControlled(unit)
+	if type(UnitPlayerControlled) ~= "function" then
+		return false
+	end
+	local ok, yes = pcall(UnitPlayerControlled, unit)
+	return ok and not Secret(yes) and yes == true
+end
+
 local function IsAttackable(unit)
+	if PlayerControlled(unit) then
+		return false
+	end
 	if FKV.cfg.friendly then
 		return true
 	end
 	local ok, dead = pcall(UnitIsDead, unit)
 	if ok and not Secret(dead) and dead then
-		return true -- corpses always show
+		-- Corpses show (the dead cannot be attacked), except a friendly one: it is not yours to loot.
+		local okF, friend = pcall(UnitIsFriend, "player", unit)
+		return not (okF and not Secret(friend) and friend == true)
 	end
 	local ok2, can = pcall(UnitCanAttack, "player", unit)
 	if ok2 and not Secret(can) then

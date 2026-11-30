@@ -72,6 +72,10 @@ local D = ns.Data
 -- ---------------------------------------------------------------- data
 
 Check(type(D) == "table" and D.build == "1.60.1.71139", "Data.lua loads with its build")
+-- Vanilla engineering recipes nothing ever taught (0.28.3); one an NPC teaches stays.
+Check(D.recipes[12722] == nil and D.recipes[12719] == nil, "never-learnable recipes are left out (Goblin Radio, Explosive Arrow)")
+Check(D.uses[3030] == nil, "so Razor Arrow, used only by Explosive Arrow, lists nothing")
+Check(D.recipes[23486] ~= nil, "Dimensional Ripper - Everlook (taught by a quest script) stays")
 do
 	local bad, recipes, used = 0, 0, 0
 	for id, r in pairs(D.recipes) do

@@ -95,6 +95,9 @@ do
 	check("Black Lotus needs Herbalism 300", N.node["Black Lotus"]:match("^H:300:1|") ~= nil, true)
 	check("Peacebloom: two per pick", N.node["Peacebloom"], "H:1:1|2447:2")
 	check("template 1731 is a Copper Vein", N.id[1731], "Copper Vein")
+-- Incendicite Ore is a quest item on Forever (Item, 71139): its vein yields nothing to price.
+check("a vein whose only ore Forever made a quest item has no line", N.node["Incendicite Mineral Vein"], nil)
+check("nor its templates", N.id[1610], nil)
 	check("quest-only gatherables left out", N.node["Doom Weed"], nil)
 	check("node items have vendor prices", N.sell[2770] ~= nil, true)
 end
@@ -937,6 +940,15 @@ do
 	check("pet: no line", #left, 0)
 	left = Hover("Player-1-2")
 	check("player: no line", #left, 0)
+	-- A player's summon (an enemy warlock's Infernal) has a creature guid but drops nothing.
+	Units.mouseover.controlled = true
+	check("a player's summon: no line", #Hover(g), 0)
+	Units.mouseover.controlled = nil
+	Units.mouseover.dead, Units.mouseover.canAttack = true, false
+	check("a hostile corpse still shows", Hover(g)[1], "Kill value")
+	Units.mouseover.friend = true
+	check("a friendly corpse is not yours to loot: no line", #Hover(g), 0)
+	Units.mouseover.dead, Units.mouseover.canAttack, Units.mouseover.friend = false, true, nil
 	left = Hover(Secret())
 	check("secret guid: no line", #left, 0)
 	GameTooltip:Reset()

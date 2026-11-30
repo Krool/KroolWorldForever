@@ -70,6 +70,7 @@ local VERDICT_LINE = {
 	farm = "|cff88bbffKeep - a repeatable/seasonal quest wants this|r",
 	maybe = "|cffffcc00Keep - a quest still wants this|r",
 	keep = "|cff33ff99Keep - key/attunement item|r",
+	reagent = "|cff33ff99Keep - a crafting material|r |cffaaaaaa(no quest of yours needs it)|r",
 	pending = "|cffaaaaaaChecking quest data... keep for now|r",
 	unknown = "|cffaaaaaaNo quest data - keep to be safe|r",
 }

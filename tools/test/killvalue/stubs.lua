@@ -207,7 +207,15 @@ SlashCmdList = {}
 
 -- ---------------------------------------------------------------- units
 
-Units = {} -- token -> { guid=, dead=, canAttack=, name= }
+Units = {} -- token -> { guid=, dead=, canAttack=, name=, controlled=, friend= }
+function UnitPlayerControlled(token)
+	local u = Units[token]
+	return u and u.controlled or false
+end
+function UnitIsFriend(_, token)
+	local u = Units[token]
+	return u and u.friend or false
+end
 function UnitGUID(token)
 	local u = Units[token]
 	return u and u.guid

@@ -26,7 +26,9 @@ Hover a herb, a mining vein or a fishing pool: its world tooltip gets `Herb valu
   gameobject type 3 (chest) whose lock needs Herbalism or Mining, and type 25 (fishing hole). The
   skill comes from **Forever's own Lock table** (wago.tools, build in the file header), read
   through the template's lock id: lock type 2 = Herbalism, 3 = Mining. Mithril Deposit (lock 379)
-  reads 175, Black Lotus (1124) 300.
+  reads 175, Black Lotus (1124) 300. A quest item yields nothing to price, judged by 1.12 and by
+  **Forever's Item table** (0.28.3): Incendicite and Indurium Ore are quest items there, so their
+  veins, which yield nothing else, have no line (they read "0c").
 * **Every open counts.** A vein's template opens 2 to 4 times (cmangos: the minimum is certain,
   each further mine is a roll), so its quantities are per loot times 3; herbs open once; a pool
   by its catches. The label says the count.
@@ -45,7 +47,10 @@ Hover a herb, a mining vein or a fishing pool: its world tooltip gets `Herb valu
    1.12 world database: coin range, creature loot with groups and references resolved the way
    the server rolls them, skinning loot, plus vendor price, quality and bonding for every
    droppable item. Forever may have rebalanced loot, and it adds creatures this database has
-   never heard of, so this is only a prior.
+   never heard of, so this is only a prior. **Totems are left out (0.28.3):** 83 carry loot gold
+   in the dump, though a totem leaves no corpse (Searing Totem read "13c", an Earthgrab Totem
+   about 66c). The tooltip also skips a player's summon (`UnitPlayerControlled`: an enemy
+   warlock's Infernal) and a friendly corpse.
 2. **Learned** (`KroolWorldForeverDB.features.killvalue`, per account). Every time you open a loot
    window on a creature corpse, each slot is attributed to its source GUID, then to an NPC id.
    Per NPC it stores corpses looted, total coin, and item quantities. A corpse counts once

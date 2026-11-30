@@ -400,6 +400,30 @@ function FQT.ItemFacts(itemID)
 	return { bound = bind == BIND_ON_PICKUP or bind == BIND_QUEST, price = price }
 end
 
+-- A crafting material: true / false / nil (nil = the client has not loaded the item yet). The
+-- client's own isCraftingReagent (GetItemInfo's 17th value; Forever's ItemSparse Flags_1 bit 31
+-- marks 80% of the materials Reagent Uses lists and 0.2% of other items), or in the bundle a
+-- material in Reagent Uses' recipe data (potions and gear some recipe uses lack the flag).
+function FQT.IsReagent(itemID)
+	local reagents = root.features and root.features.reagents
+	local data = reagents and reagents.Data
+	if type(data) == "table" and type(data.uses) == "table" and data.uses[itemID] then
+		return true
+	end
+	if type(C_Item) ~= "table" or type(C_Item.GetItemInfo) ~= "function" then
+		return nil
+	end
+	local r = { pcall(C_Item.GetItemInfo, itemID) }
+	if not r[1] or r[2] == nil then
+		return nil
+	end
+	local flag = r[18] -- isCraftingReagent, after pcall's own result
+	if Secret(flag) then
+		return nil
+	end
+	return flag == true
+end
+
 -- What to say of an item no quest needs (verdict safe or notyours), and for "vendor" its price:
 --   "delete"  a quest item: there is nothing else to do with it
 --   "trade"   it can be sold or traded
@@ -412,10 +436,11 @@ function FQT.Advice(itemID)
 	if isQuest == nil then
 		return "wait"
 	end
-	if isQuest then
-		return "delete"
-	end
 	local facts = FQT.ItemFacts(itemID)
+	if isQuest then
+		-- Not before the client has the item: until then it cannot say whether it is a reagent.
+		return facts and "delete" or "wait"
+	end
 	if not facts then
 		return "wait"
 	end
@@ -505,15 +530,17 @@ function FQT.QuestNotes(qid)
 end
 
 -- Returns verdict, links ({ {qid, role, state, why}, ... }); nil for items no quest uses that
--- are not quest items. Verdicts: keep, active, farm, maybe, pending, safe, notyours, unknown.
--- "keep" is the never-delete list (no links) or a key whose quests are over (with its links): a
--- key may still open a door or a chest, and no table here says which.
+-- are not quest items. Verdicts: keep, active, farm, maybe, pending, safe, notyours, unknown,
+-- reagent. "keep" is the never-delete list (no links) or a key whose quests are over (with its
+-- links): a key may still open a door or a chest, and no table here says which. "reagent" is a
+-- crafting material whose quests are over or not yours (0.28.3): Fine Thread's one quest is
+-- Alliance only, and Dig Rat, a quest item, is what Dig Rat Stew is cooked from.
 function FQT.GetVerdict(itemID)
 	local hit = cache[itemID]
 	if hit then
 		return hit[1], hit[2]
 	end
-	local verdict, out
+	local verdict, out, unsure
 	if NEVER_DELETE[itemID] then
 		verdict, out = "keep", {}
 	else
@@ -548,9 +575,17 @@ function FQT.GetVerdict(itemID)
 			if (verdict == "safe" or verdict == "notyours") and FQT.IsKey(itemID) then
 				verdict = "keep"
 			end
+			if verdict == "safe" or verdict == "notyours" then
+				local reagent = FQT.IsReagent(itemID)
+				if reagent then
+					verdict = "reagent"
+				elseif reagent == nil then
+					unsure = true -- not loaded yet: ask again next time
+				end
+			end
 		end
 	end
-	if verdict then
+	if verdict and not unsure then
 		cache[itemID] = { verdict, out }
 	end
 	return verdict, out

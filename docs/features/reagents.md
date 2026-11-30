@@ -38,6 +38,13 @@ Engineering                                  7 recipes
   fills gaps; Forever's numbers win where both exist.
 - A recipe with no teaching item in the client is dropped as unobtainable. The generator prints
   the list.
+- **Never learnable (0.28.3):** five vanilla engineering recipes nothing ever taught (Explosive
+  Arrow, Goblin "Boom" Box, Goblin Radio, Mobile Alarm, Gnomish Ham Radio) are dropped by name
+  (`NEVER_LEARNABLE`). They showed on Mithril Bar, Razor Arrow, Solid Blasting Powder and five
+  other materials. A general rule ("no item, trainer or quest teaches it") also caught real
+  recipes an NPC or a quest script teaches (Smelt Dark Iron, Gordok Ogre Suit, Dimensional
+  Ripper), so it was not used. 39 recipes still have no known source: those taught by an NPC or a
+  quest script, and Forever's own (Camping, dyes, Smelt Azerothium). They stay.
 
 `tools/test/run.js` fails when `Data.lua`'s build differs from the API allowlist's build, so both
 are regenerated together when a game build drops.

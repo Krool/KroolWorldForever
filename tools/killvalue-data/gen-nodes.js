@@ -59,6 +59,30 @@ function lockTable() {
 const locks = lockTable();
 console.log("Lock rows (" + build + "):", locks.size);
 
+// ---- Forever's Item table: which items are quest items there (class 12) ------------------------
+// Forever made some ores quest items: Incendicite Ore and Indurium Ore are trade goods in 1.12 and
+// class 12 at 71139, so their veins read "0c" until 0.28.3.
+function foreverQuestItems() {
+  const file = path.join(__dirname, "cache", build, "Item.csv");
+  if (!fs.existsSync(file)) {
+    const url = `https://wago.tools/db2/Item/csv?build=${build}`;
+    console.log("downloading " + url);
+    execFileSync("curl", ["-sfL", "-A", "Mozilla/5.0", "-o", file, url], { stdio: "inherit" });
+  }
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+  const head = lines.shift().split(",");
+  const iId = head.indexOf("ID"), iC = head.indexOf("ClassID");
+  if (iId < 0 || iC < 0) throw new Error("Item.csv: unexpected header (wrong build?)");
+  const out = new Set();
+  for (const line of lines) {
+    const f = line.split(",");
+    if (+f[iC] === 12) out.add(+f[iId]);
+  }
+  return out;
+}
+const foreverQuest = foreverQuestItems();
+console.log("Forever quest items (" + build + "):", foreverQuest.size);
+
 const LOCK_KIND = { 2: "H", 3: "M" }; // LockType: 2 Herbalism, 3 Mining
 function lockKind(lockId) {
   for (const s of locks.get(lockId) || []) {
@@ -120,7 +144,7 @@ const itemRows = new Map();
 for (const r of rows("item_template")) itemRows.set(+r[iti.entry], r);
 const isQuest = (id) => {
   const r = itemRows.get(id);
-  return !r || +r[iti.class] === 12 || +r[iti.bonding] === 4;
+  return !r || +r[iti.class] === 12 || +r[iti.bonding] === 4 || foreverQuest.has(id);
 };
 
 const avgOpens = (min, max) => {

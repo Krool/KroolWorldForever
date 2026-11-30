@@ -93,8 +93,16 @@ function expand(entries, flattenRefs, depth) {
 // ---- creatures -------------------------------------------------------------
 const cti = columns("creature_template");
 const mobs = new Map(); // entry -> {gmin, gmax, lootId, skinId, lvl, rank, hp}
+// Totems (creature type 11) leave no corpse to loot, yet 83 carry loot gold in the dump: Searing
+// Totem showed "13c", Earthgrab Totem (cast by Bloodscalp Witch Doctors) about 66c. Left out.
+const TOTEM = 11;
+let totems = 0;
 for (const r of rows("creature_template")) {
   const entry = +r[cti.entry];
+  if (+r[cti.creaturetype] === TOTEM) {
+    totems++;
+    continue;
+  }
   mobs.set(entry, {
     gmin: +r[cti.minlootgold], gmax: +r[cti.maxlootgold],
     lootId: +r[cti.lootid],
@@ -103,7 +111,7 @@ for (const r of rows("creature_template")) {
     hp: Math.round(+r[cti.maxlevelhealth] * (+r[cti.healthmultiplier] || 1)),
   });
 }
-console.log("creatures:", mobs.size);
+console.log("creatures:", mobs.size, "(" + totems + " totems left out)");
 
 // ---- item classes (for gather-type detection) ------------------------------
 // Classify a skinning template by what it yields: trade goods subclass 9 = Herb,

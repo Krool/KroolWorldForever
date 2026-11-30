@@ -228,6 +228,36 @@ check("a soulbound item no vendor buys says so", has(HoverItem(5042), "soulbound
 check("a soulbound item is never told delete", has(HoverItem(5042), "Can be deleted"), false)
 check("details not loaded: hover again", has(HoverItem(5044), "not cached yet"), true)
 
+-- ---------------------------------------------------------------- crafting materials
+-- Fine Thread's one quest is Alliance only; Dig Rat (a quest item) is what Dig Rat Stew is made of.
+CraftingReagent[5015], CraftingReagent[5006], CraftingReagent[5001] = true, true, true
+FQT.ClearCache()
+check("a reagent whose quests are done -> reagent", FQT.GetVerdict(5015), "reagent")
+check("not told to sell it", has(HoverItem(5015), "sell or AH"), false)
+check("told it is a crafting material", has(HoverItem(5015), "Keep - a crafting material"), true)
+check("a reagent only other races' quests use -> reagent", FQT.GetVerdict(5006), "reagent")
+check("never 'No use to you'", has(HoverItem(5006), "No use to you"), false)
+check("a quest item that is a reagent -> reagent", FQT.GetVerdict(5001), "reagent")
+check("never told Can be deleted", has(HoverItem(5001), "Can be deleted"), false)
+check("listed under Keep, not to delete or sell", FQT.Group({ verdict = "reagent" }), "reagent")
+CraftingReagent[5015], CraftingReagent[5006], CraftingReagent[5001] = nil, nil, nil
+-- Reagent Uses' recipe data counts too (potions and gear some recipe uses lack the client flag).
+local RU = __ns.features.reagents.Data.uses
+local material = next(RU)
+ItemClass[material] = 7
+FQT.ClearCache()
+check("a material in Reagent Uses' data is a reagent", FQT.IsReagent(material), true)
+check("an item the client has not loaded: unknown", FQT.IsReagent(5044), nil)
+NoItemInfo[5001] = true
+FQT.ClearCache()
+check("a quest item not loaded yet is not told delete", FQT.Advice(5001), "wait")
+check("its verdict is asked again later", (FQT.GetVerdict(5001)), "safe")
+NoItemInfo[5001] = nil
+check("once loaded, it is", FQT.Advice(5001), "delete")
+check("and the verdict was not kept from before", FQT.GetVerdict(5001), "safe")
+ItemClass[material] = nil
+FQT.ClearCache()
+
 -- ---------------------------------------------------------------- what an open quest asks
 
 check("an open quest says its level", has(HoverItem(5050), "not done yet: level 14"), true)
