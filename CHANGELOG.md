@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.28.3
+
+- **Least Valuable: class reagents are never marked.** Forever moved Flash Powder, the candles,
+  runes, powders, seeds and poison reagents to another item class, so a rogue's Flash Powder was
+  nearly always the slot marked, and the Bags Full card offered to delete it. They are left out
+  again, with Blinding Powder.
+- **Quest Trash: crafting materials are never trash.** Fine Thread told every Horde character "No
+  use to you" because its one quest is Alliance only, and Dig Rat read "Can be deleted" although it
+  is what Dig Rat Stew is made of. A crafting material whose quests are over or not yours now reads
+  "Keep - a crafting material".
+- **Kill Value: no value on totems or players' summons.** Totems, an enemy warlock's Infernal and a
+  Battle Chicken showed a kill value but drop nothing. A friendly corpse has no line either.
+- **Kill Value: Incendicite and Indurium veins have no line.** Their ore is a quest item on
+  Forever, so they read "0c".
+- **Reagent Uses: five recipes no one can learn are gone.** Goblin Radio, Gnomish Ham Radio, Goblin
+  "Boom" Box, Mobile Alarm and Explosive Arrow were listed on Mithril Bar and seven other materials.
+
 ## 0.28.2
 
 - **Disenchant Value: no value on gear that cannot be disenchanted.** Over 750 items showed a
