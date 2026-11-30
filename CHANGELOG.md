@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.2
+
+- **Disenchant Value: no value on gear that cannot be disenchanted.** Over 750 items showed a
+  disenchant value although the game marks them as unable to be disenchanted, most of them
+  Forever's new rewards such as Theramore Signet, Militant's Band and Seal of the Expedition.
+  Tabards, shirts and cosmetic gear lost the line too. Least Valuable and Quest Reward Value no
+  longer count a disenchant for them either.
+
 ## 0.28.1
 
 - **Disenchant Value: recipes no longer show a value.** A recipe at a vendor, at the auction house
