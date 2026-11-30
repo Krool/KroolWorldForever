@@ -34,12 +34,26 @@ Disenchant                                   27s 75c
 - **Classic items Forever changed (0.16.3).** Forever kept the item ids but changed some items. The
   research report `reports/WoW Forever data sources.md` (2026-11-10) found green-to-blue changes,
   such as Cloak of Blight, and item level changes. Two guards follow:
-  - **The generator** takes Forever's ItemSparse export:
-    `node tools\killvalue-data\gen-disenchant.js ItemSparse-<build>.csv`, from
-    `https://wago.tools/db2/ItemSparse/csv?build=<wowf build>` with a browser User-Agent. A classic
-    item whose quality or item level differs there is not stored, so it goes by the bands with its
-    Forever values. Against 70888 that drops 27 of 7,994, leaving 7,967. A "cannot be disenchanted"
-    entry stays.
+  - **The generator** takes Forever's ItemSparse and Item exports:
+    `node tools\killvalue-data\gen-disenchant.js <ItemSparse.csv> <Item.csv>`, from
+    `https://wago.tools/db2/<table>/csv?build=<wowf build>` with a browser User-Agent (cached in
+    `tools/reagents-data/cache/<build>/`). A classic item whose quality or item level differs there
+    is not stored, so it goes by the bands with its Forever values. Against 71139 that drops 31 of
+    7,994 (27 against 70888). A "cannot be disenchanted" entry stays.
+- **What Forever says cannot be disenchanted (0.28.2).** The owner's recipe report (2026-11-29)
+  led to an audit of every item the feature valued against Forever's own data. 757 of the 4,017
+  carried ItemSparse's NO_DISENCHANT flag (`Flags_0` 0x8000), 700 of them Forever's new items
+  (Theramore Signet, Militant's Band, Seal of the Expedition, Theramore Gauntlets). The flag is
+  telling: at 71139, 858 of the 1,195 classic gear items with no disenchant table carry it, and 6
+  of the 1,907 with one. The generator now stores these with entry 0, along with shirts and
+  tabards, cosmetic armor (armor subclass 5: the Hidden slots, Master Angler's Fishing Hat) and
+  classic gear Forever made Miscellaneous (Dimensional Ripper - Everlook, Ultrasafe Transporter:
+  Gadgetzan). 1,648 entries in all, 766 of them new; the feature values 3,243 items now.
+  - **Overruled 1.12:** the 6 classic items with a table and the flag lose it (Jom Gabbar, The
+    Burrower's Shell, Defender of the Timbermaw, Lucky Fishing Hat, the two DEP Ancient Keepers
+    bows). The flag is Forever's own data; none of them has been tried in game.
+  - **Left alone:** the two fishing poles with a 1.12 table and no flag (Nat Pagle's Extreme
+    Angler FC-5000, Arcanite Fishing Pole), and Mithril Insignia (a quest-bound green neck).
   - **At runtime,** a stored table whose quality is not the item's quality in the client is
     ignored, and the bands choose. Every 1.12 item uses a table of its own quality (all 6,648 with
     a DisenchantID, checked 2026-11-10), so this only catches Forever's changes. It also covers

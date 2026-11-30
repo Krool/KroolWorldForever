@@ -145,8 +145,18 @@ local listed = 0
 for _ in pairs(ns.Data.items) do
 	listed = listed + 1
 end
--- 7994 classic pieces, less the 27 whose quality or item level Forever 70888 changed (left to the bands)
-check("every classic weapon and armor piece Forever kept is listed", listed, 7967)
+-- 7994 classic pieces, less the 31 whose quality or item level Forever 71139 changed (left to the
+-- bands), and 766 more that Forever's data says cannot be disenchanted (listed with 0)
+check("every classic piece Forever kept, and Forever's cannot-disenchant items, are listed", listed, 8729)
+-- Forever's NO_DISENCHANT flag, its tabards and cosmetics, and classic gear it made Miscellaneous
+check("Forever's flag: Theramore Signet is not disenchanted", ns.Data.items[271908], 0)
+check("so it has no table", ns.TableFor(271908, 3, 4, 63), nil)
+check("flagged classic gear loses its 1.12 table: Jom Gabbar", ns.Data.items[23570], 0)
+check("a tabard: Tabard of Mastery", ns.Data.items[191481], 0)
+check("cosmetic armor: Master Angler's Fishing Hat", ns.Data.items[276272], 0)
+check("Miscellaneous on Forever: Dimensional Ripper - Everlook", ns.Data.items[18984], 0)
+Items[271908] = { name = "Theramore Signet", quality = 3, ilvl = 63, sell = 0, class = 4, bind = 1 }
+check("and its tooltip has no Disenchant line", has(ShowItem(271908).left, "Disenchant"), false)
 -- Forever gave a classic item another quality (a green became blue): its Forever values choose
 check("Forever made a classic green blue: the blue band", bandId and ns.TableFor(bandId, 3, 4, 28), 42)
 check("quality unknown: the classic table stays", bandId and ns.TableFor(bandId, nil, 4, 60), 4)

@@ -7,7 +7,9 @@
 -- listed with its own table, and anything the 1.12 data does not know (Forever's new items) goes
 -- by quality, weapon or armor and item level. A classic item Forever changed (another quality in
 -- the client, or another quality or item level in Forever's ItemSparse when Data.lua was built)
--- goes by its Forever values the same way. Each disenchant you do is recorded, to check all this.
+-- goes by its Forever values the same way. What Forever's own data says cannot be disenchanted
+-- (its NO_DISENCHANT flag, tabards, cosmetics) is listed with 0 and gets no line (0.28.2). Each
+-- disenchant you do is recorded, to check all this.
 -- Without Auctionator the tooltip still names the materials. Auctionator has a disenchant line
 -- of its own (an option of its, off by default). Until its version 348 that line never showed on
 -- classic-level items on Forever; since then it can, and ours steps aside for it (AuctionatorLine).

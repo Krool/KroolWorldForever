@@ -18,15 +18,26 @@
 // the addon goes by its Forever values through the bands. (The addon also drops a pin at runtime
 // when the client reports another quality: that covers items Forever hides from client data.)
 //
-// Usage:  node tools\killvalue-data\gen-disenchant.js [ItemSparse-<build>.csv]
-//   the CSV: https://wago.tools/db2/ItemSparse/csv?build=<wowf build> (send a browser User-Agent)
+// Forever's data also says what cannot be disenchanted (0.28.2), and those items are listed with
+// entry 0 ahead of any 1.12 table or band: the NO_DISENCHANT flag (ItemSparse Flags_0 0x8000;
+// at build 71139, 858 of the 1195 classic gear items with no disenchant table carry it, and 6 of
+// the 1907 with one), shirts and tabards (InventoryType 4, 19), and, given Forever's Item table,
+// cosmetic armor (armor subclass 5) and classic gear Forever made into something else (two
+// engineering trinkets are Miscellaneous now). Without these, 757 items the flag marks showed a
+// value, 700 of them Forever's own (Theramore Signet, Seal of the Expedition).
+//
+// Usage:  node tools\killvalue-data\gen-disenchant.js [ItemSparse-<build>.csv [Item-<build>.csv]]
+//   the CSVs: https://wago.tools/db2/ItemSparse/csv?build=<wowf build> and .../db2/Item/csv?...
+//   (send a browser User-Agent). Reagent Uses' generator caches ItemSparse in
+//   tools/reagents-data/cache/<build>/.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { load, SOURCE_NAME } = require("./classicdb");
 
-// Forever's item facts by id ({ q, l }), from a wago.tools ItemSparse CSV, or null.
+// Forever's item facts by id ({ q, l, f0, inv }), from a wago.tools ItemSparse CSV, or null.
 const FOREVER_CSV = process.argv[2] || null;
+const ITEM_CSV = process.argv[3] || null;
 function parseCsv(text) {
   const out = [];
   let row = [], field = "", quoted = false;
@@ -48,15 +59,34 @@ function loadForever(file) {
   const csv = parseCsv(fs.readFileSync(file, "utf8"));
   const h = csv[0];
   const iId = h.indexOf("ID"), iQ = h.indexOf("OverallQualityID"), iL = h.indexOf("ItemLevel");
-  if (iId < 0 || iQ < 0 || iL < 0) throw new Error(file + ": not an ItemSparse export");
+  const iF = h.indexOf("Flags_0"), iInv = h.indexOf("InventoryType");
+  if (iId < 0 || iQ < 0 || iL < 0 || iF < 0 || iInv < 0) throw new Error(file + ": not an ItemSparse export");
   const m = new Map();
   for (let r = 1; r < csv.length; r++) {
     if (csv[r].length < h.length) continue;
-    m.set(+csv[r][iId], { q: +csv[r][iQ], l: +csv[r][iL] });
+    m.set(+csv[r][iId], { q: +csv[r][iQ], l: +csv[r][iL], f0: +csv[r][iF] >>> 0, inv: +csv[r][iInv] });
   }
   return m;
 }
 const forever = FOREVER_CSV ? loadForever(FOREVER_CSV) : null;
+
+// Forever's class and subclass by id ({ c, s }), from a wago.tools Item CSV, or null.
+function loadClasses(file) {
+  const csv = parseCsv(fs.readFileSync(file, "utf8"));
+  const h = csv[0];
+  const iId = h.indexOf("ID"), iC = h.indexOf("ClassID"), iS = h.indexOf("SubclassID");
+  if (iId < 0 || iC < 0 || iS < 0) throw new Error(file + ": not an Item export");
+  const m = new Map();
+  for (let r = 1; r < csv.length; r++) {
+    if (csv[r].length < h.length) continue;
+    m.set(+csv[r][iId], { c: +csv[r][iC], s: +csv[r][iS] });
+  }
+  return m;
+}
+if (ITEM_CSV && !forever) throw new Error("the Item CSV goes with an ItemSparse CSV");
+const classes = ITEM_CSV ? loadClasses(ITEM_CSV) : null;
+// "cache/1.60.1.71139/ItemSparse.csv" names its build by its folder.
+const csvName = (file) => (/^\d+\.\d+\.\d+\.\d+$/.test(path.basename(path.dirname(file))) ? path.basename(path.dirname(file)) + " " : "") + path.basename(file);
 
 const OUT = path.join(__dirname, "..", "..", "KroolWorldForever", "Features", "Disenchant", "Data.lua");
 const { columns, rows, loadLoot } = load();
@@ -162,7 +192,33 @@ const pinned = items.filter((x) => {
   }
   return true;
 });
-const listed = pinned.map((x) => [x.id, x.de]).sort((a, b) => a[0] - b[0]);
+// What Forever's data says cannot be disenchanted, among the items the addon would value: green
+// to purple in Forever, and gear there (without the Item table: anything worn) or a classic pin.
+const NO_DISENCHANT = 0x8000, SHIRT = 4, TABARD = 19, COSMETIC = 5;
+const blocked = new Map(); // id -> why
+if (forever) {
+  const classic = new Map(items.map((x) => [x.id, x]));
+  for (const [id, f] of forever) {
+    if (f.q < 2 || f.q > 4) continue;
+    const k = classes && classes.get(id);
+    const gear = k ? k.c === WEAPON || k.c === ARMOR : f.inv !== 0;
+    const pin = classic.get(id);
+    if (!gear && !(pin && pin.de)) continue;
+    const why = f.f0 & NO_DISENCHANT ? "flag"
+      : f.inv === SHIRT || f.inv === TABARD ? "shirt or tabard"
+      : k && k.c === ARMOR && k.s === COSMETIC ? "cosmetic"
+      : k && !gear ? "not gear"
+      : null;
+    if (why) blocked.set(id, why);
+  }
+}
+const blockedBy = {};
+for (const why of blocked.values()) blockedBy[why] = (blockedBy[why] || 0) + 1;
+const blockedText = Object.entries(blockedBy).map(([w, n]) => n + " " + w).join(", ");
+
+const entryOf = new Map(pinned.map((x) => [x.id, x.de]));
+for (const id of blocked.keys()) entryOf.set(id, 0);
+const listed = [...entryOf].sort((a, b) => a[0] - b[0]);
 
 // ---- write ---------------------------------------------------------------------
 function fmt(n) {
@@ -200,9 +256,13 @@ const header = [
   "-- Generated " + new Date().toISOString().slice(0, 10) + ": " + tables.size + " tables, " + bands.size + " band sets, " +
     listed.length + " items (" + exact + " of all " + items.length + " follow their band), " + names.size + " materials.",
   forever
-    ? "-- Forever: " + path.basename(FOREVER_CSV) + " (" + forever.size + " items); " + changed +
+    ? "-- Forever: " + csvName(FOREVER_CSV) + " (" + forever.size + " items); " + changed +
       " classic items whose quality or item level Forever changed are left to the bands."
     : "-- No Forever ItemSparse given: every classic item keeps its 1.12 table.",
+  forever
+    ? "-- Cannot be disenchanted on Forever, listed with 0: " + blocked.size + " items (" + blockedText + ")" +
+      (classes ? ", classes from " + csvName(ITEM_CSV) + "." : "; no Item table, so gear is anything worn.")
+    : "-- No Forever data: nothing is marked from Forever's flags.",
   "",
   "local _, root = ...",
   "local ns = root.Feature(\"disenchant\")",
@@ -217,7 +277,7 @@ const out = header.join("\n") +
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, out);
 console.log("wrote " + OUT + ": " + tables.size + " tables, " + bands.size + " band sets, " + listed.length + " items (" +
-  changed + " left to the bands for Forever), " +
+  changed + " left to the bands for Forever, " + blocked.size + " cannot be disenchanted there: " + (blockedText || "none") + "), " +
   exact + " follow their band, " + names.size + " materials, " +
   (out.length / 1024).toFixed(1) + " KB");
 for (const [k, runs] of [...bands].sort((a, b) => a[0] - b[0])) console.log("  band " + k + ": " + runs.map((r) => r[0] + ":" + r[1]).join(" "));
