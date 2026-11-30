@@ -16,28 +16,28 @@
                     "version":  "0.21.0"
                 },
     "killvalue":  {
-                      "hash":  "6b83529d449723a65510312a10a716c0d5f2d87571090e01477834c727a216f6",
-                      "version":  "0.24.1"
+                      "hash":  "a90692758db9340ec04f412db6a275f77a322ab1fb9e6ab4a621aaeeb04fb18a",
+                      "version":  "0.28.3"
                   },
     "leastvaluable":  {
-                          "hash":  "ac32969d39cd07a492f411c9cd9093d8671dcbca3581a728afbbac4a77ee7929",
-                          "version":  "0.28.2"
+                          "hash":  "2783ca85374973a5adb0a6f279fc4f81a1a5c990c794bf5029a6ae10a6cfac11",
+                          "version":  "0.28.3"
                       },
     "movers":  {
                    "hash":  "a8b1fda1ee8305e8d0950de1ba91151e8d7e32925f176fed6a732d4d921f6cb8",
                    "version":  "0.22.1"
                },
     "questtrash":  {
-                       "hash":  "2f42936fe6b9e192e53e174a856c0e8dd3cf61ff1c3a66500dbf4397e8f03818",
-                       "version":  "0.27.0"
+                       "hash":  "27f288eb7c85bfe2711f96aedfb3adebe3e24798f9cbc9d30cc2b570388d23df",
+                       "version":  "0.28.3"
                    },
     "rares":  {
-                  "hash":  "9ef026915a01350baf1542b7646f238606944fd06fc1677a7e44a60caadd20c1",
-                  "version":  "0.24.1"
+                  "hash":  "25c21695d0ba74c0971bede07d49351af979b0c8c18972fa3517668f18834ffa",
+                  "version":  "0.28.3"
               },
     "reagents":  {
-                     "hash":  "8285cd41d8e282915b5dfb16975a16621254c564006dbc936fe48b5aa92ffc7a",
-                     "version":  "0.24.1"
+                     "hash":  "76f482ae39ffd5ec5f41e29db318735ff4014ce3ecea50fdf6a4fcdfee802bc7",
+                     "version":  "0.28.3"
                  },
     "rewardvalue":  {
                         "hash":  "9d726f8c331a1c7e97b768a4d167ce0fa3154db2b13a761a2911469e7d550b84",
