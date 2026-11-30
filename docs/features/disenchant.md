@@ -9,6 +9,12 @@ dropped it (2026-11-16): it only restated the numbers beside it. The plain Disen
 lost its icon then. `ns.Best` (the compare, after the 5% auction cut) stays: Least Valuable and
 Quest Reward Value price items with it.
 
+**Recipes get no line (0.28.1).** The owner saw a Disenchant value on a recipe (2026-11-29). A
+recipe's tooltip data links the item it makes, and `GetItem()` returns that link when the recipe
+has no GUID (a vendor's, an auction's, a chat link; Caerdon Wardrobe notes the same). The hook read
+that link and valued the gear the recipe crafts. It now uses the link only when it names the
+post-call's own item (`data.id`), and goes by the id otherwise.
+
 ```
 Disenchant                                   27s 75c
   Soul Dust 1-2, 75%                          10s each      <- with Shift, or the option

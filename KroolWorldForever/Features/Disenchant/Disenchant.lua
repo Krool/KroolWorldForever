@@ -193,10 +193,13 @@ local function Annotate(tooltip, data)
 	if ns.db.yield ~= false and AuctionatorLine(tooltip) then
 		return
 	end
+	-- The link only counts when it is this item's own. A recipe's tooltip data links the item it
+	-- makes, and GetItem() returns that link when the recipe has no GUID (at a vendor, at auction,
+	-- in chat): the recipe was valued as the gear it crafts.
 	local link
 	if tooltip.GetItem then
 		local ok, _, l = pcall(tooltip.GetItem, tooltip)
-		if ok and type(l) == "string" and not Secret(l) then
+		if ok and type(l) == "string" and not Secret(l) and tonumber(l:match("item:(%d+)")) == itemId then
 			link = l
 		end
 	end

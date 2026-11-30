@@ -207,11 +207,12 @@ function GameTooltip:Hide() end
 ItemRefTooltip = { AddLine = GameTooltip.AddLine, AddDoubleLine = GameTooltip.AddDoubleLine }
 
 -- Shows an item tooltip the way the client does: builds it, then runs the post-calls.
--- extra: fields merged into the tooltip data (lines = { {leftText=}, ... }).
-function ShowItem(id, extra, tooltip)
+-- extra: fields merged into the tooltip data (lines = { {leftText=}, ... }). shown: the link
+-- GetItem() returns when it is not the item's own (a recipe's tooltip data links what it makes).
+function ShowItem(id, extra, tooltip, shown)
 	tooltip = tooltip or GameTooltip
 	GameTooltip:Reset()
-	GameTooltip.link = type(id) == "number" and ("item:" .. id) or nil
+	GameTooltip.link = shown or (type(id) == "number" and ("item:" .. id) or nil)
 	local data = { id = id, lines = {} }
 	for k, v in pairs(extra or {}) do
 		data[k] = v

@@ -270,6 +270,23 @@ check("classic item that cannot be disenchanted: nothing", #Lines(ShowItem(RING)
 check("white item: nothing", #Lines(ShowItem(900003)), 0)
 check("trade goods: nothing", #Lines(ShowItem(900004)), 0)
 check("uncached item: nothing", #Lines(ShowItem(123456)), 0)
+-- A recipe at a vendor, at auction or in chat: GetItem() returns the link of the gear it makes.
+local RECIPE = 900005
+Items[RECIPE] = { name = "Pattern: Forever Chestguard", quality = 2, ilvl = 28, sell = 100, class = 9, bind = 0 }
+check("a recipe that makes a green: no Disenchant line", has(ShowItem(RECIPE, nil, nil, "item:" .. CHEST).left, "Disenchant"), false)
+check("the green it makes still has one", RightOf(ShowItem(CHEST), "Disenchant") ~= nil, true)
+do
+	local asked, realInfo = {}, C_Item.GetItemInfo
+	C_Item.GetItemInfo = function(item)
+		asked[tostring(item)] = true
+		return realInfo(item)
+	end
+	local own = "item:" .. CHEST .. ":0:0:0"
+	local tt = ShowItem(CHEST, nil, nil, own)
+	C_Item.GetItemInfo = realInfo
+	check("the item's own link is still read", asked[own], true)
+	check("and valued", RightOf(tt, "Disenchant") ~= nil, true)
+end
 check("secret id: nothing", #Lines(ShowItem(Secret())), 0)
 check("other tooltips: nothing", #Lines(ShowItem(CHEST, nil, {})), 0)
 ItemInfoErrors = true
