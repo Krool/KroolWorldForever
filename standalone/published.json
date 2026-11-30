@@ -4,8 +4,8 @@
                  "version":  "0.21.0"
              },
     "disenchant":  {
-                       "hash":  "97bb823c10f78d415fa00c5c6eeee36e6176cfa94821e59b5521bb61e9f57165",
-                       "version":  "0.22.2"
+                       "hash":  "1aa64ae51070ef1088532132698956a51fe4be3a50a9a0c5f45ab55b21928e14",
+                       "version":  "0.28.1"
                    },
     "fishing":  {
                     "hash":  "99415b1c50ef10c3663f80ca9bbb5c2269c109521eb6a7efa4dba026c6961998",
@@ -20,8 +20,8 @@
                       "version":  "0.24.1"
                   },
     "leastvaluable":  {
-                          "hash":  "41bd4dc4d384ae516a181584665378f83d2f5d752793f7eb0216c417a7dfcc86",
-                          "version":  "0.23.0"
+                          "hash":  "e4513c1b5c8c4fd6176564c07ac74ecfa0557aa957e85674d33fc5e3cdb8b527",
+                          "version":  "0.28.1"
                       },
     "movers":  {
                    "hash":  "a8b1fda1ee8305e8d0950de1ba91151e8d7e32925f176fed6a732d4d921f6cb8",
@@ -40,8 +40,8 @@
                      "version":  "0.24.1"
                  },
     "rewardvalue":  {
-                        "hash":  "dd85a6c595675229ca4e3389e98f6686ea8a6c1a517b8d1cad636fd99fb43590",
-                        "version":  "0.26.0"
+                        "hash":  "94f3a5f9ce2f7d87f9cea8b281c50df261274f0ee8ba0b44bc1889eb5a61f757",
+                        "version":  "0.28.1"
                     },
     "setups":  {
                    "hash":  "af115fa4ee60ba9e997cce30cbf48522d6310ff7f609e1a52db2a9614cfe54ad",
