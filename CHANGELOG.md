@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.1
+
+- **Disenchant Value: recipes no longer show a value.** A recipe at a vendor, at the auction house
+  or in a chat link showed the disenchant value of the gear it makes. Recipes cannot be
+  disenchanted, so they get no line now.
+
 ## 0.28.0
 
 - **Skill-Up Odds: a craft that sells for more than it costs now shows.** The Next Skill Point
