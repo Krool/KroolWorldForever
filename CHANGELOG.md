@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.28.4
+
+- **Quest Trash: a quest key that opens nothing is no longer kept forever.** A key read "Keep"
+  after its quests were done because it might still open a lock. Quest Trash now reads Forever's
+  own lock data: a key that opens a door or chest in Forever still reads Keep, and says so. One that
+  opens nothing, like the Small Brass Key, the Shackle Key or the Fenris Isle Key, now reads "No
+  quest needs this anymore". It is still never told to delete.
+- **Quest Trash: Children's Week quests count as seasonal.** QuestieDB files them outside the
+  holiday categories, so Jaina's Autograph and Cairne's Hoofprint could read "Can be deleted" after
+  the quests were done, and an Orphan Whistle "No quest needs this anymore". They now read "Keep - a
+  repeatable/seasonal quest wants this", like every other holiday's items. The two Darkmoon Faire flyer quests get the same
+  treatment.
+
 ## 0.28.3
 
 - **Least Valuable: class reagents are never marked.** Forever moved Flash Powder, the candles,
