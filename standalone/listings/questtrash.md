@@ -15,7 +15,7 @@ Quest items pile up, and the game never says which ones you still need. KW Quest
 
 - Every quest item's tooltip says Can be deleted, Keep, or that it is still checking, with the quest it belongs to and why.
 - A quest you have not done yet shows its level, and a profession or reputation it needs that you do not have.
-- Only quest items are told to delete. A trade good no quest needs is told to sell, a soulbound item says what a vendor pays for it, and a key reads Keep.
+- Only quest items are told to delete. A trade good no quest needs is told to sell, a soulbound item says what a vendor pays for it, and a key reads Keep while it still opens a lock in Forever.
 - Items for repeatable or seasonal quests always read Keep.
 - After a turn-in, a line in chat names the items in your bags no quest needs anymore.
 - An item can be deleted when every quest that uses it is done, or closed to you for good: you are over its level cap, another version of it is done, or a quest it needs is closed to you.

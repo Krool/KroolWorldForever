@@ -75,7 +75,9 @@ local VERDICT_LINE = {
 	unknown = "|cffaaaaaaNo quest data - keep to be safe|r",
 }
 -- A key whose quests are over (it comes with its quest links; the never-delete list has none).
-local KEY_LINE = "|cff33ff99Keep - a key|r |cffaaaaaa(its quests are over, but it may still open a lock)|r"
+-- With lock data it is kept because Forever's Lock table names it; without, because it might be.
+local KEY_LINE = "|cff33ff99Keep - a key|r |cffaaaaaa(its quests are over, but it opens a lock)|r"
+local KEY_LINE_UNSURE = "|cff33ff99Keep - a key|r |cffaaaaaa(its quests are over, but it may still open a lock)|r"
 
 -- Deletion advice only applies to true quest items. Anything else no quest needs is told what the
 -- client knows of it: tradable, or bound to you with or without a vendor price.
@@ -83,7 +85,7 @@ local SAFE_REASON = { done = "quests completed", closed = "quests closed to you"
 
 local function VerdictLine(verdict, itemID, links)
 	if verdict == "keep" and links and #links > 0 then
-		return KEY_LINE
+		return FQT.OpensLock(itemID) and KEY_LINE or KEY_LINE_UNSURE
 	end
 	if verdict ~= "safe" and verdict ~= "notyours" then
 		return VERDICT_LINE[verdict]

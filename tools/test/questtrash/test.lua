@@ -114,11 +114,23 @@ ItemClass[5030] = QUEST
 Quests[1032] = { name = "Client Start" }
 ItemClass[5032] = QUEST
 ClientStarts[5032] = 1032
--- 5040 a key (item class Key) whose only quest is done; 5043 a key whose quest is still open
+-- 5040 a key (item class Key) whose only quest is done and which opens a lock in Forever; 5043 a
+-- key whose quest is still open; 5045 a key whose quest is done and which no lock names, soulbound
+-- with no vendor price (Small Brass Key, Shackle Key)
 Quests[1040] = { name = "Jail Break", objectives = { nil, nil, { { 5040 } } } }
 ItemClass[5040] = 13
 Quests[1043] = { name = "Locked Chest", objectives = { nil, nil, { { 5043 } } } }
 ItemClass[5043] = 13
+Quests[1045] = { name = "Spare Key", sourceItemId = 5045 }
+ItemClass[5045] = 13
+ItemBind[5045] = 1
+check("lock data is loaded", type(QT.LOCKS) == "table" and type(QT.LOCKS.items) == "table", true)
+check("lock data names a real Forever key (Workshop Key)", FQT.OpensLock(6893), true)
+QT.LOCKS.items[5040] = 1
+QT.LOCKS.items[5045] = nil
+-- 172 is a Children's Week quest QuestieDB files under -284 (Special), not a holiday sort: item 5047
+Quests[172] = { name = "Children's Week", zoneOrSort = -284, objectives = { nil, nil, { { 5047 } } } }
+ItemClass[5047] = QUEST
 -- 5041 and 5042 are handed out by done quests and bind when picked up: one a vendor buys, one not
 Quests[1041] = { name = "Borrowed Tool", sourceItemId = 5041 }
 ItemClass[5041] = TRADE
@@ -153,6 +165,7 @@ Completed[1001], Completed[1002], Completed[1003], Completed[16], Completed[1005
 Completed[1010], Completed[1012], Completed[1014], Completed[1016], Completed[1018] = true, true, true, true, true
 Completed[1022], Completed[1032] = true, true
 Completed[1040], Completed[1041], Completed[1042], Completed[1044] = true, true, true, true
+Completed[1045], Completed[172] = true, true
 
 -- ---------------------------------------------------------------- lifecycle
 
@@ -212,8 +225,25 @@ check("never-delete list: its own wording", has(HoverItem(16309), "key/attunemen
 check("a key whose quests are done -> keep", FQT.GetVerdict(5040), "keep")
 check("a key is never told to sell or delete", has(HoverItem(5040), "sell or AH") or has(HoverItem(5040), "Can be deleted"), false)
 check("a key says why it is kept", has(HoverItem(5040), "Keep - a key"), true)
+check("a key kept for its lock says so", has(HoverItem(5040), "but it opens a lock"), true)
 check("a key still lists its quest", has(HoverItem(5040), "Jail Break"), true)
 check("a key with an open quest keeps that verdict", FQT.GetVerdict(5043), "maybe")
+check("a key no lock names, quests done -> safe", FQT.GetVerdict(5045), "safe")
+check("that key is still never told to delete", has(HoverItem(5045), "Can be deleted"), false)
+check("that key reads as soulbound junk", has(HoverItem(5045), "soulbound, no vendor value"), true)
+check("advice for that key: bound", FQT.Advice(5045), "bound")
+check("without lock data a key is kept", (function()
+	local saved = QT.LOCKS
+	QT.LOCKS = nil
+	FQT.ClearCache()
+	local v = FQT.GetVerdict(5045)
+	local unsure = has(HoverItem(5045), "it may still open a lock")
+	QT.LOCKS = saved
+	FQT.ClearCache()
+	return v == "keep" and unsure
+end)(), true)
+check("a holiday quest outside a holiday sort -> farm", FQT.GetVerdict(5047), "farm")
+check("its quest reads seasonal", has(HoverItem(5047), "seasonal"), true)
 check("advice: a quest item", FQT.Advice(5001), "delete")
 check("advice: a trade good", FQT.Advice(5015), "trade")
 check("advice: soulbound with a vendor price", FQT.Advice(5041), "vendor")

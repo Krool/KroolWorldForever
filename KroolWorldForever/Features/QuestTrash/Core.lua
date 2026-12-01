@@ -24,9 +24,10 @@
 -- A prerequisite that is only race/class-locked ("never") does not close the quest after it: that
 -- would rest on the race masks alone.
 -- Item verdict, most protective wins: active > farm > maybe > unknown > safe > notyours.
--- Everything unknown fails toward keep. A key (item class Key) never reads safe or notyours: it
--- reads keep. Only a quest item is told "delete" (FQT.Advice); anything else no quest needs is
--- told what the client knows of it: tradable, or bound with or without a vendor price.
+-- Everything unknown fails toward keep. A key (item class Key) that Forever's Lock table names
+-- (Locks.lua) never reads safe or notyours: it reads keep. Only a quest item is told "delete"
+-- (FQT.Advice); anything else no quest needs is told what the client knows of it: tradable, or
+-- bound with or without a vendor price.
 
 local _, root = ...
 local ns = root.Feature("questtrash")
@@ -286,7 +287,7 @@ local function StateOf(qid, depth, seen)
 	then
 		return "repeat"
 	end
-	if EVENT_SORTS[sort] then
+	if EVENT_SORTS[sort] or ns.EXTRA_EVENT[qid] then
 		return "event"
 	end
 	if IsCompleted(qid) then
@@ -377,6 +378,16 @@ function FQT.IsKey(itemID)
 		return nil
 	end
 	return classID == Enum.ItemClass.Key
+end
+
+-- Whether a row of Forever's Lock table names the item (Locks.lua, generated per build): true /
+-- false, or nil when the bundle has no lock data. A key that opens nothing there is a quest key.
+function FQT.OpensLock(itemID)
+	local locks = ns.LOCKS
+	if type(locks) ~= "table" or type(locks.items) ~= "table" then
+		return nil
+	end
+	return locks.items[itemID] ~= nil
 end
 
 -- What the client knows of an item beyond its class: bound (it binds when picked up, or is bound
@@ -532,7 +543,7 @@ end
 -- Returns verdict, links ({ {qid, role, state, why}, ... }); nil for items no quest uses that
 -- are not quest items. Verdicts: keep, active, farm, maybe, pending, safe, notyours, unknown,
 -- reagent. "keep" is the never-delete list (no links) or a key whose quests are over (with its
--- links): a key may still open a door or a chest, and no table here says which. "reagent" is a
+-- links) that still opens a door or a chest in Forever (FQT.OpensLock). "reagent" is a
 -- crafting material whose quests are over or not yours (0.28.3): Fine Thread's one quest is
 -- Alliance only, and Dig Rat, a quest item, is what Dig Rat Stew is cooked from.
 function FQT.GetVerdict(itemID)
@@ -572,7 +583,10 @@ function FQT.GetVerdict(itemID)
 			else
 				verdict = "notyours"
 			end
-			if (verdict == "safe" or verdict == "notyours") and FQT.IsKey(itemID) then
+			-- A key is kept while it may open something: when Forever's Lock table names it, or
+			-- when there is no lock data to ask. A quest key that opens nothing reads like any
+			-- other item no quest needs (never "delete": it is not a quest item).
+			if (verdict == "safe" or verdict == "notyours") and FQT.IsKey(itemID) and FQT.OpensLock(itemID) ~= false then
 				verdict = "keep"
 			end
 			if verdict == "safe" or verdict == "notyours" then

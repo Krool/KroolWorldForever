@@ -19,6 +19,7 @@ Core\Characters.lua
 Core\CharactersWindow.lua
 
 Features\QuestTrash\Repeatables.lua
+Features\QuestTrash\Locks.lua
 Features\QuestTrash\Core.lua
 Features\QuestTrash\UI.lua
 Features\QuestTrash\Window.lua

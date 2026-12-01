@@ -1,6 +1,18 @@
 local _, root = ...
 local ns = root.Feature("questtrash")
 
+-- Holiday quests QuestieDB files outside a holiday category, so Core's EVENT_SORTS misses them.
+-- Taken from Questie's own holiday lists (Database/Corrections/Holidays/quests), checked against
+-- QuestieDB 1.1.7's Forever data (2026-12-01): every listed holiday quest Forever's QuestieDB has
+-- is under a holiday sort or flagged repeatable except these. Counted as seasonal, like the rest.
+ns.EXTRA_EVENT = {
+	-- Children's Week, filed under -284 (Special)
+	[171] = 1, [172] = 1, [558] = 1, [910] = 1, [911] = 1, [915] = 1, [925] = 1,
+	[1468] = 1, [1479] = 1, [1558] = 1, [1687] = 1, [1800] = 1, [4822] = 1, [5502] = 1,
+	-- Darkmoon Faire flyer quests, filed under Thunder Bluff and Ironforge
+	[7905] = 1, [7926] = 1,
+}
+
 -- Extra keep-guard: 612 classic quest ids that are repeatable in the cmangos classic-db 1.12
 -- world database (quest_template.SpecialFlags & 1). QuestieDB's own specialFlags/questFlags are the
 -- primary source; this list only adds protection where the two disagree. Never makes a verdict

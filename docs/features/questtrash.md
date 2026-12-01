@@ -8,7 +8,7 @@ Hover any item. Quest items, and items any quest uses, get a verdict line:
 |---|---|
 | **Can be deleted** (red) | A quest item: every quest that uses it is completed or closed to you for good, and none of them is repeatable or seasonal. |
 | **No quest needs this anymore** (orange) | The same, for an item that is not a quest item. It says what the client knows of it: tradable (sell or AH it), soulbound with what a vendor pays, or soulbound with no vendor value. Never "delete". |
-| **Keep - a key** (green) | A key (item class Key) whose quests are over. It may still open a lock, and no table here says which. |
+| **Keep - a key** (green) | A key (item class Key) whose quests are over but which Forever's Lock table names, so it still opens something. A key no lock names reads "No quest needs this anymore", never "delete". |
 | **Keep - needed for an active quest** (green) | A quest in your log wants it. |
 | **Keep - a quest still wants this** (yellow) | A quest you have not done yet needs it. Its line says the quest's level, the level it opens at when you are below it, and a profession or reputation it needs that you do not have. |
 | **Keep - a repeatable/seasonal quest wants this** (blue) | Turn-in farms, dailies, holiday and Darkmoon quests. Never flagged deletable. |
@@ -74,10 +74,21 @@ the feature says so at login and `/fqt status` reports it; the rest of the bundl
   be deleted". A reagent is the client's `isCraftingReagent` (GetItemInfo's 17th value), or in
   the bundle a material in Reagent Uses' data. A quest item is told to delete only once the
   client has it, since until then it cannot say whether it is a reagent.
-- **Keys** (0.27.0): item class Key never reads safe or notyours. Some keys are single-use quest
-  keys and really are junk; the Lock table could tell them apart and has not been read.
+- **Keys** (0.27.0, sharpened in 0.28.4): a key (item class Key) whose quests are over reads Keep
+  only while Forever's own Lock table names it (`Locks.lua`: every item a Lock row lists, generated
+  per build by `tools/questtrash-data/gen-locks.js`; `FQT.OpensLock`). At 71139 the table names 171
+  items, and 14 keys with quest links are not among them (Small Brass Key, Shackle Key, the three
+  Arathi binding keys, Defias Tower Key, Fenris Isle Key and others). Those read "No quest needs
+  this anymore" with the bound/vendor advice, never "delete". Without lock data every key reads
+  Keep, as before. Quest items a Lock row names (Rod of Helcular, Blood of Innocents) are objects
+  used once on one thing, so the table does not keep them; the never-delete list keeps the
+  reusable ones.
 - **Repeatables:** QuestieDB's repeatable/daily/weekly/monthly flags plus a list of
-  repeatable quest ids from cmangos classic-db as an extra guard. Holiday and Darkmoon quest categories count as seasonal.
+  repeatable quest ids from cmangos classic-db as an extra guard. Holiday and Darkmoon quest categories count as seasonal,
+  and so do 16 holiday quests QuestieDB files elsewhere (`EXTRA_EVENT`, 0.28.4): the 14 Children's Week quests under
+  -284 Special and the two Darkmoon Faire flyer quests, filed under Thunder Bluff and Ironforge. The list came from
+  comparing Questie's own holiday lists with QuestieDB 1.1.7's Forever data; every other holiday quest Forever's
+  QuestieDB has is already under a holiday sort or flagged repeatable.
 - **Bag addons** can call `KroolWorldForever.QuestTrash.GetVerdict(itemID)`, which returns a verdict string and the quest links.
 
 ## Honest limits
@@ -86,6 +97,13 @@ the feature says so at login and `/fqt status` reports it; the rest of the bundl
   QuestieDB's Forever data. QuestieDB 1.1.0 (2026-11-12) rebuilt Forever's quest relations from
   players' QuestieTrace uploads, so keep QuestieDB current. Items with no link read
   "No quest data - keep", never "delete".
+- **Coverage, measured 2026-12-01** (QuestieDB 1.1.7 against Forever's Item table at 71139):
+  Forever has 4,068 quest-class items and QuestieDB links 2,974 of them to a quest. Most of the
+  1,093 it does not link are items no one can get (deprecated, unused, Season of Discovery
+  leftovers). Of the 158 quest items the owner had looted on live (Kill Value's learned loot), 157
+  are linked; the one that is not is Fel-Tainted Flesh (249695). Forever's ItemSparse names a
+  quest that 120 unlinked quest items start (`StartQuestID`); the bag-slot learning above picks
+  those up once the item is in the bags or the open bank.
 - **Skyborne characters** skip the race test: QuestieDB has not live-validated Skyborne race masks yet, and a
   wrong mask would read "not for your race". This errs toward keep.
 - **Quest rewards** (keys, attunement items) have no quest that consumes them, so they get no
@@ -109,7 +127,7 @@ npm test
 
 `tools/test/run.js` syntax-checks the bundle (Lua 5.1 grammar), then the `questtrash` suite loads the whole
 bundle under fengari with a stubbed Forever client and a fake QuestieDB (`tools/test/questtrash/stubs.lua`)
-and runs `test.lua` (167 checks, including the bundle on/off switch).
+and runs `test.lua` (191 checks, including the bundle on/off switch).
 Then `tools/forever-api/api-lint.js` (repo root) checks every `C_*` call, event and `Enum` name
 against Forever's generated API docs.
 
@@ -126,4 +144,5 @@ Design rules (keep them when changing things):
 
 Data credits: [QuestieDB](https://github.com/Questie/QuestieDB) (Questie team; read at runtime, not
 bundled) and [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0; the repeatable quest
-ids in `Repeatables.lua`). The addon code is MIT licensed.
+ids in `Repeatables.lua`). `Locks.lua` comes from Forever's own Lock table (client data, read from wago.tools), and the
+16 quest ids in `EXTRA_EVENT` from Questie's holiday lists (GPL-3.0). The addon code is MIT licensed.

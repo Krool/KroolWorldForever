@@ -66,6 +66,16 @@ if (sources["Features/Transports/Data.lua"] !== undefined) {
   }
   console.log(`data ok: Boats And Zeppelins routes match build ${apiBuild}`);
 }
+// And Quest Trash's lock list: a new build can give an old key a new door.
+if (sources["Features/QuestTrash/Locks.lua"] !== undefined) {
+  const locksBuild = (sources["Features/QuestTrash/Locks.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (locksBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/QuestTrash/Locks.lua is build ${locksBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it: node tools/questtrash-data/gen-locks.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Quest Trash locks match build ${apiBuild}`);
+}
 
 const args = process.argv.slice(2);
 const verbose = args.includes("--verbose");
