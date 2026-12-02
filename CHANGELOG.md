@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.28.5
+
+- **Skill-Up Odds: no blocked-action error in combat.** Opening a profession in combat could raise
+  "KroolWorldForever tried to call the protected function SetPropagateMouseClicks". The chance at
+  each recipe's edge now takes hover only, and a click still selects the recipe.
+- **Smoother looting after opening /kw.** Once the hub had been opened, every bag change made each
+  card work out its line again with the hub closed: a full bag scan for Least Valuable and every
+  auction price for Market Movers. Cards now update only while the hub is on screen.
+- **Market Movers: lighter after a scan.** An auction search no longer reads the whole last scan
+  (up to about 28,000 listings) before deciding it is not a scan.
+- **Quest Trash: keys on your keyring are checked.** A key whose quests are done now shows in the
+  list and on the hub card, not only when you hover it.
+- **Quest Trash and Quest Reward Value: account-bound items are not "tradable".** They read as bound,
+  like soulbound items, and are never valued at auction.
+- **Sayge's Fortune: the reminder starts when you turn it on.** Turning on "Tell Me When The Wait Is
+  Over" in the middle of a wait set nothing until your next loading screen.
+- **Setups: the Addon List is never changed without a character.** In the first moment of a login
+  the game may not have named the character yet. The Addon List part is then skipped with "apply
+  again in a moment", and never written for every character at once.
+
 ## 0.28.4
 
 - **Quest Trash: a quest key that opens nothing is no longer kept forever.** A key read "Keep"
