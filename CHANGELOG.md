@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.30.5
+
+- **Quest Reward Value marks the best reward with a gold coin.** It used Least Valuable's copper
+  coin, so the same icon meant "worth the most" on a quest reward and "worth the least" in your
+  bags. Gold now marks the most and copper the least.
+
 ## 0.30.4
 
 - **Least Valuable: crafting materials can be marked again.** 0.30.2 stopped marking any material a

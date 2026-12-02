@@ -311,7 +311,7 @@ On by default: yes. Toggle: `/kwf rewardvalue on|off`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Mark Best Reward | On | A copper coin on the reward choice worth the most, counting the whole stack at its best price (vendor, Auction House or disenchant). Nothing is marked when choices tie or are worth nothing. |
+| Mark Best Reward | On | A gold coin on the reward choice worth the most, counting the whole stack at its best price (vendor, Auction House or disenchant). Nothing is marked when choices tie or are worth nothing. |
 | Value On Reward Tooltips | On | Adds what a reward choice is worth, and at which price, to its tooltip, at the quest giver and in the quest log. |
 
 ### One-Button Fishing
