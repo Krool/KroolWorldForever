@@ -24,12 +24,12 @@
                       "version":  "0.30.3"
                   },
     "leastvaluable":  {
-                          "hash":  "32f5be612ea76e40902a76cc74a5157d9b2984343610aedd0820313d254d5fbc",
-                          "version":  "0.30.2"
+                          "hash":  "5303bd99735660a6326a923e2020f047e0429b0d1740aca3a5f6cf7ab9e2371c",
+                          "version":  "0.30.4"
                       },
     "movers":  {
-                   "hash":  "5129723ad9dd04dcd196c0aa5e7a4ef75ce404999fc1ab666388659e94d9dfee",
-                   "version":  "0.30.2"
+                   "hash":  "bff3cd96377c29d19c1037e8836803429763f4ff3c417b512c801d39aa9c76d0",
+                   "version":  "0.30.4"
                },
     "questtrash":  {
                        "hash":  "7d2c352ab8f128f76dc06e180c8ae3b0853fa5c434f175ac433ffbb7e0ba8015",
@@ -52,8 +52,8 @@
                    "version":  "0.30.2"
                },
     "skillup":  {
-                    "hash":  "db53f60fdc4b6f1317d1222030fc525baf37649a16856faf5867c6a8873b0e52",
-                    "version":  "0.30.2"
+                    "hash":  "4762cc3b185dc45c4ee9a923d24b264880b3d9941f0919408b29f9a2a47f4c03",
+                    "version":  "0.30.4"
                 },
     "transports":  {
                        "hash":  "9e2152776fe7cab9ec500ed7f11b975b89d41b91a192a289fe8f55ccb40e024b",
