@@ -152,7 +152,7 @@ Optional companions:
 | `/kwd` | Disenchanting material prices from Auctionator (which ones still have none) |
 | `/kwd seen` | Your disenchants, checked against the tables (what came out, and anything they do not list) |
 | `/kwc` | Every camp buff at your level, which ones a class buff of yours covers, and your Camp Benefits time |
-| `/kwu` | How your crafts sit against the line, overall and range by range |
+| `/kwu` | How your crafts sit against the curve, overall and range by range |
 | `/kwu status` / `panel` | Where the numbers come from (data build, crafts logged); show or hide the Next Skill Point panel |
 | `/sayge` | When Sayge gives your next fortune, on this character and your others this faire |
 | `/kwl` | The five least valuable bag slots, and what was not counted (quest items, tools...) |
