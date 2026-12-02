@@ -19,7 +19,13 @@ before writing addon code.
   `WOW_PROJECT_ID == WOW_PROJECT_CAMELOT` (18).
 - Creature GUIDs: the NPC id is the 6th field and reads fine in-game (stress test 2026-10-21:
   `Creature-0-6834-0-2-299-5CD49D4332` = Diseased Young Wolf). The bundle loaded with zero Lua
-  errors there, and `_Forever.toc` is picked up.
+  errors there, and `_Forever.toc` is picked up. Since build 71037 (2026-11-20) the server, zone
+  and spawn fields are scrambled; the NPC id still reads right (Kill Value's log, 2026-12-01).
+- **Realms are hidden** since 71037: other authors report `GetRealmName`/`GetNormalizedRealmName`
+  answer "" or nil and `GetRealmID` 0 (CraftWise #382, 2026-11-21; not checked here), and the WTF
+  realm folder is a number. Forever names are first and last (`Stone-God`); `root.CharKey()` gives
+  that, the last name where the realm was (the owner's roster kept its keys across the change). Never key data on
+  the realm alone, and remember "" is truthy.
 - The client has per-addon Lua resource caps (`LimitedLuaResources`: 500 timers, 10000 frames, 5000
   FontStrings per addon), off (`Enabled = false`) during the stress test. Keep tickers few.
 - Fog cannot be reduced: `volumeFog 0` reverts since the Sept 24 beta, and the stress test
@@ -37,6 +43,8 @@ before writing addon code.
 - **Protected calls need a click.** `C_UI.Reload` (and anything else hardware-event restricted) is
   blocked with `ADDON_ACTION_BLOCKED` from a timer or event handler; the API docs carry no flag for
   it, so the lint cannot see it. The Setups test stubs model this (`HardwareDepth`, `BlockedCalls`).
+  What the docs do flag (`HasRestrictions`: 281 calls, widget methods like
+  `SetPropagateMouseClicks` included, blocked in combat on insecure frames too) the lint rejects.
   `SetRaidTarget` is protected outright (secure code only): mark through a
   `SecureActionButtonTemplate` macro (Rare Alert), whose attributes can change only out of combat.
 
@@ -115,8 +123,10 @@ before writing addon code.
   `test.lua`). Each suite loads the whole bundle in TOC order. Then `tools/forever-api/api-lint.js`
   rejects any `C_*` reference, event or `Enum` not in Forever's API docs. It follows
   `local T = C_TradeSkillUI` aliases; an event name passed as a variable must come from a literal
-  list in the loop just above. Verify an API by grepping `tools/forever-api/forever-api.json`
-  before using it. Regenerate the allowlist with `build-allowlist.js` when a new build drops.
+  list in the loop just above. It also rejects a restricted call (`restricted` in the JSON); a use
+  that only runs from the player's click, out of combat, says so with `-- restricted-ok: <why>`
+  on that line or the one above (BagsFull's `DeleteCursorItem`). Verify an API by grepping
+  `tools/forever-api/forever-api.json` before using it. Regenerate the allowlist with `build-allowlist.js` when a new build drops.
   `node run.js <suite> --verbose` runs one suite and prints its passing lines too. GitHub Actions
   runs `npm test` on every push (`.github/workflows/test.yml`).
 - A new feature gets its own suite folder, including a check that `/kwf <key> off` silences it

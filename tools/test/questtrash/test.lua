@@ -249,6 +249,13 @@ check("advice: a trade good", FQT.Advice(5015), "trade")
 check("advice: soulbound with a vendor price", FQT.Advice(5041), "vendor")
 check("advice: the vendor price comes with it", select(2, FQT.Advice(5041)), 250)
 check("advice: soulbound, no vendor price", FQT.Advice(5042), "bound")
+for _, bind in ipairs({ 7, 8, 9 }) do -- Enum.ItemBind ToWoWAccount, ToBnetAccount, ...UntilEquipped
+	ItemBind[5042] = bind
+	FQT.ClearCache()
+	check("advice: account-bound (" .. bind .. ") is bound, not tradable", FQT.Advice(5042), "bound")
+end
+ItemBind[5042] = 1
+FQT.ClearCache()
 check("advice: details not loaded", FQT.Advice(5044), "wait")
 check("advice: class not loaded", FQT.Advice(599999), "wait")
 check("a soulbound item is not called tradable", has(HoverItem(5041), "tradable"), false)
@@ -462,12 +469,18 @@ check("with the verdict from the tooltip hook", has(GameTooltip.lines, "Can be d
 
 FireEvent("BANKFRAME_OPENED")
 check("opening the bank refreshes the window", win.note.text, "Bags and bank.")
-Bags[-1] = { 5003 }
+Bags[6] = { 5003 } -- CharacterBankTab_1
 FireEvent("BAG_UPDATE_DELAYED")
 check("bag changes refresh it", #rowsShown(), 4)
 FireEvent("BANKFRAME_CLOSED")
-Bags[-1] = nil
+Bags[6] = nil
 check("closing the bank drops bank items", #rowsShown(), 3)
+Bags[-1] = { 5003 } -- the keyring is with you, bank or not
+FireEvent("BAG_UPDATE_DELAYED")
+check("keys on the keyring are listed", #rowsShown(), 4)
+Bags[-1] = nil
+FireEvent("BAG_UPDATE_DELAYED")
+check("and drop off when they leave it", #rowsShown(), 3)
 
 Bags[0] = { 5017 }
 FireEvent("BAG_UPDATE_DELAYED")

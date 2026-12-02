@@ -113,8 +113,10 @@ panel that ranks learned recipes by the gold a point costs on average.
 
 - Rows: `ScrollUtil.AddInitializedFrameCallback` on `ProfessionsFrame.CraftingPage.RecipeList.ScrollBox`
   (fires after Blizzard's own row init; the source says it is there for addons). A FontString at the
-  row's right edge, the name shortened to clear it, a hit frame with `SetPropagateMouseClicks(true)`
-  so a click still selects the recipe.
+  row's right edge, the name shortened to clear it, a hover-only hit frame (`SetMouseMotionEnabled(true)`,
+  `SetMouseClickEnabled(false)`) so a click still selects the recipe. Not
+  `SetPropagateMouseClicks`: Blizzard flags it `HasRestrictions`, and the game blocked it when the
+  list filled in combat (BugGrabber, 2026-11-27; fixed in 0.28.5).
 - Forever's `ProfessionsFrame` has a column of profession tabs down its right edge (Camelot
   `Blizzard_ProfessionsFrame.xml`: `ProfessionsOverviewTab` at TOPRIGHT y -60, then the shown
   `rightProfessionTabs`, each a `LargeSideTabButtonTemplate` sized to the `common-sidetab` atlas).
@@ -147,6 +149,9 @@ they turn yellow.
 - That the rows look right (the odds at the right edge, the name not overlapping) and the panel
   docks cleanly beside the window.
 - Whether racial bonuses count toward the arrows (the mismatch count says).
-- Working Overtime (Legacy perk): guides disagree whether it raises the chance or adds a second
-  point. A second point shows as a gain of 2 and raises "points a craft". The owner's log shows 1.06
-  points per craft that gave a point (2026-11-09), so second points do happen.
+- Working Overtime (Legacy perk, +4% a rank): guides disagree whether it raises the chance or adds
+  a second point. The log's gains of 2 are not second points (review of 1,827 crafts, 2026-12-01):
+  each is a 0 followed by a 2, a point read one craft late. The next cast starts before the
+  server's skill update for the last one lands, and `OnCastStart` resolves the pending craft then.
+  Points add up right over a stretch; per-craft counts and "crafts that gave a point" do not.
+  The fix and a model change wait for the owner (see the 2026-12-01 review).

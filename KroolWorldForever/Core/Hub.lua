@@ -244,8 +244,10 @@ local function Build()
 	root.OnCharsChanged(Refresh) -- the Characters window and the slash commands change it too
 end
 
+-- Only while on screen: features call this on every bag change, and each card's HubStatus can scan
+-- the bags or every auction price. OpenHub refreshes as it shows.
 function Refresh()
-	if not hub then
+	if not hub or not hub:IsShown() then
 		return
 	end
 	local mine = root.CharKey()

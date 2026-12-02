@@ -68,6 +68,18 @@ end
 -- ---------------------------------------------------------------- the roster
 
 check("the key is Name-Realm", root.CharKey(), "Kaptain-Realm")
+do -- Forever since build 71037: the realm calls answer "" or nil; first and last names
+	local was = Player
+	Player = { name = "Stone", realm = "God", class = "SHAMAN", level = 41 } -- the last name in the realm slot
+	check("first and last name: the key", root.CharKey(), "Stone-God")
+	Player = { name = "Stone-God", realm = "", class = "SHAMAN", level = 41 } -- the whole name, no realm
+	check("the whole name and no realm: the same key", root.CharKey(), "Stone-God")
+	Player = { name = "Stone-God", class = "SHAMAN", level = 41 } -- realm nil
+	check("the whole name and a nil realm: the same key", root.CharKey(), "Stone-God")
+	Player = { name = "Solo", realm = "", class = "MAGE", level = 5 } -- no last name, no realm
+	check("no last name and no realm", root.CharKey(), "Solo-?")
+	Player = was
+end
 Clock = 2000000
 capture(function()
 	FireEvent("ADDON_LOADED", "KroolWorldForever")

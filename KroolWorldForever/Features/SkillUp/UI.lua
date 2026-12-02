@@ -249,11 +249,13 @@ local function DecorateRow(_, row, node)
 		fs:SetPoint("RIGHT", row, "RIGHT", -6, 0)
 		fs:SetJustifyH("RIGHT")
 		row.kwfOdds = fs
-		local hit = CreateFrame("Button", nil, row)
+		-- Hover only: a click goes through to the row and selects the recipe. Not
+		-- SetPropagateMouseClicks: the game blocks it in combat (HasRestrictions), and rows are
+		-- built whenever the list fills, combat included (BugGrabber, 2026-11-27).
+		local hit = CreateFrame("Frame", nil, row)
 		hit:SetAllPoints(fs)
-		if hit.SetPropagateMouseClicks then
-			hit:SetPropagateMouseClicks(true) -- a click still selects the recipe
-		end
+		hit:SetMouseMotionEnabled(true)
+		hit:SetMouseClickEnabled(false)
 		hit:SetScript("OnEnter", function(self)
 			pcall(function()
 				local o = ns.Evaluate(row.kwfRecipe, nil, nil, true)

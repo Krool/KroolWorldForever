@@ -599,6 +599,7 @@ local function DeleteNow(c)
 		return false
 	end
 	local C = C_Container
+	-- restricted-ok: DeleteNow runs only from the player's click on Delete or Yes, Delete.
 	if not (C and C.PickupContainerItem and C.GetContainerItemInfo) or type(DeleteCursorItem) ~= "function" then
 		return Refuse("this client has no way to delete it for you.")
 	end
@@ -622,7 +623,7 @@ local function DeleteNow(c)
 		Call(ClearCursor) -- whatever it is goes back where it was
 		return Refuse("could not pick that item up.")
 	end
-	local okD = Call(DeleteCursorItem)
+	local okD = Call(DeleteCursorItem) -- restricted-ok: the player's click (see above)
 	if not okD or CursorHolds() ~= nil then
 		Call(ClearCursor)
 		return Refuse("the game did not delete it. It is back in its slot.")

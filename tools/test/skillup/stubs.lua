@@ -114,6 +114,16 @@ end
 function Widget:Hide()
 	self.shown = false
 end
+function Widget:SetMouseClickEnabled(v)
+	self.mouseClick = v
+end
+function Widget:SetMouseMotionEnabled(v)
+	self.mouseMotion = v
+end
+-- Blocked in combat for every frame (HasRestrictions), and recipe rows are built in combat too.
+function Widget:SetPropagateMouseClicks()
+	error("SetPropagateMouseClicks is blocked in combat (ADDON_ACTION_BLOCKED)")
+end
 function Widget:SetShown(v)
 	if v then
 		self:Show()

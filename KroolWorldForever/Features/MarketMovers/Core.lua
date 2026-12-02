@@ -238,6 +238,11 @@ end
 -- Records the browse results when they are a full scan. Returns true when it recorded one.
 function ns.Record(now)
 	now = now or time()
+	-- Not a full scan by what was asked: skip reading the browse results (up to ~28,000 of them,
+	-- on every Auctionator update after a scan).
+	if ns.queryHooked and ns.lastQuery ~= "full" then
+		return false
+	end
 	local items, count = ns.ReadBrowse()
 	if not items then
 		return false

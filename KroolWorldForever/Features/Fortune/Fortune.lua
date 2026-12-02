@@ -694,6 +694,13 @@ function ns.OnEnable()
 	ns.Schedule()
 end
 
+-- Turning the reminder on in the middle of a wait sets it now, not at the next loading screen.
+function ns.OnOptionChanged(key, value)
+	if key == "ready" and value then
+		ns.Schedule()
+	end
+end
+
 -- At login, on or off: note when the session began, and save the count at logout through a frame
 -- of our own (the bundle's events reach only enabled features).
 function ns.OnLoad()

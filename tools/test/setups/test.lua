@@ -334,6 +334,21 @@ local addonSetup = { name = "a", parts = { addons = { WeakAuras = true } } }
 r = ns.Apply(addonSetup, { addons = true }, ns.db)
 check("missing addon reported", has(r.lines, "WeakAuras"), true)
 
+-- No GUID yet (early in a login): a nil character would change the list for every character.
+Player.noGuid = true
+local _, _, capFailed = ns.Capture({ addons = true })
+check("no GUID: the addon list is not captured", capFailed.addons, true)
+r = ns.Apply({ name = "g", parts = { addons = { Auctionator = false } } }, { addons = true }, ns.db)
+check("no GUID: the addon list is not applied", has(r.lines, "Addon List: not applied"), true)
+local touched = 0
+for char in pairs(AddonOn) do
+	if not tostring(char):find("^Player%-") then
+		touched = touched + 1
+	end
+end
+check("no GUID: no list written without a character", touched, 0)
+Player.noGuid = nil
+
 -- ---------------------------------------------------------------- management
 
 ns.Rename(main.id, "Warrior Main")

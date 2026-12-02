@@ -407,6 +407,9 @@ function GetNormalizedRealmName()
 	return Player.realm
 end
 function UnitGUID()
+	if Player.noGuid then
+		return nil -- early in a login, before the character is ready
+	end
 	return Player.guid or ("Player-1-" .. Player.name)
 end
 InCombat = false

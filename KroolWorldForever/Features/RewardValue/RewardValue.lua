@@ -39,7 +39,8 @@ local MARK_ATLAS = "coin-copper"
 local MARK_SIZE = 15
 local GREY, OLD, GOLD = "|cffaaaaaa", "|cffff9955", "|cffffd27f"
 local HOW = { vendor = "vendor", auction = "Auction House", disenchant = "disenchanted" }
-local BIND_ON_PICKUP = { [1] = true, [4] = true } -- BoP, quest item
+-- Enum.ItemBind: BoP 1, quest item 4, account-bound 7, 8 and 9 (no auction for any of them).
+local BIND_ON_PICKUP = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true }
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false

@@ -235,6 +235,11 @@ local function ContainersToScan()
 	for bag = 0, last do
 		bags[#bags + 1] = bag
 	end
+	-- Quest keys live on the keyring (Enum.BagIndex.Keyring, -1 in Forever's docs). A client
+	-- without one reports no slots there.
+	if Enum.BagIndex and type(Enum.BagIndex.Keyring) == "number" then
+		bags[#bags + 1] = Enum.BagIndex.Keyring
+	end
 	if bankOpen and Enum.BagIndex then
 		-- Bank containers differ between client generations (bank bags vs bank tabs);
 		-- take every BagIndex whose name says Bank and let empty ones fall out.

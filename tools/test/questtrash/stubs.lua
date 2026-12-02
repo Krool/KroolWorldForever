@@ -15,7 +15,15 @@ end
 Enum = {
 	ItemClass = { Questitem = 12, Key = 13, Tradegoods = 7 },
 	TooltipDataType = { Item = 0, Unit = 2 },
-	BagIndex = { Backpack = 0, Bank = -1, CharacterBankTab_1 = 6, AccountBankTab_1 = 12 },
+	-- Forever's layout (BagIndexConstantsDocumentation, 71139): -1 is the keyring, not the bank.
+	BagIndex = {
+		Accountbanktab = -3,
+		Characterbanktab = -2,
+		Keyring = -1,
+		Backpack = 0,
+		CharacterBankTab_1 = 6,
+		AccountBankTab_1 = 15,
+	},
 }
 NUM_TOTAL_EQUIPPED_BAG_SLOTS = 5
 

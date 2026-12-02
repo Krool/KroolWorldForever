@@ -392,7 +392,9 @@ end
 
 -- What the client knows of an item beyond its class: bound (it binds when picked up, or is bound
 -- to a quest) and price (what a vendor pays for one, in copper). nil until the client has the item.
-local BIND_ON_PICKUP, BIND_QUEST = 1, 4 -- Enum.ItemBind OnAcquire, Quest
+-- Enum.ItemBind: OnAcquire 1, Quest 4, and the account bindings ToWoWAccount 7, ToBnetAccount 8,
+-- ToBnetAccountUntilEquipped 9 (none of them can be sold to another player).
+local BOUND = { [1] = true, [4] = true, [7] = true, [8] = true, [9] = true }
 function FQT.ItemFacts(itemID)
 	if type(C_Item) ~= "table" or type(C_Item.GetItemInfo) ~= "function" then
 		return nil
@@ -408,7 +410,7 @@ function FQT.ItemFacts(itemID)
 	if Secret(bind) or type(bind) ~= "number" then
 		return nil
 	end
-	return { bound = bind == BIND_ON_PICKUP or bind == BIND_QUEST, price = price }
+	return { bound = BOUND[bind] == true, price = price }
 end
 
 -- A crafting material: true / false / nil (nil = the client has not loaded the item yet). The

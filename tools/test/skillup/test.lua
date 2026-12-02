@@ -446,6 +446,8 @@ vestRow.Label.width = 250
 box:InitRow(vestRow, vestNode)
 check("a long name is kept clear of the odds", vestRow.Label.width < 250, true)
 
+check("the odds take hover", vestRow.kwfHit.mouseMotion, true)
+check("a click on the odds goes through to the recipe", vestRow.kwfHit.mouseClick, false)
 vestRow.kwfHit.scripts.OnEnter(vestRow.kwfHit)
 check("hover: tooltip title", tostring(GameTooltip.title):find("71%", 1, true) ~= nil, true)
 check("hover: the line at your skill", has(GameTooltip.lines, "gives 80% at your skill"), true)

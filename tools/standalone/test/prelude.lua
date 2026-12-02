@@ -42,6 +42,24 @@ do
 		AddOnCats[#AddOnCats + 1] = c
 		return ra(c, ...)
 	end
+	-- A "choice" option builds a dropdown; suites written before choices existed have no stub for
+	-- it, and Settings.lua errored there (Reagent Uses' modifier key, in the collision runs).
+	S.VarType = S.VarType or {}
+	S.VarType.String = S.VarType.String or "string"
+	S.CreateControlTextContainer = S.CreateControlTextContainer
+		or function()
+			local c = { data = {} }
+			function c:Add(value, label)
+				self.data[#self.data + 1] = { value = value, label = label }
+			end
+			function c:GetData()
+				return self.data
+			end
+			return c
+		end
+	S.CreateDropdown = S.CreateDropdown or function(_, _, options)
+		options()
+	end
 end
 
 -- Who is running: set by the collision test around each addon's work (nil elsewhere).

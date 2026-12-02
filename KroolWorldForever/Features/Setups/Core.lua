@@ -312,10 +312,9 @@ function capture.addons()
 	local out, n = {}, 0
 	local me = PlayerGUID() -- Blizzard's AddonList passes the GUID
 	if not me then
-		-- Without a GUID the calls below would change the list for every character.
-		Flag(report, "warn")
-		report.lines[#report.lines + 1] = "Addon List: skipped, the character is not ready yet. Apply again in a moment."
-		return
+		-- Without a GUID the calls would read (and an apply change) the list for every character.
+		-- A failed capture leaves no undo point, so Apply skips the part.
+		error("the character is not ready yet; apply again in a moment", 0)
 	end
 	for i = 1, C_AddOns.GetNumAddOns() do
 		local name = C_AddOns.GetAddOnInfo(i)
@@ -770,7 +769,11 @@ function apply.chat(data, _, report)
 end
 
 function apply.addons(data, _, report)
-	local me = UnitGUID("player") -- Blizzard's AddonList passes the GUID
+	local me = PlayerGUID() -- Blizzard's AddonList passes the GUID
+	if not me then
+		-- nil would mean every character: the addon list is per character only.
+		error("the character is not ready yet; apply again in a moment", 0)
+	end
 	local changed, missing = 0, {}
 	local installed = {}
 	for i = 1, C_AddOns.GetNumAddOns() do

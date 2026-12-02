@@ -365,6 +365,19 @@ end)
 check("an open hub follows the switch", card.status.text:find("Off", 1, true) ~= nil, true)
 root.OpenHub()
 check("opening it again closes it", hub:IsShown(), false)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("probe on")
+end)
+local asked = 0
+probe.HubStatus = function()
+	asked = asked + 1
+	return "fine"
+end
+root.RefreshHub() -- a feature saying its bags changed, with the hub closed
+check("a closed hub asks no feature for its status", asked, 0)
+root.OpenHub()
+check("opening the hub asks again", asked > 0 and card.status.text, "fine")
+root.OpenHub()
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

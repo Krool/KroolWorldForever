@@ -42,6 +42,12 @@ function root.CharKey()
 		name, realm = nil, nil
 	end
 	name, realm = Plain(name, "string"), Plain(realm, "string")
+	-- Forever has one realm per ruleset and first and last names: every key seen so far is
+	-- "First-Last" (the last name in the realm slot). Since build 71037 the realm calls return ""
+	-- or nil, so a name that already carries its last name is the whole key.
+	if (not realm or realm == "") and name and name:find("-", 2, true) then
+		return name
+	end
 	if not realm or realm == "" then
 		local okR, normalized = pcall(GetNormalizedRealmName)
 		realm = okR and Plain(normalized, "string") or nil

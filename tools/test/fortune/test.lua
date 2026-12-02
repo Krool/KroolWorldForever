@@ -238,6 +238,23 @@ out = capture(function()
 end)
 check("old reminder stays quiet, the new one speaks once", count_of(out, "Sayge's wait is over"), 1)
 
+-- the reminder turned on in the middle of a wait is set then, not at the next loading screen
+db.chars = {}
+wipe(Timers)
+wipe(PlayerAuras)
+ns.remindFor = nil
+root.SetOption(ns, "ready", false)
+Advance(60)
+Gain(DAMAGE)
+check("reminder off: none set", #Timers, 0)
+root.SetOption(ns, "ready", true)
+check("turned on mid-wait: set now", #Timers, 1)
+Advance(4 * 3600 + 1)
+out = capture(function()
+	RunTimersOver(3600)
+end)
+check("and it speaks", has(out, "Sayge's wait is over"), true)
+
 -- ---------------------------------------------------------------- tooltips
 
 wipe(PlayerAuras)

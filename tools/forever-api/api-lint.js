@@ -6,8 +6,12 @@
 //     files an event name passed as a variable must come from a literal list a few lines up
 //     (`for _, event in ipairs({ "A", "B" }) do`), which is checked the same way
 //   - every Enum.Name must exist (Enum.TooltipDataType etc.)
-// Blizzard FrameXML globals (CreateFrame, Settings, TooltipDataProcessor...) and widget methods
-// are not in the generated docs and are not checked. Usage: node api-lint.js <addon folder> [more]
+//   - no restricted call (Blizzard's HasRestrictions: blocked in combat or outside a hardware
+//     click, on insecure frames too): C_X.Fn, a global like DeleteCursorItem, or a widget method
+//     like :SetPropagateMouseClicks(. A use that only runs from the player's click, out of combat,
+//     says so with "restricted-ok: <why>" in a comment on that line or the line above.
+// Blizzard FrameXML globals (CreateFrame, Settings, TooltipDataProcessor...) are not in the
+// generated docs and are not checked. Usage: node api-lint.js <addon folder> [more]
 const fs = require("fs");
 const path = require("path");
 
@@ -16,6 +20,11 @@ const fns = new Set(api.functions);
 const evs = new Set(api.events);
 const ens = new Set(api.enums);
 const namespaces = new Set(api.functions.map((f) => f.split(".")[0]));
+const restricted = new Set(api.restricted || []);
+// Bare names (globals and widget methods): matched as a global reference or a method call.
+const restrictedBare = [...restricted]
+  .filter((n) => !n.includes("."))
+  .map((n) => [n, new RegExp(`(?<![\\w.:])${n}\\b|:${n}\\s*\\(`)]);
 
 function luaFiles(dir) {
   const out = [];
@@ -49,7 +58,9 @@ function blankStrings(code) {
 let problems = 0;
 for (const dir of process.argv.slice(2)) {
   for (const file of luaFiles(dir)) {
-    const lines = fs.readFileSync(file, "utf8").split("\n").map(stripComment);
+    const raw = fs.readFileSync(file, "utf8").split("\n");
+    const lines = raw.map(stripComment);
+    const restrictedOk = (i) => /restricted-ok:/.test(raw[i]) || (i > 0 && /restricted-ok:/.test(raw[i - 1]));
     const rel = path.relative(process.cwd(), file);
     const isFeature = /[\\/]Features[\\/]/.test(file);
     const alias = {}; // local name -> C_ namespace, as of the current line
@@ -75,6 +86,19 @@ for (const dir of process.argv.slice(2)) {
 
       for (const m of bare.matchAll(/\b(C_\w+)\.(\w+)/g)) {
         if (!fns.has(`${m[1]}.${m[2]}`)) report(i, `unknown API ${m[1]}.${m[2]}`);
+      }
+      if (!restrictedOk(i)) {
+        const hits = [];
+        for (const m of bare.matchAll(/\b(C_\w+)\.(\w+)/g)) if (restricted.has(`${m[1]}.${m[2]}`)) hits.push(`${m[1]}.${m[2]}`);
+        for (const [name, nsName] of Object.entries(alias)) {
+          for (const m of bare.matchAll(new RegExp(`(?<![\\w.:])${name}\\.(\\w+)`, "g"))) {
+            if (restricted.has(`${nsName}.${m[1]}`)) hits.push(`${nsName}.${m[1]}`);
+          }
+        }
+        for (const [n, re] of restrictedBare) if (re.test(bare)) hits.push(n);
+        for (const h of hits) {
+          report(i, `restricted API ${h} (Blizzard: HasRestrictions, blocked in combat or outside a click); if it runs only from a click, out of combat, mark it "-- restricted-ok: <why>"`);
+        }
       }
       for (const m of code.matchAll(/Register(?:Unit)?Event\(\s*"(\w+)"/g)) {
         if (!evs.has(m[1])) report(i, `unknown event ${m[1]}`);
