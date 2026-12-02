@@ -107,6 +107,8 @@ AuctionatorOn(true)
 Choose(SWORD, DAGGER, RING)
 OpenQuest()
 check("highest vendor value gets the coin", Marked(), 2)
+-- Gold for the most, so it never reads as Least Valuable's copper coin for the least.
+check("the coin is Blizzard's gold coin", ns.Coin().textures[1].atlas, "coin-gold")
 check("the best choice is the dagger", ns.best.id, DAGGER)
 
 -- A stack counts whole: 4 x 100 beats one 350.

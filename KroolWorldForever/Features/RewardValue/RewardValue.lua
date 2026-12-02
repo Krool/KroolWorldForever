@@ -1,4 +1,4 @@
--- Quest Reward Value: a copper coin on the quest reward choice worth the most. Each choice is
+-- Quest Reward Value: a gold coin on the quest reward choice worth the most. Each choice is
 -- worth its stack (vendor price times the count) at the best of the vendor's price, the auction
 -- house's and the disenchant value, priced the way Least Valuable does (Disenchant Value's
 -- Evaluate and Best, so the 5% auction cut comes off the last two). A reward that binds when
@@ -34,8 +34,10 @@
 local _, root = ...
 local ns = root.Feature("rewardvalue")
 
--- Blizzard's coin art, as Least Valuable uses it (MoneyFrame.xml; in the forever atlas list).
-local MARK_ATLAS = "coin-copper"
+-- Blizzard's gold coin (Mainline MoneyFrame.xml, forever branch; "Coin-Gold" in the forever atlas
+-- list). Gold for the most, against Least Valuable's copper coin for the least: one coin for both
+-- said opposite things (owner, 2026-12-02).
+local MARK_ATLAS = "coin-gold"
 local MARK_SIZE = 15
 local GREY, OLD, GOLD = "|cffaaaaaa", "|cffff9955", "|cffffd27f"
 local HOW = { vendor = "vendor", auction = "Auction House", disenchant = "disenchanted" }
@@ -371,7 +373,7 @@ ns.options = {
 		key = "mark",
 		type = "toggle",
 		label = "Mark Best Reward",
-		tooltip = "A copper coin on the reward choice worth the most, counting the whole stack at its best price "
+		tooltip = "A gold coin on the reward choice worth the most, counting the whole stack at its best price "
 			.. "(vendor, Auction House or disenchant). Nothing is marked when choices tie or are worth nothing.",
 		default = true,
 	},

@@ -1,12 +1,12 @@
 # Quest Reward Value
 
-A copper coin on the quest reward choice worth the most, so you can pick the reward that pays best.
+A gold coin on the quest reward choice worth the most, so you can pick the reward that pays best.
 Our version of One For All's "best-sell coin", which looks at vendor prices only; this one uses the
 best of vendor, Auction House and disenchant. Advice only: it never selects a reward or accepts the
 quest (`GetQuestReward` is never called).
 
 ```
-[copper coin on the reward's button]
+[gold coin on the reward's button]
 Best value: 1g 20s (Auction House)
 ```
 
@@ -77,7 +77,10 @@ calls it from the table, so a hook on the global name never runs. `QuestFrame.lu
 `QuestInfo_Display(QUEST_TEMPLATE_REWARD / QUEST_TEMPLATE_DETAIL, ...)`; the quest log and the map
 view call it with templates that have `questLog = true` (`QuestMapFrame.lua`), and the map view
 swaps `QuestInfoFrame.rewardsFrame` to `MapQuestInfoRewardsFrame`. The coin is
-Blizzard's `coin-copper` atlas (as Least Valuable), on one frame of ours parented to the button.
+Blizzard's `coin-gold` atlas (Mainline `MoneyFrame.xml`, forever branch), on one frame of ours
+parented to the button. It was `coin-copper` until 0.30.5, the same coin as Least Valuable's
+least-worth mark; the owner asked for gold (2026-12-02) so the two stop saying opposite things
+with one icon.
 
 ## Options
 
