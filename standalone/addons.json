@@ -84,7 +84,7 @@
       "key": "skillup",
       "folder": "KW_SkillUpOdds",
       "title": "KW Skill-Up Odds",
-      "notes": "In the crafting window: the chance each recipe gives a skill point, tuned by your crafts, and the cheapest next point.",
+      "notes": "In the crafting window: the chance each recipe gives a skill point, tuned by your crafts, the cheapest next point, and at your cap who teaches the next rank.",
       "iconTexture": "Interface\\Icons\\Trade_BlackSmithing",
       "category": "Interface Enhancements",
       "features": ["SkillUp"],

@@ -152,7 +152,9 @@ love to know the nearest person to do that from if possible."
     only trainer type 2), who sells the book (npc_vendor, npc_vendor_template), which quest teaches
     one (quest_template RewSpell/RewSpellCast, its giver in creature_questrelation), and where each
     NPC stands (creature; event-only spawns and GM Island left out).
-  - 2026-12-02 at 71139: 301 sources, 176 NPCs. Expert Cooking, First Aid and Fishing are books;
+  - `tools/skillup-data/forever-teachers.json`: the teachers Forever added (0.30.1, below).
+  - 2026-12-02 at 71139: 301 sources, 176 NPCs from the classic-db; with Forever's own (0.30.1)
+    351 sources, 210 NPCs. Expert Cooking, First Aid and Fishing are books;
     Artisan Cooking (Clamlette Surprise, Dirge Quikcleave), First Aid (Triage) and Fishing (Nat
     Pagle; Katoom the Angler also trains it) are quests. Artisan Enchanting is Annora, inside
     Uldaman: she counts at the dungeon's entrance and the row says so.
@@ -160,6 +162,45 @@ love to know the nearest person to do that from if possible."
   and quest titles are English. The zone comes from the client (`root.Map.ZoneAt`).
 - Side: `UnitFactionGroup`. An NPC hostile to one side is shown only to the other; neutral ones
   (Booty Bay, Gadgetzan) to both.
+
+## Checked against Forever (0.30.1, 2026-12-02)
+
+The owner asked for a review of whether 0.30.0's data holds for Forever. Three Forever sources:
+
+- **QuestieDB's Forever data** (the installed QuestieDB 1.1.7, `QuestieDB_Forever.toc`; its zone
+  files say "Reviewed Forever DBC relationships through build 1.60.1.70291"). Its NPC rows are
+  CBOR in the TOC metadata (`## X-Npc-<id>-S` name, side, flags; `-7` spawns as zone percentages).
+  Every one of 0.30.0's 176 NPCs is there, serves the same side, and stands where Trainers.lua
+  puts them: within 1% of the zone map once the world coordinates go through Forever's
+  `UiMapAssignment` (wago.tools, 71139). Its trainer flags add nothing on ranks.
+- **Warcraft Tavern's Forever trainer guide** (warcrafttavern.com/forever/guides/profession-trainers,
+  read 2026-12-02): every profession's trainers by rank and town. It agrees with the classic-db on
+  the classic NPCs nearly everywhere, says outright that cooking, fishing and first aid trainers
+  teach only Apprentice and Journeyman (Expert a book, Artisan a quest), and that gathering
+  trainers outside the starting areas teach every rank. It also lists 34 teachers Forever added:
+  Dalaran in Alterac Mountains (Expert Alchemy, Blacksmithing, Enchanting and Tailoring;
+  Journeyman Cooking and First Aid; Herbalism), Riverglades (Farholde Keep, Rog'mar, Powderfuse
+  Port), Zephras Isle (its own map, 2991), Mount Hyjal (Kaylaena Springwhisper, Artisan
+  Engineering), Felwood's Master Mycologist Shurome (Artisan Alchemy, both sides), Tirisfal's
+  Angus Hammerhand and William Pickman, Hillsbrad's Hunter Moore. Those are now in
+  `tools/skillup-data/forever-teachers.json` (id, spot and side from QuestieDB), which the
+  generator adds. A crafting teacher gets only the rank the guide names, since an Expert trainer
+  does not always teach Journeyman (the classic-db's Telonis and Una teach only Expert).
+- **The trainer window itself.** Forever's `Blizzard_TrainerUI` (Mainline, forever branch) shows
+  the rank a profession trainer offers the player as a separate "skill step"
+  (`GetTrainerServiceStepIndex`, then `GetTrainerServiceInfo`). On `TRAINER_SHOW` the addon names
+  that step by the rank spell's client name and, when the data does not credit that NPC with it,
+  keeps it in `ns.db.taught` (account-wide: NPC, rank, the level asked, where the player stood,
+  `UnitFactionGroup("npc")`). Only an offered rank is kept: a rank a trainer does not offer may be
+  one the player has. A step it cannot name goes to `ns.db.taughtMiss`, shown by `/kwu status`.
+
+Left as the classic-db has them, pending the trainer windows: the guide's extra ranks for Jaxin
+Chong and Bena Winterhoof (Journeyman Alchemy), Finbus Geargrind (Journeyman Engineering),
+Sylvanna Forestmoon (Expert Alchemy) and Lawrence Schneider (Expert Tailoring; he stands beside
+Georgio Bolero); Katoom the Angler's Artisan Fishing, which the guide does not give him; and the
+leatherworking specialists, whom the guide leaves out. Left out of the guide's list: Ortak Lomgok
+and Cook Torka (QuestieDB has an innkeeper and a quest giver, not trainers). A wrong teacher sends
+the player to someone who cannot help; a missing one only to someone farther.
 
 ## Regenerating the data
 
@@ -169,7 +210,8 @@ node tools/skillup-data/gen-skillup.js sla.csv <build>
 ```
 
 The trainers: `node tools/skillup-data/gen-trainers.js <build>` (it shares killvalue-data's CSV
-cache and classic-db dump).
+cache and classic-db dump, and adds `forever-teachers.json`). A teacher Forever adds later goes in
+that file by hand: its "about" says how the 2026-12-02 entries were made.
 
 `tools/test/run.js` fails while `Data.lua`'s or `Trainers.lua`'s build differs from the API allowlist's
 (`tools/forever-api/forever-api.json`), so rebuilding the allowlist for a new client forces this
@@ -177,10 +219,14 @@ step too. Build 70938 (2026-11-13) changed 26 recipes: Coarse Grinding Stone wen
 50/90, and most camp objects and the Journeyman and Expert campfires now go grey at the skill
 they turn yellow.
 
-## Unverified in-game (0.11.0)
+## Unverified in-game
 
-- 0.30.0: that Forever's trainers stand where the classic world database puts them and teach the
-  same ranks, at the same levels; the teacher rows and their map pins.
+- 0.30.0/0.30.1: which rank each trainer teaches in Forever (the classic-db's, plus the Forever
+  guide's new teachers), and the levels; the teacher rows and their map pins; that a trainer
+  window's skill step reads as the rank spell's name (if not, `/kwu status` shows what it said).
+  Where the NPCs stand is checked (QuestieDB's Forever data, above).
+
+0.11.0:
 
 - Which API reads the skill on Forever, and that the skill-up has arrived by the next skill change
   or within 1.5 s.

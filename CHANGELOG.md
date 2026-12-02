@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.1
+
+- **Skill-Up Odds: Forever's own trainers.** The next-rank list now has the 34 teachers Forever
+  added: Dalaran in Alterac Mountains (Expert Alchemy, Blacksmithing, Enchanting and Tailoring),
+  Riverglades, Zephras Isle, Mount Hyjal (Artisan Engineering) and Felwood's Master Mycologist
+  Shurome (Artisan Alchemy, both sides), among others. Where every trainer stands was checked
+  against Forever's data. When you open a profession trainer who teaches a rank the addon did not
+  know about, it adds them for all your characters.
+- Skill-Up Odds: an error in a recipe's odds tooltip now shows in `/kw errors` instead of being
+  dropped.
+
 ## 0.30.0
 
 - **Skill-Up Odds: where to learn the next rank (new).** At your skill cap the Next Skill Point

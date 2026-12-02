@@ -1,0 +1,45 @@
+{
+  "about": [
+    "Rank teachers Forever added, which the classic-db cannot know. gen-trainers.js adds each one to the ranks in steps (2 Journeyman, 3 Expert, 4 Artisan).",
+    "Which rank: Warcraft Tavern's Forever profession trainer guide (read 2026-12-02). A crafting teacher gets only the rank the guide names; a gathering one all three (the guide: outside the starting areas they teach every rank); cooking, fishing and first aid Journeyman only (Expert is a book, Artisan a quest).",
+    "Who and where: QuestieDB's Forever data (1.1.7, reviewed against Forever's tables through 1.60.1.70291): the NPC id, the spot (its zone percentages turned into world coordinates through Forever's UiMapAssignment), and the side (left out: both may use them).",
+    "Left out: the guide's Ortak Lomgok and Cook Torka (QuestieDB has them as an innkeeper and a quest giver, not trainers), and its extra ranks for classic trainers (Jaxin Chong, Bena Winterhoof, Finbus Geargrind, Lawrence Schneider, Sylvanna Forestmoon), where classic-db disagrees. docs/features/skillup.md has the details."
+  ],
+  "teachers": [
+    {"npc":246795,"name":"Linzy Blackbolt","line":171,"steps":[3],"at":[0,334.8,264.5],"side":"A"},
+    {"npc":275322,"name":"Patricia Egan","line":171,"steps":[3],"at":[0,335,264.2],"side":"A"},
+    {"npc":259585,"name":"Master Mycologist Shurome","line":171,"steps":[4],"at":[1,3990.4,-1320.2]},
+    {"npc":252479,"name":"Daeann Steelwind","line":164,"steps":[2],"at":[2991,1979.2,589.5]},
+    {"npc":28694,"name":"Alard Schmied","line":164,"steps":[3],"at":[0,317.5,231.2],"side":"A"},
+    {"npc":276067,"name":"Angus Hammerhand","line":164,"steps":[2],"at":[0,2460.2,2077.2],"side":"H"},
+    {"npc":259287,"name":"Melanie Sable","line":333,"steps":[3],"at":[0,-9162,-5102.9],"side":"A"},
+    {"npc":251978,"name":"Vanessa Sellers","line":333,"steps":[3],"at":[0,337.6,313.8],"side":"A"},
+    {"npc":249235,"name":"Kaylaena Springwhisper","line":202,"steps":[4],"at":[1,4888.1,-3010.1]},
+    {"npc":252376,"name":"Emerii Tallgust","line":165,"steps":[2],"at":[2991,1964.4,686.3]},
+    {"npc":252380,"name":"Othesia Evengale","line":197,"steps":[2],"at":[2991,1946.2,648.4]},
+    {"npc":251991,"name":"Taleen Shimmerthread","line":197,"steps":[2],"at":[2991,3317.9,1734.8]},
+    {"npc":251972,"name":"Charles Worth","line":197,"steps":[3],"at":[0,375,287.5],"side":"A"},
+    {"npc":275321,"name":"Edward Egan","line":182,"steps":[2,3,4],"at":[0,320.5,267],"side":"A"},
+    {"npc":257021,"name":"Halassa Fernbreeze","line":182,"steps":[2,3,4],"at":[2991,3341.6,1841.6]},
+    {"npc":254345,"name":"Syriel Nightrain","line":182,"steps":[2,3,4],"at":[2991,2157.6,1010]},
+    {"npc":255891,"name":"Grungle","line":186,"steps":[2,3,4],"at":[0,-8145.7,-5662.1]},
+    {"npc":252388,"name":"Halavuul Cragwind","line":186,"steps":[2,3,4],"at":[2991,1972.2,591.2]},
+    {"npc":257022,"name":"Messana Crestwind","line":186,"steps":[2,3,4],"at":[2991,3303.8,1740.9]},
+    {"npc":257003,"name":"Ishlee Breezewhisper","line":393,"steps":[2,3,4],"at":[2991,2135.7,914.3]},
+    {"npc":257024,"name":"Mendalass Tattermend","line":393,"steps":[2,3,4],"at":[2991,3347.9,1823.2]},
+    {"npc":249968,"name":"Hnaz Blunderflame","line":185,"steps":[2],"at":[1,5147.1,-1466.1],"side":"A"},
+    {"npc":252084,"name":"Katherine Lee","line":185,"steps":[2],"at":[0,271.7,430],"side":"A"},
+    {"npc":257006,"name":"Nyalah Brightfire","line":185,"steps":[2],"at":[2991,2261.8,858.1]},
+    {"npc":251905,"name":"Zerril Softbreeze","line":185,"steps":[2],"at":[2991,3330.5,1792.1]},
+    {"npc":256655,"name":"Gorg","line":185,"steps":[2],"at":[0,-7909.1,-4732.8],"side":"H"},
+    {"npc":265944,"name":"William Pickman","line":185,"steps":[2],"at":[0,2287.9,243],"side":"H"},
+    {"npc":257008,"name":"Baelann Swiftcurrent","line":356,"steps":[2],"at":[2991,2148.3,711.9]},
+    {"npc":251992,"name":"Fenn Fairweather","line":356,"steps":[2],"at":[2991,3159.9,1727]},
+    {"npc":255877,"name":"Hunter Moore","line":356,"steps":[2],"at":[0,-1313.3,-665.8],"side":"A"},
+    {"npc":260558,"name":"Krix","line":356,"steps":[2],"at":[0,-8237.2,-5736.3]},
+    {"npc":251977,"name":"Angelique Butler","line":129,"steps":[2],"at":[0,359.7,302.9],"side":"A"},
+    {"npc":257007,"name":"Melasa Fairmend","line":129,"steps":[2],"at":[2991,2265.5,717.4]},
+    {"npc":257018,"name":"Naleeia Tattermend","line":129,"steps":[2],"at":[2991,3238.9,1834.9]}
+
+  ]
+}

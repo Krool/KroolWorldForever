@@ -49,7 +49,16 @@ are the launch-week record.
   the player's rank is unverified in-game; Kill Value reads both and takes the higher.
 - Legacy globals are not in the generated API docs, so the allowlist cannot check them, but they
   exist: `IsInGroup` (Blizzard's Forever UI calls it), and `GetLootSourceInfo` / `GetLootSlotType`
-  (Kill Value's loot capture worked in the stress test).
+  (Kill Value's loot capture worked in the stress test). The trainer window too (Blizzard_TrainerUI,
+  Mainline, forever branch): `IsTradeskillTrainer`, `GetNumTrainerServices`,
+  `GetTrainerServiceInfo` (name, type, icon, level, subtext, category), and
+  `GetTrainerServiceStepIndex`, the profession rank a trainer offers, shown as its own "skill step"
+  row. `C_Trainer.GetTrainerType` is Forever's own (Pet trainers). Skill-Up Odds reads the step.
+- **NPC data for Forever:** QuestieDB's Forever build (`QuestieDB_Forever.toc`, baked mode) keeps
+  each NPC as CBOR in TOC metadata (`## X-Npc-<id>-S`: name, side, title, flags; `-7`: spawns as
+  zone percentages). Its zone files say they were reviewed against Forever's tables through
+  70291, and it has Forever's new NPCs (Riverglades, Zephras Isle, Mount Hyjal, Dalaran in Alterac).
+  Skill-Up Odds' trainer positions were checked against it (docs/features/skillup.md).
 - Beta 5 note missing from our docs: importing an Edit Mode layout string from an older version no
   longer raises an error.
 - **Sell prices:** of 2,110 items in both wago.tools ItemSparse (70790) and Kill Value's table, 17

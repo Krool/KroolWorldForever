@@ -607,8 +607,37 @@ end
 -- somewhere, so the rest of the suite reads no distances.
 __include("transports/world.lua")
 PlayerFaction, PlayerLevel = "Alliance", 30
-function UnitFactionGroup()
+function UnitFactionGroup(unit)
+	if unit == "npc" then
+		return Trainer and Trainer.faction
+	end
 	return PlayerFaction
+end
+
+-- A trainer window, as Forever's Blizzard_TrainerUI reads it: Trainer = { guid, name, faction,
+-- tradeskill, step = { name, subText, level } or nil }. The step is service 7 here.
+Trainer = nil
+function IsTradeskillTrainer()
+	return Trainer and Trainer.tradeskill
+end
+function GetTrainerServiceStepIndex()
+	return Trainer and Trainer.step and 7 or nil
+end
+function GetTrainerServiceInfo(index)
+	local s = Trainer and Trainer.step
+	if index == 7 and s then
+		return s[1], "available", 136249, s[3], s[2], nil
+	end
+end
+function UnitGUID(unit)
+	return unit == "npc" and Trainer and Trainer.guid or nil
+end
+function UnitName(unit)
+	return unit == "npc" and Trainer and Trainer.name or nil
+end
+-- With UnitGUID here, Setups (loaded in every suite) gets as far as stamping a setup.
+function UnitClass()
+	return "Mage", "MAGE"
 end
 function UnitLevel()
 	return PlayerLevel

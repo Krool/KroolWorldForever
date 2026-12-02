@@ -208,7 +208,8 @@ before writing addon code.
   wago.tools `SkillLineAbility` (regenerate when a build changes recipes);
   `tools/skillup-data/gen-trainers.js <build>` Skill-Up's `Trainers.lua`, who teaches each rank and
   where (Forever's rank spells, books, flight masters and factions; classic-db trainers, vendors,
-  quests and spawns; same build check);
+  quests and spawns; the teachers Forever added, by hand in `forever-teachers.json`; same build
+  check);
   `tools/reagents-data/gen-data.js <build>` Reagent Uses' recipe data (Forever's own tables from
   wago.tools, trainer levels and recipe sources from killvalue-data's classic-db sqlcache; run.js
   fails until it matches the allowlist's build, like Skill-Up's);

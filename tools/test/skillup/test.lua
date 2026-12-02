@@ -634,14 +634,16 @@ local rows = Teachers()
 check("at 150 the panel names the next rank", tostring(panel.header.text):find("learn Expert Tailoring", 1, true) ~= nil and panel.header.shown, true)
 check("and no plain message", panel.message.shown, false)
 check("the first row is the heading's", panel.rows[1].shown, false)
-check("Alliance: two Expert Tailoring trainers", #rows, 2)
+check("Alliance: three Expert Tailoring trainers", #rows, 3)
 check("nearest first: Georgio Bolero in Stormwind", rows[1].teacher and rows[1].teacher.name, "Georgio Bolero")
 check("with how far", tostring(rows[1].cost.text):find("258 yards", 1, true) ~= nil, true)
 check("and where, by the client's zone", tostring(rows[1].detail.text):find("Stormwind City", 1, true) ~= nil, true)
-check("then Theramore, on another continent", rows[2] and rows[2].teacher.name, "Timothy Worthington")
-check("which has no distance", rows[2] and rows[2].cost.text, "")
-check("named by its flight master's town", rows[2] and tostring(rows[2].detail.text):find("Theramore", 1, true) ~= nil, true)
-check("the panel fits the heading and two rows", panel.height, 30 + 3 * 42 - 2 + 8)
+check("then Forever's Dalaran, farther on this continent", rows[2] and rows[2].teacher.name, "Charles Worth")
+check("in Alterac Mountains", rows[2] and tostring(rows[2].detail.text):find("Alterac Mountains", 1, true) ~= nil, true)
+check("then Theramore, on another continent", rows[3] and rows[3].teacher.name, "Timothy Worthington")
+check("which has no distance", rows[3] and rows[3].cost.text, "")
+check("named by its flight master's town", rows[3] and tostring(rows[3].detail.text):find("Theramore", 1, true) ~= nil, true)
+check("the panel fits the heading and three rows", panel.height, 30 + 4 * 42 - 2 + 8)
 check("a level the player has goes unsaid", tostring(rows[1].detail.text):find("level", 1, true), nil)
 
 rows[1].scripts.OnEnter(rows[1])
@@ -696,6 +698,62 @@ check("Artisan Enchanting: Annora", ench.list[1] and ench.list[1].name, "Annora"
 check("at Uldaman's entrance, inside", tostring(ench.list[1].place):find("Uldaman (", 1, true) == 1, true)
 check("she teaches both sides", #ench.list, 1)
 
+-- Forever's own teachers (tools/skillup-data/forever-teachers.json).
+local function Teaches(line, step, npc)
+	for _, src in ipairs(Tr.ranks[line][step]) do
+		if type(src) == "table" and src[2] == npc then
+			return true
+		end
+	end
+	return false
+end
+check("Forever's teachers: Charles Worth, Expert Tailoring, Alliance", Teaches(197, 3, 251972) and Tr.npcs[251972].side, "A")
+check("Master Mycologist Shurome, Artisan Alchemy, both sides", Teaches(171, 4, 259585) and Tr.npcs[259585].side, nil)
+check("a crafting teacher gets only the rank named", Teaches(197, 2, 251972), false)
+check("a gathering teacher every rank", Teaches(186, 2, 255891) and Teaches(186, 3, 255891) and Teaches(186, 4, 255891), true)
+check("Zephras Isle's stand on its own map", Tr.npcs[252380][2][1], 2991)
+check("Rog'mar, named by its flight master", Tr.npcs[256655][2][4], "Rog'mar")
+PlayerMapID, PlayerPos = 1416, { 0.18, 0.6 } -- Dalaran, Alterac Mountains
+Skill[197], SkillMax = 150, 150
+rows = Teachers()
+check("in Dalaran: Charles Worth is nearest", rows[1] and rows[1].teacher.name, "Charles Worth")
+PlayerFaction = "Horde"
+rows = Teachers()
+check("but not for the Horde", rows[1] and rows[1].teacher.name ~= "Charles Worth" and rows[2].teacher.name ~= "Charles Worth", true)
+PlayerFaction = "Alliance"
+
+-- A trainer window teaches the addon: Lawrence Schneider offers Expert Tailoring in Forever's guide,
+-- which the classic-db does not credit him with.
+PlayerMapID, PlayerPos = 1453, { 0.5, 0.5 }
+Trainer = { guid = "Creature-0-3626-0-12-1300-E4C382583F", name = "Lawrence Schneider", faction = "Alliance", tradeskill = true, step = { "Expert Tailoring", "", 20 } }
+FireEvent("TRAINER_SHOW")
+local taught = ns.db.taught and ns.db.taught[1300]
+check("a trainer window's rank is kept", taught and taught.ranks[197] and taught.ranks[197][3], 20)
+check("with their name and side", taught and (taught.name .. "," .. taught.side), "Lawrence Schneider,A")
+rows = Teachers()
+check("and listed from then on, where the player stood", rows[1] and rows[1].teacher.name, "Lawrence Schneider")
+check("the panel still shows three", #rows, 3)
+Trainer.guid, Trainer.name = "Creature-0-3626-0-12-1346-E4C382583F", "Georgio Bolero"
+FireEvent("TRAINER_SHOW")
+check("a trainer the data already has is not kept twice", ns.db.taught[1346], nil)
+Trainer.guid, Trainer.step = "Creature-0-3626-0-12-9999-E4C382583F", { "Something Else", "", 5 }
+FireEvent("TRAINER_SHOW")
+check("a step it cannot name is not kept", ns.db.taught[9999], nil)
+check("but noted for /kwu status", ns.db.taughtMiss and ns.db.taughtMiss.name, "Something Else")
+Trainer.step, Trainer.tradeskill = { "Expert Tailoring", "", 20 }, false
+FireEvent("TRAINER_SHOW")
+check("a class trainer teaches nothing here", ns.db.taught[9999], nil)
+check("a split name reads too: Tailoring (Expert)", table.concat({ ns.RankForService("Tailoring", "(Expert)") }, ","), "197,3")
+check("and a client without the spell's name reads none", ns.RankForService("Expert Mining", nil), nil)
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_SKILLUP("status")
+end)
+check("/kwu status: what trainer windows added", has(out, "trainer windows added 1 ranks at 1 trainers"), true)
+check("/kwu status: the step it could not name", has(out, '"Something Else"'), true)
+Trainer = nil
+ns.db.taught, ns.db.taughtMiss = nil, nil
+ns.ForgetPlaces()
+
 Skill[197], SkillMax = savedTailoring, 75
 PlayerMapID, PlayerPos = 1439, nil
 ns.ForgetProfession()
@@ -732,6 +790,10 @@ check("off: no odds in the list", vestRow.kwfOdds.shown, false)
 ProfessionsFrame:Show()
 FireEvent("TRADE_SKILL_SHOW")
 check("off: no panel", panel.shown, false)
+Trainer = { guid = "Creature-0-3626-0-12-1300-E4C382583F", name = "Lawrence Schneider", faction = "Alliance", tradeskill = true, step = { "Expert Tailoring", "", 20 } }
+FireEvent("TRAINER_SHOW")
+check("off: trainer windows teach nothing", ns.db.taught == nil or ns.db.taught[1300] == nil, true)
+Trainer = nil
 out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_SKILLUP("")
 end)

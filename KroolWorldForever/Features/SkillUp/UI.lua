@@ -299,9 +299,8 @@ local function DecorateRow(_, row, node)
 		hit:SetMouseMotionEnabled(true)
 		hit:SetMouseClickEnabled(false)
 		hit:SetScript("OnEnter", function(self)
-			pcall(function()
-				local o = ns.Evaluate(row.kwfRecipe, nil, nil, true)
-				ShowTip(self, o)
+			root.TryQuiet(ns, "tooltip", function()
+				ShowTip(self, ns.Evaluate(row.kwfRecipe, nil, nil, true))
 			end)
 		end)
 		hit:SetScript("OnLeave", function()
@@ -792,13 +791,14 @@ end
 ns.title = "Skill-Up Odds"
 ns.description = "In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that "
 	.. "ranks your recipes by the gold a point costs. Blizzard never published the chance, so it is the common straight "
-	.. "line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters."
+	.. "line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters. At your skill "
+	.. "cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
 -- In the 1.60.1.70938 client (ManifestInterfaceData, fileID 135769).
 ns.tabIcon = "Interface\\Icons\\Spell_ChargePositive"
-ns.blurb = "Skill-up odds tuned by your crafts, and the cheapest next point"
+ns.blurb = "Skill-up odds, the cheapest next point, and where to train"
 ns.options = {
 	{
 		key = "list",
@@ -811,7 +811,7 @@ ns.options = {
 		key = "panel",
 		type = "toggle",
 		label = "Show The Next Skill Point Panel",
-		tooltip = "Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average.",
+		tooltip = "Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average. At your skill cap it names the next rank and who teaches it, nearest first.",
 		default = true,
 	},
 	{
@@ -898,6 +898,12 @@ local function PrintStatus()
 	if prof then
 		print(("  open now: %s %d / %d (bonus %d)"):format(prof.name or "?", prof.lvl, prof.max or 0, prof.mod or 0))
 	end
+	local npcs, ranks = ns.TaughtCount()
+	print(("  trainer data from build %s; trainer windows added %d ranks at %d trainers"):format(tostring(ns.Trainers and ns.Trainers.build), ranks, npcs))
+	local miss = ns.db.taughtMiss
+	if type(miss) == "table" then
+		print(("  a trainer's rank it could not name: %q %q (NPC %s)"):format(tostring(miss.name), tostring(miss.sub), tostring(miss.npc)))
+	end
 	if ns.last then
 		print(("  last craft: recipe %d at %d, +%d (%s)"):format(ns.last.id, ns.last.before, ns.last.gain, tostring(ns.last.band)))
 	end
@@ -982,6 +988,10 @@ function ns.OnLoad()
 	ns:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED", function()
 		ns.ForgetProfession()
 		ns.QueueRefresh()
+	end)
+	-- A profession trainer's window says which rank they teach (NextRank.lua).
+	ns:RegisterEvent("TRAINER_SHOW", function()
+		root.Try(ns, "trainer", ns.LearnTrainer)
 	end)
 	ns:RegisterEvent("TRADE_SKILL_CLOSE", function()
 		if panel then
