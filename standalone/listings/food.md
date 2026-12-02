@@ -1,6 +1,7 @@
 # KW Food Reminder
 
 - **Folder:** KW_FoodReminder
+- **CurseForge:** project 1846236, https://www.curseforge.com/wow/addons/kw-food-reminder (created 2026-12-02)
 - **Main category:** Buffs & Debuffs. **More:** Quests & Leveling.
 - **Relations:** none.
 - **Logo:** `standalone/logos/food.png`
