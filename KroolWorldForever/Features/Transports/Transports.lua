@@ -66,84 +66,10 @@ local function Num(v)
 	return type(v) == "number" and v == v -- not NaN
 end
 
--- A world position the map API takes, or nil outside the client.
-local function Vec(x, y)
-	if type(CreateVector2D) ~= "function" then
-		return nil
-	end
-	local ok, v = pcall(CreateVector2D, x, y)
-	return ok and type(v) == "table" and v or nil
-end
-
-local function MapAPI()
-	return type(C_Map) == "table" and C_Map or nil
-end
-
--- Where a world position falls on a map: x, y from 0 to 1, or nil when it is off that map.
--- uiMapID nil asks for the continent's own map and also returns which map that is.
-local function OnMap(continent, x, y, uiMapID)
-	local api, vec = MapAPI(), Vec(x, y)
-	if not api or not vec or type(api.GetMapPosFromWorldPos) ~= "function" then
-		return nil
-	end
-	local ok, id, pos = pcall(api.GetMapPosFromWorldPos, continent, vec, uiMapID)
-	if not ok or type(pos) ~= "table" or not Num(pos.x) or not Num(pos.y) then
-		return nil
-	end
-	if pos.x < 0 or pos.x > 1 or pos.y < 0 or pos.y > 1 then
-		return nil
-	end
-	return pos.x, pos.y, id
-end
-
-local function MapInfo(uiMapID)
-	local api = MapAPI()
-	if not api or type(api.GetMapInfo) ~= "function" or type(uiMapID) ~= "number" then
-		return nil
-	end
-	local ok, info = pcall(api.GetMapInfo, uiMapID)
-	return ok and type(info) == "table" and info or nil
-end
-
-local function MapKind(name)
-	local kinds = type(Enum) == "table" and Enum.UIMapType
-	return type(kinds) == "table" and kinds[name] or nil
-end
-
--- The zone a stop lies in: its name and map, or nil. The map under the point is the answer when
--- the client names one. A dock's end often stands in open water, outside every zone's outline;
--- then it is the zone whose map holds the point nearest its middle.
-local function ZoneAt(continent, x, y)
-	local api = MapAPI()
-	local cx, cy, top = OnMap(continent, x, y, nil)
-	if not api or not cx or type(top) ~= "number" then
-		return nil
-	end
-	if type(api.GetMapInfoAtPosition) == "function" then
-		local ok, info = pcall(api.GetMapInfoAtPosition, top, cx, cy)
-		if ok and type(info) == "table" and type(info.name) == "string" and info.mapID ~= top then
-			return info.name, info.mapID
-		end
-	end
-	local best, bestDist
-	if type(api.GetMapChildrenInfo) == "function" then
-		local ok, kids = pcall(api.GetMapChildrenInfo, top, MapKind("Zone"), true)
-		for _, kid in ipairs(ok and type(kids) == "table" and kids or {}) do
-			local zx, zy = OnMap(continent, x, y, kid.mapID)
-			if zx and type(kid.name) == "string" then
-				local d = (zx - 0.5) ^ 2 + (zy - 0.5) ^ 2
-				if not bestDist or d < bestDist then
-					best, bestDist = kid, d
-				end
-			end
-		end
-	end
-	if best then
-		return best.name, best.mapID
-	end
-	local info = MapInfo(top) -- a continent that is one zone (an island of its own)
-	return info and type(info.name) == "string" and info.name or nil, top
-end
+-- The map helpers live in Core/Map.lua (shared with Skill-Up Odds' trainers).
+local Maps = root.Map
+local Vec, MapAPI, OnMap, MapInfo, MapKind, ZoneAt = Maps.Vec, Maps.API, Maps.OnMap, Maps.Info, Maps.Kind, Maps.ZoneAt
+local PlayerMap, PlayerSpot, Yards = Maps.PlayerMap, Maps.PlayerSpot, Maps.Yards
 
 -- ---------------------------------------------------------------- docks
 
@@ -581,37 +507,6 @@ ns.options = {
 }
 ns.slash = { "/kwb", "/kwboats" }
 
-local function PlayerMap()
-	local api = MapAPI()
-	if not api or type(api.GetBestMapForUnit) ~= "function" then
-		return nil
-	end
-	local ok, id = pcall(api.GetBestMapForUnit, "player")
-	return ok and type(id) == "number" and id or nil
-end
-
--- Where the player stands in the world: continent, x, y. nil where the client will not say (a
--- dungeon, or a place whose position is kept from addons).
-local function PlayerSpot()
-	local api, id = MapAPI(), PlayerMap()
-	if not api or not id or type(api.GetPlayerMapPosition) ~= "function" or type(api.GetWorldPosFromMapPos) ~= "function" then
-		return nil
-	end
-	local ok, pos = pcall(api.GetPlayerMapPosition, id, "player")
-	if not ok or type(pos) ~= "table" or Secret(pos.x) or Secret(pos.y) or not Num(pos.x) or not Num(pos.y) then
-		return nil
-	end
-	local vec = Vec(pos.x, pos.y)
-	if not vec then
-		return nil
-	end
-	local okW, continent, world = pcall(api.GetWorldPosFromMapPos, id, vec)
-	if not okW or type(continent) ~= "number" or type(world) ~= "table" or not Num(world.x) or not Num(world.y) then
-		return nil
-	end
-	return continent, world.x, world.y
-end
-
 -- Does a dock go to a place whose town or zone holds this text? Plain text, any case.
 local function GoesTo(dock, text)
 	for _, place in ipairs(dock.to) do
@@ -650,16 +545,6 @@ function ns.Find(text)
 	return out
 end
 
--- "1,240 yards".
-local function Yards(yards)
-	local n = math.floor(yards + 0.5)
-	local s = tostring(n)
-	if n >= 1000 then
-		s = math.floor(n / 1000) .. "," .. ("%03d"):format(n % 1000)
-	end
-	return s .. " yards"
-end
-
 -- "Ratchet, The Barrens: Boat to Booty Bay", with how far it is when that is known.
 local function Line(found)
 	local line = (ns.Place(found.dock) or "?") .. ": " .. ns.Label(found.dock)
@@ -672,33 +557,7 @@ end
 -- Puts the game's own map pin on a dock and follows it. Returns true when the pin is set. The
 -- player asked for it by name (/kwb go), and one pin replaces another the player set before.
 function ns.Mark(dock)
-	local api = MapAPI()
-	if not api or type(api.SetUserWaypoint) ~= "function" or type(UiMapPoint) ~= "table" or type(UiMapPoint.CreateFromCoordinates) ~= "function" then
-		return false
-	end
-	for _, mapID in ipairs({ dock.mapID or false, dock.top or false }) do
-		local x, y = nil, nil
-		if mapID then
-			x, y = OnMap(dock.continent, dock.x, dock.y, mapID)
-		end
-		local can = x ~= nil
-		if can and type(api.CanSetUserWaypointOnMap) == "function" then
-			local ok, yes = pcall(api.CanSetUserWaypointOnMap, mapID)
-			can = ok and yes == true
-		end
-		if can then
-			local ok = pcall(function()
-				api.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(mapID, x, y))
-				if type(C_SuperTrack) == "table" and type(C_SuperTrack.SetSuperTrackedUserWaypoint) == "function" then
-					C_SuperTrack.SetSuperTrackedUserWaypoint(true)
-				end
-			end)
-			if ok then
-				return true
-			end
-		end
-	end
-	return false
+	return Maps.Pin(dock.continent, dock.x, dock.y, { dock.mapID or false, dock.top or false })
 end
 
 -- The docks of the zone the player is in, as labels.

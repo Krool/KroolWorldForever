@@ -36,8 +36,8 @@ before writing addon code.
   `.build.info`), Interface still 16001.** The allowlist is built from wow-ui-source `forever` at
   71139 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
   days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses', Boats And
-  Zeppelins' and Food Reminder's `Data.lua` and Quest Trash's `Locks.lua` are regenerated for the
-  same build (commands in each generator's header);
+  Zeppelins' and Food Reminder's `Data.lua`, Skill-Up's `Trainers.lua` and Quest Trash's `Locks.lua`
+  are regenerated for the same build (commands in each generator's header);
   `tools/test/reagents/test.lua` pins the build too, and `tools/test/skillup/test.lua` pins the
   recipe count. Still no `WOW_PROJECT_FOREVER`.
 - **Protected calls need a click.** `C_UI.Reload` (and anything else hardware-event restricted) is
@@ -58,7 +58,8 @@ before writing addon code.
   `ns.HubStatus()`; give a new feature all three. Feature windows use `root.UI` (`Core/Widgets.lua`);
   Auctionator prices and money text come from `root.AuctionPrice` / `root.Money` (`Core/Prices.lua`);
   a price's age from `root.AuctionAge` (mark it old with `root.AuctionStale`, over 3 days), and a
-  refresh after each scan from `root.OnAuctionPrices`.
+  refresh after each scan from `root.OnAuctionPrices`. World positions, zone names and the game's
+  map pin come from `root.Map` (`Core/Map.lua`: Boats And Zeppelins, Skill-Up's trainers).
 - **Polish comes from the kit** (0.12.0): `UI.Window`/`UI.Polish` (open animation and sounds),
   `UI.Toast` for "done", `UI.Hover`/`UI.Selected`/`UI.Divider`/`UI.Empty`, `UI.FadeIn`/`Flash`/
   `Pop`/`Pulse`, `UI.Sound`, inline `UI.ItemIcon`/`InlineAtlas`. Animations are AnimationGroups
@@ -205,6 +206,9 @@ before writing addon code.
   Kill Value's herbs, veins and fishing pools with Forever's Lock skills, `gen-disenchant.js`
   Disenchant Value tables); `tools/skillup-data/gen-skillup.js` Skill-Up Odds recipe thresholds from
   wago.tools `SkillLineAbility` (regenerate when a build changes recipes);
+  `tools/skillup-data/gen-trainers.js <build>` Skill-Up's `Trainers.lua`, who teaches each rank and
+  where (Forever's rank spells, books, flight masters and factions; classic-db trainers, vendors,
+  quests and spawns; same build check);
   `tools/reagents-data/gen-data.js <build>` Reagent Uses' recipe data (Forever's own tables from
   wago.tools, trainer levels and recipe sources from killvalue-data's classic-db sqlcache; run.js
   fails until it matches the allowlist's build, like Skill-Up's);

@@ -791,6 +791,7 @@ function ns.Evaluate(id, info, prof, withCost)
 	o.id, o.r, o.skill = id, r, eff or prof.lvl
 	if prof.max and prof.max > 0 and prof.lvl >= prof.max then
 		o.capped, o.chance, o.perCraft = true, 0, 0
+		o.cap = prof.max -- names the rank to learn next (NextRank.lua)
 	end
 	if withCost then
 		o.craft = ns.CraftCost(id)

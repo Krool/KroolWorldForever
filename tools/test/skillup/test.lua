@@ -578,6 +578,128 @@ check("in one row's height", panel.height, 30 + 42 - 2 + 8)
 check("and lists nothing", panel.rows[1].shown, false)
 SkillMax = 75
 
+-- ---------------------------------------------------------------- at the cap: where to learn the next rank
+
+local Tr = ns.Trainers
+check("trainer data is this build's", Tr.build, ns.Data.build)
+local profCount, gaps, orphans, homeless = 0, {}, 0, 0
+for line, ranks in pairs(Tr.ranks) do
+	profCount = profCount + 1
+	for step = 2, 4 do
+		local n = 0
+		for _, src in ipairs(ranks[step] or {}) do
+			if type(src) == "table" then
+				n = n + 1
+				local npc = Tr.npcs[src[2]]
+				if not npc then
+					orphans = orphans + 1
+				elseif type(npc[2]) ~= "table" then
+					homeless = homeless + 1
+				end
+			end
+		end
+		if n == 0 then
+			gaps[#gaps + 1] = line .. ":" .. step
+		end
+	end
+end
+check("every profession's Journeyman, Expert and Artisan has a teacher", table.concat(gaps, ","), "")
+check("twelve professions", profCount, 12)
+check("every teacher is in the list", orphans, 0)
+check("every teacher stands somewhere", homeless, 0)
+check("Annora waits inside Uldaman", Tr.npcs[11073][2].inside, "Uldaman")
+
+check("a cap the data does not know names no rank", ns.NextRank(197, 50), nil)
+check("nor does a skill without trainer ranks", ns.NextRank(40, 75), nil)
+check("150 asks for Expert", select(2, ns.NextRank(197, 150)), 3)
+check("300 is the top", ns.NextRank(197, 300), "top")
+
+local function Teachers()
+	ns.ForgetProfession()
+	ns.RefreshPanel()
+	local out = {}
+	for i = 2, #panel.rows do
+		if panel.rows[i].shown then
+			out[#out + 1] = panel.rows[i]
+		end
+	end
+	return out
+end
+
+local savedTailoring = Skill[197]
+PlayerMapID, PlayerPos = 1453, { 0.5, 0.5 } -- Stormwind City, 258 yards from Georgio Bolero
+PlayerFaction, PlayerLevel = "Alliance", 30
+Skill[197], SkillMax = 150, 150
+local rows = Teachers()
+check("at 150 the panel names the next rank", tostring(panel.header.text):find("learn Expert Tailoring", 1, true) ~= nil and panel.header.shown, true)
+check("and no plain message", panel.message.shown, false)
+check("the first row is the heading's", panel.rows[1].shown, false)
+check("Alliance: two Expert Tailoring trainers", #rows, 2)
+check("nearest first: Georgio Bolero in Stormwind", rows[1].teacher and rows[1].teacher.name, "Georgio Bolero")
+check("with how far", tostring(rows[1].cost.text):find("258 yards", 1, true) ~= nil, true)
+check("and where, by the client's zone", tostring(rows[1].detail.text):find("Stormwind City", 1, true) ~= nil, true)
+check("then Theramore, on another continent", rows[2] and rows[2].teacher.name, "Timothy Worthington")
+check("which has no distance", rows[2] and rows[2].cost.text, "")
+check("named by its flight master's town", rows[2] and tostring(rows[2].detail.text):find("Theramore", 1, true) ~= nil, true)
+check("the panel fits the heading and two rows", panel.height, 30 + 3 * 42 - 2 + 8)
+check("a level the player has goes unsaid", tostring(rows[1].detail.text):find("level", 1, true), nil)
+
+rows[1].scripts.OnEnter(rows[1])
+check("hover: the rank", GameTooltip.title, "Expert Tailoring")
+check("hover: who and how", has(GameTooltip.lines, "Georgio Bolero trains it."), true)
+check("hover: where", has(GameTooltip.lines, "Stormwind City (258 yards) away."), true)
+check("hover: the level asked", has(GameTooltip.lines, "Asks for level 20."), true)
+check("hover: what a click does", has(GameTooltip.lines, "Click to put a pin on your map."), true)
+Waypoint, Tracked = nil, false
+local openedBefore = #Opened
+rows[1]:Click()
+check("a click pins the trainer on the zone map", Waypoint and Waypoint.uiMapID, 1453)
+check("and follows the pin", Tracked, true)
+check("a click selects no recipe", #Opened, openedBefore)
+
+local _, capLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+check("a capped recipe names the rank to learn", has(capLines, "No point can come until you learn Expert Tailoring."), true)
+check("and the nearest teacher", has(capLines, "Nearest: Georgio Bolero, Stormwind City (258 yards)."), true)
+
+PlayerLevel = 15
+rows = Teachers()
+check("too low a level shows on the row", tostring(rows[1].detail.text):find("level 20", 1, true) ~= nil, true)
+PlayerLevel = 30
+
+PlayerFaction = "Horde"
+rows = Teachers()
+check("Horde: the Horde trainers", rows[1] and rows[2] and (rows[1].teacher.name .. "," .. rows[2].teacher.name), "Daryl Stack,Josef Gregorian")
+check("nearest first", rows[1].teacher.yards < rows[2].teacher.yards, true)
+PlayerPos = nil -- the client will not say where the player is
+rows = Teachers()
+check("no position: still listed, by name", rows[1] and rows[2] and (rows[1].teacher.name .. "," .. rows[2].teacher.name), "Daryl Stack,Josef Gregorian")
+check("and without distances", rows[1].cost.text, "")
+PlayerPos, PlayerFaction = { 0.5, 0.5 }, "Alliance"
+
+OpenLine, Skill[129] = 129, 150 -- First Aid: Expert comes from a book
+rows = Teachers()
+check("a book rank: learn Expert First Aid", tostring(panel.header.text):find("learn Expert First Aid", 1, true) ~= nil, true)
+check("from the vendor who sells it", rows[1] and rows[1].teacher.name, "Deneb Walker")
+check("the row says so", tostring(rows[1].detail.text):find("sells the book", 1, true) ~= nil, true)
+rows[1].scripts.OnEnter(rows[1])
+check("hover: the book teaches it", has(GameTooltip.lines, "Deneb Walker sells the book, which teaches it."), true)
+OpenLine = 197
+
+Skill[197], SkillMax = 300, 300
+Teachers()
+check("at 300: the top rank", tostring(panel.message.text):find("At 300: the top rank", 1, true) ~= nil and panel.message.shown, true)
+check("with no heading", panel.header.shown, false)
+check("and no teachers", panel.rows[2].shown, false)
+
+local ench = ns.WhereToLearn(333, 225, "Enchanting", 1)
+check("Artisan Enchanting: Annora", ench.list[1] and ench.list[1].name, "Annora")
+check("at Uldaman's entrance, inside", tostring(ench.list[1].place):find("Uldaman (", 1, true) == 1, true)
+check("she teaches both sides", #ench.list, 1)
+
+Skill[197], SkillMax = savedTailoring, 75
+PlayerMapID, PlayerPos = 1439, nil
+ns.ForgetProfession()
+
 -- ---------------------------------------------------------------- slash and hub
 
 out = capture(function()

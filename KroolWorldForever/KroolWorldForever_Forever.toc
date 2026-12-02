@@ -15,6 +15,7 @@ Core\Registry.lua
 Core\Settings.lua
 Core\Widgets.lua
 Core\Prices.lua
+Core\Map.lua
 Core\Characters.lua
 Core\CharactersWindow.lua
 
@@ -41,7 +42,9 @@ Features\Camp\Data.lua
 Features\Camp\Camp.lua
 
 Features\SkillUp\Data.lua
+Features\SkillUp\Trainers.lua
 Features\SkillUp\Core.lua
+Features\SkillUp\NextRank.lua
 Features\SkillUp\UI.lua
 
 Features\Fortune\Fortune.lua

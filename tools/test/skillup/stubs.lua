@@ -600,3 +600,25 @@ function hooksecurefunc(t, name, fn)
 		return table.unpack(r)
 	end
 end
+
+-- ---------------------------------------------------------------- where to learn the next rank
+
+-- The maps (Core/Map.lua) and who the player is. PlayerPos stays nil until a test puts the player
+-- somewhere, so the rest of the suite reads no distances.
+__include("transports/world.lua")
+PlayerFaction, PlayerLevel = "Alliance", 30
+function UnitFactionGroup()
+	return PlayerFaction
+end
+function UnitLevel()
+	return PlayerLevel
+end
+SpellNames = { [3913] = "Expert Tailoring", [19903] = "Expert First Aid" }
+C_Spell = {
+	GetSpellName = function(id)
+		return SpellNames[id]
+	end,
+	GetSpellTexture = function(id)
+		return SpellNames[id] and 136249 or nil
+	end,
+}

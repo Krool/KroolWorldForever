@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.30.0
+
+- **Skill-Up Odds: where to learn the next rank (new).** At your skill cap the Next Skill Point
+  panel names the rank to learn next and lists who teaches it, nearest first, with the town and the
+  distance. Expert Cooking, First Aid and Fishing come from a book, so it lists the vendors; their
+  Artisan ranks come from a quest, so it lists the quest giver. Only NPCs your side can use. Click
+  one to put a pin on your map. A capped recipe's tooltip names the nearest one too. The trainers
+  come from the classic world, so one Forever moved may be off.
+
 ## 0.29.0
 
 - **Food Reminder: a gentle nudge to eat (new).** After a kill that gives you experience, when you

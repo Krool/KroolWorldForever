@@ -129,6 +129,38 @@ panel that ranks learned recipes by the gold a point costs on average.
 - Recipes are enumerated from the data (the profession's line), not `GetAllRecipeIDs` /
   `GetFilteredRecipeIDs`: those are not in the generated API docs, so the lint rejects them.
 
+## Where to learn the next rank (0.30.0)
+
+**Owner's request, 2026-12-02:** at the cap the panel said only "train the next rank"; "i would
+love to know the nearest person to do that from if possible."
+
+- Each rank adds 75 to the cap, so the cap names the next rank: 75 Journeyman, 150 Expert, 225
+  Artisan, 300 the top. A cap that is not a multiple of 75, or a skill with no trainer ranks
+  (Poisons, whose cap grows with level), keeps the old line.
+- At the cap the panel shows "At your cap: learn Expert Blacksmith." over up to three teachers,
+  nearest first: the NPC, the town or zone, the distance on your continent, and the level they ask
+  for when you are under it. A click puts the game's map pin on them (`root.Map.Pin`, the same
+  call as `/kwb go`); hover says who, how and where. A capped recipe's tooltip names the rank and
+  the nearest teacher. At 300 the panel says it is the top rank.
+- Data: `Features/SkillUp/Trainers.lua`, from `tools/skillup-data/gen-trainers.js <build>`:
+  - Forever's own tables: the rank spells (SpellEffect 44, skill step: skill line and step), the
+    books that teach a rank (ItemEffect: Expert Cookbook, Expert First Aid - Under Wraps, Expert
+    Fishing - The Bass and You), flight masters (TaxiNodes with Flags 1 or 2, within 250 yards
+    name the town), whose side an NPC is on (FactionTemplate's enemy group and list), and a
+    dungeon's entrance (Map: Corpse_0/1 on CorpseMapID).
+  - The cmangos classic-db: who teaches each rank and at what level (npc_trainer, npc_trainer_template,
+    only trainer type 2), who sells the book (npc_vendor, npc_vendor_template), which quest teaches
+    one (quest_template RewSpell/RewSpellCast, its giver in creature_questrelation), and where each
+    NPC stands (creature; event-only spawns and GM Island left out).
+  - 2026-12-02 at 71139: 301 sources, 176 NPCs. Expert Cooking, First Aid and Fishing are books;
+    Artisan Cooking (Clamlette Surprise, Dirge Quikcleave), First Aid (Triage) and Fishing (Nat
+    Pagle; Katoom the Angler also trains it) are quests. Artisan Enchanting is Annora, inside
+    Uldaman: she counts at the dungeon's entrance and the row says so.
+- The rank's name is the client's (`C_Spell.GetSpellName` of the rank spell); NPC names, towns
+  and quest titles are English. The zone comes from the client (`root.Map.ZoneAt`).
+- Side: `UnitFactionGroup`. An NPC hostile to one side is shown only to the other; neutral ones
+  (Booty Bay, Gadgetzan) to both.
+
 ## Regenerating the data
 
 ```
@@ -136,13 +168,19 @@ Invoke-WebRequest "https://wago.tools/db2/SkillLineAbility/csv?build=<build>" -O
 node tools/skillup-data/gen-skillup.js sla.csv <build>
 ```
 
-`tools/test/run.js` fails while `Data.lua`'s build differs from the API allowlist's
+The trainers: `node tools/skillup-data/gen-trainers.js <build>` (it shares killvalue-data's CSV
+cache and classic-db dump).
+
+`tools/test/run.js` fails while `Data.lua`'s or `Trainers.lua`'s build differs from the API allowlist's
 (`tools/forever-api/forever-api.json`), so rebuilding the allowlist for a new client forces this
 step too. Build 70938 (2026-11-13) changed 26 recipes: Coarse Grinding Stone went from 50/75 to
 50/90, and most camp objects and the Journeyman and Expert campfires now go grey at the skill
 they turn yellow.
 
 ## Unverified in-game (0.11.0)
+
+- 0.30.0: that Forever's trainers stand where the classic world database puts them and teach the
+  same ranks, at the same levels; the teacher rows and their map pins.
 
 - Which API reads the skill on Forever, and that the skill-up has arrived by the next skill change
   or within 1.5 s.

@@ -8,6 +8,7 @@ local ns = root.Feature("skillup")
 local UI = root.UI
 
 local Num, Call = ns.Num, ns.Call
+local Map = root.Map
 local PANEL_ROWS = 8
 
 local BAND_HEX = { orange = "ffff8040", yellow = "ffffff00", green = "ff40bf40", grey = "ff808080" }
@@ -138,7 +139,9 @@ function ns.TipLines(o)
 		)
 	)
 	if o.capped then
-		add("No point can come until you train the next rank.")
+		for _, line in ipairs(ns.CapLines(o.r.line, o.cap)) do
+			add(line)
+		end
 	elseif o.band == "orange" and o.rule then
 		add("Orange always gives a point (the game's rule).")
 		if (o.n or 0) > 0 then
@@ -226,6 +229,45 @@ local function ShowTip(owner, o)
 	for _, line in ipairs(lines) do
 		GameTooltip:AddLine(line, 1, 1, 1, true)
 	end
+	GameTooltip:Show()
+end
+
+-- What a recipe's tooltip says at the cap: the rank to learn next and the nearest who teaches it.
+function ns.CapLines(line, max)
+	local where = ns.WhereToLearn(line, max, nil, 1)
+	if where == "top" then
+		return { "No point can come: this is the profession's top rank." }
+	end
+	if type(where) ~= "table" then
+		return { "No point can come until you train the next rank." }
+	end
+	local out = { ("No point can come until you learn %s."):format(where.name) }
+	local s = where.list[1]
+	if s then
+		out[#out + 1] = Grey(("Nearest: %s, %s."):format(s.name, ns.WhereText(s) or "place unknown"))
+	end
+	return out
+end
+
+-- A teacher row's tooltip: who, how, where, and the level they ask for.
+local function ShowTeacherTip(owner, s, where)
+	if not (GameTooltip and s) then
+		return
+	end
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(where and where.name or s.name, 1, 0.82, 0)
+	GameTooltip:AddLine(s.name .. " " .. ns.HowText(s) .. ".", 1, 1, 1, true)
+	local at = ns.WhereText(s)
+	if at then
+		GameTooltip:AddLine(at .. (s.yards and " away." or "."), 1, 1, 1, true)
+	elseif not s.yards then
+		GameTooltip:AddLine(Grey("On another continent."), 1, 1, 1, true)
+	end
+	if s.level and s.level > 0 then
+		local short = where and where.level and where.level < s.level
+		GameTooltip:AddLine((short and "|cffff5555" or "|cffaaaaaa") .. ("Asks for level %d.|r"):format(s.level), 1, 1, 1, true)
+	end
+	GameTooltip:AddLine(Grey("Click to put a pin on your map."), 1, 1, 1, true)
 	GameTooltip:Show()
 end
 
@@ -354,7 +396,11 @@ local function BuildRow(parent, i)
 	b.detail:SetPoint("RIGHT", b.cost, "LEFT", -6, 0)
 	b.detail:SetWordWrap(false)
 	b:SetScript("OnEnter", function(self)
-		root.TryQuiet(ns, "tooltip", ShowTip, self, self.o)
+		if self.teacher then
+			root.TryQuiet(ns, "tooltip", ShowTeacherTip, self, self.teacher, self.where)
+		else
+			root.TryQuiet(ns, "tooltip", ShowTip, self, self.o)
+		end
 	end)
 	b:SetScript("OnLeave", function()
 		if GameTooltip then
@@ -364,7 +410,15 @@ local function BuildRow(parent, i)
 	b:SetScript(
 		"OnClick",
 		UI.Safe(function(self)
-			if self.o then
+			if self.teacher then
+				-- The player's own click: the game's map pin on the teacher.
+				if ns.PinTeacher(self.teacher) then
+					UI.Sound("click")
+					UI.Toast(panel, "Map pin on " .. self.teacher.name, "ok")
+				else
+					UI.Toast(panel, "No map pin there: " .. (ns.WhereText(self.teacher) or "place unknown"), "warn")
+				end
+			elseif self.o then
 				UI.Sound("click")
 				SelectRecipe(self.o.id)
 			end
@@ -459,6 +513,12 @@ local function BuildPanel()
 	f.message = UI.Text(list, "GameFontDisable", "CENTER")
 	f.message:SetPoint("TOPLEFT", 0, -2)
 	f.message:SetPoint("BOTTOMRIGHT", 0, 2)
+	-- At the cap: the rank to learn, over the teachers in rows 2 and on.
+	f.header = UI.Text(list, "GameFontNormal", "CENTER")
+	f.header:SetPoint("TOPLEFT", 0, -2)
+	f.header:SetPoint("RIGHT", list, "RIGHT", 0, 0)
+	f.header:SetHeight(38)
+	f.header:Hide()
 	UI.ToastAt(f, 0, -36) -- just under the panel, clear of the rows
 	-- The kit's open animation; no open sound: the crafting window just played its own.
 	f:SetScript("OnShow", function(self)
@@ -531,6 +591,52 @@ local function Fit(rows, message)
 	panel:SetHeight(PanelHeight(rows))
 end
 
+local TEACHER_ROWS = 3
+
+-- At the cap, in place of the recipes: the rank to learn next and who teaches it, nearest first.
+-- A click on one puts the game's map pin on them.
+local function ShowTeachers(prof, fresh)
+	local where = ns.WhereToLearn(prof.line, prof.max, prof.name, TEACHER_ROWS)
+	if where == "top" then
+		Fit(1, ("|cffff9955At %d: the top rank. No point can come.|r"):format(prof.max))
+		return
+	end
+	if type(where) ~= "table" or #where.list == 0 then
+		Fit(1, "|cffff9955At your cap: train the next rank.|r")
+		return
+	end
+	panel.header:SetText(("|cffff9955At your cap: learn %s.|r\n"):format(where.name) .. Grey("Nearest first. Click one for a map pin."))
+	panel.header:Show()
+	local icon = C_Spell and Num(Call(C_Spell.GetSpellTexture, where.rank.spell)) or ns.icon
+	local shown = 0
+	for i = 1, math.min(TEACHER_ROWS, #where.list) do
+		local s = where.list[i]
+		local row = panel.rows[i + 1]
+		row.teacher, row.where = s, where
+		row.rank:SetText("")
+		local own = s.kind == "V" and C_Item and Num(Call(C_Item.GetItemIconByID, s.item))
+		UI.SetIcon(row.icon, own or icon)
+		row.name:SetText(s.name)
+		row.cost:SetText(s.yards and Map.Yards(s.yards) or "")
+		local bits = { s.place or Grey("place unknown") }
+		if s.kind == "V" then
+			bits[#bits + 1] = Grey("sells the book")
+		elseif s.kind == "Q" then
+			bits[#bits + 1] = Grey("a quest")
+		end
+		if s.level and where.level and s.level > where.level then
+			bits[#bits + 1] = ("|cffff5555level %d|r"):format(s.level)
+		end
+		row.detail:SetText(table.concat(bits, Grey("  ")))
+		row:Show()
+		if fresh then
+			UI.FadeIn(row, i * 0.04)
+		end
+		shown = shown + 1
+	end
+	Fit(shown + 1, nil)
+end
+
 function ns.RefreshPanel()
 	if not (panel and panel:IsShown()) then
 		return
@@ -542,15 +648,16 @@ function ns.RefreshPanel()
 	ns.flashRecipe = nil
 	for _, row in ipairs(panel.rows) do
 		row:Hide()
-		row.o = nil
+		row.o, row.teacher, row.where = nil, nil, nil
 		row.best:Hide()
 	end
+	panel.header:Hide()
 	if not prof then
 		Fit(1, "Open a crafting profession.")
 		return
 	end
 	if prof.max and prof.max > 0 and prof.lvl >= prof.max then
-		Fit(1, "|cffff9955At your cap: train the next rank.|r")
+		ShowTeachers(prof, fresh)
 		return
 	end
 	-- Keep the order on screen unless a recipe has clearly earned a higher place. A fresh panel or
