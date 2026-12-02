@@ -74,9 +74,12 @@ Two corrections from the player's own data, both built or applied at load:
   1.45 at 30-39, 2.25 at 40-49). `FKV.BuildCoinFactors` takes, per 10 levels, the geometric mean of
   observed over baseline coin from the creatures with 10+ kills and coin seen, pulled toward 1 by
   c / (c + 4) for c creatures, and multiplies every baseline coin by it. No numbers are hard-coded.
-- **Removed drops (2026-12-02).** A baseline item never seen in 10 or more kills of a creature, when
-  (1 - min(chance, 1))^kills is under 0.001, is dropped from its value (Copper Ore on npc 1731 after
-  24 kills). A creature holding 100 learned items is exempt: rows may have been trimmed.
+- **No "removed drop" rule (0.30.2 had one; 0.30.3 took it out, owner's call).** 0.30.2 dropped a
+  baseline item never seen in 10+ kills when (1 - min(q, 1))^kills < 0.001. Wrong twice: q is the
+  baseline's expected quantity a kill, not its chance (a 30% drop in stacks of 3 read as 90%, cut
+  after 10 kills it misses 3% of the time), and a party member's loot looks like a missing drop.
+  Rare drops are the point of farming, so an item Forever removed fades through the K = 10 blend
+  instead (Copper Ore on npc 1731 counts 10/34 of its baseline after 24 kills).
 - **School of Fish (game object 180184)** is left out of Nodes.lua: cmangos points the pool at
   Peacebloom's loot (1415), so it read Peacebloom x20.
 

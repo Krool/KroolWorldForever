@@ -527,7 +527,7 @@ end
 do
 	fresh()
 	setItems()
-	ns.Data.mob[9000010] = "100:200|9100001:1,9100002:0.4|||5:0:100"
+	ns.Data.mob[9000010] = "100:200|9100001:1,9100002:0.5|||5:0:100"
 	-- 10 corpses: 300 coin each, item1 x1 each, new item3 on 5 of them
 	for i = 1, 10 do
 		local items = { [9100001] = 1 }
@@ -546,9 +546,9 @@ do
 		by[c.id] = c
 	end
 	near("item1 blend (10 + 10*1) / 20", by[9100001].qty, 1.0)
-	near("item2 never dropped, but 10 kills would show 0.4 only 0.6% of the time: (0 + 10*0.4) / 20", by[9100002].qty, 0.2)
+	near("item2 never dropped: (0 + 10*0.5) / 20", by[9100002].qty, 0.25)
 	near("item3 is not in the baseline, 10 corpses: observed rate 5 / 10", by[9100003].qty, 0.5)
-	near("total", acc.total, 225 + 1.0 * 50 + 0.2 * 1000 + 0.5 * 200)
+	near("total", acc.total, 225 + 1.0 * 50 + 0.25 * 1000 + 0.5 * 200)
 
 	-- An item the baseline lacks: under MIN_OBSERVED corpses it is blended toward 0, from
 	-- MIN_OBSERVED on the observed rate stands alone (a Forever-added drop that always drops).
@@ -569,27 +569,19 @@ do
 		many[c.id] = c
 	end
 	near("15 corpses, always dropped, not in the baseline: 1.0, not 15 / 25", many[9100003].qty, 1.0)
-	check("a baseline item at 1.0 never seen in 15 kills is dropped (Forever removed it)", many[9100001], nil)
+	near("a baseline item is still blended: (0 + 10 * 1) / 25", many[9100001].qty, 0.4)
 
-	-- Forever removed some drops: a baseline item never seen in 10+ kills (chance of that under 0.1%)
-	-- is dropped; 9 kills, a lower chance, or a kill that did drop it keep it.
-	ns.Data.mob[9000012] = "0:0|9100001:1,9100002:0.5,9100003:0.2|||5:0:100"
-	for i = 1, 9 do
+	-- A rare baseline drop never seen in many kills is not cut: it fades through the blend.
+	ns.Data.mob[9000012] = "0:0|9100001:1,9100002:0.05,9100003:0.9|||5:0:100"
+	for i = 1, 40 do
 		FKV.RecordCorpse(9000012, G(9000012, "R" .. i), 0, { [9100001] = 1 })
 	end
-	local function qtys(id)
-		local out = {}
-		for _, c in ipairs(FKV.Compute(id).top) do
-			out[c.id] = c.qty
-		end
-		return out
+	local rare = {}
+	for _, c in ipairs(FKV.Compute(9000012).top) do
+		rare[c.id] = c.qty
 	end
-	near("9 kills: the never-seen item is still blended", qtys(9000012)[9100002], 0.5 * 10 / 19)
-	FKV.RecordCorpse(9000012, G(9000012, "R10"), 0, { [9100001] = 1, [9100003] = 1 })
-	local ten = qtys(9000012)
-	check("10 kills, never seen, 0.5 chance: dropped", ten[9100002], nil)
-	near("10 kills, seen once: (1 + 10 * 0.2) / 20", ten[9100003], 0.15)
-	near("an item seen every kill stays", ten[9100001], 1.0)
+	near("40 kills without a 5% drop: still blended, (0 + 10 * 0.05) / 50", rare[9100002], 0.01)
+	near("40 kills without a stacked drop: still blended, (0 + 10 * 0.9) / 50", rare[9100003], 0.18)
 
 	-- coin by level: a factor per 10 levels from the player's own creatures with 10+ kills
 	do

@@ -35,7 +35,6 @@ ns.FKV = FKV
 local PSEUDO_KILLS = 10 -- weight of the baseline, in corpses
 local COIN_KILLS = 10 -- kills a creature needs before its coin counts toward its level band's factor
 local COIN_SHRINK = 4 -- creatures at which a band's factor has half its pull (fewer pull toward 1)
-local NEVER_SEEN = 0.001 -- a baseline item is dropped once the kills seen make its absence this likely
 local MIN_OBSERVED = 3 -- corpses needed to trust observed-only data
 local CACHE_MAX = 64 -- per-NPC breakdowns held
 local CACHE_TTL = 600 -- seconds a breakdown or price stays valid (an Auctionator scan clears it)
@@ -409,15 +408,6 @@ function FKV.AttachDB(db)
 	FKV.cleaned = CleanGatherLoot(db) -- creatures cleaned now (reported at login)
 end
 
--- A creature at the item cap may have lost rows to TrimItems: then "never seen" proves nothing.
-local function FullItems(rec)
-	local count = 0
-	for _ in pairs(rec.items) do
-		count = count + 1
-	end
-	return count >= MAX_ITEMS
-end
-
 local function Learned(npcId)
 	local rec = ns.db and ns.db.learned and ns.db.learned[npcId]
 	if rec and rec.n and rec.n > 0 then
@@ -767,15 +757,6 @@ function FKV.Compute(npcId)
 			for _, r in ipairs(base.refs) do
 				for _, d in ipairs(GetRef(r[1])) do
 					baseQty[d[1]] = (baseQty[d[1]] or 0) + d[2] * r[2]
-				end
-			end
-		end
-		-- Forever removed some 1.12 drops: a baseline item never seen in 10 or more kills, that the
-		-- baseline says should have shown by now, is dropped instead of blended in.
-		if base and L and n >= PSEUDO_KILLS and not FullItems(L) then
-			for id, bq in pairs(baseQty) do
-				if (L.items[id] or 0) == 0 and (1 - math.min(bq, 1)) ^ n < NEVER_SEEN then
-					baseQty[id] = nil
 				end
 			end
 		end

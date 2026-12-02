@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.30.3
+
+- **Kill Value: rare drops count again.** 0.30.2 stopped counting a drop the classic data expects
+  once you had gone many kills without it. It misjudged drops that come in stacks, and loot a party
+  member took, so it is gone. A drop you never see fades out as your own kills outweigh the classic
+  data, as before.
+
 ## 0.30.2
 
 - **Skill-Up Odds: each craft gets its own point.** Crafting several at once, the next craft often
