@@ -300,7 +300,8 @@ ITEM_ACCOUNTBOUND = "Account Bound"
 
 -- ---------------------------------------------------------------- items and prices
 
--- id -> { name=, quality=, ilvl=, sell=, class=, sub=, bind= }   (class 2 weapon, 4 armor)
+-- id -> { name=, quality=, ilvl=, sell=, class=, sub=, bind=, reagent= }   (class 2 weapon, 4 armor;
+-- reagent: the reagent bag takes it, GetItemInfo's 17th return)
 Items = {}
 ItemInfoErrors = false
 local function IdOf(item)
@@ -318,7 +319,8 @@ C_Item = {
 		if not i then
 			return nil
 		end
-		return i.name, "item:" .. IdOf(item), i.quality, i.ilvl or 1, 1, "", "", 1, "", 0, i.sell or 0, i.class, i.sub or 0, i.bind or 2
+		return i.name, "item:" .. IdOf(item), i.quality, i.ilvl or 1, 1, "", "", 1, "", 0, i.sell or 0, i.class, i.sub or 0, i.bind or 2,
+			0, nil, i.reagent == true
 	end,
 	GetItemNameByID = function(id)
 		return ItemNames[id] or (Items[id] and Items[id].name)
@@ -475,10 +477,12 @@ end
 ContainerFrameCombinedBags = NewBagFrame("ContainerFrameCombinedBags", { 0, 1, 2, 3, 4 })
 ContainerFrame1 = NewBagFrame("ContainerFrame1", { 0 })
 ContainerFrame2 = NewBagFrame("ContainerFrame2", { 1 })
-ContainerFrameContainer = { ContainerFrames = { ContainerFrame1, ContainerFrame2 } }
+-- The reagent bag has a frame of its own, beside the combined bags too (Mainline ContainerFrame.lua).
+ContainerFrame6 = NewBagFrame("ContainerFrame6", { 5 })
+ContainerFrameContainer = { ContainerFrames = { ContainerFrame1, ContainerFrame2, ContainerFrame6 } }
 
 function ContainerFrameUtil_GetItemButtonAndContainer(bag, slot)
-	for _, f in ipairs({ ContainerFrameCombinedBags, ContainerFrame1, ContainerFrame2 }) do
+	for _, f in ipairs({ ContainerFrameCombinedBags, ContainerFrame1, ContainerFrame2, ContainerFrame6 }) do
 		if f:IsShown() and f:MatchesBagID(bag) then
 			for _, b in ipairs(f.buttons) do
 				if b:GetBagID() == bag and b:GetID() == slot then

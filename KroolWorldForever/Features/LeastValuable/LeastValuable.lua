@@ -92,15 +92,16 @@ end
 
 -- -------------------------------------------------------------------- value
 
--- The backpack and the equipped bags, but not the reagent bag (bag 5: ContainerFrame_IsReagentBag,
--- Mainline ContainerFrame.lua, forever branch): what is kept there is kept for crafting.
+-- The backpack, the equipped bags and the reagent bag (bag 5: ContainerFrame_IsReagentBag,
+-- Mainline ContainerFrame.lua, forever branch). Until 0.30.6 the reagent bag was left out as
+-- "kept for crafting"; the owner asked for it (2026-12-02), since the cheapest thing you carry can
+-- sit there. Its slots take only crafting reagents, so the Bags Full card offers its items only
+-- where deleting one makes room (BagsFull.lua).
 local REAGENT_BAG = 5
 local function Bags()
 	local bags = {}
 	for bag = 0, NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 do
-		if bag ~= REAGENT_BAG then
-			bags[#bags + 1] = bag
-		end
+		bags[#bags + 1] = bag
 	end
 	return bags
 end
@@ -150,7 +151,7 @@ local function Facts(ctx, link, id)
 	if f then
 		return f
 	end
-	local ok, name, _, quality, itemLevel, _, _, _, _, _, _, sellPrice, classID, subclassID, bindType =
+	local ok, name, _, quality, itemLevel, _, _, _, _, _, _, sellPrice, classID, subclassID, bindType, _, _, isCraftingReagent =
 		Call(C_Item and C_Item.GetItemInfo, link or id)
 	if not (ok and type(name) == "string") then
 		f = { pending = true } -- not cached yet: GET_ITEM_INFO_RECEIVED rescans
@@ -160,6 +161,8 @@ local function Facts(ctx, link, id)
 			bind = type(bindType) == "number" and bindType or nil, -- 1: bound when picked up (Bags Full's loot)
 			quality = type(quality) == "number" and quality or 1,
 			sell = type(sellPrice) == "number" and sellPrice > 0 and sellPrice or nil,
+			-- the reagent bag takes it (C_Item.GetItemInfo's 17th return, ItemDocumentation.lua)
+			reagent = isCraftingReagent == true or nil,
 		}
 		f.skip = KEEP[id] or SKIP_CLASS[classID] or (classID == WEAPON and SKIP_WEAPON[subclassID])
 			or (classID == MISC and SKIP_MISC[subclassID]) or nil
@@ -195,6 +198,7 @@ end
 
 -- What the Bags Full card (BagsFull.lua) prices loot with, the same way as the bags.
 ns.Bags, ns.Context, ns.Facts, ns.Best = Bags, Context, Facts, Best
+ns.REAGENT_BAG = REAGENT_BAG
 
 -- One bag slot: { bag, slot, id, link, name, quality, count, unit, value, how, stale, noAuction },
 -- or nil and why it does not count: "empty", "nosale" or a SKIPPED key.

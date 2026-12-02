@@ -313,13 +313,19 @@ check("the loading item's info: a rescan", scans, 1)
 ns.Scan = realScan
 ContainerFrameCombinedBags:Close()
 
--- the reagent bag (bag 5) is kept for crafting: never counted
+-- the reagent bag (bag 5) counts like any bag since 0.30.6 (owner, 2026-12-02); until then it was
+-- left out as "kept for crafting"
 EmptyBags()
 NUM_TOTAL_EQUIPPED_BAG_SLOTS, BagSizes[5] = 5, 4
 Put(0, 1, { id = FANG, count = 10 })
 Put(5, 1, { id = SCALE, count = 1 })
 ns.Refresh()
-check("reagent bag: not counted", ns.mark and ns.mark.bag, 0)
+check("reagent bag: its cheaper item is marked", ns.mark and (ns.mark.bag .. ":" .. ns.mark.slot), "5:1")
+ContainerFrame6:Open()
+check("reagent bag: the coin goes on its slot", ns.Coin() and ns.Coin():GetParent(), ButtonFor(5, 1))
+ContainerFrame6:Close()
+Put(5, 2, { id = QUESTITEM })
+check("reagent bag: the same rules leave a quest item out", Why(5, 2), "quest")
 NUM_TOTAL_EQUIPPED_BAG_SLOTS, BagSizes[5] = 4, nil
 EmptyBags()
 
@@ -623,6 +629,68 @@ FillBags()
 FireEvent("BAG_UPDATE_DELAYED")
 Err(ERR_INV_FULL)
 check("card back up on the general bag only", Card(), true)
+
+-- The reagent bag (0.30.6). It takes only crafting reagents: its free slots never stop the card
+-- (even read as family 0, as the stub does), and its items are candidates only where deleting one
+-- makes room.
+local HERB = 900150
+Items[HERB] = { name = "Peacebloom", quality = 1, sell = 1, class = 7, reagent = true }
+local function FromReagentBag()
+	for _, e in ipairs(st.list) do
+		if e.bag == 5 then
+			return true
+		end
+	end
+	return false
+end
+local function ToFirst() -- an open card keeps the browsed candidate across refreshes
+	while st.idx > 1 do
+		ns.BagsFullBrowse(-1)
+	end
+end
+NUM_TOTAL_EQUIPPED_BAG_SLOTS, BagSizes[5] = 5, 2
+Put(5, 1, { id = HERB }) -- 1c: cheaper than anything in the backpack; one reagent slot still free
+Err(ERR_INV_FULL)
+check("reagent bag with room: the card still opens (general bags are full)", Card(), true)
+check("reagent bag with room: none of its items offered", FromReagentBag(), false)
+check("reagent bag with room, no reagent to move: no hint", ui.hint.text, "")
+Put(0, 16, { id = HERB, count = 3 })
+Err(ERR_INV_FULL)
+check("room there and a reagent in the backpack: no need to delete", ui.hint.text:find("No need to delete", 1, true) ~= nil, true)
+check("names the reagent to move", ui.hint.text:find("Peacebloom", 1, true) ~= nil and ui.hint.text:find("x3", 1, true) ~= nil, true)
+Put(5, 2, { id = HERB, count = 5 }) -- the reagent bag is full now
+FireEvent("BAG_UPDATE_DELAYED")
+ToFirst()
+check("reagent bag full, a reagent to move: its cheapest item is the first candidate", st.list[1].bag .. ":" .. st.list[1].slot, "5:1")
+check("the card says to move the reagent after the delete", ui.hint.text:find("Then move", 1, true) ~= nil, true)
+ns.BagsFullBrowse(1)
+check("a backpack candidate: no reagent bag line", st.list[st.idx].bag .. ":" .. ui.hint.text, "0:")
+ns.BagsFullBrowse(-1)
+Put(0, 16, { id = CLOTH }) -- nothing left to move
+Err(ERR_INV_FULL)
+check("reagent bag full, nothing to move, no loot: none of its items offered", FromReagentBag(), false)
+OpenLoot({ { link = LootLink(HERB), qty = 2 } })
+Err(ERR_INV_FULL)
+ToFirst()
+check("loot all reagents: the reagent bag's items offered", st.list[1].bag .. ":" .. st.list[1].slot, "5:1")
+check("loot all reagents: it goes into the freed slot", ui.hint.text:find("the loot goes into the freed slot", 1, true) ~= nil, true)
+CloseLoot()
+OpenLoot({ { link = LootLink(HERB), qty = 2 }, { link = LootLink(GEM), qty = 1 } })
+Err(ERR_INV_FULL)
+check("loot not all reagents, nothing to move: none of its items offered", FromReagentBag(), false)
+CloseLoot()
+OpenLoot({ { link = LootLink(HERB), qty = 2 } })
+Err(ERR_INV_FULL)
+Put(5, 1, nil)
+FireEvent("BAG_UPDATE_DELAYED")
+check("a reagent bag slot frees up: reagent loot fits, the card goes", Card(), false)
+CloseLoot()
+NUM_TOTAL_EQUIPPED_BAG_SLOTS, BagSizes[5] = 4, nil
+EmptyBags()
+FillBags()
+FireEvent("BAG_UPDATE_DELAYED")
+Err(ERR_INV_FULL)
+check("card back up without a reagent bag", Card(), true)
 
 -- Verdicts, with a loot window open.
 OpenLoot({ { link = LootLink(GEM), qty = 1 } })

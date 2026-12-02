@@ -26,7 +26,9 @@ Least valuable in your bags                       30c
 - **Old prices** still count. The tooltip dates them ("price seen 5 days ago").
 - **Bags only:** the backpack and the equipped bags (0 to `NUM_TOTAL_EQUIPPED_BAG_SLOTS`), never
   the bank. The reagent bag (bag 5, `ContainerFrame_IsReagentBag` in Mainline `ContainerFrame.lua`)
-  is skipped too, since what is kept there is kept for crafting.
+  counts too since 0.30.6 (owner, 2026-12-02: the cheapest thing you carry can sit there). From
+  0.16 to 0.30.5 it was skipped as "kept for crafting", a code review's call, not the owner's.
+  Never Mark Crafting Materials still keeps a known recipe's materials out, wherever they sit.
 - **Rescans:** an open hub card refreshes after each bag change. An item still loading is noted by
   id, and only its own `GET_ITEM_INFO_RECEIVED` starts a rescan.
 
@@ -97,8 +99,8 @@ price only). `Features/LeastValuable/BagsFull.lua`.
 fail if it is ever reached. The one action is the Delete button, below.
 
 - **Trigger:** `UI_ERROR_MESSAGE` whose message is `ERR_INV_FULL` or `ERR_LOOT_NO_SPACE`, and only
-  when the normal bags (the same bags the mark scans, no reagent bag, no specialty bags) have zero
-  free slots (`C_Container.GetContainerNumFreeSlots`). Both arguments are checked with
+  when the normal bags (the bags the mark scans less the reagent bag, by its id, and the specialty
+  bags) have zero free slots (`C_Container.GetContainerNumFreeSlots`). Both arguments are checked with
   `issecretvalue` first; an unreadable free count counts as "not full".
 - **Card:** a `UI.Window` ("Bags Full"), docked to the right of `LootFrame` while it is shown, else
   near the top of the screen (herbs, quest objects, mail). It hides on `LOOT_CLOSED`, on
@@ -120,7 +122,15 @@ fail if it is ever reached. The one action is the Delete button, below.
 - **Least valuable:** icon, link, count, value and how it was priced, from `ns.Scan` (so it is the
   bag mark's own item), but only from general bags (bag family 0, the second return of
   `GetContainerNumFreeSlots`): loot cannot go into a herb, enchanting or soul bag, so what sits
-  there makes no room. The bag mark itself still looks at every bag. `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag
+  there makes no room. The bag mark itself still looks at every bag. The reagent bag's items
+  (0.30.6) join only when deleting one makes room: the reagent bag is full, and either the loot is
+  all crafting reagents (it goes into the freed slot) or a crafting reagent sits in a general bag
+  (the first in bag order; `C_Item.GetItemInfo`'s 17th return, `isCraftingReagent`) and can move
+  into the freed slot. A line above the verdict says which: "Then move <item> into the freed
+  slot", or "the loot goes into the freed slot". With a free reagent bag slot and a reagent in a
+  general bag it says "No need to delete: move <item> into your reagent bag" instead, and offers
+  none of the reagent bag's items. A reagent bag slot freeing up hides the card when the loot is
+  all reagents. `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag
   order). Never Mark calls `ns.Ignore` and shows the next one. With the default bags open, the
   browsed slot is flashed with the same copper coin (a second frame; the bag mark stays put).
 - **Loot:** each item slot of the open loot window (`GetNumLootItems`, `GetLootSlotLink`,
