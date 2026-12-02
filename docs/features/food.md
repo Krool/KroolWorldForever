@@ -62,8 +62,11 @@ From Forever's tables at 71139: 35 buffs, 125 buff foods, 67 eating spells.
   you can eat, then the biggest pile, by `C_Item.GetItemCount` (bags only).
 - run.js fails until Data.lua's build matches the allowlist's, like the other generated data.
 
-## Not seen in game yet
+## Seen in game (2026-12-02)
 
-- That the kill line arrives before `PLAYER_REGEN_ENABLED` (either order works) and that the text
-  is readable in the open world.
-- The card's look and position on the owner's screen.
+- The owner's screenshot, level 41 in Stranglethorn Vale: after a kill in the open world the card
+  showed "No food buff / Eat Spotted Yellowtail (12): it is in your bags." with the item's icon,
+  centered just above the action bars, clear of the chat and the quest tracker. So the kill line
+  is readable there, and the pick was the best food in the bags (level 35, the 12 on the bar).
+- Not settled by it: whether the kill line came before or after `PLAYER_REGEN_ENABLED`. Either
+  order works, so nothing waits on it.
