@@ -33,6 +33,9 @@ root.public.KillValue = FKV -- public API: KroolWorldForever.KillValue.GetKillVa
 ns.FKV = FKV
 
 local PSEUDO_KILLS = 10 -- weight of the baseline, in corpses
+local COIN_KILLS = 10 -- kills a creature needs before its coin counts toward its level band's factor
+local COIN_SHRINK = 4 -- creatures at which a band's factor has half its pull (fewer pull toward 1)
+local NEVER_SEEN = 0.001 -- a baseline item is dropped once the kills seen make its absence this likely
 local MIN_OBSERVED = 3 -- corpses needed to trust observed-only data
 local CACHE_MAX = 64 -- per-NPC breakdowns held
 local CACHE_TTL = 600 -- seconds a breakdown or price stays valid (an Auctionator scan clears it)
@@ -353,6 +356,38 @@ end
 
 local recentList, recentSet = {}, {}
 
+-- The era baseline's coin runs off by level on Forever (the owner's 129 creatures with 10+ kills:
+-- observed / baseline 0.71 at levels 1-9 up to 2.25 at 40-49). A factor per 10 levels, from the
+-- player's own creatures with COIN_KILLS or more kills: the geometric mean of observed over baseline
+-- coin, pulled toward 1 while the band has few creatures. Built at load; nothing is hard-coded.
+local coinFactor = {} -- [level div 10] = multiplier
+
+function FKV.BuildCoinFactors(db)
+	local sum, count = {}, {}
+	for npcId, rec in pairs(db.learned or {}) do
+		if type(rec) == "table" and type(rec.n) == "number" and rec.n >= COIN_KILLS and type(rec.coin) == "number" and rec.coin > 0 then
+			local base = GetMob(npcId)
+			local coin = base and base.lvl and (base.coinMin + base.coinMax) / 2 or 0
+			if coin > 0 then
+				local band = math.floor(base.lvl / 10)
+				sum[band] = (sum[band] or 0) + math.log(rec.coin / rec.n / coin)
+				count[band] = (count[band] or 0) + 1
+			end
+		end
+	end
+	coinFactor = {}
+	for band, total in pairs(sum) do
+		local c = count[band]
+		coinFactor[band] = math.exp(total / (c + COIN_SHRINK)) -- mean log x c / (c + shrink)
+	end
+	FKV.coinFactors = coinFactor
+end
+
+-- What the baseline coin of a creature of this level is multiplied by (1 without learned data).
+function FKV.CoinFactor(lvl)
+	return type(lvl) == "number" and coinFactor[math.floor(lvl / 10)] or 1
+end
+
 -- Called with the feature's saved slice once it exists (and by tests after swapping it).
 function FKV.AttachDB(db)
 	ns.db = db
@@ -370,7 +405,17 @@ function FKV.AttachDB(db)
 	for _, g in ipairs(recentList) do
 		recentSet[g] = true
 	end
+	FKV.BuildCoinFactors(db)
 	FKV.cleaned = CleanGatherLoot(db) -- creatures cleaned now (reported at login)
+end
+
+-- A creature at the item cap may have lost rows to TrimItems: then "never seen" proves nothing.
+local function FullItems(rec)
+	local count = 0
+	for _ in pairs(rec.items) do
+		count = count + 1
+	end
+	return count >= MAX_ITEMS
 end
 
 local function Learned(npcId)
@@ -725,8 +770,17 @@ function FKV.Compute(npcId)
 				end
 			end
 		end
+		-- Forever removed some 1.12 drops: a baseline item never seen in 10 or more kills, that the
+		-- baseline says should have shown by now, is dropped instead of blended in.
+		if base and L and n >= PSEUDO_KILLS and not FullItems(L) then
+			for id, bq in pairs(baseQty) do
+				if (L.items[id] or 0) == 0 and (1 - math.min(bq, 1)) ^ n < NEVER_SEEN then
+					baseQty[id] = nil
+				end
+			end
+		end
 		local source
-		local coinBase = base and (base.coinMin + base.coinMax) / 2 or nil
+		local coinBase = base and (base.coinMin + base.coinMax) / 2 * FKV.CoinFactor(base.lvl) or nil
 		acc.gold, source = FKV.Blend(L and L.coin or 0, n, coinBase)
 		acc.source = source
 		local ids = {}

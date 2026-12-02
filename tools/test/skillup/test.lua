@@ -171,10 +171,64 @@ check("the timer does not count it twice", st.bins[3].n, 3)
 FireEvent("UNIT_SPELLCAST_START", "player", "Cast-4", VEST)
 FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-4", VEST)
 FireEvent("UNIT_SPELLCAST_START", "player", "Cast-5", VEST)
-check("the next cast counts the last one", st.bins[3].n, 4)
+check("the next cast's start does not count the last one", st.bins[3].n, 3)
 FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5", VEST)
+check("the next craft's success does", st.bins[3].n, 4)
 RunTimers()
 check("and then itself", st.bins[3].n, 5)
+
+-- Crafting several at once: the next cast starts before the last craft's point arrives (review of
+-- 1,827 crafts, 2026-12-01: every logged +2 was a 0 then a 2).
+local function LastGains(k)
+	local t = {}
+	for i = #st.log - k + 1, #st.log do
+		t[#t + 1] = st.log[i]:match("^%d+:%d+:%-?%d+:(%d+)")
+	end
+	return table.concat(t, " ")
+end
+Skill[197] = 52
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-1", VEST)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-1", VEST)
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-2", VEST) -- read 52: the point is not in yet
+Skill[197] = 53
+FireEvent("SKILL_LINES_CHANGED") -- Race-1's point lands while Race-2 casts
+check("race: the point goes to the craft that gave it", ns.last.gain, 1)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-2", VEST)
+check("race: the casting craft's reading moved up", ns.Pending().lvl, 53)
+RunTimers()
+check("race: one point, one craft", LastGains(2), "1 0")
+-- The same, with no skill-change event: the next success settles it.
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-3", VEST)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-3", VEST)
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-4", VEST)
+Skill[197] = 54
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-4", VEST)
+Skill[197] = 55
+RunTimers()
+check("race without the event: each craft its own point", LastGains(2), "1 1")
+-- A craft still casting holds the last one's timer: its success settles it.
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-5", VEST)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-5", VEST)
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-6", VEST)
+local logged5 = #st.log
+local held = Timers[1]
+table.remove(Timers, 1)
+held() -- the timer's first round, while Race-6 casts
+check("the timer waits while a newer craft casts", #st.log, logged5)
+Skill[197] = 56
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-6", VEST)
+RunTimers()
+check("then the craft gets its point", LastGains(2), "1 0")
+-- A cast that never ends does not hold the last craft forever.
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-7", VEST)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-7", VEST)
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-8", VEST) -- interrupted: no success follows
+RunTimers()
+check("an interrupted cast holds it only a few rounds", ns.Pending(), nil)
+FireEvent("UNIT_SPELLCAST_START", "player", "Race-9", VEST)
+FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Race-9", VEST)
+RunTimers()
+Skill[197] = 50
 
 local orange = st.orange.n
 Craft(BOOTS, "Cast-6", 1)
@@ -226,34 +280,52 @@ local function Milli(x)
 	return math.floor(x * 1000 + 0.5)
 end
 
--- Stats from before 0.13.0 have no expected points: they are rebuilt once from the raw log, and a
--- range with crafts older than the log takes the line at its middle.
-db.stats = { orange = { n = 0, up = 0, pts = 0 }, grey = { n = 0, up = 0, pts = 0 }, bins = {}, recipes = {}, skipped = 0, mismatch = 0 }
+-- Stats from before 0.30.2 were counted with the race: they are rebuilt once from the raw log. A
+-- craft's gain is the next craft's starting skill on the same profession minus its own, a 2's extra
+-- point goes to the nearest 0 in the run, and crafts older than the log are dropped.
+db.stats = { orange = { n = 0, up = 0, pts = 0 }, grey = { n = 0, up = 0, pts = 0 }, bins = {}, recipes = {}, skipped = 3, mismatch = 9, v = 2 }
 for i = 1, 10 do
-	db.stats.bins[i] = { n = 0, up = 0, pts = 0 }
+	db.stats.bins[i] = { n = 0, up = 0, pts = 0, exp = 0 }
 end
-db.stats.bins[3] = { n = 2, up = 1, pts = 1 } -- Brown Linen Vest at 50
-db.stats.bins[7] = { n = 1, up = 0, pts = 0 } -- and at 60
-db.stats.bins[5] = { n = 4, up = 2, pts = 2 } -- older than the log
-db.stats.log = { "2385:50:0:1:y:1", "2385:50:0:0:y:1", "2385:60:0:0:g:1", "2385:44:0:1:o:1" }
+db.stats.bins[5] = { n = 40, up = 20, pts = 20, exp = 22 } -- older than the log
+db.stats.log = {
+	"3275:20:0:1:o:100", -- bandages (first aid 129), orange: 20, 21, 21 (a late point), 23, then 24
+	"3275:21:0:0:o:103",
+	"3275:21:0:2:o:106",
+	"3275:23:0:1:o:109",
+	"2385:50:0:0:y:110", -- the vest: its timer gave up before the point came; the next craft read 51
+	"2385:51:0:0:y:113",
+	"2385:60:0:1:g:900", -- far apart: its own reading
+	"2385:44:0:0:g:901", -- the arrow disagrees: a mismatch
+	"2385:70:0:0:x:902", -- grey
+}
 st = ns.Stats()
-check("old stats: rebuilt from the log", Milli(st.bins[3].exp), 1600)
+check("old stats: marked rebuilt", st.v, 3)
+check("old stats: orange from the log, each craft its point", st.orange.n .. "/" .. st.orange.up .. "/" .. st.orange.pts, "4/4/4")
+check("old stats: the lost point found", st.bins[3].n .. "/" .. st.bins[3].pts, "2/1")
+check("old stats: it went to the craft that gave it", st.recipes[VEST].pts, 2)
 check("old stats: each craft at its own skill", Milli(st.bins[7].exp), 400)
-check("old stats: crafts before the log at the range's middle", Milli(st.bins[5].exp), Milli(4 * 0.55))
-check("old stats: marked rebuilt", st.v, 2)
-st.bins[3].exp = 99
-check("rebuilt only once", ns.Stats().bins[3].exp, 99)
+check("old stats: crafts older than the log dropped", st.bins[5].n, 0)
+check("old stats: mismatches recounted", st.mismatch, 1)
+check("old stats: grey kept", st.grey.n, 1)
+check("old stats: skipped kept", st.skipped, 3)
+st.bins[3].pts = 99
+check("rebuilt only once", ns.Stats().bins[3].pts, 99)
 
 -- A clean slate: before any craft the odds are the line as it stands.
 db.stats = nil
 st = ns.Stats()
 Skill[197] = 50
 local o = ns.Odds(r, 50, "yellow")
-check("no crafts yet: the line", o.chance, 0.8)
+check("no crafts yet: the curve", Milli(o.chance), 816)
 check("the line's own value", o.line, 0.8)
+check("the curve: the line lifted near grey", Milli(o.curve), Milli(0.08 + 0.92 * 0.8))
+check("the curve at yellow", ns.Curve(45, r), 1)
+check("the curve on the last point before grey", Milli(ns.Curve(69, r)), Milli(0.08 + 0.92 / 25))
+check("no curve at grey", ns.Curve(70, r), nil)
 check("scaled by nothing", o.scale.k, 1)
 check("its range", o.bin, 3)
--- Ten crafts at 50, six gave a point: the line expected 8, so the odds come down by (6 + 10) / (8 + 10).
+-- Ten crafts at 50, six gave a point: the curve expected 8.16, so the odds come down by (6 + 10) / (8.16 + 10).
 capture(function()
 	for i = 1, 10 do
 		Craft(VEST, "Odds-" .. i, i <= 6 and 1 or 0)
@@ -261,12 +333,12 @@ capture(function()
 	end
 end)
 o = ns.Odds(r, 50, "yellow")
-check("tuned by the crafts", Milli(o.chance), Milli(0.8 * 16 / 18))
-check("points a craft", Milli(o.perCraft), Milli(0.8 * 16 / 18))
+check("tuned by the crafts", Milli(o.chance), Milli(0.816 * 16 / 18.16))
+check("points a craft: the chance (Forever gives no double points)", o.perCraft, o.chance)
 check("crafts behind the scale", o.scale.n, 10)
-check("got against expected", o.scale.up .. "/" .. Milli(o.scale.exp), "6/8000")
+check("got against expected", o.scale.pts .. "/" .. Milli(o.scale.exp), "6/8160")
 check("this range's own count", o.here.n .. "/" .. o.here.up, "10/6")
-check("the scale reaches every recipe", Milli(ns.Odds(ns.Recipe(CLOAK), 50, "green").chance), Milli(0.4 * 16 / 18))
+check("the scale reaches every recipe", Milli(ns.Odds(ns.Recipe(CLOAK), 50, "green").chance), Milli(0.448 * 16 / 18.16))
 check("orange by the game's rule", ns.Odds(ns.Recipe(BOOTS), 50, "orange").chance, 1)
 check("orange marked as the rule", ns.Odds(ns.Recipe(BOOTS), 50, "orange").rule, true)
 check("grey never", ns.Odds(r, 70, "grey").chance, 0)
@@ -275,10 +347,16 @@ local saved = db.stats
 db.stats = nil
 st = ns.Stats()
 st.bins[1] = { n = 20, up = 20, pts = 20, exp = 18 }
-check("crafts above the line lift it", ns.Scale().k > 1, true)
+check("crafts above the curve lift it", ns.Scale().k > 1, true)
 check("but never past 100%", ns.Odds(r, 45, "yellow").chance, 1)
-st.bins[1].pts = 30
-check("double points count in points a craft", Milli(ns.Odds(r, 50, "yellow").perCraft), Milli(math.min(1, 0.8 * 30 / 28) * 1.5))
+check("k counts points", Milli(ns.Scale().k), Milli(30 / (0.08 * 20 + 0.92 * 18 + 10)))
+-- Orange stays the game's rule unless 100 crafts say clearly otherwise.
+st.orange = { n = 99, up = 50, pts = 50, exp = 0 }
+check("orange: 99 crafts are not enough", ns.Odds(ns.Recipe(BOOTS), 50, "orange").rule, true)
+st.orange = { n = 380, up = 360, pts = 364, exp = 0 }
+check("orange: 360 of 380 could still be 100% read late", ns.Odds(ns.Recipe(BOOTS), 50, "orange").chance, 1)
+st.orange = { n = 200, up = 160, pts = 160, exp = 0 }
+check("orange: 160 of 200 replaces the rule", Milli(ns.Odds(ns.Recipe(BOOTS), 50, "orange").chance), 800)
 db.stats = saved
 st = ns.Stats()
 
@@ -401,8 +479,8 @@ Prices[BOLT] = 1000
 
 local e = ns.Evaluate(VEST, nil, nil, true)
 check("evaluate: band from the arrow", e.band, "yellow")
-check("evaluate: the tuned line", Milli(e.chance), Milli(0.8 * 16 / 18))
-check("gold a point = net / points a craft", math.floor(e.perPoint + 0.5), math.floor(710 / (0.8 * 16 / 18) + 0.5))
+check("evaluate: the tuned curve", Milli(e.chance), Milli(0.816 * 16 / 18.16))
+check("gold a point = net / points a craft", math.floor(e.perPoint + 0.5), math.floor(710 / (0.816 * 16 / 18.16) + 0.5))
 
 -- ---------------------------------------------------------------- ranking
 
@@ -415,12 +493,12 @@ for i, x in ipairs(list) do
 end
 check("unlearned recipe left out", ids[SHIRT], nil)
 check("other profession left out", ids[BANDAGE], nil)
--- Vest: 710 / 0.711 = 998 a point. Boots: orange, 2 bolts + thread = 2010 - 100 resale = 1910.
--- Robe: 2 bolts / 0.889 = 2250 (no crafts of its own: the tuned line). Cloak: 1 bolt / 0.356 = 2813.
+-- Vest: 710 / 0.719 = 988 a point. Boots: orange, 2 bolts + thread = 2010 - 100 resale = 1910.
+-- Robe: 2 bolts / 0.881 = 2270 (no crafts of its own: the tuned curve). Cloak: 1 bolt / 0.395 = 2533.
 check("cheapest point first", list[1].id, VEST)
 check("orange next", list[2].id, BOOTS)
 check("a recipe never crafted is ranked too", list[3].id, ROBE)
-check("by its gold a point", Milli(list[3].perPoint), Milli(2000 / (16 / 18)))
+check("by its gold a point", Milli(list[3].perPoint), Milli(2000 / (16 / 18.16)))
 check("dearest last", list[4].id, CLOAK)
 
 -- ---------------------------------------------------------------- the crafting window
@@ -434,9 +512,9 @@ ProfessionsFrame:Show()
 FireEvent("TRADE_SKILL_SHOW")
 check("hooked the recipe list", #ProfessionsFrame.CraftingPage.RecipeList.ScrollBox.callbacks, 1)
 check("rows on screen decorated", vestRow.kwfOdds ~= nil, true)
-check("the chance beside the arrow", tostring(vestRow.kwfOdds.text):find("71%", 1, true) ~= nil, true)
+check("the chance beside the arrow", tostring(vestRow.kwfOdds.text):find("72%", 1, true) ~= nil, true)
 check("shown", vestRow.kwfOdds.shown, true)
-check("a recipe never crafted has odds too", tostring(robeRow.kwfOdds.text):find("89%", 1, true) ~= nil, true)
+check("a recipe never crafted has odds too", tostring(robeRow.kwfOdds.text):find("88%", 1, true) ~= nil, true)
 check("unlearned shows nothing", shirtRow.kwfOdds.shown, false)
 local box = ProfessionsFrame.CraftingPage.RecipeList.ScrollBox
 local lateRow, lateNode = NewRecipeRow(CLOAK)
@@ -449,11 +527,12 @@ check("a long name is kept clear of the odds", vestRow.Label.width < 250, true)
 check("the odds take hover", vestRow.kwfHit.mouseMotion, true)
 check("a click on the odds goes through to the recipe", vestRow.kwfHit.mouseClick, false)
 vestRow.kwfHit.scripts.OnEnter(vestRow.kwfHit)
-check("hover: tooltip title", tostring(GameTooltip.title):find("71%", 1, true) ~= nil, true)
-check("hover: the line at your skill", has(GameTooltip.lines, "gives 80% at your skill"), true)
-check("hover: how your crafts move it", has(GameTooltip.lines, "11% below the line"), true)
-check("hover: got against expected", has(GameTooltip.lines, "gave a point 6 times where the line expected 8"), true)
-check("hover: this part of the range", has(GameTooltip.lines, "6 of 10 crafts gave a point; the line expected 8"), true)
+check("hover: tooltip title", tostring(GameTooltip.title):find("72%", 1, true) ~= nil, true)
+check("hover: the curve at your skill", has(GameTooltip.lines, "The curve gives 82% at your skill"), true)
+check("hover: how your crafts move it", has(GameTooltip.lines, "12% below the curve"), true)
+check("hover: got against expected", has(GameTooltip.lines, "gave 6 points where the curve expected 8"), true)
+check("hover: this part of the range", has(GameTooltip.lines, "6 of 10 crafts gave a point; the curve expected 8"), true)
+check("hover: no double-point note", has(GameTooltip.lines, "two points"), false)
 check("hover: the cost", has(GameTooltip.lines, "A craft costs"), true)
 check("hover: where each price is from", has(GameTooltip.lines, "auction, today"), true)
 check("hover: gold a point", has(GameTooltip.lines, "A point costs"), true)
@@ -463,7 +542,7 @@ vestRow.kwfHit.scripts.OnEnter(vestRow.kwfHit)
 check("hover: an old auction price is flagged", has(GameTooltip.lines, "Auction prices up to 4 days old"), true)
 Ages[BOLT] = 0
 robeRow.kwfHit.scripts.OnEnter(robeRow.kwfHit)
-check("hover, never crafted: the line", has(GameTooltip.lines, "The line from yellow"), true)
+check("hover, never crafted: the curve", has(GameTooltip.lines, "The curve gives 100% at your skill"), true)
 check("hover, never crafted: no range count", has(GameTooltip.lines, "Here ("), false)
 
 RunTimers()
@@ -766,7 +845,7 @@ end)
 check("/kwu says how the odds are made", has(out, "tuned by 11 crafts"), true)
 check("/kwu lists the ranges", has(out, "20-30%"), true)
 check("/kwu shows the counts", has(out, "6 of 11 gave a point"), true)
-check("/kwu sets each range against the line", has(out, "the line expected 9"), true)
+check("/kwu sets each range against the curve", has(out, "the curve expected 9"), true)
 out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_SKILLUP("status")
 end)
@@ -774,7 +853,7 @@ check("/kwu status names the data build", has(out, ns.Data.build), true)
 check("/kwu status names the skill source", has(out, "recipe"), true)
 check("/kwu status: refreshed by Auctionator's scans", has(out, "refreshes after its scans"), true)
 check("hub status counts crafts", ns.HubStatus():find("11 crafts measured", 1, true) ~= nil, true)
-check("hub status says how the crafts sit against the line", ns.HubStatus():find("% below the line", 1, true) ~= nil, true)
+check("hub status says how the crafts sit against the curve", ns.HubStatus():find("% below the curve", 1, true) ~= nil, true)
 
 -- ---------------------------------------------------------------- off means off
 

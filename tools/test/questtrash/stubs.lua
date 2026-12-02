@@ -301,6 +301,7 @@ end
 
 QuestLog = {} -- [qid] = true while in the log
 Completed = {} -- [qid] = true once turned in
+LogEntries = {} -- the quest log rows, see C_QuestLog.GetNumQuestLogEntries below
 C_QuestLog = {
 	IsQuestFlaggedCompleted = function(qid)
 		return Completed[qid] == true
@@ -310,6 +311,26 @@ C_QuestLog = {
 	end,
 	GetTitleForQuestID = function()
 		return nil
+	end,
+	-- the log as the client reports it: LogEntries = { { questID, { "Name: 1/4", ... } }, ... }
+	GetNumQuestLogEntries = function()
+		return #LogEntries
+	end,
+	GetInfo = function(i)
+		local e = LogEntries[i]
+		return e and { questID = e[1], isHeader = false } or nil
+	end,
+	GetQuestObjectives = function(qid)
+		for _, e in ipairs(LogEntries) do
+			if e[1] == qid then
+				local out = {}
+				for _, text in ipairs(e[2]) do
+					out[#out + 1] = { text = text, type = "item", numFulfilled = 0, numRequired = 1, finished = false }
+				end
+				return out
+			end
+		end
+		return {}
 	end,
 }
 

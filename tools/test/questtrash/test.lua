@@ -215,6 +215,56 @@ check("tradable item no Can be deleted", has(HoverItem(5015), "Can be deleted"),
 check("unlinked quest item -> unknown", FQT.GetVerdict(5016), "unknown")
 check("unlinked ordinary item -> no verdict", FQT.GetVerdict(5017), nil)
 check("ordinary item tooltip untouched", #HoverItem(5017), 0)
+
+-- masks alone: orange, never red, and listed under "no quest needs it"
+check("masks-only quest item is not told Can be deleted", has(HoverItem(5006), "Can be deleted"), false)
+check("masks-only quest item reads No use to you", has(HoverItem(5006), "No use to you"), true)
+check("masks-only quest item is not in the delete group", FQT.Group({ verdict = "notyours", advice = "delete" }), "spare")
+check("a done quest item is in the delete group", FQT.Group({ verdict = "safe", advice = "delete" }), "delete")
+
+-- the player's own log beats QuestieDB: a quest it does not link (Forever's own) still wants the item
+check("log: before, a completed quest's item is safe", FQT.GetVerdict(5001), "safe")
+LogEntries[1] = { 90001, { "Item5001: 2/8", "Slay Boss: 0/1" } }
+LogEntries[2] = { 90002, { "Item5017: 0/3" } }
+FQT.ClearCache()
+check("log: an item objective keeps the item", FQT.GetVerdict(5001), "active")
+check("log: it says so on the tooltip", has(HoverItem(5001), "active quest"), true)
+check("log: not Can be deleted", has(HoverItem(5001), "Can be deleted"), false)
+check("log: an item QuestieDB has no quest for is kept too", FQT.GetVerdict(5017), "active")
+check("log: masks-only item kept as well", (function()
+	LogEntries[3] = { 90003, { "Item5006: 1/1" } }
+	FQT.ClearCache()
+	return FQT.GetVerdict(5006)
+end)(), "active")
+check("log: other items are untouched", FQT.GetVerdict(5018), "safe")
+check("log: an unnamed item waits while the log wants items", (function()
+	local saved = C_Item.GetItemNameByID
+	local savedInfo = C_Item.GetItemInfo
+	C_Item.GetItemNameByID = function() return nil end
+	C_Item.GetItemInfo = function() return nil end
+	FQT.ClearCache()
+	local v = FQT.GetVerdict(5018)
+	C_Item.GetItemNameByID, C_Item.GetItemInfo = saved, savedInfo
+	return v
+end)(), "pending")
+check("log: the modern client's order, count first, keeps it too", (function()
+	LogEntries[1], LogEntries[2], LogEntries[3] = { 90005, { "2/8 Item5001" } }, nil, nil
+	FQT.ClearCache()
+	return FQT.GetVerdict(5001)
+end)(), "active")
+check("log: the log index follows QUEST_LOG_UPDATE", (function()
+	LogEntries[1], LogEntries[2], LogEntries[3] = nil, nil, nil
+	FireEvent("QUEST_LOG_UPDATE")
+	return FQT.GetVerdict(5001)
+end)(), "safe")
+check("log: a secret objective text is skipped", (function()
+	LogEntries[1] = { 90004, { Secret("Item5001: 1/2") } }
+	FQT.ClearCache()
+	local ok, v = pcall(FQT.GetVerdict, 5001)
+	LogEntries[1] = nil
+	FQT.ClearCache()
+	return ok and v
+end)(), "safe")
 check("relatedQuests link counts", FQT.GetVerdict(5018), "safe")
 check("spell objective item is linked", FQT.GetVerdict(5019), "maybe")
 check("never-delete list wins", FQT.GetVerdict(16309), "keep")

@@ -90,10 +90,13 @@ local function VerdictLine(verdict, itemID, links)
 	if verdict ~= "safe" and verdict ~= "notyours" then
 		return VERDICT_LINE[verdict]
 	end
-	local reason = verdict == "safe" and SAFE_REASON[FQT.SafeReason(links)] or "only race/class-locked quests use it"
 	local advice, price = FQT.Advice(itemID)
-	if advice == "delete" then
-		return "|cffff5555Can be deleted|r |cffaaaaaa(" .. reason .. ")|r"
+	-- Red only for quests the player's own progress closed. Race/class masks alone come from an
+	-- Era scrape, so "not for your race" never reads "Can be deleted".
+	if advice == "delete" and verdict == "safe" then
+		return "|cffff5555Can be deleted|r |cffaaaaaa(" .. SAFE_REASON[FQT.SafeReason(links)] .. ")|r"
+	elseif advice == "delete" then
+		return "|cffff9955No use to you|r |cffaaaaaa(only race/class-locked quests use it)|r"
 	end
 	local head = "|cffff9955" .. (verdict == "safe" and "No quest needs this anymore" or "No use to you") .. "|r |cffaaaaaa("
 	if advice == "trade" then
@@ -221,8 +224,10 @@ local SCAN_ORDER = { "delete", "spare", "farm", "maybe", "pending", "unknown" }
 -- Where an item is listed: "delete" (a quest item no quest needs), "spare" (anything else no
 -- quest needs), or its verdict.
 function FQT.Group(e)
-	if e.verdict == "safe" or e.verdict == "notyours" then
+	if e.verdict == "safe" then
 		return e.advice == "delete" and "delete" or "spare"
+	elseif e.verdict == "notyours" then
+		return "spare" -- masks alone never make an item deletable
 	end
 	return e.verdict
 end

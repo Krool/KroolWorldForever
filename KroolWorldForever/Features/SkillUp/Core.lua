@@ -2,25 +2,30 @@
 -- point for the least gold.
 --
 -- The client knows each recipe's yellow and grey skill (Data.lua, Forever's SkillLineAbility) but
--- not the chance: the server rolls it and Blizzard has never published the rule. The odds are the
--- community's straight line, 100% at yellow down to 0% at grey, scaled by the account's own crafts:
--- every yellow or green craft adds the line's chance to "expected" and its point (if any) to
--- "got", and the scale is got over expected, damped by PRIOR. The owner chose this on 2026-11-09
--- after 174 crafts fit the line (68 points where it expected 63); before that the odds were ten
--- separately measured ranges, which swung with every craft. The ranges are still counted, as the
--- check on the line (/kwu). Orange always gives a point and grey never does (the game's rule);
--- both are measured as well, and a measured orange rate replaces the rule.
+-- not the chance: the server rolls it and Blizzard has never published the rule. The odds start
+-- from the community's straight line, 1 at yellow down to 0 at grey, lifted near grey: the curve is
+-- FLOOR + SLOPE * line, so 100% at yellow and 8% on the last point before grey. It is scaled by the
+-- account's own crafts: every yellow or green craft adds the curve's chance to "expected" and its
+-- point to "got", and the scale is got over expected, damped by PRIOR. The straight line alone was
+-- the owner's choice on 2026-11-09 after 174 crafts; the curve came on 2026-12-02 after 1,122
+-- yellow and green crafts (yellow sat on the line, green 20% above it, in 6 of 7 professions; see
+-- docs/features/skillup.md). The ten ranges are still counted, as the check on the curve (/kwu).
+-- Orange always gives a point and grey never does (the game's rule); both are measured as well, and
+-- only a long, clear orange shortfall replaces the rule.
 
 local _, root = ...
 local ns = root.Feature("skillup")
 
 local BINS = 10
 ns.BINS = BINS
-ns.MIN_SHOWN = 10 -- orange crafts before their measured rate replaces the rule
-ns.PRIOR = 10 -- expected points the line is trusted for before your crafts move it
+ns.FLOOR, ns.SLOPE = 0.08, 0.92 -- the curve: FLOOR + SLOPE * line
+ns.ORANGE_MIN = 100 -- orange crafts before a measured rate under 95% can replace the rule
+ns.PRIOR = 10 -- expected points the curve is trusted for before your crafts move it
 ns.STEADY = 0.10 -- the panel swaps two recipes only when one's point is this much cheaper
 ns.LOG_MAX = 4000 -- raw crafts kept for later analysis
-local RESOLVE_DELAY = 1.5 -- seconds after a craft before its result is read
+local RESOLVE_DELAY = 4 -- seconds after a craft before "no point" is final
+local RESOLVE_TRIES = 3 -- timer rounds a craft waits while a newer craft is still casting
+local CHAIN_GAP = 30 -- seconds: log entries this close on one profession are one run of crafts
 local CUT = 0.05 -- auction house cut on the crafted item
 local MAX_VENDOR = 3000
 local TRADE_GOODS, REAGENT = 7, 5 -- item classes worth learning vendor prices for
@@ -101,6 +106,18 @@ function ns.Line(skill, r)
 		return nil
 	end
 	return (r.g - skill) / (r.g - r.y)
+end
+
+-- The curve the odds use: the line lifted near grey. nil where the line is.
+function ns.Curve(skill, r)
+	local line = ns.Line(skill, r)
+	return line and (ns.FLOOR + ns.SLOPE * line) or nil
+end
+
+-- The points the curve expected over a counter's crafts. exp holds the line's chances added up, so
+-- this follows from it without the crafts themselves.
+function ns.Expected(c)
+	return ns.FLOOR * c.n + ns.SLOPE * (c.exp or 0)
 end
 
 -- "40-50%": the part of the yellow-to-grey span a bin covers.
@@ -202,8 +219,8 @@ end
 
 -- -------------------------------------------------------------------- measured data
 
--- n crafts, up of them gave a point, pts points in all, exp the line's chances added up (the points
--- it expected).
+-- n crafts, up of them gave a point, pts points in all, exp the line's chances added up (the
+-- curve's expected points follow from it: ns.Expected).
 local function Counter()
 	return { n = 0, up = 0, pts = 0, exp = 0 }
 end
@@ -211,27 +228,82 @@ end
 local LETTER = { orange = "o", yellow = "y", green = "g", grey = "x" }
 local BAND_OF_LETTER = { o = "orange", y = "yellow", g = "green", x = "grey" }
 
--- Stats before 0.13.0 had no exp. Rebuild it once from the raw log, which holds every craft so far
--- (it keeps LOG_MAX); a range with crafts older than the log takes its log average for those, or the
--- line at its middle when the log has none of it.
-local function BackfillExp(st)
-	local sum, cnt = {}, {}
+local function Add(c, gain, expect)
+	c.n = c.n + 1
+	if gain > 0 then
+		c.up = c.up + 1
+	end
+	c.pts = c.pts + gain
+	c.exp = (c.exp or 0) + (expect or 0)
+end
+
+-- Counts one craft at its effective skill into the counters. Returns the band.
+local function Count(st, id, r, eff, gain)
+	local band = ns.Band(eff, r)
+	local c, line
+	if band == "orange" then
+		c = st.orange
+	elseif band == "grey" then
+		c = st.grey
+	else
+		line = ns.Line(eff, r)
+		c = st.bins[ns.Bin(eff, r)]
+		local rc = st.recipes[id] or Counter()
+		st.recipes[id] = rc
+		Add(rc, gain, line)
+	end
+	Add(c, gain, line)
+	return band
+end
+
+-- Before 0.30.2 a craft's result was read when the next craft started, often before the server's
+-- skill update for it had arrived: the point went to the next craft (a 0, then a 2) or, when the
+-- read came from the timer, was lost (review of 1,827 crafts, 2026-12-01). The counts are rebuilt
+-- once from the raw log: a craft's gain is the skill the next craft on the same profession started
+-- at minus its own, which finds the lost points. The readings also lag unevenly, so a run reads
+-- 1, 2, 1, 0 where every craft gave one: since Forever gives no double points (none in the owner's
+-- log), a 2's extra point goes to the nearest 0 within two crafts of it in the same run. Crafts
+-- older than the log (LOG_MAX) are dropped.
+local function Takes(q)
+	return q and q.gain == 0 and not (q.eff and ns.Band(q.eff, q.r) == "grey")
+end
+
+local function Rebuild(st)
+	local rows, last = {}, {}
 	for _, e in ipairs(st.log) do
-		local id, before, mod, _, letter = tostring(e):match("^(%d+):(%d+):(%-?%d+):(%d+):(.)")
+		local id, before, mod, gain, letter, t = tostring(e):match("^(%d+):(%d+):(%-?%d+):(%d+):(.):(%d+)")
 		local r = id and ns.Recipe(tonumber(id))
 		if r then
-			local eff = ns.EffectiveSkill(r, tonumber(before), tonumber(mod), BAND_OF_LETTER[letter])
-			local bin = eff and ns.Bin(eff, r)
-			if bin then
-				sum[bin] = (sum[bin] or 0) + ns.Line(eff, r)
-				cnt[bin] = (cnt[bin] or 0) + 1
+			local row = { id = tonumber(id), r = r, before = tonumber(before), gain = tonumber(gain), t = tonumber(t) }
+			row.eff = ns.EffectiveSkill(r, row.before, tonumber(mod), BAND_OF_LETTER[letter])
+			local prev = last[r.line]
+			if prev and row.t - prev.t <= CHAIN_GAP and row.before >= prev.before and row.before - prev.before <= 3 then
+				prev.gain, row.prev, prev.next = row.before - prev.before, prev, row
 			end
+			last[r.line] = row
+			rows[#rows + 1] = row
 		end
 	end
+	for _, row in ipairs(rows) do
+		while row.gain > 1 do
+			local p, n = row.prev, row.next
+			local q = Takes(p) and p or Takes(n) and n or Takes(p and p.prev) and p.prev or Takes(n and n.next) and n.next
+			if not q then
+				break
+			end
+			q.gain, row.gain = 1, row.gain - 1
+		end
+	end
+	st.orange, st.grey, st.bins, st.recipes, st.mismatch = Counter(), Counter(), {}, {}, 0
 	for i = 1, BINS do
-		local c = st.bins[i]
-		local avg = cnt[i] and sum[i] / cnt[i] or (1 - (i - 0.5) / BINS)
-		c.exp = c.n * avg
+		st.bins[i] = Counter()
+	end
+	for _, row in ipairs(rows) do
+		if row.eff then
+			Count(st, row.id, row.r, row.eff, row.gain)
+		else
+			st.mismatch = st.mismatch + 1
+		end
 	end
 end
 
@@ -254,20 +326,11 @@ function ns.Stats()
 	st.skipped = st.skipped or 0
 	st.mismatch = st.mismatch or 0
 	st.build = st.build or (ns.Data and ns.Data.build)
-	if st.v ~= 2 then
-		BackfillExp(st)
-		st.v = 2
+	if st.v ~= 3 then
+		Rebuild(st)
+		st.v = 3
 	end
 	return st
-end
-
-local function Add(c, gain, expect)
-	c.n = c.n + 1
-	if gain > 0 then
-		c.up = c.up + 1
-	end
-	c.pts = c.pts + gain
-	c.exp = (c.exp or 0) + (expect or 0)
 end
 
 -- Counts one craft: skill before it (and the bonus), the points it gave, the client's band at the
@@ -293,26 +356,17 @@ function ns.Record(id, before, mod, gain, clientBand, max)
 		st.mismatch = st.mismatch + 1
 		return "mismatch"
 	end
-	local band = ns.Band(eff, r)
-	local c, line
-	if band == "orange" then
-		c = st.orange
-	elseif band == "grey" then
-		c = st.grey
-	else
-		line = ns.Line(eff, r)
-		c = st.bins[ns.Bin(eff, r)]
-		local rc = st.recipes[id] or Counter()
-		st.recipes[id] = rc
-		Add(rc, gain, line)
-	end
-	Add(c, gain, line)
-	return band
+	return Count(st, id, r, eff, gain)
 end
 
 -- -------------------------------------------------------------------- following crafts
 
-local snap -- the skill read when a craft's cast started
+-- A craft's point arrives a moment after its cast succeeds, often after the next cast has started
+-- (crafting several at once). So a craft is counted when its point arrives (a skill change), when
+-- the next craft succeeds (any rise by then is its point: a craft's own point never comes before its
+-- success), or by its timer. A cast that started before an earlier craft's point arrived has its
+-- reading moved up when that point is counted: the rise was not its own.
+local snap -- the skill read when the current craft's cast started
 local pending -- a craft that finished, waiting for its skill-up to arrive
 
 local function Snapshot(id, guid)
@@ -322,6 +376,18 @@ local function Snapshot(id, guid)
 	end
 	ns.source = source
 	return { guid = guid, id = id, lvl = lvl, mod = mod, max = max, band = ns.ClientBand(id) }
+end
+
+-- The casting craft's reading, read again: a rise while it casts came from an earlier craft.
+local function Rebase(s)
+	if not s then
+		return
+	end
+	local lvl, mod, max = ns.ReadSkill(s.id)
+	if lvl and lvl > s.lvl then
+		s.lvl, s.mod, s.max = lvl, mod, max
+		s.band = ns.ClientBand(s.id) or s.band
+	end
 end
 
 -- Reads the skill after the pending craft and counts it. Returns the band counted, or nil.
@@ -339,6 +405,7 @@ function ns.Resolve()
 	end
 	local gain = lvl - p.lvl
 	local band = ns.Record(p.id, p.lvl, p.mod, gain, p.band, p.max)
+	Rebase(snap)
 	ns.last = { id = p.id, before = p.lvl, gain = gain, band = band }
 	if ns.OnRecorded then
 		root.Try(ns, "craft", ns.OnRecorded, ns.last)
@@ -361,10 +428,21 @@ function ns.OnCastStart(unit, guid, spellID)
 	if not Ours(unit, guid, spellID) then
 		return
 	end
-	if pending then
-		ns.Resolve() -- the previous craft's point has arrived by now
-	end
 	snap = Snapshot(spellID, guid)
+end
+
+-- "No point" is final after RESOLVE_DELAY, unless a newer craft is casting: then its success (or
+-- the point arriving) settles this one, and the timer only waits RESOLVE_TRIES rounds for it.
+local function Settle(s, tries)
+	C_Timer.After(RESOLVE_DELAY, function()
+		if pending ~= s then
+			return
+		end
+		if snap and tries < RESOLVE_TRIES then
+			return Settle(s, tries + 1)
+		end
+		root.Try(ns, "craft", ns.Resolve)
+	end)
 end
 
 function ns.OnCastSucceeded(unit, guid, spellID)
@@ -372,7 +450,7 @@ function ns.OnCastSucceeded(unit, guid, spellID)
 		return
 	end
 	if pending then
-		ns.Resolve()
+		ns.Resolve() -- the last craft: its point has had a whole cast to arrive
 	end
 	local s = snap
 	snap = nil
@@ -382,20 +460,16 @@ function ns.OnCastSucceeded(unit, guid, spellID)
 		return
 	end
 	pending = s
-	if not (C_Timer and C_Timer.After) then
-		return -- the next cast or skill change counts it
+	if C_Timer and C_Timer.After then
+		Settle(s, 1)
 	end
-	C_Timer.After(RESOLVE_DELAY, function()
-		if pending == s then
-			root.Try(ns, "craft", ns.Resolve)
-		end
-	end)
 end
 
--- A skill change while a craft waits: count it now rather than at the timer.
+-- A skill change: count the waiting craft's point now, or move up the casting craft's reading.
 function ns.OnSkillChanged()
 	local p = pending
 	if not p then
+		Rebase(snap)
 		return
 	end
 	local lvl = ns.ReadSkill(p.id)
@@ -423,29 +497,24 @@ local function Measured(c, band)
 	return { band = band, chance = c.up / c.n, perCraft = c.pts / c.n, n = c.n, up = c.up, pts = c.pts, lo = lo, hi = hi }
 end
 
--- How the account's yellow and green crafts sit against the line: { k, n, up, exp, ptsPerUp }.
--- k = (got + PRIOR) / (expected + PRIOR): 1 with no crafts, the measured ratio once there are many.
+-- How the account's yellow and green crafts sit against the curve: { k, n, pts, exp }, exp the
+-- points the curve expected. k = (got + PRIOR) / (expected + PRIOR): 1 with no crafts, the measured
+-- ratio once there are many.
 function ns.Scale()
 	local st = ns.Stats()
-	local n, up, pts, exp = 0, 0, 0, 0
+	local n, pts, exp = 0, 0, 0
 	for i = 1, BINS do
 		local c = st.bins[i]
-		n, up, pts, exp = n + c.n, up + c.up, pts + c.pts, exp + (c.exp or 0)
+		n, pts, exp = n + c.n, pts + c.pts, exp + ns.Expected(c)
 	end
-	return {
-		k = (up + ns.PRIOR) / (exp + ns.PRIOR),
-		n = n,
-		up = up,
-		exp = exp,
-		ptsPerUp = up > 0 and pts / up or 1,
-	}
+	return { k = (pts + ns.PRIOR) / (exp + ns.PRIOR), n = n, pts = pts, exp = exp }
 end
 
 -- One craft's prospects at a skill: { band, chance, perCraft, rule, n, up, lo, hi } for orange and
--- grey; for yellow and green { band, chance, perCraft, line, scale = Scale(), bin, here = that
--- range's counter }. chance stays nil when the skill is unknown (the arrow matched neither the base
--- skill nor base plus bonus). rule: the game's rule (orange 100%, grey 0%), not yet replaced by a
--- measurement.
+-- grey; for yellow and green { band, chance, perCraft, line, curve, scale = Scale(), bin, here =
+-- that range's counter }. chance stays nil when the skill is unknown (the arrow matched neither the
+-- base skill nor base plus bonus). rule: the game's rule (orange 100%, grey 0%), not replaced by a
+-- measurement: only ORANGE_MIN orange crafts that are surely under 95% replace it.
 function ns.Odds(r, eff, band)
 	local st = ns.Stats()
 	if band == "grey" then
@@ -453,7 +522,7 @@ function ns.Odds(r, eff, band)
 	end
 	if band == "orange" then
 		local c = st.orange
-		if c.n >= ns.MIN_SHOWN then
+		if c.n >= ns.ORANGE_MIN and select(2, ns.Wilson(c.up, c.n)) < 0.95 then
 			return Measured(c, band)
 		end
 		return { band = band, chance = 1, perCraft = 1, n = c.n, up = c.up, rule = true }
@@ -463,9 +532,10 @@ function ns.Odds(r, eff, band)
 		return { band = band }
 	end
 	local S = ns.Scale()
-	local chance = math.min(1, S.k * line)
+	local curve = ns.Curve(eff, r)
+	local chance = math.min(1, S.k * curve)
 	local bin = ns.Bin(eff, r)
-	return { band = band, chance = chance, perCraft = chance * S.ptsPerUp, line = line, scale = S, bin = bin, here = st.bins[bin] }
+	return { band = band, chance = chance, perCraft = chance, line = line, curve = curve, scale = S, bin = bin, here = st.bins[bin] }
 end
 
 -- -------------------------------------------------------------------- a steady ranking

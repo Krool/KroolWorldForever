@@ -41,6 +41,12 @@ Sayge: your next fortune after 3h 50m more online (1:10 PM if you stay on), even
     (`ns.Resume`), so time away does not count. A session that stays off from login to logout never
     runs `ns.Resume`, so the save itself starts the count at that session's login (0.16.4; before
     that, such a session counted the whole time logged out as played).
+  - **A /reload is not a logout** (0.30.2): the server kept counting through it. The first
+    `PLAYER_ENTERING_WORLD` of a session says (`isReloadingUi`, the third payload value; not in the
+    allowlist JSON, which carries no payloads) whether it began with a reload. If so, neither
+    `ns.Resume` nor the logout save moves `at` up to the new session's start, so the reload's seconds
+    count. `ns.Resume` no longer runs from `OnEnable` before that event (it runs from it, or from a
+    later enable).
   - Other characters' waits stand still. `/sayge` lists another character from the last 8 days, or
     any older one whose wait is not used up.
   - While the fortune is on you, its own time left sets the wait exactly: 4 hours minus the
@@ -63,7 +69,11 @@ Sayge: your next fortune after 3h 50m more online (1:10 PM if you stay on), even
   out at 2 hours says nothing.
 - **Ready reminder**: one `C_Timer.After` per fortune, to the end of the 4 hours (option).
 - **Sayge's answers** come from `GOSSIP_SHOW` with Sayge as the npc (14822 in the GUID):
-  - An option naming "fortune" means offered.
+  - An option naming "fortune" means offered, unless the fortune is already on you: his "Your
+    fortune is cast" page has one fortune button, and counts as unknown (0.30.2). A page with options
+    but none naming a fortune (a question) is not logged at all, and a second talk within 2 s of the
+    last is dropped. Each visit keeps `ids`, every option's `gossipOptionID`, so a later version can
+    match his offer on non-English clients (the name match is English-only today).
   - No options at all means turned away. His "Alas... I am sorry to say I cannot currently give you
     your fortune" page has none.
   - No options with the fortune on you is his "Here is your fortune" page, so it counts as unknown,

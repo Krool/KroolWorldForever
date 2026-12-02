@@ -27,6 +27,10 @@ local function count_keys(t)
 end
 
 local ns = __ns.features.setups
+-- One apply keeps its undo point for the whole login session; a test that wants a fresh one starts a new session.
+local function NewSession()
+	ns.session = (tonumber(ns.session) or 0) + 1
+end
 local ALL = { bars = true, bindings = true, macros = true, editmode = true, cvars = true, addons = true }
 
 -- ---------------------------------------------------------------- Kaptain's setup (the source)
@@ -135,6 +139,7 @@ SpellNameOf = { [78] = "Heroic Strike" }
 OwnedItems = {}
 CharMacros = {}
 Actions = { [1] = { "spell", 133 }, [20] = { "spell", 133 } }
+SavedSets = {}
 Bound = { W = "MOVEFORWARD", F = "JUMP" }
 CVars.autoLootDefault[1] = "0"
 CVars.chatStyle[1] = "im"
@@ -436,15 +441,15 @@ SlashCmdList.KROOLWORLDFOREVER_SETUPS("save Nope")
 check("feature slash says it is off", count_keys(ns.db.setups), before)
 SettingsSet("KroolWorldForever_setups_enabled", true)
 check("settings checkbox turns it back on", ns.enabled, true)
-SettingsSet("KroolWorldForever_setups_perCharBinds", false)
 BindingSet = 2 -- this character is on its own set
 r = ns.Apply({ name = "b", parts = { bindings = { { "JUMP", "SPACE" } } } }, { bindings = true }, ns.db)
-check("a character on its own set keeps it even with the option off", SavedBindingSet, 2)
+check("a character on its own set keeps it even from the account set", SavedBindingSet, 2)
 check("and the report says where it saved", has(r.lines, "saved for this character"), true)
 BindingSet, SavedBindingSet = 1, nil
 r = ns.Apply({ name = "b", parts = { bindings = { { "JUMP", "SPACE" } } } }, { bindings = true }, ns.db)
-check("account keybinding option takes effect", SavedBindingSet, 1)
-check("and the report says it saved for the account", has(r.lines, "saved for the account"), true)
+check("a character on the account set is moved to its own, never saved into the account set", SavedBindingSet, 2)
+check("the account set on disk is untouched by an apply", SavedSets[1].W, "MOVEFORWARD")
+check("and still has the key the setup replaced", SavedSets[1].F, "JUMP")
 
 -- ---------------------------------------------------------------- review fixes (0.2.3)
 
@@ -457,6 +462,7 @@ check("opening the window refreshes the snapshot", altSnap.updated, Clock)
 
 -- Undo puts back bars that really were empty.
 Actions = {}
+NewSession()
 ns.Apply({ name = "fill", parts = { bars = { [1] = { t = "spell", id = 133, name = "Fireball" } } } }, { bars = true }, { clearEmpty = true })
 check("apply filled slot 1", Actions[1] ~= nil, true)
 ns.Undo()
@@ -578,6 +584,9 @@ check("em: switched to Classic", EditLayouts.activeLayout, 2)
 check("em: account options are shared, so apply leaves them", EditAccount[3], 0)
 check("em: pet frame left alone too", EditAccount[24], 0)
 check("em: no options reported", has(r.lines, "options changed"), false)
+check("em: a new undo point does not capture the account options", ns.db.undo[ns.CharKey()].parts.editmode.account, nil)
+-- An undo point an older version made carries them; Undo puts those back.
+ns.db.undo[ns.CharKey()].parts.editmode.account = { [3] = 0, [7] = 1, [24] = 0 }
 EditAccount = { [3] = 1, [7] = 1, [24] = 1 } -- as an older version's apply would have left them
 ns.Undo()
 check("em undo: back to Modern", EditLayouts.activeLayout, 1)
@@ -1029,6 +1038,7 @@ check("own layout already active: said so", has(r.lines, 'your layout "Mine" is 
 check("own layout already active: no reload", r.reload, false)
 check("own layout already active: nothing saved", #SaveLayoutsCalls, 0)
 EditLayouts.activeLayout = 1
+NewSession()
 r = ns.Apply({ name = "own", parts = { editmode = { str = "LAYOUT:Mine" } } }, { editmode = true }, {})
 check("own layout not active: switched", EditLayouts.activeLayout, 3)
 check("own layout not active: reload", r.reload, true)
@@ -1041,11 +1051,168 @@ KnownSpells = { [635] = "Holy Light" }
 SpellByName = { ["Holy Light"] = 635 }
 SpellNameOf = { [17364] = "Stormstrike" }
 Actions = { [61] = { "spell", 17364 } }
+NewSession()
 r = ns.Apply({ name = "x", parts = { bars = { [61] = { t = "spell", id = 635, name = "Holy Light" } } } }, { bars = true }, {})
 check("apply over an unknown spell: replaced", Actions[61] and Actions[61][2], 635)
 ns.Undo()
 check("undo: the spell that was there is back", Actions[61] and Actions[61][2], 17364)
 KnownSpells, SpellByName, SpellNameOf = {}, {}, {}
+
+-- ---------------------------------------------------------------- review fixes (2026-12-02)
+
+-- Undo never writes a snapshot into the account keybinding set: a character that started on it
+-- moves to its own set for the apply, and Undo puts it back on the account set as it is on disk.
+Player = { name = "Zed", realm = "Realm", class = "WARRIOR", level = 10 }
+NewSession()
+BindingSet, SavedBindingSet, SaveBindingsCalls = 1, nil, {}
+Bound = { W = "MOVEFORWARD", F = "JUMP" }
+SavedSets = { [1] = { W = "MOVEFORWARD", F = "JUMP" } }
+r = ns.Apply({ name = "k", parts = { bindings = { { "JUMP", "SPACE" } } } }, { bindings = true }, {})
+check("apply from the account set: saved for the character only", SaveBindingsCalls[1], 2)
+check("apply from the account set: nothing else saved", #SaveBindingsCalls, 1)
+check("apply from the account set: the account set on disk is untouched", SavedSets[1].F, "JUMP")
+check("undo entry says the character was on the account set", ns.db.undo[ns.CharKey()].charBinds, false)
+SavedSets[1] = { Q = "TOGGLEBAG" } -- another character changed the account set since
+SaveBindingsCalls = {}
+r = ns.Undo()
+check("undo: the account set is not overwritten with the snapshot", SavedSets[1].Q, "TOGGLEBAG")
+check("undo: the snapshot's keys are not written into it", SavedSets[1].F, nil)
+check("undo: only the account set was saved", table.concat(SaveBindingsCalls, ","), "1")
+check("undo: back on the account set, as it is on disk", Bound.Q, "TOGGLEBAG")
+check("undo: the report says so", has(r.lines, "back on the account keybindings"), true)
+
+-- A character that started on its own set goes back to it, with its old keys.
+NewSession()
+BindingSet, SaveBindingsCalls = 2, {}
+Bound = { W = "MOVEFORWARD", F = "JUMP" }
+SavedSets = { [2] = { W = "MOVEFORWARD", F = "JUMP" } }
+ns.Apply({ name = "k", parts = { bindings = { { "JUMP", "SPACE" } } } }, { bindings = true }, {})
+check("own set: applied", Bound.SPACE, "JUMP")
+ns.Undo()
+check("own set: undo puts the old keys back in it", SavedSets[2].F, "JUMP")
+check("own set: and the apply's key is gone", SavedSets[2].SPACE, nil)
+
+-- The automatic apply saves keybindings for the character.
+local keys = { id = ns.db.nextId + 1, name = "Keys", parts = { bindings = { { "JUMP", "SPACE" } } } }
+ns.db.nextId = keys.id
+ns.db.setups[keys.id] = keys
+ns.db.default, ns.db.autoDefault = keys.id, true
+BindingSet, SavedBindingSet, SaveBindingsCalls = 1, nil, {}
+Bound = { W = "MOVEFORWARD" }
+SavedSets = { [1] = { W = "MOVEFORWARD" } }
+Player = { name = "Newbie", realm = "Realm", class = "WARRIOR", level = 1 }
+ns.Settle(ns.Identify())
+check("auto apply: keybindings saved for the character from the account set", SavedBindingSet, 2)
+check("auto apply: the account set is untouched", SavedSets[1].SPACE, nil)
+F:Hide()
+
+-- A second apply in the same session keeps the first undo point and adds what it lacks.
+Player = { name = "Zed", realm = "Realm", class = "WARRIOR", level = 10 }
+KnownSpells = { [635] = "Holy Light" }
+SpellByName = { ["Holy Light"] = 635 }
+SpellNameOf = { [17364] = "Stormstrike" }
+Actions = { [61] = { "spell", 17364 } }
+BindingSet = 2
+Bound = { W = "MOVEFORWARD", F = "JUMP" }
+SavedSets = { [2] = { W = "MOVEFORWARD", F = "JUMP" } }
+NewSession()
+ns.db.undo[ns.CharKey()] = nil
+ns.Apply({ name = "one", parts = { bars = { [61] = { t = "spell", id = 635, name = "Holy Light" } } } }, { bars = true }, {})
+local firstAt = ns.db.undo[ns.CharKey()].at
+Clock = Clock + 30
+ns.Apply({ name = "two", parts = { bars = { [61] = { t = "spell", id = 635, name = "Holy Light" } }, bindings = { { "JUMP", "SPACE" } } } }, { bars = true, bindings = true }, {})
+local u = ns.db.undo[ns.CharKey()]
+check("second apply keeps the first undo point", u.at, firstAt)
+check("second apply keeps the first apply's name", u.from, "one")
+check("second apply adds the part the first lacked", u.parts.bindings ~= nil, true)
+check("second apply keeps the first bars", u.parts.bars[61].id, 17364)
+ns.Undo()
+check("undo returns to before the first apply: the bar", Actions[61] and Actions[61][2], 17364)
+check("undo returns to before the first apply: the keys", Bound.F, "JUMP")
+KnownSpells, SpellByName, SpellNameOf = {}, {}, {}
+
+-- ... but a new session starts a new undo point.
+NewSession()
+ns.Apply({ name = "three", parts = { cvars = {} } }, { cvars = true }, {})
+local third = ns.db.undo[ns.CharKey()]
+NewSession()
+ns.Apply({ name = "four", parts = { cvars = {} } }, { cvars = true }, {})
+check("a new session replaces the undo point", ns.db.undo[ns.CharKey()].from, "four")
+check("and the old table is not reused", ns.db.undo[ns.CharKey()] ~= third, true)
+
+-- An apply where every part fails is not ok (no "Applied" toast, no onboarding).
+EditModeManagerFrame:Show()
+r = ns.Apply({ name = "f", parts = { editmode = { preset = 2 } } }, { editmode = true }, {})
+check("every part failed: not ok", r.ok, false)
+EditModeManagerFrame:Hide()
+r = ns.Apply({ name = "f", parts = { editmode = { preset = 2 }, cvars = {} } }, { editmode = true, cvars = true }, {})
+check("some parts worked: ok", r.ok, true)
+
+-- The window: Krool World Settings starts unticked (account-wide); a result's button says Apply Again.
+local kwfSetup = { id = ns.db.nextId + 1, name = "With kwf", parts = { kwf = { killvalue = { cut = 77 } }, cvars = {} } }
+ns.db.nextId = kwfSetup.id
+ns.db.setups[kwfSetup.id] = kwfSetup
+KV.db.cut = 15
+ns.Open(false)
+for i, row in ipairs(F.rows) do
+	if row:IsShown() and row.scripts.OnClick then
+		row.scripts.OnClick({ id = kwfSetup.id })
+		break
+	end
+end
+check("window: the settings part starts unticked", part("kwf"):GetChecked(), false)
+check("window: the other parts start ticked", part("cvars"):GetChecked(), true)
+check("window: the button before an apply", F.apply.text, "Apply To Zed")
+F.apply:Click()
+AcceptPopup()
+check("window: the settings part was not applied", KV.db.cut, 15)
+check("window: after an apply the button says Apply Again", F.apply.text, "Apply Again To Zed")
+
+-- Undo's confirmation says how old the undo point is.
+Clock = Clock + 3 * 86400
+F.undo:Click()
+check("undo confirm names the age", LastPopup and LastPopup.text:find("from 3 days ago", 1, true) ~= nil, true)
+LastPopup = nil
+
+-- A change just before combat is snapshotted when combat ends.
+ns.AutoSnapshot()
+local snap = ns.Get(ns.db.chars[ns.CharKey()].auto)
+local stamp = snap.updated
+Clock = Clock + 60
+InCombat = true
+FireEvent("ACTIONBAR_SLOT_CHANGED", 1)
+RunTimers()
+check("combat: no snapshot while fighting", snap.updated, stamp)
+InCombat = false
+FireEvent("PLAYER_REGEN_ENABLED")
+RunTimers()
+check("combat: snapshot taken when it ends", snap.updated, Clock)
+Clock = Clock + 60
+FireEvent("PLAYER_REGEN_ENABLED")
+RunTimers()
+check("combat: nothing pending the next time", snap.updated, Clock - 60)
+
+-- Switching the feature off closes the window and stops the public Open.
+check("window is open before switching off", F:IsShown(), true)
+SlashCmdList.KROOLWORLDFOREVER("setups off")
+check("switching off closes the window", F:IsShown(), false)
+__ns.public.Setups.Open()
+check("the public Open does nothing while off", F:IsShown(), false)
+SettingsSet("KroolWorldForever_setups_enabled", true)
+__ns.public.Setups.Open()
+check("the public Open works when on", F:IsShown(), true)
+F:Hide()
+
+-- Deleting a stale character's auto snapshot also drops its undo point and Setups record.
+local ghost = { id = ns.db.nextId + 1, auto = true, name = "Ghost-Realm (auto)", source = "Ghost-Realm", parts = {} }
+ns.db.nextId = ghost.id
+ns.db.setups[ghost.id] = ghost
+ns.db.undo["Ghost-Realm"] = { at = 1, parts = {} }
+ns.db.chars["Ghost-Realm"] = { auto = ghost.id }
+ns.Delete(ghost.id)
+check("stale delete: snapshot gone", ns.Get(ghost.id), nil)
+check("stale delete: undo point gone", ns.db.undo["Ghost-Realm"], nil)
+check("stale delete: record gone", ns.db.chars["Ghost-Realm"], nil)
 
 check("no protected call was ever blocked", #BlockedCalls, 0)
 

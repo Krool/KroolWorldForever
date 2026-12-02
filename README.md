@@ -17,7 +17,7 @@ what it is doing right now, its on/off switch, and the way in (its window or its
 | **Rare Alert** | A sound, a screen message and a chat line when a rare enemy is near, with what it is worth and its best drops, plus a marker button and a key that target it and mark it (a skull by default). One alert per spawn. The button goes once the rare has your marker or dies; right-click hides it, shift-right-click ignores that rare (the Stormwind canal crocolisk is ignored out of the box). Rares are noticed through enemy nameplates, which Forever starts with off: the hub's Plates On button turns them on. | Nothing |
 | **Disenchant Value** | On weapon and armor tooltips (green and up): what the item disenchants into, and what that is worth at auction. Hold Shift for each material's chance and price. If Auctionator shows a Disenchant line of its own, this one steps aside. | Auctionator (for prices) |
 | **Camp Guide** | Hover a campfire or a camp object (the chair, the lodestone and the rest) for the buff it gives at your level, and whether a class buff you already have covers it (the Lodestone does not stack with Blessing of Might). The campfire says how its buffs work and lists the objects you have hovered around it. The Camp Benefits buff names any bonus in it that one of your class buffs overlaps. | Nothing |
-| **Skill-Up Odds** | In the crafting window: the chance each recipe gives a skill point, beside its arrow. It is the common straight line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters (hover for the numbers and what a point costs). A Next Skill Point panel ranks your learned recipes by the gold a point costs on average, and only reorders when a recipe is clearly cheaper. With Auctionator, a recipe whose potion, bar or other stacking result sells for more than its reagents cost shows as a gain and ranks first. At your skill cap it names the next rank and who teaches it, nearest first; click one for a map pin. | Nothing (Auctionator optional) |
+| **Skill-Up Odds** | In the crafting window: the chance each recipe gives a skill point, beside its arrow. It runs from 100% at yellow to 8% just before grey (the common straight line, lifted near grey to fit measured crafts), tuned by every yellow or green craft on your characters (hover for the numbers and what a point costs). A Next Skill Point panel ranks your learned recipes by the gold a point costs on average, and only reorders when a recipe is clearly cheaper. With Auctionator, a recipe whose potion, bar or other stacking result sells for more than its reagents cost shows as a gain and ranks first. At your skill cap it names the next rank and who teaches it, nearest first; click one for a map pin. | Nothing (Auctionator optional) |
 | **Sayge's Fortune** | When Sayge at the Darkmoon Faire can give you your next fortune. His wait is 4 hours from your last fortune, counted only while that character is logged in, and dying does not end it, but the game hides it: this counts it on every character and shows what is left on the hub, on Sayge's tooltip and on the fortune buff. If you die with the buff, a chat line says when you can get the next one. | Nothing |
 | **Least Valuable** | A copper coin on the corner of the bag slot worth the least, so you know what to sell or drop first: its whole stack at the best of its vendor price, auction price and disenchant value. It never marks quest items, keys, ammunition, class reagents, profession tools, unopened containers (clams, lockboxes), equipment-set gear, worthless items like the Hearthstone, or an unscanned green. The coin shows in the default bags. `/kwl ignore` skips anything else you keep. When your bags are full and you try to loot, a card beside the loot window names that item and its value against the loot's, says whether the loot is worth making room for, and lets you browse the next cheapest or never mark one. The card keeps off your open bags. Its Delete button deletes the item it shows when you click it, after asking (both can be switched off); nothing is deleted by itself. | Nothing (Auctionator optional) |
 | **Quest Reward Value** | A coin on the quest reward worth the most, at the quest giver and in the quest log, at the best of its vendor price, auction price and, for an enchanter, its disenchant value, and that value on each reward's tooltip. A reward that binds when picked up has no auction price. It never picks the reward for you. | Nothing (Auctionator optional) |
@@ -221,7 +221,6 @@ On by default: yes. Toggle: `/kwf setups on|off`. Commands: `/kws, /kwsetups`.
 | Apply The Default Setup Automatically | On | When a setup is marked Use For New Characters, a brand-new character (level 1, first login) gets it a few seconds after logging in, and the Setups window shows what changed. Characters that are not brand-new get the picker instead. Off: the picker opens instead. |
 | Reload Automatically After Apply | On | Edit Mode layouts and the addon list take effect after a UI reload. On: Apply reloads by itself when needed. Off, and after the automatic apply on a new character (the game allows a reload only from a click): a Reload Now button appears. |
 | Auto Snapshot Each Character | On | Keep one automatic setup per character, refreshed after login and shortly after you change bars, keybindings, macros, Edit Mode or settings, so any character can copy any other. |
-| Applied Keybindings Are Per Character | On | On: applying a setup saves its keybindings for this character only. Off: for the whole account, which changes every character that uses account keybindings. |
 | Clear Bar Slots The Setup Leaves Empty | On | On: an apply makes your bars match the setup exactly. Off: only fills slots, keeping anything already in a slot the setup leaves empty. |
 
 ### Rare Alert
@@ -263,7 +262,7 @@ On by default: yes. Toggle: `/kwf camp on|off`. Commands: `/kwc, /campguide`.
 
 ### Skill-Up Odds
 
-In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that ranks your recipes by the gold a point costs. Blizzard never published the chance, so it is the common straight line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters. At your skill cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away.
+In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that ranks your recipes by the gold a point costs. Blizzard never published the chance, so it runs from 100% at yellow to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by every yellow or green craft on your characters. At your skill cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away.
 
 On by default: yes. Toggle: `/kwf skillup on|off`. Commands: `/kwu, /skillup`.
 
@@ -298,6 +297,7 @@ On by default: yes. Toggle: `/kwf leastvaluable on|off`. Commands: `/kwl, /least
 |---|---|---|
 | Mark It In Your Bags | On | A copper coin in the top-right corner of the slot worth the least, in the default bags. Its value counts the whole stack. /kwl ignore <item> stops an item from being marked. |
 | Say It On The Tooltip | On | Adds what the marked slot is worth, and at which price, to its tooltip. |
+| Never Mark Consumables | On | Potions, elixirs, food, scrolls and bandages are never marked, nor counted in the Bags Full card. Off: they are priced like any other item. A material a recipe you know uses is never marked either way. |
 | Bags Full Card | On | When a full bag stops a pickup, shows a small card with your least valuable item and what the loot is worth, so you can decide what to make room for. It keeps off your open bags, and it never drops, sells, loots or deletes anything by itself. |
 | Delete Button On The Card | On | Adds a Delete button to the Bags Full card. It deletes the item the card shows, to make room, and only when you click it. A deleted item cannot be brought back. Off: the card only shows text and a mark. |
 | Confirm Before Deleting | On | The card's Delete button asks before it deletes. Off: one click deletes. A rare or better item always asks. |
@@ -422,12 +422,14 @@ everyone close to a fire gets), so an inn's chair is left alone.
 **Where do Skill-Up Odds' chances come from?** The game client knows each recipe's yellow and grey
 skill (Skill-Up Odds reads them from Forever's own recipe data), but the chance of a point is rolled
 on Blizzard's servers and has never been published. The common estimate is a straight line: 100% at
-yellow, falling evenly to 0% at grey. Skill-Up Odds starts from that line and tunes it with every
-yellow or green craft on all your characters: it adds up the chances the line gave your crafts and
-compares that with the points you actually got. If your crafts gave 10% more points than the line
-expected, every chance is 10% higher (never above 100%). The first 10 expected points are weighted
-toward the plain line, so a handful of crafts cannot swing it. On the owner's account, 174 crafts
-gave 67 points where the line expected 63. `/kwu` shows the comparison range by range. Orange
+yellow, falling evenly to 0% at grey. Measured crafts sit on that line for yellow recipes but run
+about 20% above it on green ones, so Skill-Up Odds lifts it near grey: 100% at yellow, 8% on the
+last point before grey. It tunes that curve with every yellow or green craft on all your
+characters: it adds up the chances the curve gave your crafts and compares that with the points you
+actually got. If your crafts gave 10% more points than the curve expected, every chance is 10%
+higher (never above 100%). The first 10 expected points are weighted toward the plain curve, so a
+handful of crafts cannot swing it. On the owner's account, 1,157 yellow and green crafts gave 580
+points where the curve expected 605. `/kwu` shows the comparison range by range. Orange
 always gives a point and grey never does: that is the game's rule, and it is measured too. The gold
 a point costs is a craft's cost (each reagent at the cheaper of its auction price and the vendor
 price you have seen, minus what the result sells for) divided by the points a craft gives on

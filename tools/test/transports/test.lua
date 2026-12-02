@@ -145,7 +145,22 @@ check("no map API: a plain label", ns.Label(bare[1]), "Boat")
 check("no map API: the list is not kept", ns.docks, nil)
 check("no map API: no pins, no error", #ns.DocksOn(1439), 0)
 C_Map = api
+local again = ns.Docks()
+check("the first build is kept while unnamed: the same docks", again[1], bare[1])
 check("the map API is back: names again", has(DockLabels(), "Stormwind City: Boat to Auberdine"), true)
+check("named at last: the list is kept, and the half-built one let go", ns.docks ~= nil and ns.partial == nil, true)
+
+-- A failed continent lookup is asked again, not remembered as "none" (2026-12-02)
+local realPos = C_Map.GetWorldPosFromMapPos
+C_Map.GetWorldPosFromMapPos = function()
+	error("not yet")
+end
+WrongContinentInRange = true
+local blind = #ns.DocksOn(1439)
+C_Map.GetWorldPosFromMapPos = realPos
+local sighted = #ns.DocksOn(1439)
+WrongContinentInRange = false
+check("a failed continent lookup is not kept", sighted < blind, true)
 
 -- ---------------------------------------------------------------- pins
 

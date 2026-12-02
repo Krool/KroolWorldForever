@@ -548,8 +548,18 @@ Capture(function()
 	FireEvent("PLAYER_LOGIN")
 end)
 Check(db.skills[ME][197] == 150 and Known()[197] ~= nil, "a login read that misses a skill keeps it")
+local now = 1000
+GetTime = function()
+	return now
+end
 Fire("SKILL_LINES_CHANGED")
-Check(db.skills[ME][197] == nil and Known()[197] == nil and db.skills[ME][129] == 100, "an abandoned profession is forgotten, the others stay")
+Check(db.skills[ME][197] == nil and Known()[197] ~= nil and db.skills[ME][129] == 100, "one absent read drops the skill but keeps the known recipes")
+now = now + 2
+Fire("SKILL_LINES_CHANGED")
+Check(Known()[197] ~= nil, "a second absent read moments later still keeps them")
+now = now + 20
+Fire("SKILL_LINES_CHANGED")
+Check(db.skills[ME][197] == nil and Known()[197] == nil and db.skills[ME][129] == 100, "an abandoned profession is forgotten after it stays absent, the others stay")
 do
 	local saved = Skills
 	Skills = {}

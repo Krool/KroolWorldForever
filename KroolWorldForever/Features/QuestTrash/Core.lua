@@ -354,8 +354,84 @@ end
 
 -- -------------------------------------------------------------------- verdict
 
+local logItems -- [lowercase item name] = questID, from the player's quest log; nil = rebuild
+
 function FQT.ClearCache()
 	wipe(cache)
+	logItems = nil -- QUEST_LOG_UPDATE comes through here
+end
+
+-- The player's own quest log, read through the client: the items its objectives ask for, by name
+-- ("Name: 3/8"). QuestieDB only links the quests it knows, so a Forever-only quest (ids 90000+)
+-- is seen here and nowhere else. Built once per log change, not per tooltip.
+local function LogItems()
+	if logItems then
+		return logItems
+	end
+	local found = {}
+	logItems = found
+	local Q = C_QuestLog
+	if type(Q) ~= "table" or type(Q.GetNumQuestLogEntries) ~= "function" or type(Q.GetQuestObjectives) ~= "function" then
+		return found
+	end
+	local okN, n = pcall(Q.GetNumQuestLogEntries)
+	if not okN or Secret(n) or type(n) ~= "number" then
+		return found
+	end
+	for i = 1, n do
+		local qid
+		if type(Q.GetInfo) == "function" then
+			local okI, info = pcall(Q.GetInfo, i)
+			if okI and not Secret(info) and type(info) == "table" then
+				if not (Secret(info.isHeader) or info.isHeader) and not Secret(info.questID) then
+					qid = info.questID
+				end
+			end
+		elseif type(Q.GetQuestIDForLogIndex) == "function" then
+			local okQ, id = pcall(Q.GetQuestIDForLogIndex, i)
+			qid = okQ and id or nil
+		end
+		if not Secret(qid) and type(qid) == "number" and qid > 0 then
+			local okO, objs = pcall(Q.GetQuestObjectives, qid)
+			if okO and not Secret(objs) and type(objs) == "table" then
+				for _, o in ipairs(objs) do
+					local text = type(o) == "table" and o.text or nil
+					if not Secret(text) and type(text) == "string" then
+						-- "Name: 3/8" (classic) or "3/8 Name" (the modern client's QUEST_ITEMS_NEEDED);
+						-- Questie reads both orders too.
+						local name = text:match("^(.-)%s*:%s*%d+%s*/%s*%d+") or text:match("^%d+%s*/%s*%d+%s+(.-)%s*$")
+						if name and name ~= "" then
+							found[name:lower()] = qid
+						end
+					end
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- The log quest that wants this item, by the name its objective carries: questID, or nil. The
+-- second result is true when the log has item objectives but the client has not named the item
+-- yet, so it cannot be told apart (keep for now).
+function FQT.LogNeeds(itemID)
+	local items = LogItems()
+	if next(items) == nil then
+		return nil, false
+	end
+	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+	if name == nil and type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" then
+		local ok, n = pcall(C_Item.GetItemInfo, itemID)
+		name = ok and n or nil
+	end
+	if name == nil then
+		return nil, true
+	end
+	if Secret(name) or type(name) ~= "string" then
+		return nil, true
+	end
+	local qid = items[name:lower()]
+	return qid, false
 end
 
 local function ItemClassOf(itemID)
@@ -599,6 +675,20 @@ function FQT.GetVerdict(itemID)
 					unsure = true -- not loaded yet: ask again next time
 				end
 			end
+		end
+	end
+	-- The player's own quest log has the last word: a quest QuestieDB does not link to the item
+	-- (Forever's own, ids 90000+) may still be asking for it. No verdict that permits deleting
+	-- survives that; with the item unnamed so far, it waits.
+	if not NEVER_DELETE[itemID] and verdict ~= "active" then
+		local logQid, wait = FQT.LogNeeds(itemID)
+		if logQid then
+			verdict = "active"
+			out = out or {}
+			out[#out + 1] = { logQid, "obj", "active" }
+		elseif wait and (verdict == "safe" or verdict == "notyours") then
+			verdict = "pending"
+			unsure = true
 		end
 	end
 	if verdict and not unsure then

@@ -75,6 +75,10 @@ Disenchant                                   27s 75c
   gives it entry 49's rows (Large Brilliant Shard 99.5%).
 - **Forever:** guides (2026-11) show the same dust, essence and shard tiers by level, armor mostly
   dust and weapons mostly essence, and report no Enchanting skill gate. Not verified in game.
+- **Skill gate (checked 2026-12-02):** Forever's ItemDisenchantLoot (build 71139, 54 rows) has a
+  SkillRequired column and it is 0 in every row, so the data holds no skill rule. Disenchant does
+  not guess one: `CanDisenchant` still only asks the spell, so Least Valuable and Quest Reward
+  Value may value bound gear at its disenchant for an enchanter whose skill is too low.
 - **Value:** sum over the table of chance x average count x Auctionator price. A material at 10%
   or more without a price leaves the value unknown ("no price for Soul Dust"); rarer ones (shards
   at 5%) count as 0.

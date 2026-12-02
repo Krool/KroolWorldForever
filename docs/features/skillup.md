@@ -5,7 +5,7 @@ Folder: `KroolWorldForever/Features/SkillUp/` (key `skillup`, `/kwu`, `/skillup`
 The chance that a craft gives a skill point, shown in the crafting window, and a Next Skill Point
 panel that ranks learned recipes by the gold a point costs on average.
 
-## The odds: the line, tuned by the account's crafts (0.13.0)
+## The odds: the curve, tuned by the account's crafts (0.13.0, curve 0.30.2)
 
 - The crafting window (Forever uses the modern `Blizzard_Professions` UI) shows one of three
   skill-up arrows from `recipeInfo.relativeDifficulty`: Optimal (orange), Medium (yellow), Easy
@@ -17,25 +17,43 @@ panel that ranks learned recipes by the gold a point costs on average.
 - The chance itself is rolled on the server and appears in no client table or API. Blizzard never
   published it; the wiki calls only orange (always) and grey (never) certain. The common community
   estimate is a straight line: `line = (grey - skill) / (grey - yellow)`, 1 at yellow.
-- **Chance = min(1, k x line)**, `k = (got + 10) / (expected + 10)` over every yellow and green
-  craft on the account: `expected` adds up the line's chance for each craft, `got` counts the crafts
-  that gave a point. `ns.PRIOR` (10) holds k near 1 until there are real numbers. Points a craft =
-  chance x (points / crafts that gave one), for double points.
+- **Chance = min(1, k x curve)**, `curve = 0.08 + 0.92 x line` (100% at yellow, 8% on the last
+  point before grey), `k = (points + 10) / (expected + 10)` over every yellow and green craft on
+  the account: `expected` adds up the curve's chance for each craft (`ns.Expected`: 0.08 n +
+  0.92 x the line's sum, which the counters keep as `exp`). `ns.PRIOR` (10) holds k near 1 until
+  there are real numbers. Points a craft = chance: Forever gives no double points.
+- **The curve (owner's go-ahead, 2026-12-02).** With the race below fixed, the owner's 1,157 yellow
+  and green crafts (rebuilt from the log) gave 580 points: yellow sits on the line (0.99 of it),
+  green about 20% above it, in both halves of the log and in 6 of 7 professions. `a + b x line`
+  fits better than `k x line` (a 0.07, b 0.90 by likelihood, p about 0.004); the curve fixes
+  a + b = 1 and leaves the level to k (0.959 on the owner's crafts). Since k scales every recipe
+  alike it changes no ranking; the shape does: the line overstated a point's gold deep in green
+  (x1.33 at line 0.15, x1.9 at 0.07).
 - **Why (owner's decision, 2026-11-09).** 0.11.0 to 0.12.2 showed ten separately measured ranges
   (position between yellow and grey) and ?% under 10 crafts. With 10 to 30 crafts a range, next
   ranges disagreed wildly (50-60%: 7 of 10; 60-70%: 8 of 26), so one skill point could double a
   recipe's gold a point and reorder the panel, and a recipe that had just turned yellow showed ?%
   and sorted below nearly-grey ones. The owner's 174 yellow and green crafts then fit the line: 67
   points where it expected 62.7 (k 1.059), every range within noise of it but one.
-- The ten ranges are still counted (now with `exp`, the line's expectation in each) as the check on
-  the line: `/kwu` prints got against expected per range, and the tooltip shows the range the skill
-  is in. Stats from before 0.13.0 got `exp` rebuilt once from the raw log (`st.v = 2`).
+- The ten ranges are still counted as the check on the curve: `/kwu` prints got against expected
+  per range, and the tooltip shows the range the skill is in.
 
 ## How it measures
 
 - `UNIT_SPELLCAST_START` for a known recipe reads the skill (before); `UNIT_SPELLCAST_SUCCEEDED`
-  queues the craft; the skill after is read at the next skill change, the next craft's start, or
-  1.5 s later, whichever is first. The gain is after minus before.
+  queues the craft. The skill after is read at the first skill change that raises it, at the next
+  craft's success (a craft's own point never arrives before its success), or 4 s later. The gain is
+  after minus before. While a newer craft is casting the timer waits for its success, up to 3
+  rounds. When a point is counted, the craft still casting has its reading moved up: it started
+  before that point arrived.
+- **The race this fixes (0.30.2).** Until 0.30.1 the craft was read at the next craft's start.
+  Crafting several at once, that start often comes before the server's skill update: the point
+  went to the next craft (every logged +2 was a 0 then a 2), and when the 1.5 s timer read first,
+  it was lost (39 points in 1,827 crafts). Orange read "83% measured". `st.v = 3` rebuilt the
+  counts once from the log: a craft's gain is the next craft's starting skill on the same
+  profession (within 30 s) minus its own, and a 2's extra point goes to the nearest 0 within two
+  crafts in the run. Owner's log after it: orange 360 of 380 (the rest a run's last point, read
+  before it came), yellow and green 580 points, one 2 left. Crafts older than the log are dropped.
 - Skipped, not counted: crafts with no reading from before the cast (instant crafts), crafts at the
   skill cap, crafts when the skill could not be read.
 - The skill compared with the thresholds is the base skill, or base plus bonus (racials), whichever
@@ -45,8 +63,8 @@ panel that ranks learned recipes by the gold a point costs on average.
   adds to it; it reaches disk on logout, `/reload` or a clean exit, so a crash loses that session).
   Yellow and green crafts go into ten ranges by position `(skill - yellow) / (grey - yellow)`, each
   counting crafts, crafts that gave a point, points and the line's expectation. Orange and grey have
-  a counter each; a measured orange rate (10 crafts) replaces the rule, with the 95% Wilson span in
-  the tooltip. Per-recipe counts are kept too.
+  a counter each; a measured orange rate replaces the rule only after 100 crafts whose 95% Wilson
+  span ends below 95% (it was 10 crafts until 0.30.1, which let the race's 83% replace it). Per-recipe counts are kept too.
 - `ns.db.stats.log` keeps the last 4,000 crafts raw (`recipe:skill:bonus:gain:arrow:time`), so the
   pooling (by position, across professions) can be checked later against per-profession data.
 - The skill is read through `C_TradeSkillUI.GetProfessionInfoByRecipeID`, then
@@ -228,14 +246,13 @@ they turn yellow.
 
 0.11.0:
 
-- Which API reads the skill on Forever, and that the skill-up has arrived by the next skill change
-  or within 1.5 s.
+- Which API reads the skill on Forever. Since 0.30.2: that a craft's point never arrives before its
+  own `UNIT_SPELLCAST_SUCCEEDED` (if it did, the last craft would read 2 and this one 0; the log's
+  gains would show it).
 - That the rows look right (the odds at the right edge, the name not overlapping) and the panel
   docks cleanly beside the window.
 - Whether racial bonuses count toward the arrows (the mismatch count says).
 - Working Overtime (Legacy perk, +4% a rank): guides disagree whether it raises the chance or adds
-  a second point. The log's gains of 2 are not second points (review of 1,827 crafts, 2026-12-01):
-  each is a 0 followed by a 2, a point read one craft late. The next cast starts before the
-  server's skill update for the last one lands, and `OnCastStart` resolves the pending craft then.
-  Points add up right over a stretch; per-craft counts and "crafts that gave a point" do not.
-  The fix and a model change wait for the owner (see the 2026-12-01 review).
+  a second point. The log's gains of 2 were not second points (review of 1,827 crafts,
+  2026-12-01): each was a point read one craft late, fixed in 0.30.2 (above). No sign that it
+  differs between the owner's characters.

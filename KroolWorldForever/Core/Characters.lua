@@ -217,6 +217,9 @@ function root.CharsOnEvent(event, ...)
 		Record()
 	elseif event == "PLAYER_LEVEL_UP" then
 		Record((...))
+	elseif event == "PLAYER_LEVEL_CHANGED" then
+		-- (oldLevel, newLevel): a level change PLAYER_LEVEL_UP does not announce (a boost, a catch-up)
+		Record((select(2, ...)))
 	end
 end
 

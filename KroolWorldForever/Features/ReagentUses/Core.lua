@@ -269,7 +269,11 @@ end
 
 -- Re-reads every profession skill into this character's record, so other characters see it. With
 -- prune (on SKILL_LINES_CHANGED, once the skill list has loaded), a profession that no longer reads
--- was abandoned: its skill and known recipes go too.
+-- was abandoned. One absent read drops only its skill (a read can miss while the client is still
+-- loading); its known recipes go when it is still absent PRUNE_AFTER seconds after the first miss.
+local PRUNE_AFTER = 10
+local missing = {} -- "key:line" -> time of the first absent read
+
 function ns.RefreshSkills(prune)
 	ns.ForgetSkillCache()
 	local key = ns.Recording()
@@ -280,13 +284,21 @@ function ns.RefreshSkills(prune)
 	local S = C_SkillInfo
 	local loaded = Num(S and Call(S.GetNumSkillLines))
 	prune = prune and loaded and loaded > 0
+	local now = type(GetTime) == "function" and GetTime() or 0
 	for line in pairs(ns.Data.lines) do
 		local r = ns.MySkill(line)
+		local id = tostring(key) .. ":" .. line
 		if r then
 			skills[line] = r
+			missing[id] = nil
 		elseif prune then
 			skills[line] = nil
-			known[line] = nil
+			if not missing[id] then
+				missing[id] = now
+			elseif now - missing[id] >= PRUNE_AFTER then
+				known[line] = nil
+				missing[id] = nil
+			end
 		end
 	end
 end

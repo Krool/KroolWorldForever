@@ -20,7 +20,13 @@ only re-points bindings, and only out of combat.
   the client reads back after the set. Combat defers the clearing to `PLAYER_REGEN_ENABLED`. Also
   restored on `PLAYER_LOGOUT` and when the feature is off. The held originals live in the saved
   variables (`db.held`), so a reload or a logout in combat with the line out is put right at the
-  next load. (Not a crash: the client writes no saved variables then.)
+  next load. (Not a crash: the client writes no saved variables then.) Leftovers found at load while
+  the feature is off and the player is in combat are put back by the same 2 s retry timer the
+  disable path uses (a disabled feature gets no events).
+  - The channel (`UnitChannelInfo`, secret-checked) decides "fishing" when it is readable; the
+    `reeling` flag is only the fallback. `PLAYER_ENTERING_WORLD` ends a reel whose channel is gone
+    (a loading screen swallowed `CHANNEL_STOP`), and re-arms one when a fishing channel runs
+    with no reel (a /reload with the line out: `PLAYER_LOGOUT` had put everything back).
 - **Double right-click** (option "Double Right-Click To Fish", default on), only with a fishing pole
   in the main hand (`GetInventoryItemID` + `C_Item.GetItemInfoInstant` subclass
   `Enum.ItemWeaponSubclass.Fishingpole`). A second right-button down 0.04 to 0.4 s after the first,

@@ -158,11 +158,20 @@ end
 -- A new session on this character: the time logged out does not count, so the wait goes on from
 -- where the last session left it, counting from the login (OnLoad notes it), even when the
 -- feature is turned on later. start: the login time (the tests log in again with it).
+-- A /reload is not a logout: the server kept counting through it, so a session that began with
+-- one (PLAYER_ENTERING_WORLD's isReloadingUi) picks the count up at the logout stamp, not the login.
 local sessionStart
+local entered, reloaded = false, false -- the first world entry of this session was seen / was a reload
+local function Entered(isReloadingUi)
+	if not entered then
+		entered, reloaded = true, isReloadingUi == true
+	end
+end
+
 function ns.Resume(start)
 	sessionStart = start or sessionStart or Now()
 	local rec = ns.Mine()
-	if rec and rec.left and sessionStart and (type(rec.at) ~= "number" or rec.at < sessionStart) then
+	if not reloaded and rec and rec.left and sessionStart and (type(rec.at) ~= "number" or rec.at < sessionStart) then
 		rec.at = sessionStart
 	end
 	ns.remindFor = nil -- the last session's reminder died with it
@@ -173,7 +182,7 @@ end
 -- so the count starts at this session's login here too: the time logged out is not time played.
 local function Save()
 	local rec, now = ns.Mine(), Now()
-	if rec and rec.left and sessionStart and (type(rec.at) ~= "number" or rec.at < sessionStart) then
+	if not reloaded and rec and rec.left and sessionStart and (type(rec.at) ~= "number" or rec.at < sessionStart) then
 		rec.at = sessionStart
 	end
 	local left = ns.Left(rec, now, true)
@@ -484,14 +493,20 @@ local function OnGossip()
 	local okO, options = pcall(C_GossipInfo.GetOptions)
 	options = okO and Plain(options, "table") or {}
 	local offered = false
+	local ids = {} -- each option's gossipOptionID: a later version can match his offer without the English name
 	for _, o in ipairs(options) do
 		local name = type(o) == "table" and Plain(o.name, "string")
 		if name and name:lower():find("fortune", 1, true) then
 			offered = true
 		end
+		ids[#ids + 1] = type(o) == "table" and Plain(o.gossipOptionID, "number") or 0
+	end
+	if #options > 0 and not offered then
+		return -- a question page: neither an offer nor a refusal
 	end
 	local have = Have()
-	local verdict = offered and "offered" or (#options == 0 and have ~= true and "refused" or "unknown")
+	-- With the fortune on you, the one fortune button is his "your fortune is cast" page, not an offer.
+	local verdict = offered and have ~= true and "offered" or (#options == 0 and have ~= true and "refused" or "unknown")
 	local okT, text = pcall(C_GossipInfo.GetText)
 	text = okT and Plain(text, "string") or nil
 	local rec, now = ns.Mine(), Now()
@@ -500,12 +515,17 @@ local function OnGossip()
 		ns.db.visits = {}
 	end
 	local visits = ns.db.visits
+	local last = visits[#visits]
+	if now and type(last) == "table" and type(last.t) == "number" and now - last.t < 2 then
+		return -- the same talk shown twice
+	end
 	visits[#visits + 1] = {
 		t = now,
 		got = rec and rec.got,
 		left = left, -- the count then, to check it against his answer
 		have = have,
 		n = #options,
+		ids = ids,
 		verdict = verdict,
 		text = text and text:sub(1, 160),
 	}
@@ -669,7 +689,8 @@ local function ResumeOnce()
 end
 
 ns:RegisterEvent("UNIT_AURA", OnAura)
-ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, _, isReloadingUi)
+	Entered(isReloadingUi)
 	ResumeOnce()
 	ns.Scan()
 	ns.Schedule()
@@ -689,7 +710,9 @@ function ns.OnEnable()
 		TooltipDataProcessor.AddTooltipPostCall(kinds.Unit, OnUnitTooltip)
 		TooltipDataProcessor.AddTooltipPostCall(kinds.UnitAura, OnAuraTooltip)
 	end
-	ResumeOnce()
+	if entered then
+		ResumeOnce() -- at login the world entry comes next and says whether this was a reload
+	end
 	ns.Scan()
 	ns.Schedule()
 end
@@ -713,11 +736,17 @@ function ns.OnLoad()
 		end)
 	end
 	sessionStart = Now()
+	entered, reloaded = false, false
 	if not ns.logoutFrame then
 		local f = CreateFrame("Frame")
 		f:RegisterEvent("PLAYER_LOGOUT")
-		f:SetScript("OnEvent", function()
-			root.TryQuiet(ns, "logout", Save)
+		f:RegisterEvent("PLAYER_ENTERING_WORLD") -- the reload note, whether the feature is on or off
+		f:SetScript("OnEvent", function(_, event, _, isReloadingUi)
+			if event == "PLAYER_ENTERING_WORLD" then
+				Entered(isReloadingUi)
+			else
+				root.TryQuiet(ns, "logout", Save)
+			end
 		end)
 		ns.logoutFrame = f
 	end

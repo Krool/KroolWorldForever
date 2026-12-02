@@ -36,6 +36,8 @@ ns.CharKey = root.CharKey -- the roster's key (Core/Characters.lua)
 local function Now()
 	return time()
 end
+-- Tells one login session from the next (a /reload starts a new one). Set when the feature loads.
+ns.session = nil
 
 local function PlayerGUID()
 	local guid = UnitGUID("player")
@@ -545,6 +547,20 @@ function apply.bindings(data, opts, report)
 		Flag(report, "warn")
 		return
 	end
+	if opts.isUndo and not opts.perCharBinds then
+		-- The character was on the account set before the apply, and the apply only ever wrote its own
+		-- set. Go back to the account set as it is on disk; never write the snapshot into it, which
+		-- would overwrite the keys of every character on that set (and any change made since).
+		if type(LoadBindings) ~= "function" then
+			report.lines[#report.lines + 1] = "Keybindings: could not switch back to the account set; left yours alone"
+			Flag(report, "warn")
+			return
+		end
+		LoadBindings(ACCOUNT_BINDINGS)
+		SaveBindings(ACCOUNT_BINDINGS)
+		report.lines[#report.lines + 1] = "Keybindings: back on the account keybindings, as before the apply"
+		return
+	end
 	-- Full replace: clear every current key, then bind the setup's. The undo snapshot has the old set.
 	for i = 1, GetNumBindings() do
 		local _, _, key1, key2 = GetBinding(i)
@@ -568,17 +584,15 @@ function apply.bindings(data, opts, report)
 			end
 		end
 	end
-	-- A character already on its own set stays there: saving to the account set would overwrite it.
-	-- (Undo says exactly which set to go back to.)
-	local perChar = opts.perCharBinds or (not opts.isUndo and GetCurrentBindingSet() == CHARACTER_BINDINGS)
-	SaveBindings(perChar and CHARACTER_BINDINGS or ACCOUNT_BINDINGS)
+	-- Always the character's own set: the account set belongs to every character on it. A character
+	-- on the account set moves to its own (the client copies nothing else); Undo moves it back.
+	SaveBindings(CHARACTER_BINDINGS)
 	if failed > 0 then
 		Flag(report, "warn")
 	end
-	report.lines[#report.lines + 1] = ("Keybindings: %d keys bound%s, saved %s"):format(
+	report.lines[#report.lines + 1] = ("Keybindings: %d keys bound%s, saved for this character"):format(
 		bound,
-		failed > 0 and (", " .. failed .. " for commands not available (an addon not loaded?)") or "",
-		perChar and "for this character" or "for the account"
+		failed > 0 and (", " .. failed .. " for commands not available (an addon not loaded?)") or ""
 	)
 end
 
@@ -895,7 +909,11 @@ function ns.Apply(setup, which, opts)
 	end
 	opts = opts or {}
 	-- Undo first: everything this apply may touch, as it is now. Macros are never changed (only
-	-- created), and Edit Mode is undone by switching back, not by re-adding the old layout.
+	-- created), and Edit Mode is undone by switching back, not by re-adding the old layout. Edit
+	-- Mode's account-wide options are not saved: no apply changes them (only entries an older version
+	-- made carry them, and Undo still puts those back).
+	-- Within one login session the first apply's undo point stays: a later apply only adds the parts
+	-- it lacks, so Undo returns to the state before the session's first apply.
 	local noUndo = {}
 	if not opts.isUndo then
 		local undoParts, _, failed = ns.Capture(which)
@@ -904,17 +922,26 @@ function ns.Apply(setup, which, opts)
 		undoParts.macros = nil
 		if undoParts.editmode then
 			local info = C_EditMode.GetLayouts()
-			undoParts.editmode = info and info.activeLayout
-				and { restore = info.activeLayout, account = undoParts.editmode.account }
-				or nil
+			undoParts.editmode = info and info.activeLayout and { restore = info.activeLayout } or nil
 		end
 		ns.db.undo = ns.db.undo or {}
-		ns.db.undo[ns.CharKey()] = {
-			at = Now(),
-			from = setup.name,
-			parts = undoParts,
-			charBinds = GetCurrentBindingSet() == CHARACTER_BINDINGS,
-		}
+		local key = ns.CharKey()
+		local u = ns.db.undo[key]
+		if u and u.session and u.session == ns.session and type(u.parts) == "table" then
+			for part, data in pairs(undoParts) do
+				if u.parts[part] == nil then
+					u.parts[part] = data
+				end
+			end
+		else
+			ns.db.undo[key] = {
+				at = Now(),
+				from = setup.name,
+				parts = undoParts,
+				charBinds = GetCurrentBindingSet() == CHARACTER_BINDINGS,
+				session = ns.session,
+			}
+		end
 	end
 
 	-- Macros before bars, so macro buttons find their macro.
@@ -942,7 +969,18 @@ function ns.Apply(setup, which, opts)
 	end
 	report.flag, report.needReload = nil, nil
 	ClearCursor()
-	report.ok = true
+	-- Failed outright only when something was tried and every part failed.
+	local tried, worked = 0, 0
+	for _, outcome in pairs(report.parts) do
+		tried = tried + 1
+		if outcome.level ~= "fail" then
+			worked = worked + 1
+		end
+	end
+	report.ok = tried == 0 or worked > 0
+	if not report.ok then
+		report.lines[#report.lines + 1] = "Nothing was applied."
+	end
 	return report
 end
 
@@ -1002,7 +1040,18 @@ function ns.Rename(id, name)
 end
 
 function ns.Delete(id)
+	local gone = ns.db.setups[id]
 	ns.db.setups[id] = nil
+	-- The player deleted a snapshot of a character that is not on the roster (a stale beta character,
+	-- which nothing else can remove): its undo point and Setups record go with it. Never the current
+	-- character's, and never without this click.
+	local src = gone and gone.auto and gone.source
+	if src and src ~= ns.CharKey() and root.Chars()[src] == nil then
+		if ns.db.undo then
+			ns.db.undo[src] = nil
+		end
+		ns.db.chars[src] = nil
+	end
 	if ns.db.default == id then
 		ns.db.default = nil
 	end
@@ -1080,4 +1129,5 @@ function ns.OnLoad()
 	ns.db.setups = ns.db.setups or {}
 	ns.db.chars = ns.db.chars or {}
 	ns.db.version = ns.db.version or 1
+	ns.session = time and Now() or 0
 end

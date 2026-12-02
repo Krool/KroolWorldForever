@@ -17,9 +17,13 @@ local function ApplyDefaults(F)
 end
 
 local function Load()
-	_G[ID.db] = _G[ID.db] or {}
+	if type(_G[ID.db]) ~= "table" then
+		_G[ID.db] = {}
+	end
 	local sv = _G[ID.db]
-	sv.features = sv.features or {}
+	if type(sv.features) ~= "table" then
+		sv.features = {}
+	end
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
 		if F.MigrateSaved then
@@ -31,9 +35,11 @@ local function Load()
 	root.Try(nil, "character roster", root.InitChars, sv)
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
-		sv.features[key] = sv.features[key] or {}
+		if type(sv.features[key]) ~= "table" then
+			sv.features[key] = {} -- damaged saved data: start the slice over rather than abort the load
+		end
 		F.db = sv.features[key]
-		ApplyDefaults(F)
+		root.Try(F, "defaults", ApplyDefaults, F)
 		if F.OnLoad then
 			root.Try(F, "load", F.OnLoad)
 		end
@@ -47,7 +53,13 @@ local function Login()
 		local F = root.features[key]
 		F.enabled = false
 		if not F.embedded then
-			root.SetEnabled(F, F.db.enabled)
+			root.Try(F, "login", function()
+				if type(F.db) ~= "table" then
+					F.db = {} -- the load stopped before this slice was made
+					ApplyDefaults(F)
+				end
+				root.SetEnabled(F, F.db.enabled)
+			end)
 		end
 	end
 end
@@ -141,7 +153,9 @@ local function RegisterSlash()
 	for i, cmd in ipairs(ID.mainSlash) do
 		_G["SLASH_" .. ID.slashId .. i] = cmd
 	end
-	SlashCmdList[ID.slashId] = MainSlash
+	SlashCmdList[ID.slashId] = function(msg)
+		root.Try(nil, "slash command", MainSlash, msg)
+	end
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
 		if F.slash and F.OnSlash and not F.embedded then
@@ -162,7 +176,7 @@ end
 
 _G[ID.addon .. "_OnCompartmentClick"] = function()
 	if not root.yielded then
-		root.OpenHub()
+		root.Try(nil, "hub", root.OpenHub)
 	end
 end
 
@@ -186,9 +200,10 @@ end
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_LEVEL_UP") -- the character roster (Characters.lua)
+frame:RegisterEvent("PLAYER_LEVEL_CHANGED")
 frame:RegisterEvent("PLAYER_LOGOUT")
 frame:SetScript("OnEvent", function(self, event, ...)
-	if event == "PLAYER_LEVEL_UP" or event == "PLAYER_LOGOUT" then
+	if event == "PLAYER_LEVEL_UP" or event == "PLAYER_LEVEL_CHANGED" or event == "PLAYER_LOGOUT" then
 		root.Try(nil, "character roster", root.CharsOnEvent, event, ...)
 	elseif event == "ADDON_LOADED" then
 		-- The bundle starts now; a standalone waits for login, when it can tell whether the bundle is loaded.

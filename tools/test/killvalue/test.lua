@@ -527,7 +527,7 @@ end
 do
 	fresh()
 	setItems()
-	ns.Data.mob[9000010] = "100:200|9100001:1,9100002:0.5|||5:0:100"
+	ns.Data.mob[9000010] = "100:200|9100001:1,9100002:0.4|||5:0:100"
 	-- 10 corpses: 300 coin each, item1 x1 each, new item3 on 5 of them
 	for i = 1, 10 do
 		local items = { [9100001] = 1 }
@@ -546,9 +546,9 @@ do
 		by[c.id] = c
 	end
 	near("item1 blend (10 + 10*1) / 20", by[9100001].qty, 1.0)
-	near("item2 never dropped: (0 + 10*0.5) / 20", by[9100002].qty, 0.25)
+	near("item2 never dropped, but 10 kills would show 0.4 only 0.6% of the time: (0 + 10*0.4) / 20", by[9100002].qty, 0.2)
 	near("item3 is not in the baseline, 10 corpses: observed rate 5 / 10", by[9100003].qty, 0.5)
-	near("total", acc.total, 225 + 1.0 * 50 + 0.25 * 1000 + 0.5 * 200)
+	near("total", acc.total, 225 + 1.0 * 50 + 0.2 * 1000 + 0.5 * 200)
 
 	-- An item the baseline lacks: under MIN_OBSERVED corpses it is blended toward 0, from
 	-- MIN_OBSERVED on the observed rate stands alone (a Forever-added drop that always drops).
@@ -569,7 +569,55 @@ do
 		many[c.id] = c
 	end
 	near("15 corpses, always dropped, not in the baseline: 1.0, not 15 / 25", many[9100003].qty, 1.0)
-	near("a baseline item is still blended: (0 + 10 * 1) / 25", many[9100001].qty, 0.4)
+	check("a baseline item at 1.0 never seen in 15 kills is dropped (Forever removed it)", many[9100001], nil)
+
+	-- Forever removed some drops: a baseline item never seen in 10+ kills (chance of that under 0.1%)
+	-- is dropped; 9 kills, a lower chance, or a kill that did drop it keep it.
+	ns.Data.mob[9000012] = "0:0|9100001:1,9100002:0.5,9100003:0.2|||5:0:100"
+	for i = 1, 9 do
+		FKV.RecordCorpse(9000012, G(9000012, "R" .. i), 0, { [9100001] = 1 })
+	end
+	local function qtys(id)
+		local out = {}
+		for _, c in ipairs(FKV.Compute(id).top) do
+			out[c.id] = c.qty
+		end
+		return out
+	end
+	near("9 kills: the never-seen item is still blended", qtys(9000012)[9100002], 0.5 * 10 / 19)
+	FKV.RecordCorpse(9000012, G(9000012, "R10"), 0, { [9100001] = 1, [9100003] = 1 })
+	local ten = qtys(9000012)
+	check("10 kills, never seen, 0.5 chance: dropped", ten[9100002], nil)
+	near("10 kills, seen once: (1 + 10 * 0.2) / 20", ten[9100003], 0.15)
+	near("an item seen every kill stays", ten[9100001], 1.0)
+
+	-- coin by level: a factor per 10 levels from the player's own creatures with 10+ kills
+	do
+		ns.Data.mob[9000040] = "100:100||||5:0:100"
+		ns.Data.mob[9000041] = "100:100||||5:0:100"
+		ns.Data.mob[9000042] = "100:100||||5:0:100"
+		ns.Data.mob[9000043] = "100:100||||5:0:100"
+		FKV.ClearCaches()
+		FKV.AttachDB({
+			learned = {
+				[9000040] = { n = 10, coin = 2000, items = {} }, -- level 5, 200 per kill; baseline 100
+				[9000041] = { n = 10, coin = 2000, items = {} },
+				[9000042] = { n = 9, coin = 9000, items = {} }, -- too few kills
+				[9000043] = { n = 10, coin = 0, items = {} }, -- no coin seen: not counted
+			},
+		})
+		near("band 0: 2 creatures at x2, shrunk by 2 / (2 + 4)", FKV.CoinFactor(5), 2 ^ (2 / 6))
+		check("a band with no creatures: factor 1", FKV.CoinFactor(25), 1)
+		check("no level: factor 1", FKV.CoinFactor(nil), 1)
+		ns.Data.mob[9000044] = "100:100||||7:0:100"
+		FKV.RecordCorpse(9000044, G(9000044, "C1"), 0, {})
+		near("a creature with 1 kill: baseline coin x factor, blended (0 + 10 * 100 * f) / 11", FKV.Compute(9000044).gold, 100 * 2 ^ (2 / 6) * 10 / 11)
+		ns.Data.mob[9000045] = "100:100||||27:0:100"
+		FKV.RecordCorpse(9000045, G(9000045, "C2"), 0, {})
+		near("another band is untouched", FKV.Compute(9000045).gold, 100 * 10 / 11)
+	end
+	fresh()
+	setItems()
 
 	-- creature without any baseline
 	check("unseen creature", FKV.Compute(9000020), nil)

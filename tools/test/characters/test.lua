@@ -125,6 +125,11 @@ check("logout refreshes seen", chars["Mule-Realm"].seen, Clock)
 local secretLevel = Secret()
 FireEvent("PLAYER_LEVEL_UP", secretLevel)
 check("a secret level is ignored", chars["Mule-Realm"].level, 2)
+Player.level = 5
+FireEvent("PLAYER_LEVEL_CHANGED", 2, 7) -- (old, new): the new level wins over a UnitLevel that lags
+check("level change updates the level", chars["Mule-Realm"].level, 7)
+FireEvent("PLAYER_LEVEL_CHANGED", 7, secretLevel)
+check("a secret new level falls back to UnitLevel", chars["Mule-Realm"].level, 5)
 
 -- ---------------------------------------------------------------- track, untrack, find
 

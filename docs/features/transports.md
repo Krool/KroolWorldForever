@@ -29,6 +29,10 @@ screenshots from that day are the media in `docs/media/transports/`.
   Stormwind's harbor is 884 yards from its flight master and is named by hand (`TOWN_BY_HAND`).
   The six without: Feathermoon's mainland dock, Tanaris' coast, Riverglades, the stop near
   Dalaran, and both on Zephras Isle. They show their zone, as before.
+- **Naming is retried, not redone:** `ns.Docks()` builds the boat list once (`ns.partial`) even when
+  the client cannot name a zone yet (Zephras Isle, continent 2991, may not be); each later call asks
+  only for the docks still without a name, and the finished list is kept in `ns.docks`. The
+  continent lookup behind `DocksOn` keeps only an answer, never a failure.
 - **In the player's language:** `C_TaxiMap.GetTaxiNodesForMap(<the continent's map>)` lists the
   flight masters with their names ("Booty Bay, Stranglethorn"); the part before the comma is the
   town. When the client names none, the English `town` of the data is shown. Which of the two

@@ -211,14 +211,79 @@ end)
 root.BuildSettings = realBuild
 check("a settings registration error does not escape", ok, true)
 check("and is logged", sv.errors[#sv.errors].where, "settings panel")
-local features = sv.features
-sv.features = 5 -- unusable saved data: Load itself fails
+local session = sv.session
+sv.session = nil
+setmetatable(sv, {
+	__newindex = function()
+		error("saved data locked")
+	end,
+})
 out = capture(function()
 	ok = pcall(FireEvent, "ADDON_LOADED", "KroolWorldForever")
 end)
-sv.features = features
+setmetatable(sv, nil)
+sv.session = session
 check("a startup error does not escape", ok, true)
 check("and is logged under startup", sv.errors[#sv.errors].where, "startup")
+
+-- Damaged saved data does not stop the load (2026-12-02): a slice or the feature table that is not
+-- a table starts over, and one feature's failing defaults leave the rest loading.
+local features = sv.features
+sv.features = 5
+out = capture(function()
+	ok = pcall(FireEvent, "ADDON_LOADED", "KroolWorldForever")
+end)
+check("a non-table feature table does not escape", ok, true)
+check("it starts over as a table", type(KroolWorldForeverDB.features), "table")
+check("and the features get their slices", KroolWorldForeverDB.features.probe, probe.db)
+sv = KroolWorldForeverDB
+sv.features.probe = "garbage"
+out = capture(function()
+	ok = pcall(FireEvent, "ADDON_LOADED", "KroolWorldForever")
+end)
+check("a non-table slice does not escape", ok, true)
+check("it becomes an empty table with the defaults", type(probe.db) == "table" and probe.db.enabled == true and probe.db.size == 5, true)
+check("and is the saved one", sv.features.probe, probe.db)
+local realOptions = probe.options
+probe.options = 5 -- its defaults throw
+out = capture(function()
+	ok = pcall(FireEvent, "ADDON_LOADED", "KroolWorldForever")
+end)
+probe.options = realOptions
+check("a feature whose defaults throw does not stop the load", ok, true)
+local sawDefaults = false
+for _, e in ipairs(sv.errors) do
+	sawDefaults = sawDefaults or e.where == "defaults"
+end
+check("it is logged under defaults", sawDefaults, true)
+local lastKey = root.featureOrder[#root.featureOrder]
+check("the features after it still got a slice", type(root.features[lastKey].db), "table")
+local savedDb = probe.db
+probe.db = nil -- the load stopped before this slice was made
+out = capture(function()
+	ok = pcall(FireEvent, "PLAYER_LOGIN")
+end)
+check("login with a feature that has no slice does not escape", ok, true)
+check("it gets one", type(probe.db), "table")
+check("and the others log in", root.features[lastKey].enabled, true)
+probe.db = savedDb
+
+-- Slash commands and the compartment click do not let a feature error out
+local realOpenHub = root.OpenHub
+root.OpenHub = function()
+	error("hub broke")
+end
+out = capture(function()
+	ok = pcall(SlashCmdList.KROOLWORLDFOREVER, "")
+end)
+check("/kw: an error does not escape", ok, true)
+check("/kw: and is reported", has(out, "hub broke"), true)
+out = capture(function()
+	ok = pcall(_G[root.ID.addon .. "_OnCompartmentClick"])
+end)
+check("the compartment click: an error does not escape", ok, true)
+root.OpenHub = realOpenHub
+sv.errors = {}
 
 local a, b, c = root.Try(nil, "a test", function(x)
 	return x, "two"

@@ -407,6 +407,68 @@ quiet(function()
 	SlashCmdList.KROOLWORLDFOREVER("fishing on")
 end)
 
+-- ---------------------------------------------------------------- missed stop, reload, leftovers
+-- CHANNEL_STOP swallowed by a loading screen: the world entry settles it against the channel
+reset()
+MainHand = 6256
+ChannelStart(7620)
+Channel = nil
+FireEvent("PLAYER_ENTERING_WORLD")
+check("missed stop: entering the world clears the reel keys", #Overrides, 0)
+check("missed stop: CVars restored", CVars.SoftTargetInteract, "1")
+ChannelStart(7620)
+FireEvent("PLAYER_ENTERING_WORLD")
+check("world entry with the line still out: reel keys stay", #OverridesOf(Reel()), 2)
+ChannelStop(7620)
+-- no stop, no world entry: the channel, not the stale flag, decides a double click
+ChannelStart(7620)
+Channel = nil
+DoubleClick()
+check("missed stop: a double click casts, it does not interact", Targets(OverridesOf(Button())), "BUTTON2=KroolWorldForeverFishButton")
+RightUp()
+Clock = Clock + 5
+RunTimers()
+FireEvent("PLAYER_ENTERING_WORLD")
+reset()
+check("missed stop: all clear", #Overrides, 0)
+
+-- a reload with the line out: the key reels again
+reset()
+Channel = 7620
+ns.OnEnable()
+check("reload with the line out: reel keys re-armed", Targets(OverridesOf(Reel())), "F=INTERACTTARGET,SHIFT-F=INTERACTTARGET")
+check("reload with the line out: CVars held", CVars.SoftTargetInteract, "3")
+Channel = nil
+FireEvent("PLAYER_ENTERING_WORLD")
+check("reload re-arm: cleared when the line is gone", #Overrides, 0)
+Channel = 7620
+InCombat = true
+BlockedCalls = {}
+ns.OnEnable()
+check("reload in combat: nothing armed or attempted", #Overrides + #BlockedCalls, 0)
+InCombat = false
+Channel = nil
+ns.OnEnable()
+check("reload with no line: nothing armed", #Overrides, 0)
+
+-- leftovers found at load while the feature is off and the player is in combat: the timer finishes
+quiet(function()
+	SlashCmdList.KROOLWORLDFOREVER("fishing off")
+end)
+reset()
+CVars.SoftTargetInteract = "3"
+db.held = { SoftTargetInteract = { orig = "1", mine = "3" } }
+InCombat = true
+ns.OnLoad()
+check("off + combat: leftovers wait", CVars.SoftTargetInteract, "3")
+InCombat = false
+Clock = Clock + 10
+RunTimers()
+check("off + combat over: the retry timer restores them", CVars.SoftTargetInteract, "1")
+quiet(function()
+	SlashCmdList.KROOLWORLDFOREVER("fishing on")
+end)
+
 realPrint(("\n%d checks, %d failed"):format(count, failures))
 if failures > 0 then
 	error(failures .. " check(s) failed")

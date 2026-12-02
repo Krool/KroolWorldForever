@@ -56,6 +56,11 @@ In the feature's slice (`ns.db`), next to its options:
 - `known["Name-Realm"][line][recipe] = true`: the recipes each character knows.
 - `skills["Name-Realm"][line] = rank`: each character's profession skill.
 
+A profession that does not read on `SKILL_LINES_CHANGED` (once the skill list has loaded) loses its
+`skills` entry at once, but its `known` recipes only when it is still absent 10 s after the first
+miss: a read can miss during login, and one miss must not wipe the recipes until the profession
+window is opened again.
+
 Both are keyed like the character roster (`root.CharKey`, `Core/Characters.lua`). A character's
 recipes are read when it opens its own profession window, and when it learns one
 (`NEW_RECIPE_LEARNED`). Only tracked characters are recorded or shown, and forgetting a character

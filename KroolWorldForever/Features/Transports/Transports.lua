@@ -151,11 +151,48 @@ end
 -- seconds, one per transport }, to = { the places its transports go to } }. A place is another
 -- dock, or for the ones by hand a table with the same name, town and side. Names need the
 -- client's maps, so this waits for the first use after login.
-function ns.Docks()
-	if ns.docks then
-		return ns.docks
+--
+-- The boat and zeppelin docks are built once (ns.partial) even when the client cannot name some
+-- zone yet (Zephras Isle, continent 2991, has not been named); later calls only ask again for the
+-- docks still without a name, not the whole list.
+
+-- A dock's zone, its map, and its town: asked once per dock (again while it has no name).
+local function NameDock(d)
+	if d.name == nil then
+		local _, _, top = OnMap(d.continent, d.x, d.y, nil)
+		d.name, d.mapID = ZoneAt(d.continent, d.x, d.y)
+		d.top = top
+		d.town = TaxiTown(top, d.node) or d.english
 	end
-	local docks = {}
+	return d.name ~= nil
+end
+
+-- Links a dock to the places its transports go, once the place has a name.
+local function Link(from, to)
+	local key = to.name and ns.Short(to)
+	if key and not from.seen[key] then
+		from.seen[key] = true
+		from.to[#from.to + 1] = to
+	end
+end
+
+-- Asks again only for the docks without a name, then fills in the places that name unlocked.
+local function RetryNames(built)
+	local any = false
+	for _, d in ipairs(built.docks) do
+		if d.name == nil then
+			any = NameDock(d) or any
+		end
+	end
+	if any then
+		for _, l in ipairs(built.links) do
+			Link(l[1], l[2])
+		end
+	end
+end
+
+local function BuildBoats()
+	local docks, links = {}, {}
 	local function DockFor(stop)
 		local continent, x, y, z = stop[1], stop[2], stop[3], stop[4]
 		local d
@@ -175,18 +212,7 @@ function ns.Docks()
 		d.side = d.side or stop.side
 		return d
 	end
-	-- A dock's zone, its map, and its town: asked once per dock.
-	local function Name(d)
-		if d.name == nil then
-			local _, _, top = OnMap(d.continent, d.x, d.y, nil)
-			d.name, d.mapID = ZoneAt(d.continent, d.x, d.y)
-			d.top = top
-			d.town = TaxiTown(top, d.node) or d.english
-		end
-		return d.name ~= nil
-	end
 	local routes = type(ns.Data) == "table" and type(ns.Data.routes) == "table" and ns.Data.routes or {}
-	local named = true
 	for _, route in ipairs(routes) do
 		local stops = {}
 		for i, stop in ipairs(route.stops) do
@@ -198,20 +224,37 @@ function ns.Docks()
 		for _, from in ipairs(stops) do
 			for _, to in ipairs(stops) do
 				if to ~= from then
-					named = Name(to) and named
-					local key = to.name and ns.Short(to)
-					if key and not from.seen[key] then
-						from.seen[key] = true
-						from.to[#from.to + 1] = to
-					end
+					NameDock(to)
+					links[#links + 1] = { from, to }
+					Link(from, to)
 				end
 			end
 		end
 	end
 	for _, d in ipairs(docks) do
-		named = Name(d) and named -- a dock nothing sails to still has its own zone
+		NameDock(d) -- a dock nothing sails to still has its own zone
 	end
 	ns.routeCount = #routes
+	return { docks = docks, links = links }
+end
+
+function ns.Docks()
+	if ns.docks then
+		return ns.docks
+	end
+	local built = ns.partial
+	if built then
+		RetryNames(built)
+	else
+		built = BuildBoats()
+		ns.partial = built
+	end
+	local named = true
+	local docks = {}
+	for _, d in ipairs(built.docks) do
+		docks[#docks + 1] = d
+		named = named and d.name ~= nil
+	end
 	local race = ns.PlayerRace()
 	for _, p in ipairs(type(ns.PORTALS) == "table" and ns.PORTALS or {}) do
 		if p.races and not race then
@@ -232,6 +275,7 @@ function ns.Docks()
 	end
 	if #docks > 0 and named then
 		ns.docks = docks -- every zone has its name: keep the list
+		ns.partial = nil
 	end
 	return docks
 end
@@ -311,14 +355,14 @@ local continentOf = {}
 local function ContinentOf(uiMapID)
 	if continentOf[uiMapID] == nil then
 		local api, mid = MapAPI(), Vec(0.5, 0.5)
-		local found = false
 		if api and mid and type(api.GetWorldPosFromMapPos) == "function" then
 			local ok, continent = pcall(api.GetWorldPosFromMapPos, uiMapID, mid)
-			found = ok and type(continent) == "number" and continent or false
+			if ok and type(continent) == "number" then
+				continentOf[uiMapID] = continent -- only an answer is kept: a failure is asked again
+			end
 		end
-		continentOf[uiMapID] = found
 	end
-	return continentOf[uiMapID] or nil
+	return continentOf[uiMapID]
 end
 
 -- The docks a map shows: a list of { dock = , x = , y = }. Zone maps always; continent maps and

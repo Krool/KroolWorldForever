@@ -12,7 +12,7 @@ In the crafting window: the chance each recipe gives a skill point, a Next Skill
 ## Description
 
 - Beside each recipe's arrow in the crafting window: the chance it gives a skill point.
-- The chance follows the usual straight line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters. Hover for the numbers and what a point costs.
+- The chance runs from 100% at yellow to 8% just before grey: the usual straight line, lifted near grey to fit 1,100 measured crafts. Every yellow or green craft on your characters tunes it. Hover for the numbers and what a point costs.
 - A Next Skill Point panel ranks your learned recipes by the gold a point costs on average, and only reorders when a recipe is clearly cheaper.
 - At your skill cap the panel names the rank to learn next and who teaches it, nearest first: trainers (Forever's new ones included), the vendors of the Expert cooking, first aid and fishing books, and the Artisan quest givers. Click one for a map pin. A trainer you visit who teaches a rank it did not know about is added.
 - Prices come from Auctionator when you have it, and from the vendor prices it has seen.

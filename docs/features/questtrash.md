@@ -12,7 +12,8 @@ Hover any item. Quest items, and items any quest uses, get a verdict line:
 | **Keep - needed for an active quest** (green) | A quest in your log wants it. |
 | **Keep - a quest still wants this** (yellow) | A quest you have not done yet needs it. Its line says the quest's level, the level it opens at when you are below it, and a profession or reputation it needs that you do not have. |
 | **Keep - a repeatable/seasonal quest wants this** (blue) | Turn-in farms, dailies, holiday and Darkmoon quests. Never flagged deletable. |
-| **No use to you** | Only quests your race/class can never take use it. Stated as that, not as "completed". |
+| **No use to you** (orange) | Only quests your race/class can never take use it. Stated as that, not as "completed", and never "Can be deleted", even for a quest item: the race masks are an Era scrape, so they alone do not prove a quest closed. Listed under No Quest Needs It. |
+| **Keep - needed for an active quest** (green), by your log | The quest log itself is read too (`FQT.LogNeeds`): an item whose name starts an objective ("Name: 3/8") of a quest in your log is kept, even when QuestieDB links no such quest (Forever's own, ids 90000+). It wins over every delete verdict; while the item is unnamed it waits as "Checking". Rebuilt on each QUEST_LOG_UPDATE. |
 | **No quest data - keep to be safe** (gray) | Quest item the database has no link for, or whose only quests it does not have. |
 | **Checking quest data... keep for now** (gray) | Shown for a few seconds after login while the quest index builds. |
 

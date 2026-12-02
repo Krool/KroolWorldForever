@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.30.2
+
+- **Skill-Up Odds: each craft gets its own point.** Crafting several at once, the next craft often
+  started before the server reported the last one's point, so the point was counted one craft
+  late (a 0, then a 2) or lost. A craft is now counted when its point arrives or the next craft
+  finishes. Your saved counts are rebuilt once from the craft log, so orange reads 100% again
+  instead of "83% measured".
+- **Skill-Up Odds: truer odds on green recipes.** Measured crafts sit on the straight line for
+  yellow recipes but run about 20% above it on green ones. The odds now fall from 100% at yellow to
+  8% on the last point before grey, still tuned by your own crafts, so a deep-green recipe's point
+  no longer looks up to twice as dear.
+- **Setups: Undo no longer touches your account keybindings.** An apply saves keys only to the
+  character's own set. Undo puts a character that started on the account set back on it, instead
+  of overwriting the keys of every character on that set. The "Applied Keybindings Are Per
+  Character" option is gone: an apply never writes the account set now.
+- **Setups: a second apply keeps your real Undo point.** The first apply of a login keeps its undo
+  point, and a later one (like the button after a new character's automatic apply, now "Apply
+  Again") only adds what it lacks. Undo no longer puts back Edit Mode's account-wide settings,
+  which no apply changes. Krool World Settings starts unticked, since it changes every character.
+  The Undo question says how old the undo point is, changes made just before combat are saved when
+  it ends, and an apply where every part failed no longer says "Applied".
+- **Quest Trash: an item your quest log still needs is never told "Can be deleted".** It now reads
+  your own quest log, so an item a Forever-only quest asks for stays Keep even when QuestieDB has
+  no link for it. An item only race- or class-locked quests use reads an orange "No use to you"
+  instead of red.
+- **Least Valuable: it stops marking what you keep.** Flint and Tinder, Simple Wood, and any
+  material a recipe your character knows uses are never marked. New option Never Mark Consumables
+  (on): potions, food, scrolls and bandages stay out of the mark and the Bags Full card.
+- **Kill Value: estimates follow your own kills.** Coin for creatures you have not killed is scaled
+  by level band from the ones you have (low levels read too high before, level 20 and up too low).
+  A drop the classic data expects but you never saw in 10 or more kills (Copper Ore on some Deadmines
+  creatures) stops counting. The School of Fish pool no longer shows 20 Peacebloom.
+- **One-Button Fishing: the key no longer sticks after a loading screen.** If a loading screen
+  swallowed the end of a cast, the key goes back to casting. A /reload with the line out keeps the
+  key reeling, and settings left from last session are put back after combat.
+- **Reagent Uses: a login hiccup no longer wipes known recipes.** A profession that fails to read
+  once only loses its skill number; its recipes go only if it stays missing for 10 seconds.
+- **Sayge's Fortune: a /reload no longer slows the countdown.** The reload's time now counts, as it
+  does on the server. Question pages, the "Your fortune is cast" page and repeated talks no longer
+  count as offers.
+- **Market Movers: a smaller saved file.** It keeps eight days of prices instead of fourteen;
+  nothing read further back.
+- **Boats And Zeppelins: lighter refreshes.** When the game cannot name a dock's zone, the list is
+  built once and only the unnamed docks are asked again.
+- Damaged saved data no longer stops the addon loading, and `/kw` and the minimap button can no
+  longer show a Lua error. The character list also updates a level when the game reports a change.
+
 ## 0.30.1
 
 - **Skill-Up Odds: Forever's own trainers.** The next-rank list now has the 34 teachers Forever

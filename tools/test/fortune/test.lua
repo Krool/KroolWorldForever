@@ -306,27 +306,34 @@ capture(function()
 	FireEvent("GOSSIP_SHOW")
 end)
 check("turned away after the 4 hours: said", Status():find("Sayge turned you away at", 1, true) ~= nil, true)
-Gossip.options = { { name = "I am ready to discover where my fortune lies!" } }
+Advance(10)
+Gossip.options = { { name = "I am ready to discover where my fortune lies!", gossipOptionID = 4321 } }
 capture(function()
 	FireEvent("GOSSIP_SHOW")
 end)
 check("fortune option: offered", db.visits[3].verdict, "offered")
+check("the option ids are kept for a later match", db.visits[3].ids[1], 4321)
 check("offered: ready", Status():find("Ready for a new fortune", 1, true) ~= nil, true)
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("a talk shown twice in a moment is logged once", #db.visits, 3)
+Advance(10)
 Gossip.options = { { name = "Tell me about the faire." } }
 capture(function()
 	FireEvent("GOSSIP_SHOW")
 end)
-check("other options: unknown", db.visits[4].verdict, "unknown")
+check("a question page (options, none his fortune): not logged", #db.visits, 3)
 UnitGUIDs.npc = OTHER
 capture(function()
 	FireEvent("GOSSIP_SHOW")
 end)
-check("other npcs are not recorded", #db.visits, 4)
+check("other npcs are not recorded", #db.visits, 3)
 UnitGUIDs.npc = nil
 for _ = 1, 60 do
 	ns.OnGossip() -- no npc: ignored
 end
-check("still four", #db.visits, 4)
+check("still three", #db.visits, 3)
 
 -- offered before the 4 hours were up: Sayge knows best
 db.chars = {}
@@ -456,7 +463,39 @@ capture(function()
 end)
 check("no options with the fortune on: not a refusal", db.visits[#db.visits].verdict, "unknown")
 check("no refusal noted", Mine().refused, nil)
+-- the "Your fortune is cast" page has one fortune button: with the fortune on, it is no offer
+Advance(10)
+Gossip.options, Gossip.text = { { name = "Fortune: thank you.", gossipOptionID = 9 } }, "Your fortune is cast."
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("fortune button with the fortune on: not an offer", db.visits[#db.visits].verdict, "unknown")
+check("fortune button with the fortune on: no offer noted", Mine().offered, nil)
 UnitGUIDs.npc = nil
+
+-- a /reload is not a logout: the server counted through it (2026-12-02)
+db.chars = {}
+wipe(PlayerAuras)
+Gain(DAMAGE)
+Advance(600)
+Logout()
+Now, Clock = Now + 30, Clock + 30 -- the reload: the game's clocks and auras run on through it
+ns.OnLoad()
+capture(function()
+	FireEvent("PLAYER_ENTERING_WORLD", false, true)
+end)
+ns.Resume(Now)
+check("reload: the 30 s of it count", ns.Left(Mine(), Now, true), 4 * 3600 - 600 - 30)
+Advance(60)
+Logout()
+check("reload: and the logout after it keeps them", Mine().left, 4 * 3600 - 600 - 30 - 60)
+ns.OnLoad()
+capture(function()
+	FireEvent("PLAYER_ENTERING_WORLD", false, false) -- a plain login again
+end)
+Away(30)
+ns.Resume(Now)
+check("a login after it still drops the time logged out", ns.Left(Mine(), Now, true), 4 * 3600 - 600 - 30 - 60)
 
 -- records from 0.16.0 and before kept only when the fortune was given
 wipe(PlayerAuras)

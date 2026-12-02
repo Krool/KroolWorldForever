@@ -47,7 +47,10 @@ local KEEP = {
 	[15846] = "tool", -- Salt Shaker
 	[17056] = "reagent", -- Light Feather (class 15, not 5)
 	[5530] = "reagent", -- Blinding Powder (Blind; Miscellaneous > Junk on Forever, 15.0)
+	[4471] = "tool", -- Flint and Tinder (the owner's ignore list kept it)
+	[4470] = "tool", -- Simple Wood
 }
+local CONSUMABLE = 0 -- item class: potions, food, scrolls, bandages (option "keepconsumables")
 
 -- What /kwl says it left out (slots, one and many), in this order. "nosale" and empty slots go
 -- unsaid.
@@ -57,6 +60,8 @@ local SKIPPED = {
 	{ "set", "equipment-set item", "equipment-set items" },
 	{ "tool", "profession tool", "profession tools" },
 	{ "reagent", "class reagent", "class reagents" },
+	{ "material", "material a recipe you know uses", "materials a recipe you know uses" },
+	{ "consumable", "consumable", "consumables" },
 	{ "ammo", "stack of ammunition", "stacks of ammunition" },
 	{ "openable", "unopened container", "unopened containers" },
 	{ "quest", "quest item", "quest items" },
@@ -112,6 +117,32 @@ local function Context()
 	}
 end
 
+-- Whether a recipe this character knows uses the item, from Reagent Uses' recipe data and the
+-- recipes it recorded for this character (nil-safe: the standalone build may not have it).
+local function KnownMaterial(id)
+	local R = root.features and root.features.reagents
+	if type(R) ~= "table" or type(R.Data) ~= "table" or type(R.MyRecords) ~= "function" then
+		return false
+	end
+	local uses, recipes = type(R.Data.uses) == "table" and R.Data.uses[id], R.Data.recipes
+	if type(uses) ~= "table" or type(recipes) ~= "table" then
+		return false
+	end
+	local ok, known = root.TryQuiet(ns, "known recipes", R.MyRecords)
+	if not ok or type(known) ~= "table" then
+		return false
+	end
+	for i = 1, #uses, 2 do
+		local recipe = uses[i]
+		local r = recipes[recipe]
+		local set = r and known[r[1]]
+		if type(set) == "table" and set[recipe] then
+			return true
+		end
+	end
+	return false
+end
+
 -- What an item is, and its prices, from its link (which tells apart suffixes and item levels).
 local function Facts(ctx, link, id)
 	local key = link or id
@@ -132,6 +163,12 @@ local function Facts(ctx, link, id)
 		}
 		f.skip = KEEP[id] or SKIP_CLASS[classID] or (classID == WEAPON and SKIP_WEAPON[subclassID])
 			or (classID == MISC and SKIP_MISC[subclassID]) or nil
+		if not f.skip and classID == CONSUMABLE and ns.db.keepconsumables then
+			f.skip = "consumable"
+		end
+		if not f.skip and KnownMaterial(id) then
+			f.skip = "material"
+		end
 		if not f.skip then
 			f.auction = root.AuctionPrice(link or id)
 			f.auctionAge = f.auction and root.AuctionAge(link or id) or nil
@@ -548,6 +585,14 @@ ns.options = {
 		default = true,
 	},
 	{
+		key = "keepconsumables",
+		type = "toggle",
+		label = "Never Mark Consumables",
+		tooltip = "Potions, elixirs, food, scrolls and bandages are never marked, nor counted in the Bags Full card. "
+			.. "Off: they are priced like any other item. A material a recipe you know uses is never marked either way.",
+		default = true,
+	},
+	{
 		key = "bagsfull",
 		type = "toggle",
 		label = "Bags Full Card",
@@ -705,6 +750,7 @@ function ns.OnDisable()
 end
 
 function ns.OnOptionChanged()
+	dirty = true -- "Never Mark Consumables" changes what counts
 	ns.Place()
 end
 

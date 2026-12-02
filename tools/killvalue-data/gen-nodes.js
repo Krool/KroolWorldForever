@@ -152,10 +152,16 @@ const avgOpens = (min, max) => {
   return Math.max(1, (min + max) / 2);
 };
 
+// cmangos templates whose loot id is another object's: "School of Fish" (180184) is a fishing pool
+// (type 25) pointing at loot 1415, which is Peacebloom's own herb loot (item 2447 only), so it read
+// "Peacebloom x20 per pool". The source has no fish loot for it, so it is left out.
+const BAD_TEMPLATES = new Set([180184]);
+
 const gi = columns("gameobject_template");
 const byName = new Map(); // name -> { kind, skill, templates: [{entry, weight, opens, items}] }
 let skipped = 0;
 for (const r of rows("gameobject_template")) {
+  if (BAD_TEMPLATES.has(+r[gi.entry])) continue;
   const type = +r[gi.type];
   const d = (i) => +r[gi["data" + i]];
   let kind, skill, lootId, opens;

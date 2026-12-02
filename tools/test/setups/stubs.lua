@@ -611,6 +611,21 @@ BindingCommands = { "MOVEFORWARD", "MOVEBACKWARD", "JUMP", "ACTIONBUTTON1", "ACT
 Bound = {} -- [key] = command
 BindingSet = 1
 SavedBindingSet = nil
+SavedSets = {} -- [set] = the keys on disk for that set (a copy, like the client's files)
+SaveBindingsCalls = {}
+local function CopyBound()
+	local c = {}
+	for k, v in pairs(Bound) do
+		c[k] = v
+	end
+	return c
+end
+-- The first change to a loaded set remembers what was on disk, so a test can see what a save wrote.
+local function Touch()
+	if SavedSets[BindingSet] == nil then
+		SavedSets[BindingSet] = CopyBound()
+	end
+end
 local function KeysFor(command)
 	local keys = {}
 	for k, c in pairs(Bound) do
@@ -629,6 +644,7 @@ function GetBinding(i)
 	return c, "category", KeysFor(c)
 end
 function SetBinding(key, command)
+	Touch()
 	if command == nil then
 		Bound[key] = nil
 		return true
@@ -643,6 +659,18 @@ function SetBinding(key, command)
 end
 function SaveBindings(set)
 	SavedBindingSet = set
+	BindingSet = set
+	SaveBindingsCalls[#SaveBindingsCalls + 1] = set
+	SavedSets[set] = CopyBound()
+end
+function LoadBindings(set)
+	-- Reads the set back from disk: unsaved in-memory changes are dropped.
+	if SavedSets[set] ~= nil then
+		Bound = {}
+		for k, v in pairs(SavedSets[set]) do
+			Bound[k] = v
+		end
+	end
 	BindingSet = set
 end
 function GetCurrentBindingSet()

@@ -31,23 +31,23 @@ local function Round(x)
 	return math.floor(x + 0.5)
 end
 
--- "7% above the line" for the scale your crafts put on it.
+-- "7% above the curve" for the scale your crafts put on it.
 local function Shift(k)
 	local d = Round((k - 1) * 100)
 	if d > 0 then
-		return d .. "% above the line"
+		return d .. "% above the curve"
 	elseif d < 0 then
-		return -d .. "% below the line"
+		return -d .. "% below the curve"
 	end
-	return "on the line"
+	return "on the curve"
 end
 
 -- One line on how the odds are made, for the side tab and the hub.
 local function ScaleText(S)
 	if S.n == 0 then
-		return "Odds: the line from yellow (100%) to grey (0%). Your yellow and green crafts will tune it."
+		return "Odds: 100% at yellow, falling to 8% just before grey. Your yellow and green crafts will tune it."
 	end
-	return ("Odds: the line from yellow (100%%) to grey (0%%), tuned by %d crafts on this account: %s."):format(S.n, Shift(S.k))
+	return ("Odds: 100%% at yellow, falling to 8%% just before grey, tuned by %d crafts on this account: %s."):format(S.n, Shift(S.k))
 end
 
 -- The short label beside the arrow: "63%", or "?%" when the skill does not match the arrow.
@@ -149,14 +149,14 @@ function ns.TipLines(o)
 		end
 	elseif o.line then
 		local S = o.scale
-		add(("The line from yellow (100%%) to grey (0%%) gives %s at your skill."):format(Pct(o.line)))
+		add(("The curve gives %s at your skill: 100%% at yellow, falling to 8%% just before grey."):format(Pct(o.curve)))
 		if S.n == 0 then
-			add(Grey("No yellow or green crafts on this account yet. Every one, on any character, tunes the line."))
+			add(Grey("No yellow or green crafts on this account yet. Every one, on any character, tunes the curve."))
 		else
 			add(
-				("Your %d crafts gave a point %d times where the line expected %d, so these odds run %s."):format(
+				("Your %d crafts gave %d points where the curve expected %d, so these odds run %s."):format(
 					S.n,
-					S.up,
+					S.pts,
 					Round(S.exp),
 					Shift(S.k)
 				)
@@ -166,24 +166,18 @@ function ns.TipLines(o)
 		if here and here.n > 0 then
 			add(
 				Grey(
-					("Here (%s of the way from yellow to grey): %d of %d crafts gave a point; the line expected %d."):format(
+					("Here (%s of the way from yellow to grey): %d of %d crafts gave a point; the curve expected %d."):format(
 						ns.BinRange(o.bin),
 						here.up,
 						here.n,
-						Round(here.exp or 0)
+						Round(ns.Expected(here))
 					)
 				)
 			)
 		end
-		if S.ptsPerUp > 1.005 then
-			add(Grey(("Some gave two points: %.2f points a skill-up on average."):format(S.ptsPerUp)))
-		end
 	elseif o.chance then
 		add(("Measured on your account: %d of %d crafts gave a point on orange recipes."):format(o.up, o.n))
 		add(Grey(("Likely between %s and %s."):format(Pct(o.lo), Pct(o.hi))))
-		if o.pts and o.pts > o.up then
-			add(Grey(("Some gave two points: %.2f points a craft on average."):format(o.perCraft)))
-		end
 	else
 		add("Your skill does not match the arrow the game shows for this recipe, so there are no odds.")
 	end
@@ -790,9 +784,10 @@ end
 
 ns.title = "Skill-Up Odds"
 ns.description = "In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that "
-	.. "ranks your recipes by the gold a point costs. Blizzard never published the chance, so it is the common straight "
-	.. "line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters. At your skill "
-	.. "cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away."
+	.. "ranks your recipes by the gold a point costs. Blizzard never published the chance, so it runs from 100% at yellow "
+	.. "to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by "
+	.. "every yellow or green craft on your characters. At your skill cap the panel names the rank to learn next and "
+	.. "the nearest who teach it, with a map pin a click away."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -857,7 +852,7 @@ local function PrintTable()
 	local st, S = ns.Stats(), ns.Scale()
 	ns:Print(ScaleText(S))
 	if S.n > 0 then
-		print(("  %d of %d yellow and green crafts gave a point; the line expected %d."):format(S.up, S.n, Round(S.exp)))
+		print(("  %d yellow and green crafts gave %d points; the curve expected %d."):format(S.n, S.pts, Round(S.exp)))
 	end
 	print("  Measured, by where your skill was between a recipe's yellow and grey:")
 	print("  " .. Hex("orange", "orange") .. ": " .. CounterText(st.orange))
@@ -866,7 +861,7 @@ local function PrintTable()
 		local c = st.bins[i]
 		if c.n > 0 then
 			local band = (i <= ns.BINS / 2) and "yellow" or "green"
-			print("  " .. Hex(band, ns.BinRange(i)) .. ": " .. CounterText(c) .. Grey(("; the line expected %d"):format(Round(c.exp or 0))))
+			print("  " .. Hex(band, ns.BinRange(i)) .. ": " .. CounterText(c) .. Grey(("; the curve expected %d"):format(Round(ns.Expected(c)))))
 		else
 			empty[#empty + 1] = ns.BinRange(i)
 		end

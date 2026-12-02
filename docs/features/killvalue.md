@@ -67,6 +67,19 @@ estimate is the observed rate alone. Before that it is blended toward 0, so an i
 drops reads 100% after 3 kills, not 60% after 15. Rates are in
 quantity per corpse, so they are comparable with the baseline's `chance x average stack`.
 
+Two corrections from the player's own data, both built or applied at load:
+
+- **Coin by level (2026-12-02).** The baseline coin ran off by level on Forever (the owner's 129
+  creatures with 10+ kills: observed over baseline 0.71 at levels 1-9, 0.85 at 10-19, 1.39 at 20-29,
+  1.45 at 30-39, 2.25 at 40-49). `FKV.BuildCoinFactors` takes, per 10 levels, the geometric mean of
+  observed over baseline coin from the creatures with 10+ kills and coin seen, pulled toward 1 by
+  c / (c + 4) for c creatures, and multiplies every baseline coin by it. No numbers are hard-coded.
+- **Removed drops (2026-12-02).** A baseline item never seen in 10 or more kills of a creature, when
+  (1 - min(chance, 1))^kills is under 0.001, is dropped from its value (Copper Ore on npc 1731 after
+  24 kills). A creature holding 100 learned items is exempt: rows may have been trimmed.
+- **School of Fish (game object 180184)** is left out of Nodes.lua: cmangos points the pool at
+  Peacebloom's loot (1415), so it read Peacebloom x20.
+
 ### Caveats
 
 * **Era baseline, not Forever truth.** Data is `Full_DB/ClassicDB_1_12_1_z2815` from

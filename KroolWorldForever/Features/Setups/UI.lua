@@ -48,13 +48,13 @@ local PART_ICON = {
 -- What each part holds and what applying it does: the row's tooltip.
 local PART_TIP = {
 	bars = "Spells, items, macros and mounts on your bars, and which extra bars are on. Spells this character does not know are skipped.",
-	bindings = "Every keybinding. Replaces this character's.",
+	bindings = "Every keybinding. Replaces this character's, and puts the character on its own keybinding set (Undo puts it back).",
 	macros = "Creates the setup's macros this character does not have. Never changes or deletes yours.",
 	editmode = "Where your HUD sits. Added as a new layout for this character.",
 	cvars = "Interface options Blizzard saves on its servers. Not graphics or sound.",
 	chat = "The text size of each chat window (the chat tab's Font Size menu). The game keeps it per character.",
 	addons = "Which addons are on for this character.",
-	kwf = "This addon's own switches and options. These are account-wide.",
+	kwf = "This addon's own switches and options. These are account-wide: ticking this changes every character, so it starts unticked.",
 }
 local LEVEL_COLOR = { ok = { 0.55, 0.9, 0.55 }, warn = { 1, 0.82, 0 }, fail = { 1, 0.4, 0.35 } }
 local DIM = 0.5
@@ -80,6 +80,25 @@ local function Ago(t)
 		return math.floor(d / 86400) .. "d ago"
 	end
 	return date("%b %d", t)
+end
+
+-- "3 days ago": for a confirmation, where the short "3d ago" would be easy to skim past.
+local function Since(t)
+	if not t then
+		return "an unknown time ago"
+	end
+	local d = math.max(0, time() - t)
+	local n, unit
+	if d < 90 then
+		return "just now"
+	elseif d < 3600 then
+		n, unit = math.floor(d / 60), "minute"
+	elseif d < 86400 then
+		n, unit = math.floor(d / 3600), "hour"
+	else
+		n, unit = math.floor(d / 86400), "day"
+	end
+	return ("%d %s%s ago"):format(n, unit, n == 1 and "" or "s")
 end
 
 local function ClassText(classFile, text)
@@ -280,7 +299,8 @@ local function Select(id)
 	local s = ns.Get(id)
 	if s then
 		for _, p in ipairs(ns.PARTS) do
-			applyParts[p.key] = s.parts and s.parts[p.key] ~= nil
+			-- The addon's own settings are account-wide: never ticked for the player.
+			applyParts[p.key] = p.key ~= "kwf" and s.parts and s.parts[p.key] ~= nil or false
 		end
 	end
 	Refresh()
@@ -321,6 +341,9 @@ local function DoApply()
 	Confirm(
 		("Apply %s to %s?\nUndo puts back what it replaces."):format(Title(s), UnitName("player") or ns.CharKey()),
 		function()
+			if not ns.enabled then
+				return
+			end
 			local report = ns.Apply(s, applyParts, ns.db)
 			result = { setupId = s.id, report = report }
 			PrintReport(report)
@@ -339,7 +362,12 @@ local function DoApply()
 end
 
 local function DoUndo()
-	Confirm("Undo the last apply on this character?\nMacros it created stay.", function()
+	local u = ns.db.undo and ns.db.undo[ns.CharKey()]
+	local when = u and ("from " .. Since(u.at)) or ""
+	Confirm(("Undo the last apply on this character (%s)?\nMacros it created stay."):format(when), function()
+		if not ns.enabled then
+			return
+		end
 		local report = ns.Undo()
 		if report then
 			result = { setupId = selected, report = report, undo = true }
@@ -971,7 +999,9 @@ end
 local function RefreshActions(s)
 	local has = s ~= nil
 	local inCombat = InCombatLockdown()
-	frame.apply:SetText("Apply To " .. (UnitName("player") or "Me"))
+	-- Showing an apply's result: the button would copy everything again, so it does not read as a confirmation.
+	local showing = s ~= nil and result ~= nil and not result.undo and result.setupId == s.id and result.report.ok
+	frame.apply:SetText((showing and "Apply Again To " or "Apply To ") .. (UnitName("player") or "Me"))
 	Enable(frame.apply, has and AnyChecked(s) and not inCombat)
 	local undo = ns.db.undo and ns.db.undo[ns.CharKey()]
 	frame.undo:SetShown(not onboarding)
@@ -1025,7 +1055,7 @@ function ns.Open(asOnboarding, setupId, report)
 	onboarding = asOnboarding and true or false
 	result, selected = nil, nil
 	if ready and ns.db.autosave and not InCombatLockdown() then
-		pcall(ns.AutoSnapshot) -- show this character as it is right now
+		root.Try(ns, "AutoSnapshot", ns.AutoSnapshot) -- show this character as it is right now
 	end
 	frame:Show()
 	if setupId and ns.Get(setupId) then
@@ -1103,14 +1133,6 @@ ns.options = {
 		label = "Auto Snapshot Each Character",
 		tooltip = "Keep one automatic setup per character, refreshed after login and shortly after you change "
 			.. "bars, keybindings, macros, Edit Mode or settings, so any character can copy any other.",
-		default = true,
-	},
-	{
-		key = "perCharBinds",
-		type = "toggle",
-		label = "Applied Keybindings Are Per Character",
-		tooltip = "On: applying a setup saves its keybindings for this character only. Off: for the whole "
-			.. "account, which changes every character that uses account keybindings.",
 		default = true,
 	},
 	{
@@ -1215,13 +1237,12 @@ local function Settle(wasNew)
 			-- here would roll back every character's.
 			local which = AllParts(default)
 			which.kwf = nil
-			-- Its own options table, not the saved one: the automatic apply always saves keybindings for
-			-- this character only, whatever Per-Character Keybindings says, and adds no account-wide macro.
+			-- Its own options table, not the saved one: it adds character macros only (an apply always
+			-- saves keybindings for this character only).
 			local opts = {}
 			for k, v in pairs(ns.db) do
 				opts[k] = v
 			end
-			opts.perCharBinds = true
 			opts.auto = true -- character macros only (apply.macros)
 			local report = ns.Apply(default, which, opts)
 			if report.ok then
@@ -1279,6 +1300,7 @@ end
 -- Keep the auto snapshot current while playing. Not on logout: by PLAYER_LOGOUT the client has
 -- already emptied the action bars and reset Edit Mode to a built-in layout (seen on the stress test).
 local pending = false
+local afterCombat = false -- a change came just before combat: snapshot when it ends
 local function SnapshotSoon()
 	if not ready or pending or not ns.db.autosave then
 		return
@@ -1286,9 +1308,13 @@ local function SnapshotSoon()
 	pending = true
 	C_Timer.After(10, Safe(function()
 		pending = false
-		if ns.enabled and ready and ns.db.autosave and not InCombatLockdown() then
-			ns.AutoSnapshot()
-			Refresh()
+		if ns.enabled and ready and ns.db.autosave then
+			if InCombatLockdown() then
+				afterCombat = true
+			else
+				ns.AutoSnapshot()
+				Refresh()
+			end
 		end
 	end))
 end
@@ -1307,13 +1333,27 @@ ns:RegisterEvent("PLAYER_REGEN_DISABLED", function()
 end)
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	Refresh()
+	if afterCombat then
+		afterCombat = false
+		SnapshotSoon()
+	end
 end)
+
+function ns.OnDisable()
+	-- An open window would keep applying; the hooks and events check ns.enabled themselves.
+	if frame and frame:IsShown() then
+		frame:Hide()
+	end
+end
 
 root.public.Setups = {
 	List = function()
 		return ns.List()
 	end,
 	Open = function()
+		if not ns.enabled then
+			return
+		end
 		ns.Open(false)
 	end,
 }

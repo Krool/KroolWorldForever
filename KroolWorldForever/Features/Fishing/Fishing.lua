@@ -125,18 +125,32 @@ local function PoleEquipped()
 	return pole ~= nil and subclass == pole
 end
 
-local function IsFishing()
-	if reeling then
-		return true
-	end
+-- Is a fishing channel running? true / false, or nil when the client will not say.
+local function ChannelFishing()
 	if type(UnitChannelInfo) ~= "function" then
+		return nil
+	end
+	local ok, name, _, _, _, _, _, _, id = pcall(UnitChannelInfo, "player")
+	if not ok or Secret(name) or Secret(id) then
+		return nil
+	end
+	if name == nil then
 		return false
 	end
-	local ok, _, _, _, _, _, _, _, id = pcall(UnitChannelInfo, "player")
-	if not ok or Secret(id) or type(id) ~= "number" then
-		return false
+	if type(id) ~= "number" then
+		return nil
 	end
 	return IS_FISHING[id] == true
+end
+
+-- The channel wins when it is readable: a missed CHANNEL_STOP (a loading screen mid-channel) must
+-- not leave `reeling` true for the rest of the session.
+local function IsFishing()
+	local ch = ChannelFishing()
+	if ch ~= nil then
+		return ch
+	end
+	return reeling
 end
 
 -- -------------------------------------------------------------------- CVars
@@ -473,6 +487,9 @@ end
 -- Combat held something up while the feature was off: no events reach it, so look again.
 local function Retry()
 	retry = false
+	if reeling then
+		return
+	end
 	if Cleanup() then
 		return
 	end
@@ -490,6 +507,11 @@ local function RestoreLeftovers()
 	end
 	if not RestoreCVars() then
 		dirty = true
+		-- A disabled feature gets no events, so `dirty` alone would wait for the next load.
+		if not ns.enabled and not retry and C_Timer then
+			retry = true
+			C_Timer.After(2, Retry)
+		end
 	end
 end
 
@@ -498,9 +520,18 @@ function ns.OnLoad()
 	RestoreLeftovers()
 end
 
+-- A reload with the line out: the channel runs on, but PLAYER_LOGOUT put everything back, so the
+-- key would recast. Point it at the bobber again.
+local function Rearm()
+	if not reeling and not InCombat() and ChannelFishing() == true then
+		StartReel()
+	end
+end
+
 function ns.OnEnable()
 	SyncButton()
 	RestoreLeftovers()
+	Rearm()
 end
 
 function ns.OnDisable()
@@ -552,6 +583,16 @@ ns:RegisterEvent("UNIT_SPELLCAST_CHANNEL_STOP", function(_, unit, _, spellId)
 		return
 	end
 	LineIn()
+end)
+-- A loading screen can swallow CHANNEL_STOP (or the channel may only read after a reload):
+-- settle `reeling` against the channel itself.
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+	local ch = ChannelFishing()
+	if reeling and ch == false then
+		StopReel()
+	elseif ch == true then
+		Rearm()
+	end
 end)
 ns:RegisterEvent("LOOT_OPENED", function()
 	lootOpen = true

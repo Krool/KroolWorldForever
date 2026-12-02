@@ -5,7 +5,7 @@
 --   pools by their catches); expQty = expected quantity per node, all opens counted.
 -- Nodes.id[gameobjectEntry] = name, for a GameObject GUID's 6th field.
 -- Nodes.sell / Nodes.meta: vendor price and quality * 16 + bonding for every node item.
--- 28 herbs, 20 veins, 13 pools, 85 items.
+-- 28 herbs, 20 veins, 12 pools, 85 items.
 
 local _, root = ...
 local ns = root.Feature("killvalue")
@@ -57,7 +57,6 @@ local node = {
 ["Rich Thorium Vein"]="M:275:3|10620:3,12365:2.4,12363:0.087,7910:0.024,12361:0.024,12364:0.024,12799:0.024,12800:0.021",
 ["Sagefish School"]="F:0:6|21071:5.1,3820:0.6,21114:0.6,21113:0.3",
 ["School of Deviate Fish"]="F:0:4|6522:3.4,3820:0.4,21114:0.4,20708:0.2",
-["School of Fish"]="F:0:10|2447:20",
 ["School of Tastyfish"]="F:0:4|6358:0.2,6359:0.2,13422:0.2,19803:0.004,19805:0.004,19806:0.004,19808:0.004",
 ["Silver Vein"]="M:75:3|2775:3,1206:0.045,1210:0.03,1705:0.03",
 ["Silverleaf"]="H:1:1|765:2",
@@ -155,7 +154,6 @@ local id = {
 [180656]="Sagefish School",
 [180663]="Sagefish School",
 [180658]="School of Deviate Fish",
-[180184]="School of Fish",
 [180248]="School of Tastyfish",
 [1733]="Silver Vein",
 [105569]="Silver Vein",
@@ -353,4 +351,4 @@ local meta = {
 [22202]=16,
 [22203]=16,
 }
-ns.Nodes = { node = node, id = id, sell = sell, meta = meta, build = "1.60.1.71139", herbs = 28, veins = 20, pools = 13 }
+ns.Nodes = { node = node, id = id, sell = sell, meta = meta, build = "1.60.1.71139", herbs = 28, veins = 20, pools = 12 }

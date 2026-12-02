@@ -238,6 +238,49 @@ for _, n in ipairs(never) do
 	check("never: " .. n[4], Why(0, 1), n[3])
 end
 
+-- Flint and Tinder and Simple Wood (the owner's ignore list kept them), by id.
+Items[4471] = { name = "Flint and Tinder", quality = 1, sell = 1, class = 7 }
+Items[4470] = { name = "Simple Wood", quality = 1, sell = 1, class = 7 }
+for _, id in ipairs({ 4471, 4470 }) do
+	EmptyBags()
+	Put(0, 1, { id = id })
+	check("never: kept by id " .. id, Why(0, 1), "tool")
+end
+
+-- Consumables: never marked by default, priced like anything else when the option is off.
+local POTION = 900140
+Items[POTION] = { name = "Minor Healing Potion", quality = 1, sell = 20, class = 0 }
+check("option: Never Mark Consumables is on by default", db.keepconsumables, true)
+EmptyBags()
+Put(0, 1, { id = POTION })
+check("consumable: left out", Why(0, 1), "consumable")
+check("consumable: counted in the skipped text", select(3, ns.Scan()).consumable, 1)
+root.SetOption(ns, "keepconsumables", false)
+check("consumable: counted when the option is off", Why(0, 1), "counted")
+root.SetOption(ns, "keepconsumables", true)
+check("consumable: left out again", Why(0, 1), "consumable")
+
+-- A material a recipe this character knows uses is never marked.
+local R = root.features.reagents
+local LINEN, RECIPE = 2589, 2737 -- Linen Cloth; one recipe that uses it
+Items[LINEN] = { name = "Linen Cloth", quality = 1, sell = 13, class = 7 }
+EmptyBags()
+Put(0, 1, { id = LINEN })
+check("material: counted while no recipe is known", Why(0, 1), "counted")
+local realFullName = UnitFullName
+UnitFullName = function() return "Stone", "God" end -- a key Reagent Uses records under
+local line = R.Data.recipes[RECIPE][1]
+R.db.known[root.CharKey()] = { [line] = { [RECIPE] = true } }
+check("material: a known recipe uses it", Why(0, 1), "material")
+R.db.known[root.CharKey()] = { [line] = { [999999991] = true } }
+check("material: another recipe known does not count", Why(0, 1), "counted")
+R.db.known[root.CharKey()] = nil
+local savedR = root.features.reagents
+root.features.reagents = nil
+check("material: no Reagent Uses (standalone) is fine", Why(0, 1), "counted")
+root.features.reagents = savedR
+UnitFullName = realFullName
+
 -- Item info not loaded yet: left out, then counted once it arrives.
 EmptyBags()
 local LATE = 900130
