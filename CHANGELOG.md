@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.30.6
+
+- **Least Valuable looks in the reagent bag.** The cheapest thing you carry can be marked there now,
+  as anywhere else in your bags.
+- **Bags Full: room through the reagent bag.** When your bags are full and the reagent bag has room
+  while a crafting reagent sits in a normal bag, the card says to move it there: no delete needed.
+  When the reagent bag is full too, its items show up as things to delete only when that makes
+  room, and the card says which reagent to move into the freed slot (or that the loot goes there,
+  when the loot is a reagent).
+
 ## 0.30.5
 
 - **Quest Reward Value marks the best reward with a gold coin.** It used Least Valuable's copper
