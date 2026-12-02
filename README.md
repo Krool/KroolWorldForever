@@ -25,8 +25,9 @@ what it is doing right now, its on/off switch, and the way in (its window or its
 | **Reagent Uses** | Hold Ctrl (or the key you choose) over a crafting material and its tooltip lists every recipe that uses it, grouped by profession, yours first. Each recipe is colored by your skill, with how many of the material it takes, how many more recipes use what it makes, and who knows it (you, and each other character once it has opened its profession window) or where it is learned (Trainer 175, Vendor, Drop...). Built from Forever's own recipe data, including the recipes Forever added. | Nothing |
 | **Market Movers** | After Auctionator scans the auction house, a window beside it shows what is priced unusually, in four tabs: materials and other items that rose or fell against their usual price (the middle price of up to a week), bargains listed under the vendor price or far under usual, and how the items in your bags stand. Each row has a small trend line. Click a row to search the item in Auctionator. Gear is left out. It keeps its own daily record of the scans, so the first comparison comes the day after your first scan. It never buys, bids, posts or cancels. `/kwm` | Auctionator |
 | **Boats And Zeppelins** | A pin on the world map at every boat dock and zeppelin tower. Hover it for the town the boat or zeppelin goes to, whose town that is, and how long it waits. The routes come from Forever's own data, so the new ones (Stormwind to Darkshore) are there with the classic ones. Zone maps show their docks; continent maps and the world map can too. Two that leave from one place share a pin. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. `/kwb` names the nearest dock and `/kwb go` puts the game's map pin on it. It shows every route in the game's data: it cannot tell when the next boat arrives, or whether a route is running yet. `/kwb` | Nothing |
+| **Food Reminder** | After a kill that gives you experience, when you have no food buff, a small card fades in with a soft chime and names the best buff food in your bags. Only kill experience counts: quest and exploration experience never bring it. It waits for combat to end and reminds at most once every 15 minutes (5 to 60, your choice). In Forever most cooked food and fish make you Well Fed, and it knows them all from the game's own data. Hover the card to keep it, click to hide it, shift-drag to move it. It never eats for you. Inside dungeons the game hides your buffs, so it stays quiet there, and at max level kills give no experience. `/kwfood` | Nothing |
 
-All fourteen are on by default.
+All fifteen are on by default.
 
 **Your characters.** Reagent Uses, Sayge's Fortune and Setups list your other characters. Every
 character is included by default. To leave out bank or mule alts, untick them in `/kw chars` (or
@@ -43,7 +44,7 @@ off and says so.
 
 **The hub** (`/kw`): a card per feature with what it is doing now, its switch and its way in.
 
-<img src="docs/media/bundle/hub.png" alt="Krool World hub: cards for Quest Trash, Kill Value, Setups, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value and One-Button Fishing, each with its status and an On switch (taken before Reagent Uses, Market Movers and Boats And Zeppelins joined)" width="420">
+<img src="docs/media/bundle/hub.png" alt="Krool World hub: cards for Quest Trash, Kill Value, Setups, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value and One-Button Fishing, each with its status and an On switch (taken before Reagent Uses, Market Movers, Boats And Zeppelins and Food Reminder joined)" width="420">
 
 **Reagent Uses** with Ctrl held, and without it (the one-line hint). The Keep lines above are
 Quest Trash's; Vendor and Auction are Auctionator's.
@@ -86,7 +87,7 @@ small grey icons and the yellow quest marks are Questie's.
 
 ## How it behaves
 
-- **Advice only.** Quest Trash, Kill Value, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value, Reagent Uses, Market Movers and Boats And Zeppelins never delete, sell, buy,
+- **Advice only.** Quest Trash, Kill Value, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value, Reagent Uses, Market Movers, Boats And Zeppelins and Food Reminder never delete, sell, buy,
   loot, craft or click anything for you. Rare Alert's marker comes from your own click or key press: the game does not let an
   addon place one by itself. One-Button Fishing works the same way: it only points your key at the
   cast or the bobber, out of combat, and puts back the interact settings it borrows when the line is in. Least Valuable has the one
@@ -363,6 +364,19 @@ On by default: yes. Toggle: `/kwf transports on|off`. Commands: `/kwb, /kwboats`
 |---|---|---|
 | Show On Continent Maps | On | Also shows the pins on the continent maps and the world map. Off: zone maps only. |
 | Pin Size | 22 (12 to 36) | How big a pin is on the map. |
+
+### Food Reminder
+
+After a kill that gives you experience, when you have no food buff, a small card says so and names the best buff food in your bags. Quest and exploration experience never count. It waits for combat to end, reminds at most once every 15 minutes (you set how often), and never eats for you. Inside instances the game hides your buffs, so it stays quiet there.
+
+On by default: yes. Toggle: `/kwf food on|off`. Commands: `/kwfood, /foodreminder`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Minutes Between Reminders | 15 (5 to 60) | After a reminder, the next one waits at least this long, kill or no kill. |
+| Sound | Soft Chime (one of Soft Chime, Page Turn, None) | What plays as the card shows. |
+| Only With Buff Food In Bags | Off | Reminds only when your bags hold buff food you can eat at your level. |
+| Also Say It In Chat | Off | Prints the reminder in chat as well as on the card. |
 <!-- settings:end -->
 
 ## FAQ
@@ -446,8 +460,9 @@ cd tools\test; npm install; npm test                                       # all
 - `tools/forever-api/` holds the API allowlist lint. It checks every `C_*` call, event and `Enum`
   against Forever's API docs.
 - `tools/killvalue-data/` holds the Kill Value loot data generator (cmangos classic-db).
-- `tools/skillup-data/`, `tools/reagents-data/` and `tools/transports-data/` regenerate the Skill-Up
-  Odds, Reagent Uses and Boats And Zeppelins data from Forever's client tables. The test runner
+- `tools/skillup-data/`, `tools/reagents-data/`, `tools/transports-data/` and `tools/food-data/`
+  regenerate the Skill-Up Odds, Reagent Uses, Boats And Zeppelins and Food Reminder data from
+  Forever's client tables. The test runner
   checks each against the API list's game build.
 - `tools/standalone/` builds the KW addons from the bundle.
 - `tools/bugs.js` prints the Lua errors !BugGrabber saved in your Forever install, and the ones the

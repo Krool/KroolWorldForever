@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.29.0
+
+- **Food Reminder: a gentle nudge to eat (new).** After a kill that gives you experience, when you
+  have no food buff, a small card fades in with a soft chime and names the best buff food in your
+  bags. Only kill experience counts, never quest or exploration experience. It waits for combat to
+  end and reminds at most once every 15 minutes (5 to 60 in its settings). In Forever most cooked
+  food and fish make you Well Fed, and it knows them all from the game's own data. Hover the card
+  to keep it, click it to hide it, shift-drag it to move it. It never eats for you. Inside
+  dungeons the game hides your buffs, so it stays quiet there. Also its own addon, KW Food
+  Reminder. `/kwfood`
+
 ## 0.28.5
 
 - **Skill-Up Odds: no blocked-action error in combat.** Opening a profession in combat could raise

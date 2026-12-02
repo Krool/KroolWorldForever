@@ -35,9 +35,9 @@ before writing addon code.
   Live launched (2026-11-04) on 1.60.1.70790. **Live is now 71139 (2026-11-25, the installed
   `.build.info`), Interface still 16001.** The allowlist is built from wow-ui-source `forever` at
   71139 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
-  days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses' and Boats And
-  Zeppelins' `Data.lua` and Quest Trash's `Locks.lua` are regenerated for the same build (commands
-  in each generator's header);
+  days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses', Boats And
+  Zeppelins' and Food Reminder's `Data.lua` and Quest Trash's `Locks.lua` are regenerated for the
+  same build (commands in each generator's header);
   `tools/test/reagents/test.lua` pins the build too, and `tools/test/skillup/test.lua` pins the
   recipe count. Still no `WOW_PROJECT_FOREVER`.
 - **Protected calls need a click.** `C_UI.Reload` (and anything else hardware-event restricted) is
@@ -212,7 +212,8 @@ before writing addon code.
   zeppelin stops, their waits and the flight master beside each dock (same build check; it needs
   both tables since 0.27.0); `tools/questtrash-data/gen-locks.js <build>` Quest Trash's
   `Locks.lua`, every item Forever's Lock table names (same build check; it shares killvalue-data's
-  CSV cache); `tools/settings-doc.js` README
+  CSV cache); `tools/food-data/gen-data.js <build>` Food Reminder's food buffs and buff foods
+  (same build check and cache; docs/features/food.md); `tools/settings-doc.js` README
   settings tables; `tools/standalone/` the standalone generator and its tests.
 - Reagent Uses (feature `reagents`, 2026-11-14) came from the separate repo Krool/ReagentUses,
   now archived; it keeps per-character `ns.db.known` / `ns.db.skills` keyed by the roster key.

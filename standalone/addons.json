@@ -186,6 +186,19 @@
       "optionalDeps": [],
       "relations": [],
       "curseId": "1815725"
+    },
+    {
+      "key": "food",
+      "folder": "KW_FoodReminder",
+      "title": "KW Food Reminder",
+      "notes": "After a kill that gives you experience, when you have no food buff, a small card reminds you to eat and names the best buff food in your bags. At most once every 15 minutes.",
+      "iconTexture": "Interface\\Icons\\INV_Misc_Food_14",
+      "category": "Interface Enhancements",
+      "features": ["FoodReminder"],
+      "embedded": [],
+      "optionalDeps": [],
+      "relations": [],
+      "curseId": ""
     }
   ]
 }

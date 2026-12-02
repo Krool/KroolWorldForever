@@ -46,6 +46,7 @@ root.ID = {
 		"ReagentUses",
 		"KW_MarketMovers",
 		"KW_BoatsAndZeppelins",
+		"KW_FoodReminder",
 	},
 	standalone = false,
 	embedded = {},

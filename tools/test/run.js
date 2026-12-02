@@ -76,6 +76,16 @@ if (sources["Features/QuestTrash/Locks.lua"] !== undefined) {
   }
   console.log(`data ok: Quest Trash locks match build ${apiBuild}`);
 }
+// And Food Reminder's food buffs: a new build can add a food.
+if (sources["Features/FoodReminder/Data.lua"] !== undefined) {
+  const foodBuild = (sources["Features/FoodReminder/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (foodBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/FoodReminder/Data.lua is build ${foodBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it: node tools/food-data/gen-data.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Food Reminder buffs match build ${apiBuild}`);
+}
 
 const args = process.argv.slice(2);
 const verbose = args.includes("--verbose");

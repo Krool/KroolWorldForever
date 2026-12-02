@@ -93,6 +93,8 @@ local SOUNDS = {
 	click = { "IG_MAINMENU_OPTION", 852 },
 	on = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
 	off = { "IG_MAINMENU_OPTION_CHECKBOX_OFF", 857 },
+	chime = { "UI_BNET_TOAST", 18019 }, -- a friend coming online: a soft two-note chime
+	page = { "IG_QUEST_LIST_OPEN", 875 }, -- the quest log opening: a page turn
 }
 
 function UI.Sound(kind)
