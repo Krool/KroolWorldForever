@@ -222,9 +222,11 @@ before writing addon code.
   settings tables; `tools/standalone/` the standalone generator and its tests.
 - Reagent Uses (feature `reagents`, 2026-11-14) came from the separate repo Krool/ReagentUses,
   now archived; it keeps per-character `ns.db.known` / `ns.db.skills` keyed by the roster key.
-- Skill-up chances are server-side and unpublished. Skill-Up Odds uses the straight line (yellow 100%
-  to grey 0%) scaled by the account's measured crafts (owner's call 2026-11-09: 174 crafts fit it);
-  the per-range counts stay as the check. Change the model only on new data; see docs/features/skillup.md.
+- Skill-up chances are server-side and unpublished. Skill-Up Odds uses `0.08 + 0.92 x line` (yellow
+  100%, 8% just below grey) scaled by the account's measured crafts. The owner's call 2026-11-09 was
+  the straight line (174 crafts); 0.30.2 moved to this curve on 1,900 logged crafts (green ran 1.19x
+  the line). The per-range counts stay as the check. Change the model only on new data; see
+  docs/features/skillup.md.
 - `scripts/` link-addon (dev junction), build, release, publish. `template/HelloForever` minimal skeleton.
 - Format config: `stylua.toml` (tabs, Lua51). No luacheck: the static checks are run.js's syntax
   pass and the API lint.

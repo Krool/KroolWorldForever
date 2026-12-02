@@ -166,7 +166,7 @@ local function Facts(ctx, link, id)
 		if not f.skip and classID == CONSUMABLE and ns.db.keepconsumables then
 			f.skip = "consumable"
 		end
-		if not f.skip and KnownMaterial(id) then
+		if not f.skip and ns.db.keepmaterials and KnownMaterial(id) then
 			f.skip = "material"
 		end
 		if not f.skip then
@@ -589,8 +589,17 @@ ns.options = {
 		type = "toggle",
 		label = "Never Mark Consumables",
 		tooltip = "Potions, elixirs, food, scrolls and bandages are never marked, nor counted in the Bags Full card. "
-			.. "Off: they are priced like any other item. A material a recipe you know uses is never marked either way.",
+			.. "Off: they are priced like any other item.",
 		default = true,
+	},
+	{
+		key = "keepmaterials",
+		type = "toggle",
+		label = "Never Mark Crafting Materials",
+		tooltip = "Cloth, leather, ore, herbs and meat that any recipe this character knows uses are never marked, "
+			.. "even when that recipe no longer gives skill (Linen Cloth for Linen Bandage). Needs Reagent Uses. "
+			.. "Off: they are priced like any other item, and your ignore list keeps the ones you want.",
+		default = false,
 	},
 	{
 		key = "bagsfull",
@@ -750,7 +759,7 @@ function ns.OnDisable()
 end
 
 function ns.OnOptionChanged()
-	dirty = true -- "Never Mark Consumables" changes what counts
+	dirty = true -- "Never Mark Consumables" and "Never Mark Crafting Materials" change what counts
 	ns.Place()
 end
 

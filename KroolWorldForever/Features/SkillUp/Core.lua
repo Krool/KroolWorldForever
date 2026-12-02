@@ -260,12 +260,22 @@ end
 -- skill update for it had arrived: the point went to the next craft (a 0, then a 2) or, when the
 -- read came from the timer, was lost (review of 1,827 crafts, 2026-12-01). The counts are rebuilt
 -- once from the raw log: a craft's gain is the skill the next craft on the same profession started
--- at minus its own, which finds the lost points. The readings also lag unevenly, so a run reads
--- 1, 2, 1, 0 where every craft gave one: since Forever gives no double points (none in the owner's
--- log), a 2's extra point goes to the nearest 0 within two crafts of it in the same run. Crafts
--- older than the log (LOG_MAX) are dropped.
-local function Takes(q)
-	return q and q.gain == 0 and not (q.eff and ns.Band(q.eff, q.r) == "grey")
+-- at minus its own, which finds the lost points. The readings could lag a whole run, so a run of
+-- orange crafts reads 0, 1, 1, ..., 1, 2: since Forever gives no double points (none in the owner's
+-- log), a 2's extra point goes to a 0 in the same run, however far: an orange 0 first (orange never
+-- misses, so that 0 is surely a misread), else the nearest. A run whose last
+-- point came after the old code stopped reading keeps its 0: the log never saw that point. Crafts
+-- older than the log (LOG_MAX) are dropped. v3 (0.30.2) looked only two crafts each way; v4 (0.30.4)
+-- runs it again with the whole run, from the same log.
+local function Takes(q, orangeOnly)
+	if not (q and q.gain == 0) then
+		return false
+	end
+	local band = q.eff and ns.Band(q.eff, q.r)
+	if orangeOnly then
+		return band == "orange"
+	end
+	return band ~= "grey"
 end
 
 local function Rebuild(st)
@@ -286,8 +296,17 @@ local function Rebuild(st)
 	end
 	for _, row in ipairs(rows) do
 		while row.gain > 1 do
-			local p, n = row.prev, row.next
-			local q = Takes(p) and p or Takes(n) and n or Takes(p and p.prev) and p.prev or Takes(n and n.next) and n.next
+			local q
+			for pass = 1, 2 do -- an orange 0, then any 0
+				local p, n = row.prev, row.next
+				while (p or n) and not q do -- outward, one craft each way at a time, earlier first
+					q = Takes(p, pass == 1) and p or Takes(n, pass == 1) and n or nil
+					p, n = p and p.prev, n and n.next
+				end
+				if q then
+					break
+				end
+			end
 			if not q then
 				break
 			end
@@ -326,9 +345,9 @@ function ns.Stats()
 	st.skipped = st.skipped or 0
 	st.mismatch = st.mismatch or 0
 	st.build = st.build or (ns.Data and ns.Data.build)
-	if st.v ~= 3 then
+	if st.v ~= 4 then
 		Rebuild(st)
-		st.v = 3
+		st.v = 4
 	end
 	return st
 end

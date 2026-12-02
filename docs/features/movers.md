@@ -80,9 +80,9 @@ Auctionator calls our `RegisterForDBUpdate` callback (`root.OnAuctionPrices`). T
 **Per faction:** Alliance and Horde houses list different things. Auctionator's own key on Forever
 was the ruleset ("PvE"), which mixed them, until its version 348 (2026-11-18) added the faction.
 
-**Days kept:** eight (today and the seven days "usual" reads; `KEEP_DAYS = LOOKBACK + 1`, was fourteen
-until 0.30.2, when about 0.7 MB of the owner's 2.5 MB file was days nothing read). Older days are
-pruned on every recorded scan and at login.
+**Days kept:** fourteen. Older days are pruned on every recorded scan and at login. (0.30.2 cut it
+to eight, the days "usual" reads, to shrink the file; 0.30.4 put it back: pruning deletes the
+player's history, and that is not a size call to make for them.)
 
 **Left out when recording:**
 - gear (`C_Item.GetItemInfoInstant` classes 1 container, 2 weapon, 4 armor, 11 quiver, 17 battle pet);
@@ -147,7 +147,7 @@ When one item is listed under two keys, the cheapest price and all units count.
 ## Not copied from Midas
 
 A price chart per item, and odds of selling at a price. Both need weeks of history and a model of
-sales; this record is a week of lowest prices.
+sales; this record is two weeks of lowest prices.
 
 ## Known limits
 
@@ -176,7 +176,7 @@ sales; this record is a week of lowest prices.
 - what is recorded: gear, bags and pets left out; secret values skipped; vendor prices learned;
 - the report: the median usual, the six lists, bag marks, ranking a halving against a rise, each
   option, the row cap and totals;
-- the record over time: a week's gap, pruning at eight days, and separate faction records;
+- the record over time: a week's gap, pruning at two weeks, and separate faction records;
 - the window: the tabs and their counts, rows, the trend's points, the vendor row, tooltips, click
   to search, shift-click;
 - where it opens (right, left, edge, dragged, reset), the auction house button, opening once per

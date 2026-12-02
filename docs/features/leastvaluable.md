@@ -43,7 +43,7 @@ Without these rules the cheapest slot would often be something you keep.
 | Class reagents | Miscellaneous > Reagent (15.1) or item class 5, plus Light Feather (17056) and Blinding Powder (5530) by id | Ankhs, candles, runes, seeds, powders, Flash Powder |
 | Profession tools | weapon subclass 14 (Mining Pick, Skinning Knife, Blacksmith Hammer, Arclight Spanner), 20 (fishing poles), and by id: the five runed enchanting rods, Philosopher's Stone, Gyromatic Micro-Adjustor, Salt Shaker | tools sell for 3-24c |
 | Consumables | item class 0, option Never Mark Consumables (default on, 2026-12-02) | the owner's ignore list held four potions, three fish and a food: all consumables the mark kept picking |
-| Materials you craft with | a recipe this character knows uses the item (Reagent Uses' recipe data and its per-character known recipes; skipped when Reagent Uses is absent, as in a standalone build) | Silk and Wool Cloth, Shiny Fish Scales |
+| Materials you craft with | option Never Mark Crafting Materials (default off since 0.30.4; 0.30.2 had it always on): a recipe this character knows uses the item (Reagent Uses' recipe data and its per-character known recipes; skipped when Reagent Uses is absent, as in a standalone build) | Silk and Wool Cloth, Shiny Fish Scales. Always on, it hid 52 materials on Stone-God (Linen Cloth, Copper Ore, Peacebloom...), grey recipes included |
 | Flint and Tinder, Simple Wood | by id (4471, 4470) | |
 | Unopened containers | `hasLoot` (clams, lockboxes) | what they are worth is inside |
 | Equipment-set gear | `GetContainerItemEquipmentSetInfo` | |

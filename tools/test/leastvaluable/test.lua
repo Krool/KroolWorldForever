@@ -260,7 +260,9 @@ check("consumable: counted when the option is off", Why(0, 1), "counted")
 root.SetOption(ns, "keepconsumables", true)
 check("consumable: left out again", Why(0, 1), "consumable")
 
--- A material a recipe this character knows uses is never marked.
+-- With Never Mark Crafting Materials on, a material a recipe this character knows uses is not marked.
+check("option: Never Mark Crafting Materials is off by default", ns.db.keepmaterials, false)
+root.SetOption(ns, "keepmaterials", true)
 local R = root.features.reagents
 local LINEN, RECIPE = 2589, 2737 -- Linen Cloth; one recipe that uses it
 Items[LINEN] = { name = "Linen Cloth", quality = 1, sell = 13, class = 7 }
@@ -272,6 +274,9 @@ UnitFullName = function() return "Stone", "God" end -- a key Reagent Uses record
 local line = R.Data.recipes[RECIPE][1]
 R.db.known[root.CharKey()] = { [line] = { [RECIPE] = true } }
 check("material: a known recipe uses it", Why(0, 1), "material")
+root.SetOption(ns, "keepmaterials", false)
+check("material: counted when the option is off", Why(0, 1), "counted")
+root.SetOption(ns, "keepmaterials", true)
 R.db.known[root.CharKey()] = { [line] = { [999999991] = true } }
 check("material: another recipe known does not count", Why(0, 1), "counted")
 R.db.known[root.CharKey()] = nil
@@ -279,6 +284,7 @@ local savedR = root.features.reagents
 root.features.reagents = nil
 check("material: no Reagent Uses (standalone) is fine", Why(0, 1), "counted")
 root.features.reagents = savedR
+root.SetOption(ns, "keepmaterials", false)
 UnitFullName = realFullName
 
 -- Item info not loaded yet: left out, then counted once it arrives.

@@ -49,11 +49,16 @@ panel that ranks learned recipes by the gold a point costs on average.
 - **The race this fixes (0.30.2).** Until 0.30.1 the craft was read at the next craft's start.
   Crafting several at once, that start often comes before the server's skill update: the point
   went to the next craft (every logged +2 was a 0 then a 2), and when the 1.5 s timer read first,
-  it was lost (39 points in 1,827 crafts). Orange read "83% measured". `st.v = 3` rebuilt the
-  counts once from the log: a craft's gain is the next craft's starting skill on the same
-  profession (within 30 s) minus its own, and a 2's extra point goes to the nearest 0 within two
-  crafts in the run. Owner's log after it: orange 360 of 380 (the rest a run's last point, read
-  before it came), yellow and green 580 points, one 2 left. Crafts older than the log are dropped.
+  it was lost (39 points in 1,827 crafts). Orange read "83% measured". The counts are rebuilt
+  once from the log: a craft's gain is the next craft's starting skill on the same profession
+  (within 30 s) minus its own, and a 2's extra point goes to a 0 in the same run, an orange 0 first
+  (orange never misses), else the nearest. `st.v = 3` (0.30.2) looked only two crafts each way and
+  left 20 orange 0s and 4 orange 2s in the owner's log, where a run read late from its first craft
+  (0, 1, 1, 1, 2); `st.v = 4` (0.30.4) rebuilds again with the whole run. Owner's log after it:
+  orange 370 of 380, yellow and green 574 points, no 2 left. The 10 orange 0s left have no 2 in
+  their run: the old code read the run's last craft before its point came, so the log never saw
+  it. Orange at 370 of 380 is partly by construction (the extra points go to orange first), so it
+  checks the rule only loosely. Crafts older than the log are dropped.
 - Skipped, not counted: crafts with no reading from before the cast (instant crafts), crafts at the
   skill cap, crafts when the skill could not be read.
 - The skill compared with the thresholds is the base skill, or base plus bonus (racials), whichever

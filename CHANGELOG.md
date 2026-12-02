@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.30.4
+
+- **Least Valuable: crafting materials can be marked again.** 0.30.2 stopped marking any material a
+  recipe you know uses, with no way to turn it off. That hid Linen Cloth, Copper Ore and dozens more
+  for good, even for recipes that no longer give skill. It is now the option Never Mark Crafting
+  Materials, off by default. Your ignore list still keeps the ones you want.
+- **Market Movers keeps two weeks of prices again.** 0.30.2 trimmed it to eight days to shrink the
+  saved file, which deleted history you had collected.
+- **Skill-Up Odds: older crafts recounted once more.** The 0.30.2 recount looked only two crafts
+  either side for a point read late, so long runs kept some orange crafts at 0. It now looks
+  across the whole run.
+
 ## 0.30.3
 
 - **Kill Value: rare drops count again.** 0.30.2 stopped counting a drop the classic data expects

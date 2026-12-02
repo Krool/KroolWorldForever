@@ -298,10 +298,23 @@ db.stats.log = {
 	"2385:60:0:1:g:900", -- far apart: its own reading
 	"2385:44:0:0:g:901", -- the arrow disagrees: a mismatch
 	"2385:70:0:0:x:902", -- grey
+	"3275:10:0:1:o:200", -- a long orange run read one craft late throughout: 0, 1, 1, 1, 2, 1
+	"3275:10:0:1:o:203",
+	"3275:11:0:1:o:206",
+	"3275:12:0:1:o:209",
+	"3275:13:0:1:o:212",
+	"3275:15:0:1:o:215",
+	"3275:28:0:0:o:300", -- the lag starts on orange, a real miss on yellow, the late point on yellow
+	"3275:28:0:0:o:303",
+	"3275:29:0:0:o:306",
+	"3275:30:0:0:y:309",
+	"3275:30:0:0:y:312",
+	"3275:32:0:0:y:315",
 }
 st = ns.Stats()
-check("old stats: marked rebuilt", st.v, 3)
-check("old stats: orange from the log, each craft its point", st.orange.n .. "/" .. st.orange.up .. "/" .. st.orange.pts, "4/4/4")
+check("old stats: marked rebuilt", st.v, 4)
+check("old stats: orange from the log, each craft its point", st.orange.n .. "/" .. st.orange.up .. "/" .. st.orange.pts, "13/13/13")
+check("old stats: a 2 gives its extra to an orange 0 first, however far back in the run", st.bins[1].n .. "/" .. st.bins[1].pts, "3/1")
 check("old stats: the lost point found", st.bins[3].n .. "/" .. st.bins[3].pts, "2/1")
 check("old stats: it went to the craft that gave it", st.recipes[VEST].pts, 2)
 check("old stats: each craft at its own skill", Milli(st.bins[7].exp), 400)

@@ -16,7 +16,7 @@
 -- and unfiltered (a hook on C_AuctionHouse.SendBrowseQuery sees each query); a search is never
 -- recorded, since averaging it in would weigh the items you search for.
 --
--- Records are per faction (Alliance and Horde houses list different things) and keep eight days (today and the week the usual price reads).
+-- Records are per faction (Alliance and Horde houses list different things) and keep two weeks.
 -- Read only: it never buys, bids, posts or cancels.
 
 local _, root = ...
@@ -24,8 +24,8 @@ local ns = root.Feature("movers")
 
 ns.FULL_MIN = 200 -- without the query hook: a browse this large is a full scan, not a search
 ns.FULL_SHARE = 0.4 -- ...and at least this share of the last full scan's size
+ns.KEEP_DAYS = 14 -- more than "usual" reads: saved history is the player's, not trimmed to today's use
 ns.LOOKBACK = 7 -- "usual" is the median over at most this many earlier days
-ns.KEEP_DAYS = ns.LOOKBACK + 1 -- today and the LOOKBACK days before it: nothing reads further back
 ns.SAME_SCAN = 60 -- seconds: a second callback this soon after a recorded scan is the same scan
 ns.TRADE_CLASS = 7 -- Enum.ItemClass.Tradegoods
 -- Gear and the like: Container 1, Weapon 2, Armor 4, Quiver 11, Battlepet 17.
