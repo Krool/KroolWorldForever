@@ -263,14 +263,14 @@ On by default: yes. Toggle: `/kwf camp on|off`. Commands: `/kwc, /campguide`.
 
 ### Skill-Up Odds
 
-In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that ranks your recipes by the gold a point costs. Blizzard never published the chance, so it is the common straight line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters.
+In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that ranks your recipes by the gold a point costs. Blizzard never published the chance, so it is the common straight line from 100% at yellow to 0% at grey, tuned by every yellow or green craft on your characters. At your skill cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away.
 
 On by default: yes. Toggle: `/kwf skillup on|off`. Commands: `/kwu, /skillup`.
 
 | Setting | Default | What it does |
 |---|---|---|
 | Show Odds In The Recipe List | On | Puts the skill-up chance beside each recipe's arrow. Hover it for how it is worked out and what a point costs. |
-| Show The Next Skill Point Panel | On | Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average. |
+| Show The Next Skill Point Panel | On | Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average. At your skill cap it names the next rank and who teaches it, nearest first. |
 | Subtract What The Result Sells For | On | Takes the crafted item's vendor price off the cost of a craft. |
 | Value The Result At Auction | On | Uses the crafted item's Auctionator price (after the 5% cut) when it beats the vendor price and is at most 3 days old, for results that stack, like potions and bars. A craft that sells for more than its reagents shows in green. Turn it off if you vendor what you craft. |
 | Value Gear At Auction Too | Off | Also uses the auction price for a result that does not stack, like armor, weapons and bags. One listing sets the price of such an item, so it may never sell for it. |
