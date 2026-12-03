@@ -2,7 +2,8 @@
 
 Owner's request, 2026-11-12: one button fishing, and maybe detect the equipped fishing pole.
 Approved like Rare Alert: every cast and reel comes from the player's own key or click; the addon
-only re-points bindings, and only out of combat.
+only re-points bindings, and only out of combat. (The Pole Key's secure driver can act in combat,
+but there it only turns the key off.)
 
 ## What it does
 
@@ -39,6 +40,28 @@ only re-points bindings, and only out of combat.
   - already fishing: `BUTTON2` -> `INTERACTTARGET` until the right button comes up.
   The click override is owned by the button itself (the snippet's `ClearBindings` needs that), the
   reel keys by the separate frame.
+- **Pole Key** (option, 0.31.0; owner's request 2026-12-02: "space bar ... only when my fishing rod
+  is out"). A Key Bindings entry on Space would take it from Jump for good, so this is an override
+  on a third owner, `KroolWorldForeverFishPoleKey`, a `SecureHandlerAttributeTemplate` frame built
+  only once a key is chosen. Choices: None (default), `SPACE`, `BUTTON3`, `BUTTON4`, `BUTTON5`.
+  - A state driver sets its `state-pole`:
+    `[combat][mounted][swimming][vehicleui] off; [equipped:Fishing Poles] on; off`. The pole's name
+    is the client's own (`C_Item.GetItemSubClassInfo(Enum.ItemClass.Weapon,
+    Enum.ItemWeaponSubclass.Fishingpole)`, "Fishing Poles" if unreadable), so it matches a
+    localized client. The driver rescans every 0.2 s and at once on `PLAYER_REGEN_DISABLED`
+    (Blizzard_RestrictedAddOnEnvironment/SecureStateDriver.lua, forever branch).
+  - The frame's `_onattributechanged` snippet runs in the secure environment on every change to
+    `state-pole`, `polekey` or `reel`: it clears the frame's bindings, then with state `on` sets
+    the key to `INTERACTTARGET` when `reel` is set, else a priority click of the fish button.
+    `HANDLE:SetBinding`/`SetBindingClick`/`ClearBindings` are in RestrictedFrames.lua (forever).
+  - `reel` mirrors the reel overrides: set when `StartReel` sets them, cleared by `ClearReel`, so
+    the Pole Key reels and waits for the loot window exactly like the bound keys.
+  - Addon code sets `polekey` and `reel` and registers or unregisters the driver only out of
+    combat (combat sets `dirty`). In combat only the driver acts, and with `[combat]` first it can
+    only turn the key off. So a fight, or a weapon swap during one, gives Space back to Jump with no
+    addon code, and a fight that starts with the line out does too (the stale `reel` is cleared
+    when combat ends).
+  - The driver is registered only while the feature is on and a key is chosen.
 - Never: auto-loot, gear swaps, lures, sound or nameplate CVars.
 
 ## Provenance
@@ -57,3 +80,8 @@ Whether `INTERACTTARGET` actually reels in at the bobber with these CVars (Bette
 the key-down/key-up behaviour of the snippet, `GLOBAL_MOUSE_*` payloads on Forever, that
 `GetMouseFoci()` reports `WorldFrame` (or nothing) over the world, and whether
 `IsFlying` needs BetterFishing's Dragonriding aura special case on Forever.
+
+The Pole Key (0.31.0), unseen in game: that `[equipped:Fishing Poles]` and `[vehicleui]` parse
+on Forever, that Space casts on the first press and reels on the next, and that it jumps again
+right after unequipping the pole and when a fight starts. The tests model the secure handler and
+the driver; they do not run the client's own.

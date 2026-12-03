@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.31.0
+
+- **One-Button Fishing: a Pole Key, such as Space Bar.** A new setting, Pole Key, picks a key
+  that casts and reels in only while a fishing pole is in your main hand: Space Bar, the middle
+  mouse button, or mouse button 4 or 5. Without a pole the key keeps its usual job, so Space
+  still jumps. It also keeps its job in combat and while you are mounted, swimming or in a
+  vehicle, and a fight gives it back at once, even if you swap weapons mid-fight. It reels in and
+  waits for the loot window like the Key Bindings key, which still works alongside it. Off by
+  default.
+
 ## 0.30.7
 
 - **Bags Full: soul bags and mining bags.** The reagent bag slot can also hold a warlock's soul

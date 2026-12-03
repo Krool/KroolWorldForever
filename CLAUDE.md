@@ -95,7 +95,9 @@ before writing addon code.
   the player's click or key on the secure button; the addon only points the button at the rare.
   One-Button Fishing (owner's request, 2026-11-12) is the same: it casts and reels only from the
   player's key or double right-click through bindings it re-points out of combat. It sets the
-  soft-interact CVars only while the bobber is out and puts them back. The owner refuses any
+  soft-interact CVars only while the bobber is out and puts them back. Its Pole Key (owner's
+  request, 2026-12-02) is the one binding that changes in combat: a secure state driver, with
+  `[combat]` first, can there only hand the key back to its own job (Space jumps). The owner refuses any
   auto-delete ("definitely dont want auto delete anywhere"). The one delete (owner's request,
   2026-11-18) is the Delete button on Least Valuable's Bags Full card: `DeleteNow` in
   `BagsFull.lua` is the only caller of `DeleteCursorItem`, reached only from the player's click

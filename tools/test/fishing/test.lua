@@ -356,6 +356,140 @@ ChannelStop(7620)
 check("then the stop clears them", #Overrides, 0)
 reset()
 
+-- ---------------------------------------------------------------- the Pole Key
+-- A key with a job of its own (Space jumps) that fishes only with a pole: an override on a secure
+-- frame, switched by a state driver so combat takes it back without addon code.
+local function Pole()
+	return _G.KroolWorldForeverFishPoleKey
+end
+local function SetPoleKey(v)
+	__ns.SetOption(ns, "poleKey", v)
+end
+check("pole key: off by default", db.poleKey, "none")
+check("pole key: a dropdown on the options page", Dropdowns.poleKey and #Dropdowns.poleKey > 1, true)
+local spaceListed = false
+for _, c in ipairs(Dropdowns.poleKey or {}) do
+	spaceListed = spaceListed or (c.value == "SPACE" and c.label == "Space Bar")
+end
+check("pole key: Space Bar is a choice", spaceListed, true)
+check("pole key: none chosen, no secure frame built", Pole(), nil)
+check("pole key: none chosen, no state driver", next(StateDrivers), nil)
+
+SetPoleKey("SPACE")
+check("pole key: the secure frame is built", type(Pole()), "table")
+check("pole key: on the attribute-handler template", Pole().template, "SecureHandlerAttributeTemplate")
+check("pole key: the key is handed to the frame", Pole().attrs.polekey, "SPACE")
+local cond = StateDrivers[Pole()] and StateDrivers[Pole()]["state-pole"]
+check("pole key: driver on with a pole, by the client's own name for it", cond and cond:find("[equipped:Fishing Poles] on", 1, true) ~= nil, true)
+check("pole key: driver off in combat, mounted, swimming or a vehicle", cond and cond:find("[combat][mounted][swimming][vehicleui] off", 1, true) == 1, true)
+check("pole key: no pole, Space keeps its job", #OverridesOf(Pole()), 0)
+check("hub card names the pole key", ns.HubStatus():find("Key: F, Space Bar with a pole", 1, true) ~= nil, true)
+
+MainHand = 6256
+DriveStates()
+check("pole equipped: Space clicks the fish button", Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+check("pole equipped: a click override with the left button", Overrides[#Overrides].click and Overrides[#Overrides].button, "LeftButton")
+check("pole equipped: a priority override (wins over other addons' plain ones)", Overrides[#Overrides].priority, true)
+check("pole equipped: the Key Bindings key is untouched", #OverridesOf(Reel()) + #OverridesOf(Button()), 0)
+MainHand = 2092
+DriveStates()
+check("another weapon: Space jumps again", #OverridesOf(Pole()), 0)
+MainHand = 6256
+DriveStates()
+for _, s in ipairs({ { "mounted", "mounted" }, { "swimming", "swimming" }, { "in a vehicle", "vehicle" } }) do
+	State[s[2]] = true
+	DriveStates()
+	check("pole key: off while " .. s[1], #OverridesOf(Pole()), 0)
+	State[s[2]] = false
+	DriveStates()
+	check("pole key: back after " .. s[1], Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+end
+
+-- combat: the driver takes it back with no addon code (nothing blocked), and a weapon swap holds
+InCombat = true
+BlockedCalls = {}
+DriveStates()
+check("combat: Space jumps again", #OverridesOf(Pole()), 0)
+check("combat: done by secure code, nothing blocked", #BlockedCalls, 0)
+MainHand = 2092
+DriveStates()
+check("combat weapon swap: still no fishing key", #OverridesOf(Pole()), 0)
+InCombat = false
+FireEvent("PLAYER_REGEN_ENABLED")
+DriveStates()
+check("after combat with the weapon: Space still jumps", #OverridesOf(Pole()), 0)
+MainHand = 6256
+DriveStates()
+check("pole back on: Space fishes", Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+
+-- reeling: the line out turns Space into interact, through the loot window like the bound key
+ChannelStart(7620)
+check("line out: Space reels in", Targets(OverridesOf(Pole())), "SPACE=INTERACTTARGET")
+check("line out: the bound keys reel too", #OverridesOf(Reel()), 2)
+LineIn(7620)
+FireEvent("LOOT_OPENED")
+Loot = 1
+Clock = Clock + 1
+RunTimers()
+check("loot window open: Space still interacts (no cast over the loot)", Targets(OverridesOf(Pole())), "SPACE=INTERACTTARGET")
+Loot = 0
+FireEvent("LOOT_CLOSED")
+check("loot closed: Space casts again", Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+check("loot closed: the bound keys go back", #OverridesOf(Reel()), 0)
+
+-- a fight starts with the line out: Space jumps for the fight, and casts after it
+ChannelStart(7620)
+InCombat = true
+BlockedCalls = {}
+DriveStates()
+check("fight with the line out: Space jumps", #OverridesOf(Pole()), 0)
+ChannelStop(7620)
+check("fight: the stop waits, nothing blocked", #BlockedCalls, 0)
+InCombat = false
+DriveStates() -- the driver may beat the addon's own combat-end handler
+FireEvent("PLAYER_REGEN_ENABLED")
+check("fight over: Space casts, not interacts", Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+check("fight over: the reel keys are cleared", #OverridesOf(Reel()), 0)
+
+-- another key, and a change made in combat waits for it to end
+SetPoleKey("BUTTON4")
+check("another key: Mouse Button 4 fishes instead", Targets(OverridesOf(Pole())), "BUTTON4=KroolWorldForeverFishButton")
+InCombat = true
+BlockedCalls = {}
+SetPoleKey("SPACE")
+check("changed in combat: nothing attempted", #BlockedCalls, 0)
+check("changed in combat: the old key stays for now", Targets(OverridesOf(Pole())), "BUTTON4=KroolWorldForeverFishButton")
+InCombat = false
+FireEvent("PLAYER_REGEN_ENABLED")
+check("combat over: the new key", Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+check("a value not in the list is no key", (function()
+	db.poleKey = "CTRL-F"
+	ns.OnOptionChanged("poleKey")
+	local n = #OverridesOf(Pole())
+	SetPoleKey("SPACE")
+	return n
+end)(), 0)
+
+-- feature off: the key is handed back; on again: it fishes again
+quiet(function()
+	SlashCmdList.KROOLWORLDFOREVER("fishing off")
+end)
+DriveStates()
+check("off: Space keeps its job even with a pole", #OverridesOf(Pole()), 0)
+check("off: the driver is unregistered", StateDrivers[Pole()]["state-pole"], nil)
+quiet(function()
+	SlashCmdList.KROOLWORLDFOREVER("fishing on")
+end)
+check("on again: Space fishes", Targets(OverridesOf(Pole())), "SPACE=KroolWorldForeverFishButton")
+
+-- back to none: everything handed back
+SetPoleKey("none")
+DriveStates()
+check("none: Space keeps its job", #OverridesOf(Pole()), 0)
+check("none: the driver is unregistered", StateDrivers[Pole()]["state-pole"], nil)
+check("none: no overrides left anywhere", #Overrides, 0)
+reset()
+
 -- ---------------------------------------------------------------- secrets
 local secretOk = pcall(FireEvent, "UNIT_SPELLCAST_CHANNEL_START", "player", "g", Secret())
 check("a secret spell id is ignored without error", secretOk and #Overrides == 0, true)

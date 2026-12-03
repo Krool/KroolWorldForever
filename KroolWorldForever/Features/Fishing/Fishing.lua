@@ -7,6 +7,13 @@
 -- CVars that find the bobber); when the line is in, everything goes back. Bindings, attributes
 -- and CVars change only out of combat; what combat holds up waits for it to end.
 --
+-- The Pole Key (0.31.0; owner's request, 2026-12-02: "space bar ... only when my fishing rod is
+-- out") is a key that keeps its own job (Space jumps) and fishes only while a pole is equipped. It
+-- cannot be a Key Bindings entry, which would take Space from Jump for good, so it is an override
+-- binding on a secure frame. A state driver (secure macro conditions) turns it on with a pole and
+-- off in combat, mounted, swimming or in a vehicle; the frame's own snippet sets the binding. In
+-- combat the driver only ever turns it off, so a weapon swap mid-fight gives Space back to Jump.
+--
 -- Mechanics follow BetterFishing (third-party, proven on Forever); this is a fresh write. Unlike
 -- it, the key is a CLICK binding, so it casts on the first press (no "arm, then cast" step).
 
@@ -15,7 +22,34 @@ local ns = root.Feature("fishing")
 
 local BUTTON = root.ID.prefix .. "FishButton"
 local REEL_OWNER = root.ID.prefix .. "FishReel" -- owns the reel overrides
+local POLE_OWNER = root.ID.prefix .. "FishPoleKey" -- owns the Pole Key's override (secure)
 local BINDING = "CLICK " .. BUTTON .. ":LeftButton"
+-- The Pole Key's choices: keys with a job of their own that comes back without a pole.
+local POLE_KEYS = {
+	{ value = "none", label = "None" },
+	{ value = "SPACE", label = "Space Bar" },
+	{ value = "BUTTON3", label = "Middle Mouse Button" },
+	{ value = "BUTTON4", label = "Mouse Button 4" },
+	{ value = "BUTTON5", label = "Mouse Button 5" },
+}
+-- Runs in the secure environment on every change to the driver's state or the frame's own
+-- attributes, so the driver can take the key back in combat. "reel" is set while the reel keys
+-- are on (the line is out, or its loot window is open), out of combat only.
+local POLE_SNIPPET = ([[
+	if name ~= "state-pole" and name ~= "polekey" and name ~= "reel" then
+		return
+	end
+	self:ClearBindings()
+	local key = self:GetAttribute("polekey")
+	if not key or self:GetAttribute("state-pole") ~= "on" then
+		return
+	end
+	if self:GetAttribute("reel") then
+		self:SetBinding(true, key, "INTERACTTARGET")
+	else
+		self:SetBindingClick(true, key, %q, "LeftButton")
+	end
+]]):format(BUTTON)
 -- Fishing ranks and variants; the highest one the character knows is cast (tried from the end).
 local CAST_IDS = { 7620, 7731, 7732, 18248, 33095, 51294, 88868, 110410, 131474, 158743 }
 local IS_FISHING = {}
@@ -37,6 +71,9 @@ _G["BINDING_HEADER_" .. root.ID.slashId] = HEADER
 _G["BINDING_NAME_" .. BINDING] = "Fish: Cast Or Reel In"
 
 local button, reelOwner
+local poleFrame -- the Pole Key's secure frame, built when a key is first chosen
+local poleDriven = false -- its state driver is registered
+local reelOn = false -- the reel overrides are set (mirrored to the pole frame's "reel")
 local reeling = false -- a fishing channel is running (by our events)
 local stopping = false -- the line is in; the reel keys wait for the loot window (or LOOT_WAIT)
 local lootOpen = false
@@ -272,12 +309,95 @@ local function SyncButton()
 	b:SetAttribute("spell1", ns.enabled and CastId() or nil)
 end
 
+-- -------------------------------------------------------------------- the Pole Key
+
+-- The key the player picked and its label, or nil for none (or a value not in the list).
+local function PoleKey()
+	local k = type(ns.db) == "table" and ns.db.poleKey or nil
+	if k == "none" then
+		return nil
+	end
+	for _, c in ipairs(POLE_KEYS) do
+		if c.value == k then
+			return k, c.label
+		end
+	end
+	return nil
+end
+
+-- The client's name for fishing poles, as [equipped:] matches it (localized).
+local function PoleTypeName()
+	local class = Enum and Enum.ItemClass and Enum.ItemClass.Weapon
+	local sub = Enum and Enum.ItemWeaponSubclass and Enum.ItemWeaponSubclass.Fishingpole
+	if class and sub and C_Item and C_Item.GetItemSubClassInfo then
+		local name = Read(C_Item.GetItemSubClassInfo, class, sub)
+		if type(name) == "string" and name ~= "" and not name:find("[%[%];,]") then
+			return name
+		end
+	end
+	return "Fishing Poles"
+end
+
+-- On with a pole in the main hand, except where the key's own job matters more: Space jumps,
+-- swims up and flies up. Combat comes first, so a mid-fight weapon swap needs no insecure code.
+local function PoleCondition()
+	return "[combat][mounted][swimming][vehicleui] off; [equipped:" .. PoleTypeName() .. "] on; off"
+end
+
+local function BuildPole()
+	if poleFrame then
+		return poleFrame
+	end
+	if InCombat() or type(RegisterStateDriver) ~= "function" then
+		return nil
+	end
+	local f = CreateFrame("Frame", POLE_OWNER, UIParent, "SecureHandlerAttributeTemplate")
+	f:SetAttribute("_onattributechanged", POLE_SNIPPET)
+	poleFrame = f
+	return f
+end
+
+-- Mirrors the reel overrides onto the pole frame, so the Pole Key reels while the line is out.
+local function SetPoleReel()
+	if poleFrame and not InCombat() then
+		poleFrame:SetAttribute("reel", reelOn or nil)
+	end
+end
+
+-- Points the pole frame at the chosen key (nothing while the feature is off), with the driver
+-- registered only while there is a key. Out of combat only; combat sets `dirty`.
+local function SyncPole()
+	local key = ns.enabled and (PoleKey()) or nil
+	if not key and not poleFrame then
+		return
+	end
+	if InCombat() then
+		dirty = true
+		return
+	end
+	local f = BuildPole()
+	if not f then
+		return
+	end
+	f:SetAttribute("reel", reelOn or nil)
+	f:SetAttribute("polekey", key)
+	if key and not poleDriven then
+		RegisterStateDriver(f, "pole", PoleCondition())
+		poleDriven = true
+	elseif not key and poleDriven then
+		UnregisterStateDriver(f, "pole")
+		poleDriven = false
+	end
+end
+
 -- -------------------------------------------------------------------- overrides
 
 local function ClearReel()
 	if reelOwner then
 		ClearOverrideBindings(reelOwner)
 	end
+	reelOn = false
+	SetPoleReel()
 end
 
 local function ClearClick()
@@ -295,13 +415,17 @@ local function StartReel()
 	Build()
 	reeling, stopping = true, false
 	HoldCVars()
-	ClearReel() -- a recast while the last line's keys still wait: set them once
+	if reelOwner then
+		ClearOverrideBindings(reelOwner) -- a recast while the last line's keys still wait: set them once
+	end
 	local k1, k2 = BindingKeys()
 	for _, key in ipairs({ k1 or false, k2 or false }) do
 		if key then
 			SetOverrideBinding(reelOwner, true, key, "INTERACTTARGET")
 		end
 	end
+	reelOn = true
+	SetPoleReel() -- the Pole Key reels too
 end
 
 -- The line is in (or the feature went off): everything back. Combat defers it.
@@ -340,6 +464,7 @@ local function Cleanup()
 	ClearClick()
 	RestoreCVars()
 	SyncButton()
+	SyncPole()
 	return true
 end
 
@@ -457,8 +582,8 @@ end
 
 ns.title = "One-Button Fishing"
 ns.description = "One key casts your line and reels in the bite: set it in " .. WHERE_TO_BIND .. ". "
-	.. "With a fishing pole in your main hand a double right-click does the same. "
-	.. "Every cast and reel is your own key press or click; the addon only re-points keys, and only out of combat."
+	.. "With a fishing pole in your main hand a double right-click does the same, and so does the Pole Key you pick (such as Space Bar), which keeps its usual job without a pole. "
+	.. "Every cast and reel is your own key press or click; the addon only re-points keys, and only out of combat (a fight gives the Pole Key back to its usual job)."
 ns.icon = "Interface\\Icons\\Trade_Fishing"
 ns.blurb = "One key to cast and reel in"
 ns.options = {
@@ -469,18 +594,44 @@ ns.options = {
 		tooltip = "While a fishing pole is in your main hand, a quick double right-click casts, and reels in when the line is out. Not while moving, mounted, swimming, stealthed, in a vehicle or in combat.",
 		default = true,
 	},
+	{
+		key = "poleKey",
+		type = "choice",
+		label = "Pole Key",
+		tooltip = "A key that casts and reels in only while a fishing pole is in your main hand. Without a pole it keeps its usual job, so Space Bar still jumps. It also keeps its job in combat and while mounted, swimming or in a vehicle. Works alongside the key from Key Bindings.",
+		default = "none",
+		choices = POLE_KEYS,
+	},
 }
 ns.slash = { "/kwfish" }
 
 function ns.HubStatus()
 	local key = BindingKeys()
-	local line = key and ("Key: " .. key) or "No key: set one in Key Bindings"
+	local _, pole = PoleKey()
+	local line
+	if key and pole then
+		line = "Key: " .. key .. ", " .. pole .. " with a pole"
+	elseif key then
+		line = "Key: " .. key
+	elseif pole then
+		line = "Key: " .. pole .. " with a pole"
+	else
+		line = "No key: set one in Key Bindings"
+	end
 	return "|cffaaaaaa" .. line .. "  ·  " .. (PoleEquipped() and "pole equipped" or "no pole equipped") .. "|r"
 end
 
 function ns.OnSlash(msg)
 	local key = BindingKeys()
-	ns:Print(key and ("press " .. key .. " to cast, and again to reel in") or ("no key yet: set one in " .. WHERE_TO_BIND))
+	local _, pole = PoleKey()
+	if key then
+		ns:Print("press " .. key .. " to cast, and again to reel in")
+	elseif not pole then
+		ns:Print("no key yet: set one in " .. WHERE_TO_BIND .. ", or pick a Pole Key in the options")
+	end
+	if pole then
+		ns:Print(pole .. " casts and reels in while a fishing pole is equipped (not in combat, mounted, swimming or in a vehicle)")
+	end
 	print("  fishing pole: " .. (PoleEquipped() and "equipped" or "not equipped") .. "; double right-click " .. (ns.db.doubleClick and "on" or "off"))
 end
 
@@ -530,6 +681,7 @@ end
 
 function ns.OnEnable()
 	SyncButton()
+	SyncPole()
 	RestoreLeftovers()
 	Rearm()
 end
@@ -544,7 +696,9 @@ function ns.OnDisable()
 end
 
 function ns.OnOptionChanged(key)
-	if key == "doubleClick" and not ns.db.doubleClick then
+	if key == "poleKey" then
+		SyncPole()
+	elseif key == "doubleClick" and not ns.db.doubleClick then
 		lastDown = nil
 		if clickBound then
 			if InCombat() then
@@ -566,7 +720,8 @@ ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
 			ClearClick() -- the right button came up in combat, or a cast override went unspent
 		end
 		if reeling then
-			SyncButton() -- still fishing: keep the reel keys, only the button catches up
+			SyncButton() -- still fishing: keep the reel keys, only the button and Pole Key catch up
+			SyncPole()
 		else
 			Cleanup()
 		end
