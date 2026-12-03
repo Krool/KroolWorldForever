@@ -56,7 +56,7 @@
                     "version":  "0.30.4"
                 },
     "transports":  {
-                       "hash":  "9e2152776fe7cab9ec500ed7f11b975b89d41b91a192a289fe8f55ccb40e024b",
-                       "version":  "0.30.2"
+                       "hash":  "9648f76425fe9d25d41757f97ae08e7d7db0048bdb3cb7850fbc8b7d1b555cb7",
+                       "version":  "0.31.1"
                    }
 }
