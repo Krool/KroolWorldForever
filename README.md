@@ -359,7 +359,7 @@ On by default: yes. Toggle: `/kwf movers on|off`. Commands: `/kwm, /marketmovers
 
 ### Boats And Zeppelins
 
-Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, and how long the boat waits. The routes come from the game's own data, so the new ones are there too. It cannot tell when the next one arrives. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind.
+Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, how long a round trip takes and how long the boat waits at the dock. The routes come from the game's own data, so the new ones are there too. It cannot tell when the next one arrives. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind.
 
 On by default: yes. Toggle: `/kwf transports on|off`. Commands: `/kwb, /kwboats`.
 
