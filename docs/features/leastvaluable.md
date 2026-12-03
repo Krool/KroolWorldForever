@@ -133,6 +133,24 @@ fail if it is ever reached. The one action is the Delete button, below.
   all reagents. `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag
   order). Never Mark calls `ns.Ignore` and shows the next one. With the default bags open, the
   browsed slot is flashed with the same copper coin (a second frame; the bag mark stays put).
+  - **What the reagent bag takes (research, 2026-12-02, data not seen in game):** an item with
+    `ITEM_FLAG2_USED_IN_A_TRADESKILL`, ItemSparse `Flags_1` 0x80000000 (TrinityCore `Item.cpp`,
+    `ITEM_SUBCLASS_REAGENT_CONTAINER` -> `IsCraftingReagent()`), the flag `isCraftingReagent` reads.
+    In Forever's ItemSparse at 71139 every classic material checked has it: cloth and bolts, herbs,
+    ore, bars, stone, coal, leather and hides, dust and shards, gems, meat and fish, elementals,
+    vendor thread, vials and dyes. Trade goods without it: Dark Iron Ore, clams, Runed rods, oils,
+    Forever's poultices and herb seeds, Waylaid Supplies. Forever's reagent bags (class 1/11, bag
+    family 0): Linen 6, Light Leather 6, Shipwright's Satchel 6, Woolen 8, Silk 10, Spidersilk Sack
+    10, Mageweave 12, Runecloth 14, Mooncloth 18, Bottomless 20.
+  - **Open (0.30.6 bug):** Method and Warcraft Tavern both say a warlock's soul bag fits the
+    reagent bag slot. `ReagentFree` only reads bag 5's slot count, so a soul bag there reads as a
+    reagent bag: "move Linen Cloth into your reagent bag", or soul shards offered with "the loot
+    goes into the freed slot". Fix: count bag 5 as a reagent bag only when the bag equipped there is
+    class 1 subclass 11 (`C_Container.ContainerIDToInventoryID`, `GetInventoryItemID`,
+    `C_Item.GetItemInfoInstant`). Warcraft Tavern also says reagent bags fit the four normal slots;
+    one there has family 0, so `GeneralBags` would count it as room for any loot (not checked).
+  - The card opens only on the client's own bags-full error (`UI_ERROR_MESSAGE`), so whether loot
+    routes itself into the reagent bag never changes when it opens.
 - **Loot:** each item slot of the open loot window (`GetNumLootItems`, `GetLootSlotLink`,
   `GetLootSlotInfo`) is priced like a bag slot (`ns.Facts` / `ns.Best`: vendor, auction and
   disenchant, after the cut; a bind-on-pickup item has no auction price). Money and currency slots
