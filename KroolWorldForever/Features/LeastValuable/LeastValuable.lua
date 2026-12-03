@@ -50,7 +50,7 @@ local KEEP = {
 	[4471] = "tool", -- Flint and Tinder (the owner's ignore list kept it)
 	[4470] = "tool", -- Simple Wood
 }
-local CONSUMABLE = 0 -- item class: potions, food, scrolls, bandages (option "keepconsumables")
+local CONSUMABLE = 0 -- item class: potions, food, scrolls, bandages (option "skipconsumables")
 
 -- What /kwl says it left out (slots, one and many), in this order. "nosale" and empty slots go
 -- unsaid.
@@ -167,7 +167,7 @@ local function Facts(ctx, link, id)
 		}
 		f.skip = KEEP[id] or SKIP_CLASS[classID] or (classID == WEAPON and SKIP_WEAPON[subclassID])
 			or (classID == MISC and SKIP_MISC[subclassID]) or nil
-		if not f.skip and classID == CONSUMABLE and ns.db.keepconsumables then
+		if not f.skip and classID == CONSUMABLE and ns.db.skipconsumables then
 			f.skip = "consumable"
 		end
 		if not f.skip and ns.db.keepmaterials and KnownMaterial(id) then
@@ -590,12 +590,14 @@ ns.options = {
 		default = true,
 	},
 	{
-		key = "keepconsumables",
+		-- Off by default since 0.31.2 (owner, 2026-12-03: Goldenbark Apples never showed). A review
+		-- added it on, as "keepconsumables", in 0.30.2; the new key drops that saved default.
+		key = "skipconsumables",
 		type = "toggle",
 		label = "Never Mark Consumables",
 		tooltip = "Potions, elixirs, food, scrolls and bandages are never marked, nor counted in the Bags Full card. "
-			.. "Off: they are priced like any other item.",
-		default = true,
+			.. "Off: they are priced like any other item, and Never Mark keeps the ones you want.",
+		default = false,
 	},
 	{
 		key = "keepmaterials",
@@ -744,6 +746,7 @@ end
 
 function ns.OnLoad()
 	ns.db.ignore = type(ns.db.ignore) == "table" and ns.db.ignore or {}
+	ns.db.keepconsumables = nil -- 0.30.2's key, on for everyone by default: replaced by skipconsumables
 	root.OnAuctionPrices(function()
 		root.Try(ns, "auction prices", Changed) -- a scan reprices the bags
 	end)

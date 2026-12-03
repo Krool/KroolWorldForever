@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.2
+
+- **Least Valuable: food and potions can be marked again.** Never Mark Consumables is now off by
+  default, so food like Goldenbark Apples counts like any other item, in the bag mark and the
+  Bags Full card. Since 0.30.2 it was on for everyone and hid every potion, food, scroll and
+  bandage. Items you told it to ignore stay ignored, and the option is still there for anyone
+  who wants every consumable left out.
+
 ## 0.31.1
 
 - **Boats And Zeppelins: round trips.** Each destination in a pin's tooltip now says how long

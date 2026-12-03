@@ -247,18 +247,27 @@ for _, id in ipairs({ 4471, 4470 }) do
 	check("never: kept by id " .. id, Why(0, 1), "tool")
 end
 
--- Consumables: never marked by default, priced like anything else when the option is off.
+-- Consumables: priced like anything else by default (0.31.2, the owner's Goldenbark Apples), left
+-- out with Never Mark Consumables on.
 local POTION = 900140
 Items[POTION] = { name = "Minor Healing Potion", quality = 1, sell = 20, class = 0 }
-check("option: Never Mark Consumables is on by default", db.keepconsumables, true)
+check("option: Never Mark Consumables is off by default", db.skipconsumables, false)
 EmptyBags()
 Put(0, 1, { id = POTION })
-check("consumable: left out", Why(0, 1), "consumable")
+check("consumable: counted by default", Why(0, 1), "counted")
+root.SetOption(ns, "skipconsumables", true)
+check("consumable: left out with the option on", Why(0, 1), "consumable")
 check("consumable: counted in the skipped text", select(3, ns.Scan()).consumable, 1)
-root.SetOption(ns, "keepconsumables", false)
-check("consumable: counted when the option is off", Why(0, 1), "counted")
-root.SetOption(ns, "keepconsumables", true)
-check("consumable: left out again", Why(0, 1), "consumable")
+root.SetOption(ns, "skipconsumables", false)
+check("consumable: counted again with it off", Why(0, 1), "counted")
+-- 0.30.2 saved its default (on) as keepconsumables: that key is dropped and ignored.
+db.keepconsumables = true
+ns.OnLoad()
+check("the old key is dropped at load", db.keepconsumables, nil)
+check("the old key's saved default no longer hides consumables", Why(0, 1), "counted")
+ns.Ignore(POTION)
+check("an ignored consumable stays out", Why(0, 1), "ignored")
+ns.Unignore(tostring(POTION))
 
 -- With Never Mark Crafting Materials on, a material a recipe this character knows uses is not marked.
 check("option: Never Mark Crafting Materials is off by default", ns.db.keepmaterials, false)
