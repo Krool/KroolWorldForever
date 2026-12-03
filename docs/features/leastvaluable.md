@@ -99,8 +99,8 @@ price only). `Features/LeastValuable/BagsFull.lua`.
 fail if it is ever reached. The one action is the Delete button, below.
 
 - **Trigger:** `UI_ERROR_MESSAGE` whose message is `ERR_INV_FULL` or `ERR_LOOT_NO_SPACE`, and only
-  when the normal bags (the bags the mark scans less the reagent bag, by its id, and the specialty
-  bags) have zero free slots (`C_Container.GetContainerNumFreeSlots`). Both arguments are checked with
+  when the general bags (`Layout` in BagsFull.lua: bag family 0 and not a reagent bag; 0.30.6 left
+  out bag 5 by its id) have zero free slots (`C_Container.GetContainerNumFreeSlots`). Both arguments are checked with
   `issecretvalue` first; an unreadable free count counts as "not full".
 - **Card:** a `UI.Window` ("Bags Full"), docked to the right of `LootFrame` while it is shown, else
   near the top of the screen (herbs, quest objects, mail). It hides on `LOOT_CLOSED`, on
@@ -122,17 +122,25 @@ fail if it is ever reached. The one action is the Delete button, below.
 - **Least valuable:** icon, link, count, value and how it was priced, from `ns.Scan` (so it is the
   bag mark's own item), but only from general bags (bag family 0, the second return of
   `GetContainerNumFreeSlots`): loot cannot go into a herb, enchanting or soul bag, so what sits
-  there makes no room. The bag mark itself still looks at every bag. The reagent bag's items
-  (0.30.6) join only when deleting one makes room: the reagent bag is full, and either the loot is
-  all crafting reagents (it goes into the freed slot) or a crafting reagent sits in a general bag
-  (the first in bag order; `C_Item.GetItemInfo`'s 17th return, `isCraftingReagent`) and can move
-  into the freed slot. A line above the verdict says which: "Then move <item> into the freed
-  slot", or "the loot goes into the freed slot". With a free reagent bag slot and a reagent in a
-  general bag it says "No need to delete: move <item> into your reagent bag" instead, and offers
-  none of the reagent bag's items. A reagent bag slot freeing up hides the card when the loot is
-  all reagents. `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag
-  order). Never Mark calls `ns.Ignore` and shows the next one. With the default bags open, the
-  browsed slot is flashed with the same copper coin (a second frame; the bag mark stays put).
+  there makes no room. The bag mark itself still looks at every bag.
+  - **Special bags (0.30.7; 0.30.6 had the reagent bag in bag 5 alone):** `Layout` sorts every
+    bag by what it takes. A specialty bag goes by its bag family; a reagent bag has family 0 like
+    a plain bag, so it goes by the bag item (`C_Container.ContainerIDToInventoryID`,
+    `GetInventoryItemID`, `C_Item.GetItemInfoInstant`: class 1, subclass 11; unreadable, bag 5 is
+    one and bags 1 to 4 are not). An item fits a reagent bag by `isCraftingReagent`
+    (`C_Item.GetItemInfo`'s 17th return) and a specialty bag by its own family
+    (`C_Item.GetItemFamily`, compared bit by bit with arithmetic).
+  - A special bag's items join only when deleting one makes room: it is full, and either the loot
+    all fits it (it goes into the freed slot) or an item in a general bag fits it (the first in
+    bag order) and can move into the freed slot. A line above the verdict says which: "It is in
+    your <bag>. Then move <item> into the freed slot", or "the loot goes into the freed slot".
+    With a free slot in a special bag and an item for it in a general bag, it says "No need to
+    delete: move <item> into your <bag>" instead. An item two bags take goes to the first in bag
+    order. A slot freeing up in a special bag the loot all fits hides the card. The bag's name
+    comes from `C_Container.GetBagName`, else "reagent bag" or "specialty bag".
+  - `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag order). Never
+    Mark calls `ns.Ignore` and shows the next one. With the default bags open, the browsed slot
+    is flashed with the same copper coin (a second frame; the bag mark stays put).
   - **What the reagent bag takes (research, 2026-12-02, data not seen in game):** an item with
     `ITEM_FLAG2_USED_IN_A_TRADESKILL`, ItemSparse `Flags_1` 0x80000000 (TrinityCore `Item.cpp`,
     `ITEM_SUBCLASS_REAGENT_CONTAINER` -> `IsCraftingReagent()`), the flag `isCraftingReagent` reads.
@@ -142,13 +150,15 @@ fail if it is ever reached. The one action is the Delete button, below.
     Forever's poultices and herb seeds, Waylaid Supplies. Forever's reagent bags (class 1/11, bag
     family 0): Linen 6, Light Leather 6, Shipwright's Satchel 6, Woolen 8, Silk 10, Spidersilk Sack
     10, Mageweave 12, Runecloth 14, Mooncloth 18, Bottomless 20.
-  - **Open (0.30.6 bug):** Method and Warcraft Tavern both say a warlock's soul bag fits the
-    reagent bag slot. `ReagentFree` only reads bag 5's slot count, so a soul bag there reads as a
-    reagent bag: "move Linen Cloth into your reagent bag", or soul shards offered with "the loot
-    goes into the freed slot". Fix: count bag 5 as a reagent bag only when the bag equipped there is
-    class 1 subclass 11 (`C_Container.ContainerIDToInventoryID`, `GetInventoryItemID`,
-    `C_Item.GetItemInfoInstant`). Warcraft Tavern also says reagent bags fit the four normal slots;
-    one there has family 0, so `GeneralBags` would count it as room for any loot (not checked).
+  - **What else the reagent bag slot holds (fixed in 0.30.7):** Method and Warcraft Tavern say a
+    warlock's soul bag; the owner says mining bags (2026-12-02). 0.30.6 read anything in bag 5 as a
+    reagent bag: "move Linen Cloth into your reagent bag" with a soul bag there, or soul shards
+    offered with "the loot goes into the freed slot". Warcraft Tavern also says reagent bags fit
+    the four normal slots, where 0.30.6 counted one as room for any loot (not seen in game).
+    Specialty bag families in Forever's ItemSparse (71139): herbs 0x20 (Herb Pouch, Cenarion Herb
+    Bag, Apprentice's Herb Pouch 4), enchanting 0x40, mining 0x400 (ore, bars, stone, gems, Mining
+    Pick; Apprentice's Mining Pack 4), skinning 0x2000000 (leather, hides, Skinning Knife;
+    Apprentice's Skinning Satchel 4, subclass 7), soul shards 0x4. Cloth and coal have none.
   - The card opens only on the client's own bags-full error (`UI_ERROR_MESSAGE`), so whether loot
     routes itself into the reagent bag never changes when it opens.
 - **Loot:** each item slot of the open loot window (`GetNumLootItems`, `GetLootSlotLink`,

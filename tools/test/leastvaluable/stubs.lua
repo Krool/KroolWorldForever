@@ -518,6 +518,33 @@ C_Container.GetContainerNumFreeSlots = function(bag)
 	return math.max((BagSizes[bag] or 0) - used, 0), BagFamily[bag] or 0
 end
 
+-- The bag item in each bag slot: EquippedBags[bag] = an item id in Items (class 1; sub 11 is a
+-- reagent bag). Unset reads as an empty slot, so the card falls back on the slot: bag 5 is a
+-- reagent bag. Items[id].family is the item's bag family (C_Item.GetItemFamily), unset 0.
+EquippedBags = {}
+C_Container.ContainerIDToInventoryID = function(bag)
+	return 30 + bag -- the client's CONTAINER_BAG_OFFSET: bag 1 is inventory slot 31
+end
+function GetInventoryItemID(_, slot)
+	return EquippedBags[slot - 30]
+end
+C_Container.GetBagName = function(bag)
+	local id = EquippedBags[bag]
+	return id and Items[id] and Items[id].name or nil
+end
+C_Item.GetItemInfoInstant = function(item)
+	local id = IdOf(item)
+	local i = Items[id]
+	if not i then
+		return nil
+	end
+	return id, "", "", "", 134400, i.class, i.sub or 0
+end
+C_Item.GetItemFamily = function(item)
+	local i = Items[IdOf(item)]
+	return i and (i.family or 0) or nil
+end
+
 -- The open loot window: LootSlots[i] = { kind=, link=, qty=, quest=, secret= }.
 LootSlots = {}
 function GetNumLootItems()

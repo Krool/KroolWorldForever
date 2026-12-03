@@ -95,8 +95,9 @@ end
 -- The backpack, the equipped bags and the reagent bag (bag 5: ContainerFrame_IsReagentBag,
 -- Mainline ContainerFrame.lua, forever branch). Until 0.30.6 the reagent bag was left out as
 -- "kept for crafting"; the owner asked for it (2026-12-02), since the cheapest thing you carry can
--- sit there. Its slots take only crafting reagents, so the Bags Full card offers its items only
--- where deleting one makes room (BagsFull.lua).
+-- sit there. The slot holds a reagent bag, or a soul or mining bag (Forever), whose slots take
+-- only their own kind, so the Bags Full card offers its items only where deleting one makes room
+-- (BagsFull.lua, Layout).
 local REAGENT_BAG = 5
 local function Bags()
 	local bags = {}

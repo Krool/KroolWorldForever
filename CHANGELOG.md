@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.7
+
+- **Bags Full: soul bags and mining bags.** The reagent bag slot can also hold a warlock's soul
+  bag or a mining bag, and 0.30.6 treated whatever sat there as a reagent bag. With a soul bag it
+  could say to move cloth into it, or offer a soul shard to delete for loot that could never go
+  in the freed slot. The card now goes by the bag itself. A mining bag gets the same help as the
+  reagent bag: "move Copper Ore into your Apprentice's Mining Pack". So does a herb, skinning,
+  enchanting or soul bag in any slot, and the card names the bag.
+- **Bags Full: a reagent bag in a normal bag slot** no longer counts as room for any loot.
+- The card is 12 pixels taller, for a bag name in the line above the verdict.
+
 ## 0.30.6
 
 - **Least Valuable looks in the reagent bag.** The cheapest thing you carry can be marked there now,

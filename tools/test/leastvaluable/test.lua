@@ -692,6 +692,112 @@ FireEvent("BAG_UPDATE_DELAYED")
 Err(ERR_INV_FULL)
 check("card back up without a reagent bag", Card(), true)
 
+-- Special bags (0.30.7): what a bag takes comes from the bag in the slot, not the slot. Forever's
+-- reagent bag slot also holds soul and mining bags (guides; the owner, 2026-12-02), and 0.30.6
+-- read anything there as a reagent bag.
+local SOULBAG, MINEBAG, REAGENTBAG, SHARD, ORE, PLAINBAG = 900160, 900161, 900162, 900163, 900164, 900165
+Items[PLAINBAG] = { name = "Linen Bag", quality = 1, class = 1, sub = 0 }
+Items[SOULBAG] = { name = "Soul Pouch", quality = 1, class = 1, sub = 1 }
+Items[MINEBAG] = { name = "Apprentice's Mining Pack", quality = 1, class = 1, sub = 6 }
+Items[REAGENTBAG] = { name = "Linen Reagent Bag", quality = 1, class = 1, sub = 11 }
+-- A real soul shard sells for nothing (the mark skips it); priced here so a wrong offer shows.
+Items[SHARD] = { name = "Soul Shard", quality = 1, sell = 1, class = 15, family = 4 }
+Items[ORE] = { name = "Copper Ore", quality = 1, sell = 1, class = 7, reagent = true, family = 0x400 }
+local function From(bag)
+	for _, e in ipairs(st.list) do
+		if e.bag == bag then
+			return true
+		end
+	end
+	return false
+end
+local function Hinted(text)
+	return ui.hint.text:find(text, 1, true) ~= nil
+end
+
+-- A soul bag in the reagent bag slot takes soul shards only.
+NUM_TOTAL_EQUIPPED_BAG_SLOTS, BagSizes[5], BagFamily[5], EquippedBags[5] = 5, 2, 4, SOULBAG
+EmptyBags()
+FillBags()
+Put(0, 16, { id = HERB, count = 3 })
+Put(5, 1, { id = SHARD })
+Err(ERR_INV_FULL)
+check("soul bag in the reagent bag slot: the card opens", Card(), true)
+check("soul bag with room: no move hint for a crafting reagent", ui.hint.text, "")
+Put(5, 2, { id = SHARD }) -- full
+OpenLoot({ { link = LootLink(HERB), qty = 2 } })
+Err(ERR_INV_FULL)
+check("soul bag full, reagent loot: none of its shards offered", From(5), false)
+check("soul bag full, reagent loot: no hint", ui.hint.text, "")
+CloseLoot()
+Put(5, 2, nil)
+Put(0, 16, { id = SHARD })
+Err(ERR_INV_FULL)
+check("a soul shard in the backpack, room in the soul bag: move it", Hinted("No need to delete"), true)
+check("names the shard and the bag", Hinted("Soul Shard") and Hinted("into your Soul Pouch"), true)
+
+-- A mining bag there takes the mining family: ore, bars, stone, gems.
+BagFamily[5], EquippedBags[5] = 0x400, MINEBAG
+Put(5, 1, { id = ORE })
+Put(5, 2, nil)
+Put(0, 16, { id = ORE, count = 5 })
+Err(ERR_INV_FULL)
+check("mining bag with room, ore in the backpack: no need to delete", Hinted("No need to delete"), true)
+check("names the mining bag", Hinted("Copper Ore") and Hinted("x5") and Hinted("into your Apprentice's Mining Pack"), true)
+Put(5, 2, { id = ORE, count = 2 }) -- full
+FireEvent("BAG_UPDATE_DELAYED")
+ToFirst()
+check("mining bag full, ore to move: its cheapest item is the first candidate", st.list[1].bag .. ":" .. st.list[1].slot, "5:1")
+check("mining bag full: move the ore after the delete", Hinted("It is in your Apprentice's Mining Pack. Then move"), true)
+Put(0, 16, { id = HERB, count = 3 }) -- a reagent, but not mining family
+Err(ERR_INV_FULL)
+check("mining bag full, only a herb to move: none of its items offered", From(5), false)
+OpenLoot({ { link = LootLink(HERB), qty = 2 } })
+Err(ERR_INV_FULL)
+check("mining bag full, herb loot: none of its items offered", From(5), false)
+CloseLoot()
+OpenLoot({ { link = LootLink(ORE), qty = 2 } })
+Err(ERR_INV_FULL)
+ToFirst()
+check("mining bag full, ore loot: its items offered", st.list[1].bag .. ":" .. st.list[1].slot, "5:1")
+check("ore loot goes into the freed slot", Hinted("the loot goes into the freed slot"), true)
+Put(5, 1, nil)
+FireEvent("BAG_UPDATE_DELAYED")
+check("a mining bag slot frees up: ore loot fits, the card goes", Card(), false)
+CloseLoot()
+
+-- A reagent bag the client names: the hint uses its name.
+BagFamily[5], EquippedBags[5] = nil, REAGENTBAG
+Put(5, 1, nil)
+Put(5, 2, nil)
+Err(ERR_INV_FULL)
+check("a named reagent bag with room: move the herb into it", Hinted("into your Linen Reagent Bag"), true)
+
+-- A reagent bag in one of the four bag slots (Warcraft Tavern says they fit there): family 0 like
+-- a plain bag, but its free slots are no room for most loot.
+NUM_TOTAL_EQUIPPED_BAG_SLOTS, BagSizes[5], EquippedBags[5] = 4, nil, nil
+BagSizes[1], EquippedBags[1] = 2, REAGENTBAG
+Put(1, 1, { id = HERB }) -- 1c, the cheapest thing carried; one slot still free
+Put(0, 16, { id = CLOTH })
+ns.BagsFullHide()
+Err(ERR_INV_FULL)
+check("a reagent bag in bag slot 1 with room: the card still opens", Card(), true)
+check("its items are not general candidates", From(1), false)
+ns.Refresh()
+check("the bag mark still looks in it", ns.mark and (ns.mark.bag .. ":" .. ns.mark.slot), "1:1")
+Put(0, 16, { id = ORE })
+Err(ERR_INV_FULL)
+check("ore is a crafting reagent: it moves into the reagent bag in slot 1", Hinted("Copper Ore") and Hinted("into your Linen Reagent Bag"), true)
+EquippedBags[1] = PLAINBAG -- the same slot holding a plain bag
+FireEvent("BAG_UPDATE_DELAYED")
+check("a plain bag item in slot 1 with room: general, the card goes", Card(), false)
+BagSizes[1], EquippedBags[1] = nil, nil
+EmptyBags()
+FillBags()
+FireEvent("BAG_UPDATE_DELAYED")
+Err(ERR_INV_FULL)
+check("card back up on the backpack only", Card(), true)
+
 -- Verdicts, with a loot window open.
 OpenLoot({ { link = LootLink(GEM), qty = 1 } })
 Err(ERR_INV_FULL)

@@ -18,16 +18,21 @@
 -- closes. It hides when the loot window closes, when a bag slot frees up, and when the feature or
 -- the option is turned off.
 --
--- The reagent bag (0.30.6): it takes only crafting reagents, so its free slots do not stop the
--- card. Its items are candidates only when deleting one makes room (the bag is full, and the loot
--- is all reagents or a reagent in a general bag can move in), and the card says which to move.
--- With room in it already, the card says that moving a reagent there is enough.
+-- Special bags (0.30.7; 0.30.6 had the reagent bag alone): a reagent bag takes only crafting
+-- reagents, a specialty bag (herb, mining, skinning, enchanting, soul) only its own bag family.
+-- Forever's reagent bag slot (bag 5) holds any of them: reagent, soul and mining bags at least
+-- (guides; the owner, 2026-12-02). Their free slots do not stop the card. A special bag's items
+-- are candidates only when deleting one makes room (the bag is full, and the loot all fits it or
+-- an item in a general bag can move in), and the card says which to move. With room in one
+-- already, the card says that moving an item there is enough.
 
 local _, root = ...
 local ns = root.Feature("leastvaluable")
 local UI = root.UI
 
-local W, H = 330, 280 -- 262 until 0.30.6, which added the reagent bag line above the verdict
+-- 262 until 0.30.6 (the hint line above the verdict), 280 until 0.30.7 (room for a bag's name
+-- in it: "into your Apprentice's Skinning Satchel" takes the hint to two lines)
+local W, H = 330, 292
 local GREEN, RED, GREY, GOLD = "|cff55ff55", "|cffff7755", "|cffaaaaaa", "|cffffd27f"
 local UNCOMMON = 2
 local RARE = 3 -- a rare or better item always asks before it is deleted
@@ -55,83 +60,114 @@ local waiting = {} -- item ids the card waits on for GET_ITEM_INFO_RECEIVED
 
 -- -------------------------------------------------------------------- reading
 
--- Every bag the mark scans but the reagent bag. That one goes by its id, whatever family the
--- client gives it: it takes only crafting reagents, so its free slots are no room for most loot.
-local function NormalBags()
-	local out = {}
+local CONTAINER, REAGENT_CONTAINER = 1, 11 -- Enum.ItemClass.Container, Enum.ItemContainerSubclass.Reagent
+
+-- Whether two bag family masks share a bit. Arithmetic: the addon uses no bit library.
+local function Overlap(a, b)
+	if type(a) ~= "number" or type(b) ~= "number" then
+		return false
+	end
+	while a > 0 and b > 0 do
+		if a % 2 == 1 and b % 2 == 1 then
+			return true
+		end
+		a, b = math.floor(a / 2), math.floor(b / 2)
+	end
+	return false
+end
+
+-- Whether the bag in a bag slot is a reagent bag (class 1, subclass 11). Forever's reagent bags
+-- have bag family 0 like a plain bag (ItemSparse, 71139), so only the bag item tells them apart.
+-- Unreadable: yes in the reagent bag slot (a family 0 bag there is a reagent bag), else no.
+local function IsReagentBag(bag)
+	local okI, inv = Call(C_Container and C_Container.ContainerIDToInventoryID, bag)
+	if okI and not Secret(inv) and type(inv) == "number" then
+		local okE, id = Call(GetInventoryItemID, "player", inv)
+		if okE and not Secret(id) and type(id) == "number" then
+			local okT, _, _, _, _, _, class, sub = Call(C_Item and C_Item.GetItemInfoInstant, id)
+			if okT and not Secret(class) and not Secret(sub) and type(class) == "number" then
+				return class == CONTAINER and sub == REAGENT_CONTAINER
+			end
+		end
+	end
+	return bag == ns.REAGENT_BAG
+end
+
+-- Every bag the mark scans, by what it takes. Returns:
+--   general: bag -> true. Bag family 0 (the second return of GetContainerNumFreeSlots) and not a
+--     reagent bag: any loot fits.
+--   free: the general bags' free slots, or nil when one will not say (then the card cannot tell
+--     full from not). The reagent bag slot never holds a general bag, so it cannot make this nil.
+--   special: the other bags with slots, in bag order: { bag, free, family, reagent, name }. A
+--     reagent bag (reagent = true) takes crafting reagents; a specialty bag the items sharing its
+--     bag family (herbs 0x20, enchanting 0x40, mining 0x400, skinning 0x2000000, soul shards 0x4).
+local function Layout()
+	local general, special, free = {}, {}, 0
+	local C = C_Container
+	if not (C and C.GetContainerNumFreeSlots) then
+		return general, nil, special
+	end
 	for _, bag in ipairs(ns.Bags()) do
-		if bag ~= ns.REAGENT_BAG then
-			out[#out + 1] = bag
+		local ok, f, family = Call(C.GetContainerNumFreeSlots, bag)
+		if not ok or Secret(f) or Secret(family) or type(f) ~= "number" then
+			if bag ~= ns.REAGENT_BAG then
+				free = nil
+			end
+		else
+			family = type(family) == "number" and family or 0
+			if family == 0 and (bag == 0 or not IsReagentBag(bag)) then
+				general[bag] = true
+				free = free and free + f
+			else
+				local okN, n = Call(C.GetContainerNumSlots, bag)
+				if okN and not Secret(n) and type(n) == "number" and n > 0 then
+					local okB, name = Call(C.GetBagName, bag)
+					name = okB and not Secret(name) and type(name) == "string" and name ~= "" and name or nil
+					special[#special + 1] = { bag = bag, free = f, family = family, reagent = family == 0, name = name }
+				end
+			end
 		end
 	end
-	return out
+	return general, free, special
 end
 
--- Free slots in the normal bags (not the reagent bag, not specialty bags), or nil when the client
--- will not say.
+-- Free slots in the general bags, or nil when the client will not say.
 local function FreeSlots()
-	local C = C_Container
-	if not (C and C.GetContainerNumFreeSlots) then
-		return nil
-	end
-	local total = 0
-	for _, bag in ipairs(NormalBags()) do
-		local ok, free, family = Call(C.GetContainerNumFreeSlots, bag)
-		if not ok or Secret(free) or Secret(family) or type(free) ~= "number" then
-			return nil
-		end
-		if family == nil or family == 0 then
-			total = total + free
-		end
-	end
-	return total
-end
-
--- The general bags (bag family 0), by bag id: loot can only go into those. A herb, enchanting or
--- soul bag takes only its own kind, so what it holds frees nothing for loot. A bag whose family
--- the client will not say is left out.
-local function GeneralBags()
-	local general = {}
-	local C = C_Container
-	if not (C and C.GetContainerNumFreeSlots) then
-		return general
-	end
-	for _, bag in ipairs(NormalBags()) do
-		local ok, free, family = Call(C.GetContainerNumFreeSlots, bag)
-		if ok and not Secret(free) and not Secret(family) and (family == nil or family == 0) then
-			general[bag] = true
-		end
-	end
-	return general
-end
-
--- Free slots in the reagent bag, or nil when none is equipped or the client will not say.
-local function ReagentFree()
-	local C = C_Container
-	if not (C and C.GetContainerNumSlots and C.GetContainerNumFreeSlots) then
-		return nil
-	end
-	local okN, n = Call(C.GetContainerNumSlots, ns.REAGENT_BAG)
-	if not okN or Secret(n) or type(n) ~= "number" or n < 1 then
-		return nil
-	end
-	local ok, free = Call(C.GetContainerNumFreeSlots, ns.REAGENT_BAG)
-	if not ok or Secret(free) or type(free) ~= "number" then
-		return nil
-	end
+	local _, free = Layout()
 	return free
 end
 
--- The first crafting reagent in a general bag, in bag order: moved into the reagent bag, it frees
--- a slot loot can use. { bag, slot, id, link, name, count }, or nil. Skipped items count too (a
--- material kept by Never Mark Crafting Materials moves as well as any).
-local function Movable(ctx)
-	local C = C_Container
-	if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then
-		return nil
+-- An item's bag family (C_Item.GetItemFamily), or 0.
+local function ItemFamily(id)
+	local ok, family = Call(C_Item and C_Item.GetItemFamily, id)
+	if ok and not Secret(family) and type(family) == "number" then
+		return family
 	end
-	local general = GeneralBags()
-	for _, bag in ipairs(NormalBags()) do
+	return 0
+end
+
+-- Whether a special bag takes an item. reagent: GetItemInfo's isCraftingReagent (ns.Facts);
+-- family: ItemFamily. The reagent bag checks the item's tradeskill flag (ItemSparse Flags_1
+-- 0x80000000, which every classic material carries on Forever); a specialty bag its bag family.
+local function Fits(sb, reagent, family)
+	if sb.reagent then
+		return reagent == true
+	end
+	return Overlap(family, sb.family)
+end
+
+-- Items in general bags that a special bag takes, in bag order. Returns now, the first that fits
+-- a special bag with a free slot ({ item, sb }: moving it is all the room the loot needs), and
+-- moveFor: bag -> the first item that bag takes (it can fill a slot freed there). Items are
+-- { bag, slot, id, link, name, count }. Skipped items count too (a material kept by Never Mark
+-- Crafting Materials moves as well as any). An item two bags take goes to the first in bag order.
+local function Moves(ctx, general, special)
+	local now, moveFor, found = nil, {}, 0
+	local C = C_Container
+	if #special == 0 or not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then
+		return now, moveFor
+	end
+	for _, bag in ipairs(ns.Bags()) do
 		local okN, n = Call(C.GetContainerNumSlots, bag)
 		n = general[bag] and okN and not Secret(n) and type(n) == "number" and n or 0
 		for slot = 1, n do
@@ -141,24 +177,37 @@ local function Movable(ctx)
 				if not Secret(id) and not Secret(link) and not Secret(count) and type(id) == "number" then
 					link = type(link) == "string" and link or nil
 					local f = ns.Facts(ctx, link, id)
-					if f.reagent then
-						count = type(count) == "number" and count > 0 and count or 1
-						return { bag = bag, slot = slot, id = id, link = link, name = f.name, count = count }
+					local family = ItemFamily(id)
+					local item
+					for _, sb in ipairs(special) do
+						if Fits(sb, f.reagent, family) then
+							count = type(count) == "number" and count > 0 and count or 1
+							item = item or { bag = bag, slot = slot, id = id, link = link, name = f.name, count = count }
+							if not moveFor[sb.bag] then
+								moveFor[sb.bag], found = item, found + 1
+							end
+							if not now and sb.free > 0 then
+								now = { item = item, sb = sb }
+							end
+						end
+					end
+					if now and found == #special then
+						return now, moveFor
 					end
 				end
 			end
 		end
 	end
-	return nil
+	return now, moveFor
 end
 
--- Whether every loot slot is a crafting reagent: then a freed reagent bag slot takes it.
-local function AllReagents(loot)
+-- Whether every loot slot fits a special bag: then a slot freed there takes the loot.
+local function AllFit(loot, sb)
 	if type(loot) ~= "table" or #loot == 0 then
 		return false
 	end
 	for _, e in ipairs(loot) do
-		if not e.reagent then
+		if not Fits(sb, e.reagent, e.family) then
 			return false
 		end
 	end
@@ -166,18 +215,21 @@ local function AllReagents(loot)
 end
 
 -- Every bag candidate in the order /kwl lists them: cheapest first, ties in bag order. Items in
--- general bags (FreeSlots counts the same bags), and the reagent bag's when deleting one makes
--- room: the bag is full, and the loot is all reagents or a reagent in a general bag can move into
--- the freed slot. Also returns that reagent and the reagent bag's free slots.
+-- general bags (FreeSlots counts the same bags), and a special bag's when deleting one makes room:
+-- the bag is full, and the loot all fits it or an item in a general bag can move into the freed
+-- slot. Also returns room: { now, moveFor, special = bag -> special bag } for the hint line.
 local function Candidates(loot)
 	local scanned, _, _, pending = ns.Scan()
-	local general = GeneralBags()
-	local free = ReagentFree()
-	local move = free ~= nil and Movable(ns.Context()) or nil
-	local fromReagentBag = free == 0 and (move ~= nil or AllReagents(loot))
+	local general, _, special = Layout()
+	local now, moveFor = Moves(ns.Context(), general, special)
+	local from, byBag = {}, {}
+	for _, sb in ipairs(special) do
+		byBag[sb.bag] = sb
+		from[sb.bag] = sb.free == 0 and (moveFor[sb.bag] ~= nil or AllFit(loot, sb))
+	end
 	local list = {}
 	for _, e in ipairs(scanned) do
-		if general[e.bag] or (fromReagentBag and e.bag == ns.REAGENT_BAG) then
+		if general[e.bag] or from[e.bag] then
 			list[#list + 1] = e
 		end
 	end
@@ -194,7 +246,7 @@ local function Candidates(loot)
 	for id in pairs(pending or {}) do
 		waiting[id] = true
 	end
-	return list, move, free
+	return list, { now = now, moveFor = moveFor, special = byBag }
 end
 
 -- One loot slot priced like a bag slot: { link, id, count, how, unit, value } with a value, or
@@ -209,7 +261,7 @@ local function LootEntry(ctx, link, id, count, isQuest)
 		return e
 	end
 	e.name = f.name
-	e.reagent = f.reagent -- a freed reagent bag slot takes it
+	e.reagent, e.family = f.reagent, ItemFamily(id) -- which special bags take it (Fits)
 	if isQuest or f.skip == "quest" then
 		e.take, e.label = true, "quest item"
 		return e
@@ -508,7 +560,7 @@ local function Build()
 	ui.loot:SetPoint("TOPLEFT", 16, -174)
 	ui.loot:SetWidth(W - 32)
 	ui.loot:SetWordWrap(true)
-	ui.hint = UI.Text(card, "GameFontHighlightSmall") -- how the reagent bag makes room, when it does
+	ui.hint = UI.Text(card, "GameFontHighlightSmall") -- how a special bag makes room, when it does
 	ui.hint:SetPoint("BOTTOMLEFT", 16, 40)
 	ui.hint:SetWidth(W - 32)
 	ui.hint:SetWordWrap(true)
@@ -532,19 +584,26 @@ local function Build()
 	end)
 end
 
--- The line above the verdict: how the reagent bag makes room, or "". With room in the reagent bag
--- and a reagent in a general bag, moving it is enough. A candidate from the reagent bag needs that
--- move after the delete, unless the loot is a reagent and goes into the freed slot itself.
+-- "your Apprentice's Mining Pack": the bag's own name, else what it is.
+local function BagText(sb)
+	return "your " .. (sb.name or (sb.reagent and "reagent bag" or "specialty bag"))
+end
+
+-- The line above the verdict: how a special bag makes room, or "". With room in one and an item
+-- it takes in a general bag, moving that is enough. A candidate from a special bag needs that move
+-- after the delete, unless the loot fits the bag and goes into the freed slot itself.
 local function Hint(c)
-	local move, free = state.move, state.reagentFree
-	if move and type(free) == "number" and free > 0 then
-		return GREEN .. "No need to delete:|r move " .. ItemText(move) .. " into your reagent bag."
+	local room = state.room or {}
+	if room.now then
+		return GREEN .. "No need to delete:|r move " .. ItemText(room.now.item) .. " into " .. BagText(room.now.sb) .. "."
 	end
-	if c and c.bag == ns.REAGENT_BAG then
+	local sb = c and room.special and room.special[c.bag]
+	if sb then
+		local move = room.moveFor and room.moveFor[c.bag]
 		if move then
-			return GREY .. "It is in your reagent bag. Then move|r " .. ItemText(move) .. GREY .. " into the freed slot.|r"
+			return GREY .. "It is in " .. BagText(sb) .. ". Then move|r " .. ItemText(move) .. GREY .. " into the freed slot.|r"
 		end
-		return GREY .. "It is in your reagent bag: the loot goes into the freed slot.|r"
+		return GREY .. "It is in " .. BagText(sb) .. ": the loot goes into the freed slot.|r"
 	end
 	return ""
 end
@@ -603,8 +662,8 @@ local function Gather(keep)
 	local asked = was ~= nil and state.confirm == was
 	state.confirm, state.busy = nil, nil
 	wipe(waiting)
-	state.loot = lootOpen and Loot() or {} -- first: whether the loot is all reagents decides the candidates
-	state.list, state.move, state.reagentFree = Candidates(state.loot)
+	state.loot = lootOpen and Loot() or {} -- first: which bags the loot fits decides the candidates
+	state.list, state.room = Candidates(state.loot)
 	state.idx = 1
 	if keep and was then
 		for i, e in ipairs(state.list) do
@@ -842,9 +901,13 @@ ns:RegisterEvent(
 		if not ns.BagsFullShown() then
 			return
 		end
-		local free = FreeSlots()
-		if free == nil or free > 0 or (AllReagents(state.loot) and (ReagentFree() or 0) > 0) then
-			ns.BagsFullHide() -- a slot freed up (a reagent bag slot, for loot that is all reagents)
+		local _, free, special = Layout()
+		local fits = false -- a slot freed up in a special bag the loot all fits
+		for _, sb in ipairs(special) do
+			fits = fits or (sb.free > 0 and AllFit(state.loot, sb))
+		end
+		if free == nil or free > 0 or fits then
+			ns.BagsFullHide() -- a slot freed up
 		else
 			Update(true)
 		end
