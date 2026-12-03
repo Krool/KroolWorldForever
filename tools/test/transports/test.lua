@@ -108,6 +108,11 @@ for _, r in ipairs(ns.Data.routes) do
 	end
 end
 check("data: every stop has its wait", waits, stopCount)
+local trips = 0
+for _, r in ipairs(ns.Data.routes) do
+	trips = trips + ((type(r.trip) == "number" and r.trip > 60) and 1 or 0)
+end
+check("data: every route has its round trip", trips, 13)
 check("data: 21 stops stand beside a flight master", towns, 21)
 
 -- ---------------------------------------------------------------- docks
@@ -149,6 +154,13 @@ local again = ns.Docks()
 check("the first build is kept while unnamed: the same docks", again[1], bare[1])
 check("the map API is back: names again", has(DockLabels(), "Stormwind City: Boat to Auberdine"), true)
 check("named at last: the list is kept, and the half-built one let go", ns.docks ~= nil and ns.partial == nil, true)
+local retried
+for _, dock in ipairs(ns.Docks()) do
+	if ns.Label(dock) == "Boat to Booty Bay" then
+		retried = ns.Trip(dock, dock.to[1])
+	end
+end
+check("named on a retry: the round trip comes with the name", retried, "about 6 min round trip")
 
 -- A failed continent lookup is asked again, not remembered as "none" (2026-12-02)
 local realPos = C_Map.GetWorldPosFromMapPos
@@ -187,7 +199,8 @@ GameTooltip:Reset()
 GameTooltip.title = nil
 pin.scripts.OnEnter(pin)
 check("tooltip: what it is", GameTooltip.title, "Boat")
-check("tooltip: where it goes, the zone alone when it says the town", has(GameTooltip.lines, "To Stormwind City |cffaaaaaa(Alliance)|r"), true)
+check("tooltip: where it goes, the zone alone when it says the town", GameTooltip.left[1], "To Stormwind City |cffaaaaaa(Alliance)|r")
+check("tooltip: the round trip beside it (247 s)", GameTooltip.right[1], "about 4 min round trip")
 check("tooltip: where it is, town and zone", has(GameTooltip.lines, "Auberdine, Darkshore |cffaaaaaa(Alliance)|r"), true)
 check("tooltip: how long it waits", has(GameTooltip.lines, "Waits 1 minute at the dock"), true)
 
@@ -343,7 +356,14 @@ local function Tip(p)
 	GameTooltip:Reset()
 	GameTooltip.title = nil
 	p.scripts.OnEnter(p)
-	return GameTooltip.lines
+	local all = {}
+	for _, l in ipairs(GameTooltip.left) do
+		all[#all + 1] = l
+	end
+	for _, l in ipairs(GameTooltip.lines) do
+		all[#all + 1] = l
+	end
+	return all
 end
 local function DockAt(label, zone)
 	for _, dock in ipairs(ns.Docks()) do
@@ -375,6 +395,28 @@ check("waits: 30 seconds", ns.Wait({ waits = { 30 } }), "Waits 30 seconds at the
 check("waits: two transports that differ", ns.Wait({ waits = { 120, 60 } }), "Waits 1 minute or longer at the dock")
 check("waits: nothing to say of a portal", ns.Wait({ waits = {} }), nil)
 
+-- Round trips (0.31.1): the route's, beside each place it goes.
+local function TripTo(label, zone, town)
+	local dock = DockAt(label, zone)
+	for _, place in ipairs(dock and dock.to or {}) do
+		if ns.Short(place) == town then
+			return ns.Trip(dock, place)
+		end
+	end
+	return "no such place"
+end
+check("round trip: Ratchet to Booty Bay, 351 s", TripTo("Boat to Booty Bay", nil, "Booty Bay"), "about 6 min round trip")
+check("round trip: one tower, each zeppelin its own (303 s)", TripTo("Zeppelin to Grom'gol, Undercity", nil, "Grom'gol"), "about 5 min round trip")
+check("round trip: one tower, each zeppelin its own (356 s)", TripTo("Zeppelin to Grom'gol, Undercity", nil, "Undercity"), "about 6 min round trip")
+check("round trip: two boats to one place give both", TripTo("Boat to Auberdine, Southshore", "Wetlands", "Auberdine"), "about 5 or 8 min round trip")
+check("round trip: three stops, the whole loop (486 s)", TripTo("Boat to Auberdine, Southshore", "Wetlands", "Southshore"), "about 8 min round trip")
+check("round trip: a new route's estimate (Zephras Isle, 359 s)", TripTo("Zeppelin to Zephras Isle", "Silverpine Forest", "Zephras Isle"), "about 6 min round trip")
+check("round trip: one transport, one value however often it is linked", ns.Trip({ trips = { Here = { [300] = true, [301] = true } } }, { town = "Here" }), "about 5 min round trip")
+check("round trip: three values", ns.Trip({ trips = { Here = { [300] = true, [480] = true, [360] = true } } }, { town = "Here" }), "about 5, 6 or 8 min round trip")
+check("round trip: under half a minute is still 1 min", ns.Trip({ trips = { Here = { [20] = true } } }, { town = "Here" }), "about 1 min round trip")
+check("round trip: nothing to say of a portal", ns.Trip({ waits = {} }, { town = "Here" }), nil)
+check("round trip: a place with none", ns.Trip({ trips = {} }, { town = "Here" }), nil)
+
 -- The client's own names for the flight masters: the town in the player's language.
 check("the client named no flight master: the English town", DockAt("Boat to Booty Bay") ~= nil, true)
 TaxiNodes[1415] = { { 18, "Beutebucht, Schlingendorntal" }, { 7, "Hafen von Menethil" } }
@@ -401,6 +443,7 @@ lines = Tip(tram)
 check("tram tooltip: what it is", GameTooltip.title, "Tram")
 check("tram tooltip: where it goes", has(lines, "To Ironforge |cffaaaaaa(Alliance)|r"), true)
 check("tram tooltip: no wait is claimed", has(lines, "Waits"), false)
+check("tram tooltip: no round trip is claimed", #GameTooltip.right, 0)
 OpenMap(1455)
 check("Ironforge: the tram back", PinFor("Tram to Stormwind City") ~= nil, true)
 OpenMap(1429)

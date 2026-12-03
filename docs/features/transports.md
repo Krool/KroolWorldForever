@@ -12,8 +12,9 @@ screenshots from that day are the media in `docs/media/transports/`.
   (Stormwind's harbor on Elwynn's map).
 - Stops within 100 yards on one continent share a pin: both Orgrimmar zeppelins leave from one
   tower, and the pin lists both destinations.
-- The tooltip: **Boat** or **Zeppelin**, a "To <town>, <zone>" line per destination, the dock's
-  own town and zone, and how long the transport waits. A stop more than 20 yards above sea level
+- The tooltip: **Boat** or **Zeppelin**, a "To <town>, <zone>" line per destination with its
+  round trip on the right ("about 6 min round trip", 0.31.1), the dock's own town and zone, and
+  how long the transport waits. A stop more than 20 yards above sea level
   is a zeppelin tower.
 - `/kwb` lists the docks of the zone you are in, or names the nearest dock when it has none;
   `/kwb <place>` lists what goes to a place; `/kwb go [place]` puts the game's map pin on the
@@ -44,10 +45,33 @@ screenshots from that day are the media in `docs/media/transports/`.
 - **Wait:** `wait` is TaxiPathNode's Delay at the stop, 60 seconds at every dock (Feathermoon's
   route lists its home dock twice at 30; the generator adds the two). The tooltip says "Waits 1
   minute at the dock".
-- **Not there:** the crossing time. The path lengths are in the table but a transport's speed is
-  in no client table. One timed crossing would give an estimate for all of them.
+- **Round trip:** see the next section (0.31.1).
 - A zone that already says the town stands alone: "Stormwind City", not "Stormwind, Stormwind
   City".
+
+## Round trips (0.31.1)
+
+Owner, 2026-12-03: "the boat thing says how long it waits but not how long the round trip is".
+
+- **Each route has `trip`**, its round trip in seconds, from the generator. The tooltip puts it
+  beside each destination, to the nearest minute (at least 1): "about 6 min round trip". Two
+  transports to one place give both ("about 5 or 8 min": Menethil to Auberdine by 295 and 11167).
+  Portals and the tram have none.
+- **The speed is the server's**, in no client table: the GameObject template of every classic
+  transport in cmangos classic-db (`gameobject_template` type 15: data0 the path, data1 moveSpeed
+  30, data2 accelRate 1; boats and zeppelins alike).
+- **The timing is TrinityCore's** `TransportMgr::GeneratePath`: Catmull-Rom lengths between the
+  path's nodes (3 steps a segment), nothing across a map change, and from stop to stop a ramp up
+  at 1 yard/s/s to 30 yards/s and down again. A leg of D yards takes D/30 + 30 s, or 2 sqrt(D)
+  when it is under 900 yards. The round trip adds every stop's Delay.
+- **Checked** on build 71139 against classic-db's `transports.period`: all eight classic paths
+  within 0.3 s (241: 351 s against 350.8; 302: 356 against 356.3). The generator prints that
+  check on every run and flags a path more than 2 s off.
+- **Forever's five new paths** assume the classic speed: 11167 486 s, 11391 271, 11398 359,
+  11457 339, 11616 247. An estimate until someone times one; Forever's server could also run the
+  classic ones at another speed.
+- Not in it: when the next one leaves. That needs the server's clock for the path, which no
+  table holds.
 
 ## Nearest dock, search and the map pin (0.27.0)
 
@@ -137,7 +161,8 @@ Uses' data, so a new build's routes are picked up when the allowlist is rebuilt.
   295 and 11167 share both end docks, so one may have replaced the other; the pins are the same
   either way, the Menethil and Auberdine ones just list Hillsbrad too. A path that turns out not
   to exist goes in `SKIP` in the generator.
-- **No arrival times, no crossing times, and no rule on who may ride.** Every dock shows for
+- **No arrival times, and no rule on who may ride.** Round trips are computed, not read
+  (above). Every dock shows for
   everyone; the side tag is the flight master's.
 - **A dock with no flight master near is named by its zone.** Feathermoon's boat reads "Boat to
   Feralas" on the island and "Boat to Feathermoon" on the coast.
@@ -171,5 +196,6 @@ compares continents itself (`C_Map.GetWorldPosFromMapPos`) before asking.
   the stop near Dalaran and at Grom'gol in the game's own screenshot of the same map
   (`WoWScrnShot_111826_115743.jpg`, zoomed).
 
-Still to check: that a click on a pin still moves the map, and which of the new routes the
-server runs (`/kwb all`).
+Still to check: that a click on a pin still moves the map, which of the new routes the server
+runs (`/kwb all`), and the round trips (0.31.1): that the right column fits the tooltip, and one
+timed round trip on a classic route and one on a new route.

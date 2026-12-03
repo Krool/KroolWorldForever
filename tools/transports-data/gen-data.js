@@ -16,8 +16,19 @@
 // the nearest flight master within TOWN yards. Its side is the one side every flight master in
 // that range belongs to; a town with both (Booty Bay, Ratchet) has none.
 //
-// What the tables cannot say: whether the server runs a path, how fast a transport sails, and who
-// may ride. A route that turns out not to exist goes in SKIP below, with the date and who saw it.
+// Round trip (`trip`, seconds): the path's length at a transport's speed, plus every wait. A
+// transport's speed is in no client table; it is the server's GameObject template (moveSpeed 30,
+// accelRate 1 for all eight classic transports in cmangos classic-db, boats and zeppelins alike).
+// The timing is TrinityCore's TransportMgr::GeneratePath: Catmull-Rom lengths (3 steps a segment)
+// between nodes, none across a map change; from stop to stop it speeds up at 1 yard/s/s to 30
+// yards/s and slows the same way, so a leg of D yards takes D/30 + 30 s (2 * sqrt(D) when it is too
+// short to reach full speed). Checked on build 71139: all eight classic paths come within 0.3 s of
+// classic-db's `transports.period` (CLASSIC below; the run prints each). Forever's five new paths
+// assume the same speed: an estimate until someone times one.
+//
+// What the tables cannot say: whether the server runs a path, how fast Forever's own transports
+// sail, and who may ride. A route that turns out not to exist goes in SKIP below, with the date and
+// who saw it.
 const fs = require("fs");
 const path = require("path");
 
@@ -32,6 +43,9 @@ const SKIP = {};
 
 const SAME_STOP = 30; // yards: one dock listed twice on a path (a round trip's start and end)
 const TOWN = 550; // yards: a flight master this close names the dock's town
+const SPEED = 30; // yards a second, at full speed
+const ACCEL = 1; // yards a second, each second
+const CLASSIC = { 241: 350818, 285: 303463, 292: 329313, 293: 316251, 295: 295579, 301: 333044, 302: 356284, 303: 317038 }; // classic-db transports.period, ms
 
 // A dock farther than TOWN from its town's flight master: { path, continent, name (TaxiNodes) }.
 const TOWN_BY_HAND = [
@@ -95,6 +109,8 @@ const C = {
   z: tpn.col("Loc_2"),
   flags: tpn.col("Flags"),
   delay: tpn.col("Delay"),
+  arrival: tpn.col("ArrivalEventID"),
+  departure: tpn.col("DepartureEventID"),
 };
 
 const byPath = new Map();
@@ -106,11 +122,88 @@ for (const f of tpn.rows) {
     x: +f[C.x],
     y: +f[C.y],
     z: +f[C.z],
+    flags: +f[C.flags],
+    event: +f[C.arrival] !== 0 || +f[C.departure] !== 0,
     wait: +f[C.delay],
     stop: (+f[C.flags] & 2) !== 0 && +f[C.delay] > 0,
   };
   if (!byPath.has(node.path)) byPath.set(node.path, []);
   byPath.get(node.path).push(node);
+}
+
+// One step of a Catmull-Rom spline through p[1]..p[2] (p[0] and p[3] steer it), at t in 0..1.
+function catmull(p, t) {
+  const w = [(-t * t * t + 2 * t * t - t) / 2, (3 * t * t * t - 5 * t * t + 2) / 2, (-3 * t * t * t + 4 * t * t + t) / 2, (t * t * t - t * t) / 2];
+  return [0, 1, 2].map((k) => w[0] * p[0][k] + w[1] * p[1][k] + w[2] * p[2][k] + w[3] * p[3][k]);
+}
+const dist3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// The length of each segment of a spline through points, its ends doubled, 3 steps a segment.
+function segments(points) {
+  const p = [points[0], ...points, points[points.length - 1]];
+  const out = [];
+  for (let i = 1; i < p.length - 2; i++) {
+    const four = [p[i - 1], p[i], p[i + 1], p[i + 2]];
+    let at = p[i];
+    let length = 0;
+    for (let s = 1; s <= 3; s++) {
+      const next = catmull(four, s / 3);
+      length += dist3(at, next);
+      at = next;
+    }
+    out.push(length);
+  }
+  return out;
+}
+
+// Seconds to sail one leg of D yards from a standstill to a standstill.
+function leg(d) {
+  const ramp = (0.5 * SPEED * SPEED) / ACCEL; // yards to reach full speed
+  return d >= 2 * ramp ? d / SPEED + SPEED / ACCEL : 2 * Math.sqrt(d / ACCEL);
+}
+
+// A path's round trip in seconds: TransportMgr::GeneratePath's key frames (a map change drops the
+// node at it and the one after, and marks the frame before as a jump of no length), then every leg
+// between stops (flag 2) plus every stop's Delay.
+function roundTrip(nodes) {
+  const frames = [];
+  let jumping = false;
+  nodes.forEach((n, i) => {
+    if (jumping) {
+      jumping = false;
+      return;
+    }
+    if (i !== nodes.length - 1 && (n.flags & 1 || n.continent !== nodes[i + 1].continent)) {
+      frames[frames.length - 1].jump = true;
+      jumping = true;
+    } else frames.push({ n, at: [n.x, n.y, n.z], stop: (n.flags & 2) !== 0 });
+  });
+  if (frames.length >= 2 && !frames[0].stop && !frames[0].n.event) frames.shift();
+  if (frames.length >= 2 && !frames[frames.length - 1].stop && !frames[frames.length - 1].n.event) frames.pop();
+  frames[frames.length - 1].jump = true; // the last frame back to the first, always
+  for (const f of frames) f.d = 0;
+  let start = 0;
+  for (let i = 1; i < frames.length; i++) {
+    if (frames[i - 1].jump || i + 1 === frames.length) {
+      const end = frames[i - 1].jump ? i : i + 1;
+      const lengths = segments(frames.slice(start, end).map((f) => f.at));
+      for (let j = start + 1; j < end; j++) frames[j].d = lengths[j - start - 1];
+      start = i;
+    }
+  }
+  const stops = frames.map((f, i) => (f.stop ? i : -1)).filter((i) => i >= 0);
+  let total = 0;
+  for (let s = 0; s < stops.length; s++) {
+    const from = stops[s];
+    const to = stops[(s + 1) % stops.length];
+    let d = 0;
+    for (let j = (from + 1) % frames.length; ; j = (j + 1) % frames.length) {
+      d += frames[j].d;
+      if (j === to) break;
+    }
+    total += leg(d) + frames[to].n.wait;
+  }
+  return total;
 }
 
 // The town a stop stands in, and whose it is.
@@ -133,14 +226,24 @@ function townOf(stop) {
 const routes = [];
 for (const id of [...byPath.keys()].sort((a, b) => a - b)) {
   if (SKIP[id]) continue;
+  const nodes = byPath.get(id).sort((a, b) => a.index - b.index);
+  const trip = roundTrip(nodes); // before the merge below adds one wait into another
   const stops = [];
-  for (const n of byPath.get(id).sort((a, b) => a.index - b.index)) {
+  for (const n of nodes) {
     if (!n.stop) continue;
     const seen = stops.find((s) => s.continent === n.continent && Math.hypot(s.x - n.x, s.y - n.y) < SAME_STOP);
     if (seen) seen.wait += n.wait; // a round trip's start and end: one wait, split in two
     else stops.push(n);
   }
-  if (stops.length >= 2) routes.push({ id, stops }); // one stop is not a trip (Naxxramas' path)
+  if (stops.length >= 2) routes.push({ id, stops, trip: Math.round(trip) }); // one stop is not a trip (Naxxramas' path)
+}
+
+// The check on the timing: the classic paths against the classic server's own round trips.
+for (const r of routes) {
+  if (!CLASSIC[r.id]) continue;
+  const classic = CLASSIC[r.id] / 1000;
+  const off = Math.abs(r.trip - classic);
+  console.log(`path ${r.id}: round trip ${r.trip} s, classic server ${classic.toFixed(1)} s${off > 2 ? "  <-- differs: did the path change?" : ""}`);
 }
 
 const num = (v) => String(Math.round(v * 10) / 10);
@@ -149,8 +252,10 @@ const SIDE = { 1: "A", 2: "H" };
 const out = [];
 out.push("-- Generated by tools/transports-data/gen-data.js from Forever's TaxiPathNode and TaxiNodes");
 out.push(`-- (wago.tools, build ${build}). Do not edit by hand.`);
-out.push("-- routes[n] = { path = the taxi path the transport rides, stops = { { continent, x, y, z,");
-out.push("--   wait =, node =, town =, side = }, ... } }");
+out.push("-- routes[n] = { path = the taxi path the transport rides, trip = its round trip in seconds,");
+out.push("--   stops = { { continent, x, y, z, wait =, node =, town =, side = }, ... } }");
+out.push("-- trip: the path at the classic transports' speed (30 yards a second, gaining and losing 1 yard");
+out.push("-- a second each second) plus every wait. The classic paths match the classic server's own.");
 out.push("-- A stop is where it waits at a dock, in world coordinates. z is the deck's height: sea level");
 out.push("-- for a boat, a tower's for a zeppelin. wait: the seconds it stays. node: the flight master");
 out.push("-- beside the dock (TaxiNodes id), town: that flight master's town in English, for when the");
@@ -164,7 +269,7 @@ out.push(`\tbuild = "${build}",`);
 out.push("\troutes = {");
 let towns = 0;
 for (const r of routes) {
-  out.push(`\t\t{ path = ${r.id}, stops = {`);
+  out.push(`\t\t{ path = ${r.id}, trip = ${r.trip}, stops = {`);
   for (const s of r.stops) {
     const fields = [s.continent, num(s.x), num(s.y), num(s.z), `wait = ${s.wait}`];
     const town = townOf(s);

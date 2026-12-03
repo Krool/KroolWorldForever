@@ -178,7 +178,7 @@
       "key": "transports",
       "folder": "KW_BoatsAndZeppelins",
       "title": "KW Boats And Zeppelins",
-      "notes": "A pin on the world map at every boat dock and zeppelin tower, saying where it goes. The routes come from the game's own data.",
+      "notes": "A pin on the world map at every boat dock and zeppelin tower, saying where it goes and how long a round trip takes. The routes come from the game's own data.",
       "iconTexture": "Interface\\Icons\\INV_Misc_Spyglass_02",
       "category": "Interface Enhancements",
       "features": ["Transports"],

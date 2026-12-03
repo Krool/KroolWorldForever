@@ -12,11 +12,12 @@
 
 ## Summary
 
-A pin on the world map at every boat dock and zeppelin tower in WoW Forever, saying which town it goes to and whose town that is. The routes come from the game's own data, so Forever's new boats are there too.
+A pin on the world map at every boat dock and zeppelin tower in WoW Forever, saying which town it goes to, whose town that is and how long a round trip takes. The routes come from the game's own data, so Forever's new boats are there too.
 
 ## Description
 
-- Every boat dock and zeppelin tower gets a pin on the world map. Hover it for the town the boat or zeppelin goes to, and how long it waits at the dock.
+- Every boat dock and zeppelin tower gets a pin on the world map. Hover it for the town the boat or zeppelin goes to, how long a round trip takes, and how long it waits at the dock.
+- The round trip is worked out from the route's length at the classic boats' speed, and given to the nearest minute. On the classic routes it matches the classic game's timings. On Forever's new routes it is an estimate.
 - A town that belongs to one side says (Horde) or (Alliance), in red when it is not yours.
 - The routes are read from the game's own data, so the new ones, such as Stormwind to Darkshore, are there with the classic ones.
 - Zone maps show their docks. Continent maps and the world map can show them too, or not.

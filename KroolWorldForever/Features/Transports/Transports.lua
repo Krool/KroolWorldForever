@@ -11,8 +11,12 @@
 -- in the player's language, or by Data.lua's English `town` when the client names none. `side`
 -- says whose town it is, `wait` how long the transport stays.
 --
--- What it cannot know: whether the server runs a path, when the next one arrives, how long the
--- crossing takes, or which faction may ride it. The tables have none of that.
+-- A route's `trip` is its round trip (0.31.1): the generator sails the path at the classic
+-- transports' speed and adds every wait. For the classic routes that gives the classic server's own
+-- round trips; for Forever's new ones it is an estimate. The tooltip says "about", in minutes.
+--
+-- What it cannot know: whether the server runs a path, when the next one arrives, or which faction
+-- may ride it. The tables have none of that.
 --
 -- Portals and the tram are in no route table: ns.PORTALS below holds them by hand, each shown
 -- only to the races that may use it, and only on zone maps.
@@ -167,12 +171,21 @@ local function NameDock(d)
 	return d.name ~= nil
 end
 
--- Links a dock to the places its transports go, once the place has a name.
-local function Link(from, to)
+-- Links a dock to the places its transports go, once the place has a name, with the round trip
+-- (seconds) of the transport that goes there: from.trips[place] = { [seconds] = true }, a set, as
+-- two transports may go to one place and a retry links again.
+local function Link(from, to, trip)
 	local key = to.name and ns.Short(to)
-	if key and not from.seen[key] then
+	if not key then
+		return
+	end
+	if not from.seen[key] then
 		from.seen[key] = true
 		from.to[#from.to + 1] = to
+	end
+	if trip then
+		from.trips[key] = from.trips[key] or {}
+		from.trips[key][trip] = true
 	end
 end
 
@@ -186,7 +199,7 @@ local function RetryNames(built)
 	end
 	if any then
 		for _, l in ipairs(built.links) do
-			Link(l[1], l[2])
+			Link(l[1], l[2], l[3])
 		end
 	end
 end
@@ -203,7 +216,7 @@ local function BuildBoats()
 			end
 		end
 		if not d then
-			d = { continent = continent, x = x, y = y, zeppelin = false, to = {}, seen = {}, waits = {} }
+			d = { continent = continent, x = x, y = y, zeppelin = false, to = {}, seen = {}, waits = {}, trips = {} }
 			docks[#docks + 1] = d
 		end
 		d.zeppelin = d.zeppelin or z > ns.AIR
@@ -221,12 +234,13 @@ local function BuildBoats()
 				table.insert(stops[i].waits, stop.wait)
 			end
 		end
+		local trip = type(route.trip) == "number" and route.trip > 0 and route.trip or nil
 		for _, from in ipairs(stops) do
 			for _, to in ipairs(stops) do
 				if to ~= from then
 					NameDock(to)
-					links[#links + 1] = { from, to }
-					Link(from, to)
+					links[#links + 1] = { from, to, trip }
+					Link(from, to, trip)
 				end
 			end
 		end
@@ -350,6 +364,33 @@ function ns.Wait(dock)
 	return same and ("Waits " .. Span(least) .. " at the dock") or ("Waits " .. Span(least) .. " or longer at the dock")
 end
 
+-- The round trip of the transport from this dock to a place, to the nearest minute: "about 6 min
+-- round trip", "about 5 or 8 min round trip" when two transports go there, or nil (a portal, a
+-- tram, or no data).
+function ns.Trip(dock, place)
+	local set = type(dock.trips) == "table" and dock.trips[ns.Short(place) or ""]
+	if type(set) ~= "table" then
+		return nil
+	end
+	local minutes, seen = {}, {}
+	for seconds in pairs(set) do
+		local m = math.max(1, math.floor(seconds / 60 + 0.5))
+		if not seen[m] then
+			seen[m] = true
+			minutes[#minutes + 1] = m
+		end
+	end
+	if #minutes == 0 then
+		return nil
+	end
+	table.sort(minutes)
+	local text = tostring(minutes[1])
+	for i = 2, #minutes do
+		text = text .. (i == #minutes and " or " or ", ") .. minutes[i]
+	end
+	return "about " .. text .. " min round trip"
+end
+
 -- The continent a map shows, or nil for the world map and anything the client will not place.
 local continentOf = {}
 local function ContinentOf(uiMapID)
@@ -408,7 +449,13 @@ local function ShowTip(pin)
 	GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
 	GameTooltip:SetText(ns.Kind(dock))
 	for _, place in ipairs(dock.to) do
-		GameTooltip:AddLine("To " .. (ns.Place(place) or "?") .. ns.SideTag(place), 1, 1, 1)
+		local line = "To " .. (ns.Place(place) or "?") .. ns.SideTag(place)
+		local trip = ns.Trip(dock, place)
+		if trip then
+			GameTooltip:AddDoubleLine(line, trip, 1, 1, 1, 0.67, 0.67, 0.67)
+		else
+			GameTooltip:AddLine(line, 1, 1, 1)
+		end
 	end
 	if dock.name then
 		GameTooltip:AddLine(ns.Place(dock) .. ns.SideTag(dock), 0.67, 0.67, 0.67)
@@ -525,7 +572,7 @@ end
 -- ---------------------------------------------------------------- settings and commands
 
 ns.title = "Boats And Zeppelins"
-ns.description = "Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, and how long the boat waits. "
+ns.description = "Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, how long a round trip takes and how long the boat waits at the dock. "
 	.. "The routes come from the game's own data, so the new ones are there too. It cannot tell when the next one arrives. "
 	.. "Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind."
 ns.icon = "Interface\\Icons\\INV_Misc_Spyglass_02"

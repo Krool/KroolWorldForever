@@ -216,7 +216,7 @@ before writing addon code.
   wago.tools, trainer levels and recipe sources from killvalue-data's classic-db sqlcache; run.js
   fails until it matches the allowlist's build, like Skill-Up's);
   `tools/transports-data/gen-data.js <TaxiPathNode.csv> <build> <TaxiNodes.csv>` the boat and
-  zeppelin stops, their waits and the flight master beside each dock (same build check; it needs
+  zeppelin stops, their waits, each route's round trip and the flight master beside each dock (same build check; it needs
   both tables since 0.27.0); `tools/questtrash-data/gen-locks.js <build>` Quest Trash's
   `Locks.lua`, every item Forever's Lock table names (same build check; it shares killvalue-data's
   CSV cache); `tools/food-data/gen-data.js <build>` Food Reminder's food buffs and buff foods

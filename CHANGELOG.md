@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.31.1
+
+- **Boats And Zeppelins: round trips.** Each destination in a pin's tooltip now says how long
+  the round trip takes, to the nearest minute: about 6 min from Ratchet to Booty Bay and back.
+  Where two boats go to one place, it gives both (about 5 or 8 min from Menethil to Auberdine).
+  It is worked out from the route's length at the classic boats' speed; on the eight classic
+  routes that matches the classic game's own timings, and on Forever's five new routes it is an
+  estimate.
+
 ## 0.31.0
 
 - **One-Button Fishing: a Pole Key, such as Space Bar.** A new setting, Pole Key, picks a key
