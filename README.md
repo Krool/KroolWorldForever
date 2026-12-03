@@ -317,13 +317,14 @@ On by default: yes. Toggle: `/kwf rewardvalue on|off`.
 
 ### One-Button Fishing
 
-One key casts your line and reels in the bite: set it in Key Bindings > AddOns > Krool World. With a fishing pole in your main hand a double right-click does the same. Every cast and reel is your own key press or click; the addon only re-points keys, and only out of combat.
+One key casts your line and reels in the bite: set it in Key Bindings > AddOns > Krool World. With a fishing pole in your main hand a double right-click does the same, and so does the Pole Key you pick (such as Space Bar), which keeps its usual job without a pole. Every cast and reel is your own key press or click; the addon only re-points keys, and only out of combat (a fight gives the Pole Key back to its usual job).
 
 On by default: yes. Toggle: `/kwf fishing on|off`. Commands: `/kwfish`.
 
 | Setting | Default | What it does |
 |---|---|---|
 | Double Right-Click To Fish | On | While a fishing pole is in your main hand, a quick double right-click casts, and reels in when the line is out. Not while moving, mounted, swimming, stealthed, in a vehicle or in combat. |
+| Pole Key | None (one of None, Space Bar, Middle Mouse Button, Mouse Button 4, Mouse Button 5) | A key that casts and reels in only while a fishing pole is in your main hand. Without a pole it keeps its usual job, so Space Bar still jumps. It also keeps its job in combat and while mounted, swimming or in a vehicle. Works alongside the key from Key Bindings. |
 
 ### Reagent Uses
 
