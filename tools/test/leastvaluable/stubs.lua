@@ -24,8 +24,9 @@ end
 function IsInInstance()
 	return false, "none"
 end
+InCombat = false -- the lockdown; StartCombat() and EndCombat() below move it like the client
 function InCombatLockdown()
-	return false
+	return InCombat
 end
 
 -- ---------------------------------------------------------------- widgets
@@ -126,15 +127,88 @@ function Widget:IsVisible()
 	end
 	return true
 end
+function Widget:SetAttribute(k, v)
+	self.attrs[k] = v
+end
+function Widget:GetAttribute(k)
+	return self.attrs[k]
+end
+function Widget:GetScript(which)
+	return self.scripts[which]
+end
+function Widget:SetEnabled(v)
+	self.on = v and true or false
+end
+function Widget:IsEnabled()
+	return rawget(self, "on") ~= false
+end
 UIParent = NewWidget()
 UISpecialFrames = {}
 
+-- A frame from a secure template is protected: in combat the client refuses addon code that shows,
+-- hides, moves, sizes, re-points or scripts it (logged in BlockedCalls, below). Secure code (the
+-- state driver) is not refused.
+local PROTECTED = { "Show", "Hide", "SetShown", "SetPoint", "ClearAllPoints", "SetSize", "SetAttribute", "SetScript",
+	"SetFrameStrata", "SetFrameLevel", "RegisterForClicks" }
+SecureDepth = 0
+local function Protect(f)
+	for _, m in ipairs(PROTECTED) do
+		local orig = Widget[m] or function() end
+		f[m] = function(self, ...)
+			if InCombat and SecureDepth == 0 then
+				table.insert(BlockedCalls, m)
+				return
+			end
+			return orig(self, ...)
+		end
+	end
+end
+
 CreatedFrames = {}
-function CreateFrame(_, name, parent)
+function CreateFrame(_, name, parent, template)
 	local f = NewWidget(name)
 	f.parent = parent
+	f.template = template
+	if type(template) == "string" and template:find("Secure", 1, true) then
+		Protect(f)
+	end
 	table.insert(CreatedFrames, f)
 	return f
+end
+
+-- The state driver (SecureStateDriver.lua). Only "[combat] hide" on "visibility" is modeled: the
+-- client hides the frame from secure code at combat start and leaves it alone out of combat.
+StateDrivers = {}
+function RegisterStateDriver(f, state, values)
+	if InCombat then
+		table.insert(BlockedCalls, "RegisterStateDriver")
+		return
+	end
+	if state ~= "visibility" or values ~= "[combat] hide" then
+		error("state driver not modeled: " .. state .. " " .. values)
+	end
+	StateDrivers[f] = values
+end
+function DriveStates()
+	for f in pairs(StateDrivers) do
+		if InCombat then
+			SecureDepth = SecureDepth + 1
+			f:Hide()
+			SecureDepth = SecureDepth - 1
+		end
+	end
+end
+-- Like the client: PLAYER_REGEN_DISABLED fires, then the lockdown starts (and the driver hides
+-- what it drives); the lockdown ends, then PLAYER_REGEN_ENABLED fires.
+function StartCombat()
+	FireEvent("PLAYER_REGEN_DISABLED")
+	InCombat = true
+	DriveStates()
+end
+function EndCombat()
+	InCombat = false
+	DriveStates()
+	FireEvent("PLAYER_REGEN_ENABLED")
 end
 
 -- Like the client: the hook runs after the original, with the same arguments.
@@ -630,4 +704,40 @@ function DeleteCursorItem()
 		Bag[Cursor.bag][Cursor.slot] = nil
 		Cursor = nil
 	end
+end
+
+-- A mouse click on a secure button, as the client runs it (SecureTemplates.lua,
+-- SecureActionButton_OnClick): PreClick, OnClick and PostClick on the press, then again on the
+-- release. ActionButtonUseKeyDown (on by default) picks which of the two acts. A hidden button
+-- takes no click. The "item" action with "bag slot" is C_Container.UseContainerItem(bag, slot, unit)
+-- from Blizzard's code, logged in SecureUses; it uses one of the stack. Returns whether it clicked.
+SecureUses = {}
+UseKeyDown = true
+function SecureClick(b)
+	if not b:IsVisible() then
+		return false
+	end
+	HardwareDepth = HardwareDepth + 1
+	for _, down in ipairs({ true, false }) do
+		if b.scripts.PreClick then
+			b.scripts.PreClick(b, "LeftButton", down)
+		end
+		if down == UseKeyDown and b.attrs.type1 == "item" and b.attrs.item1 then
+			local bag, slot = tostring(b.attrs.item1):match("^(%d+)%s+(%d+)$")
+			bag, slot = tonumber(bag), tonumber(slot)
+			local s = bag and Bag[bag] and Bag[bag][slot]
+			table.insert(SecureUses, ("%s %s>%s"):format(bag, slot, tostring(b.attrs.unit1)) .. (s and (":" .. s.id) or ":empty"))
+			if s then
+				s.count = (s.count or 1) - 1
+				if s.count < 1 then
+					Bag[bag][slot] = nil
+				end
+			end
+		end
+		if b.scripts.PostClick then
+			b.scripts.PostClick(b, "LeftButton", down)
+		end
+	end
+	HardwareDepth = HardwareDepth - 1
+	return true
 end

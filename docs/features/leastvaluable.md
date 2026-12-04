@@ -1,8 +1,9 @@
 # Least Valuable
 
 A copper coin on the corner of the bag slot worth the least, so you know what to sell or drop first when your
-bags fill up. The mark is advice only: nothing is sold, moved or deleted by itself. The one action
-is the Bags Full card's Delete button, on the player's own click (0.23.0, below).
+bags fill up. The mark is advice only: nothing is sold, moved, used or deleted by itself. The two
+actions are the Bags Full card's Delete button (0.23.0) and Use button (0.32.0), each on the
+player's own click (below).
 
 ```
 [copper coin in the slot's top-right corner]
@@ -97,7 +98,8 @@ Owner's request, 2026-11-12 (a better take on One For All's bags-full helper, wh
 price only). `Features/LeastValuable/BagsFull.lua`.
 **Nothing acts by itself.** No event, timer or scan picks up, deletes or loots. It never calls
 `LootSlot`, `ConfirmLootSlot`, `UseContainerItem` or `SellCursorItem`; the suite stubs each to
-fail if it is ever reached. The one action is the Delete button, below.
+fail if it is ever reached. The two actions are the Delete and Use buttons, below; Use's item is
+used by Blizzard's secure code, never by a call of ours.
 
 - **Trigger:** `UI_ERROR_MESSAGE` whose message is `ERR_INV_FULL` or `ERR_LOOT_NO_SPACE`, and only
   when the general bags (`Layout` in BagsFull.lua: bag family 0 and not a reagent bag; 0.30.6 left
@@ -144,9 +146,9 @@ fail if it is ever reached. The one action is the Delete button, below.
     Potion 1, Elixir of Lion's Strength 2, Scroll of Stamina 4) that `C_Item.IsUsableItem` says
     this character can use, the hint line reads "Or use it: right-click it in your bags to free
     the slot", or "(3 uses free the slot)" for a stack. Not food (5: the owner deletes the stray
-    apples), bandages (7) or oils and stones (8). A special bag's hint comes first. Text only: the
-    card never uses an item (a Use button would be a secure item button, and an action: the
-    owner's call).
+    apples), bandages (7) or oils and stones (8). A special bag's hint comes first. With the Use
+    button (0.32.0, below) out of combat, the line reads "Or use it: one use frees the slot" (or
+    "3 uses free the slot") and the button sits at its right end.
   - `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag order). Never
     Mark calls `ns.Ignore` and shows the next one. With the default bags open, the browsed slot
     is flashed with the same copper coin (a second frame; the bag mark stays put).
@@ -220,10 +222,48 @@ auto delete anywhere", 2026-11-12) still holds: nothing deletes by itself.
   deleted before a Delete click; each refusal above; one click with the question off; a rare
   still asks.
 
+### The Use button (0.32.0)
+
+Owner, 2026-12-04, offered a Use button that cannot change items in combat: "could disable when it
+doesnt work, but yea lets try it".
+
+- **What the game allows:** using an item is protected (`C_Container.UseContainerItem`). Addon code
+  cannot call it; a `SecureActionButtonTemplate` button can, from the player's click. Blizzard's
+  `SECURE_ACTIONS.item` (forever `SecureTemplates.lua`) takes `item = "bag slot"`, parses it in
+  `SecureCmdItemParse` (`ChatFrameUtil.lua`) and calls `SecureCmdUseItem`, which is
+  `C_Container.UseContainerItem(bag, slot, unit)`: the same call a right-click in the bags makes.
+- **The button:** `<prefix>BagsFullUse`, `type1 = "item"`, `item1 = "<bag> <slot>"` of the
+  browsed candidate, `unit1 = "player"` (a scroll goes on you, not on your target). It registers
+  `LeftButtonUp` and `LeftButtonDown`, so it fires once whichever way `ActionButtonUseKeyDown` is
+  set. It has no art: it lies over the card's own Use button (a plain `UI.Button`, which shows the
+  look, the hover, the press and the tooltip) and takes its clicks.
+- **Never anchored to the card.** It is parented to UIParent and placed by position (`Rect` of the
+  card's Use, in its own units), strata `FULLSCREEN_DIALOG` (the card raises itself when clicked).
+  A frame that a protected frame is parented or anchored to can become protected too, and then
+  its show, hide and moves fail in combat; placing by position keeps the card out of that. It follows the card on every `Dock` and drag stop,
+  hides while the card is dragged, and hides with the card.
+- **Combat:** its attributes, place and visibility are locked. `PLAYER_REGEN_DISABLED` fires
+  before the lockdown starts: the card hides the button there, and a `[combat] hide` visibility
+  driver hides it from secure code as well (`SecureStateDriver.lua`: out of combat no clause
+  matches, so it does nothing). In combat the card's Use greys out, its tooltip says it is locked,
+  and the line goes back to "right-click it in your bags". Nothing touches the secure button until
+  `PLAYER_REGEN_ENABLED`, which points it again. A card first opened in combat builds it then.
+- **A slot that changed:** PreClick (out of combat) checks the slot still holds the card's item.
+  If it does not, that click uses nothing (`item1` cleared) and the card reads the bags again
+  when the click ends.
+- **When it shows:** option Use Button On The Card (default on), the hint line is the "Or use it"
+  one, and the card is not asking about a delete. Off: the line says right-click.
+- **Tests:** the stubs make secure-template frames protected (in combat, a show, hide, move or
+  attribute from addon code is logged in `BlockedCalls` and refused), model the visibility
+  driver and `StartCombat`/`EndCombat` in the client's order, and `SecureClick` plays Blizzard's
+  part (PreClick, the "item" action on the press, PostClick, then the release). Checked: placement
+  and its units, one use per click, the last use closing the card, a changed slot, nothing
+  touched in combat, the driver alone hiding it, and each thing that takes it away.
+
 ## Settings and commands
 
 Mark It In Your Bags, Say It On The Tooltip, Bags Full Card, Delete Button On The Card, Confirm
-Before Deleting. `/kwl` lists the five least valuable slots and what was
+Before Deleting, Use Button On The Card. `/kwl` lists the five least valuable slots and what was
 not counted, by reason. `/kwl ignore` ignores the marked item, `/kwl ignore <item>` any item
 (shift-click it into the chat line), `/kwl unignore <item, id or name>`, `/kwl ignored`.
 
@@ -244,5 +284,13 @@ not counted, by reason. `/kwl ignore` ignores the marked item, `/kwl ignore <ite
   - Delete, then Cancel: nothing happens.
   - Confirm Before Deleting off: one click deletes a grey or white item.
   - The row's layout at the card's new width (330): `<` `>` "1 of 16", Delete, Never Mark.
+- 0.32.0, unverified in game:
+  - With a usable potion or scroll as the card's item, out of combat: Use sits at the right end of
+    the "Or use it" line; one click uses one (a scroll buffs you), and the card counts down.
+  - Hovering Use highlights it and shows its tooltip; the press darkens it.
+  - Drag the card: Use works where it lands. Open the bags so the card moves: the same.
+  - Get into a fight with the card up: Use greys out, and no "Interface action failed" error
+    appears. After the fight it works again.
+  - Loot into full bags during a fight: the card still opens, shows and hides without errors.
 - A still-locked lockbox: unverified whether the game reports `hasLoot` before it is picked. If it
   does not, the box counts at its vendor or auction price (`/kwl ignore` it if you pick locks).

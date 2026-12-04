@@ -663,6 +663,16 @@ ns.options = {
 			.. "always asks.",
 		default = true,
 	},
+	{
+		-- Owner, 2026-12-04: "could disable when it doesnt work, but yea lets try it".
+		key = "bagsfulluse",
+		type = "toggle",
+		label = "Use Button On The Card",
+		tooltip = "Adds a Use button to the Bags Full card when its item is a potion, elixir, flask or scroll you can "
+			.. "use. One click uses one, on you, as a right-click in your bags does. Out of combat only: the game locks "
+			.. "it in a fight, so it greys out until the fight ends. Off: the card says to right-click it in your bags.",
+		default = true,
+	},
 }
 ns.slash = { "/kwl", "/leastvaluable" }
 

@@ -103,6 +103,9 @@ before writing addon code.
   `BagsFull.lua` is the only caller of `DeleteCursorItem`, reached only from the player's click
   on Delete or Yes, Delete, one item per click, asked first by default (a rare or better item
   always). Never call it from an event, timer, scan or option, and never add a second caller.
+  The card's Use button (owner's OK, 2026-12-04) is like Rare Alert: a secure item button the
+  player clicks, out of combat; the addon only points it at the card's slot and never calls
+  `UseContainerItem` itself.
 - **Never let an error reach the client.** Tooltip and event work runs under pcall (the core
   dispatcher already wraps events).
 - Saved data: `KroolWorldForeverDB.features.<key>` is the feature's slice (`ns.db`). Option values

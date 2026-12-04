@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.32.0
+
+- **Least Valuable: a Use button on the Bags Full card.** When the item the card shows is a
+  potion, elixir, flask or scroll you can use, a Use button sits at the end of the "Or use it"
+  line. One click uses one, on you (a scroll buffs you, not your target), the same as a
+  right-click in your bags. Out of combat only: the game locks addon buttons in a fight, so Use
+  greys out until it ends, and the line says to right-click it in your bags instead. New option
+  Use Button On The Card (on); off, the card only says it.
+
 ## 0.31.4
 
 - **Least Valuable: "Or use it" on the Bags Full card.** When the item the card offers to

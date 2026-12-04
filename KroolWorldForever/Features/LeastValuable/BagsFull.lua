@@ -2,15 +2,27 @@
 -- to loot") a small card shows your least valuable item, priced exactly as the bag mark prices it
 -- (ns.Scan), and what the loot is worth, so you can decide what is worth making room for.
 --
--- Nothing here acts by itself: no event, timer or scan ever picks up, drops, deletes, sells or
--- loots. (Owner, 2026-11-12: "i definitely dont want auto delete anywhere".)
+-- Nothing here acts by itself: no event, timer or scan ever picks up, drops, deletes, sells, uses
+-- or loots. (Owner, 2026-11-12: "i definitely dont want auto delete anywhere".) The two actions
+-- are buttons the player clicks: Delete and Use.
 --
--- The one action is the Delete button (owner's request, 2026-11-18): it deletes the item the card
+-- The Delete button (owner's request, 2026-11-18): it deletes the item the card
 -- shows, and only from the player's own click on the card. DeleteNow is the only place that calls
 -- PickupContainerItem, DeleteCursorItem or ClearCursor, and only the two click handlers reach it.
 -- It asks first (option Confirm Before Deleting; a rare or better item always asks), reads the
 -- slot again before it touches it, and never deletes what the cursor already held. Option Delete
 -- Button On The Card takes the button away.
+--
+-- The Use button (owner's request, 2026-12-04: "could disable when it doesnt work, but yea lets try
+-- it"): when the card's item is a potion, elixir, flask or scroll this character can use, a Use
+-- button on the hint line uses one, on the player's click. Using an item is protected, so the
+-- click lands on a SecureActionButtonTemplate button laid over it ("item" = "bag slot", the call a
+-- right-click in the bags makes, on the player): the game uses the item, the addon only points the
+-- button. The game locks that button in combat, so combat hides it (PLAYER_REGEN_DISABLED, which
+-- comes before the lockdown starts, and a "[combat] hide" visibility driver) and the card's Use
+-- greys out until the fight ends. It is parented to UIParent and placed by position, never
+-- anchored to the card, so the card never becomes protected. Option Use Button On The Card takes
+-- it away.
 --
 -- The card docks beside the loot window when there is one, else it sits near the top of the screen
 -- (herbs, quest objects and mail have no loot window). It keeps off the open default bags: when
@@ -40,6 +52,8 @@ local GAP = 8 -- between the card and the bags it keeps off
 local BIND_ON_PICKUP = 1
 -- The same coin the bag mark uses (LeastValuable.lua, MARK_ATLAS).
 local MARK_ATLAS, MARK_SIZE = "coin-copper", 15
+local USE_W = 52 -- the Use button, at the right end of the hint line
+local USE_BUTTON = root.ID.prefix .. "BagsFullUse" -- the secure button laid over it
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
@@ -57,6 +71,18 @@ local state = { list = {}, idx = 1 } -- list: the bag candidates, cheapest first
 local ui -- the card and its parts, nil until built
 local lootOpen = false
 local waiting = {} -- item ids the card waits on for GET_ITEM_INFO_RECEIVED
+local useBtn, useFor -- the secure Use button (nil until built) and the candidate it points at
+local fighting = false -- from PLAYER_REGEN_DISABLED to PLAYER_REGEN_ENABLED
+local SyncUse, HideUse -- forward: the Use button
+
+-- Combat, from the moment PLAYER_REGEN_DISABLED fires (the lockdown starts just after it).
+local function InCombat()
+	if fighting then
+		return true
+	end
+	local ok, v = Call(InCombatLockdown)
+	return ok and v == true
+end
 
 -- -------------------------------------------------------------------- reading
 
@@ -487,6 +513,7 @@ local function Dock()
 		ui.card:SetPoint("TOP", UIParent, "TOP", 0, -140)
 	end
 	KeepOffBags(docked)
+	SyncUse() -- the Use button follows the card
 end
 
 local function Build()
@@ -564,6 +591,28 @@ local function Build()
 	ui.hint:SetPoint("BOTTOMLEFT", 16, 40)
 	ui.hint:SetWidth(W - 32)
 	ui.hint:SetWordWrap(true)
+	-- The Use button's look. Its click lands on the secure button laid over it (SyncUse), so its
+	-- own handler does nothing; it is enabled only while that button is in place.
+	ui.use = UI.Button(card, "Use", USE_W, function() end)
+	ui.use:SetPoint("BOTTOMRIGHT", -16, 35)
+	ui.use:Hide()
+	UI.Tip(ui.use, function()
+		local c = state.list[state.idx]
+		if not c then
+			return nil
+		end
+		if InCombat() then
+			return "Use", { "Locked in combat: the game lets an addon's button change only out of combat. Right-click it in your bags instead." }
+		end
+		if not ui.use:IsEnabled() then
+			return "Use", { "Not ready: right-click it in your bags instead." }
+		end
+		return "Use",
+			{
+				"Uses one, as a right-click in your bags does. A scroll goes on you, not on your target.",
+				c.count > 1 and (c.count .. " uses free the slot.") or "That frees the slot.",
+			}
+	end)
 	ui.verdict = UI.Text(card, "GameFontNormalLarge")
 	ui.verdict:SetPoint("BOTTOMLEFT", 16, 14)
 	ui.verdict:SetWidth(W - 32)
@@ -578,9 +627,14 @@ local function Build()
 	card:HookScript("OnHide", function()
 		ui.mark:Hide()
 		state.moved, state.confirm = nil, nil
+		HideUse()
+	end)
+	card:HookScript("OnDragStart", function()
+		HideUse() -- placed by position: it comes back where the card stops
 	end)
 	card:HookScript("OnDragStop", function()
 		state.moved = true
+		SyncUse()
 	end)
 end
 
@@ -596,11 +650,15 @@ local function Usable(id)
 end
 
 -- A potion, elixir, flask or scroll this character can use: using it frees the slot as well as a
--- delete does, and gets its worth (owner, 2026-12-03: "OR USE scroll of stamina"). Advice only:
--- the player right-clicks it; the card never uses an item.
-local function UseHint(c)
+-- delete does, and gets its worth (owner, 2026-12-03: "OR USE scroll of stamina"). button: the
+-- card's Use button works now (the option, out of combat); without it the line says to right-click
+-- the item in the bags.
+local function UseHint(c, button)
 	if not (c and c.use and Usable(c.id)) then
 		return nil
+	end
+	if button then
+		return GREEN .. "Or use it:|r " .. (c.count > 1 and (c.count .. " uses free the slot.") or "one use frees the slot.")
 	end
 	local how = c.count > 1 and ("right-click it in your bags (" .. c.count .. " uses free the slot).")
 		or "right-click it in your bags to free the slot."
@@ -610,8 +668,8 @@ end
 -- The line above the verdict: how a special bag makes room, else whether to use the item, or "".
 -- With room in one and an item it takes in a general bag, moving that is enough. A candidate from
 -- a special bag needs that move after the delete, unless the loot fits the bag and goes into the
--- freed slot itself.
-local function Hint(c)
+-- freed slot itself. The second return is true when the line is about using the item.
+local function Hint(c, button)
 	local room = state.room or {}
 	if room.now then
 		return GREEN .. "No need to delete:|r move " .. ItemText(room.now.item) .. " into " .. BagText(room.now.sb) .. "."
@@ -624,13 +682,19 @@ local function Hint(c)
 		end
 		return GREY .. "It is in " .. BagText(sb) .. ": the loot goes into the freed slot.|r"
 	end
-	return UseHint(c) or ""
+	local use = UseHint(c, button)
+	return use or "", use ~= nil
 end
 
 -- Draws the state into the card.
 local function Render()
 	local c = state.list[state.idx]
-	ui.hint:SetText(Hint(c))
+	local asking = c ~= nil and state.confirm == c -- "delete this?": the question takes the row
+	local offer = ns.db.bagsfulluse == true and not asking -- the Use button, when the line is about using
+	local hint, isUse = Hint(c, offer and not InCombat())
+	ui.hint:SetText(hint)
+	ui.use:SetShown(offer and isUse == true)
+	ui.hint:SetWidth(ui.use:IsShown() and (W - 36 - USE_W) or (W - 32))
 	if c then
 		ui.least:SetText(ItemText(c) .. "\n" .. root.Money(c.value) .. "  " .. ns.Detail(c))
 		ui.pos:SetText(state.idx .. " of " .. #state.list)
@@ -643,7 +707,6 @@ local function Render()
 	UI.Enable(ui.never, c ~= nil)
 	UI.Enable(ui.delete, c ~= nil and not state.busy)
 	-- Asking "delete this?": the question and its two buttons take the row's place.
-	local asking = c ~= nil and state.confirm == c
 	ui.head:SetText(asking and (RED .. "Delete this? It cannot be brought back.|r") or (GOLD .. "Least valuable:|r"))
 	ui.prev:SetShown(not asking)
 	ui.next:SetShown(not asking)
@@ -653,6 +716,7 @@ local function Render()
 	ui.yes:SetShown(asking)
 	ui.cancel:SetShown(asking)
 	Highlight(c)
+	SyncUse()
 
 	if #state.loot == 0 then
 		ui.loot:SetText(GREY .. "Nothing to loot here. Make room, then try again.|r")
@@ -704,6 +768,136 @@ local function Update(keep)
 	Render()
 end
 
+-- -------------------------------------------------------------------- the Use button
+
+-- Whether c's slot still holds c's item.
+local function SlotHolds(c)
+	local ok, info = Call(C_Container and C_Container.GetContainerItemInfo, c.bag, c.slot)
+	return ok and type(info) == "table" and not Secret(info.itemID) and info.itemID == c.id
+end
+
+-- The secure button, built once, out of combat. The game does the using ("item" = "bag slot");
+-- this code only points it and puts it in place.
+local function BuildUse()
+	if useBtn then
+		return useBtn
+	end
+	if InCombat() then
+		return nil -- secure frames cannot be set up in combat
+	end
+	local ok, b = Call(CreateFrame, "Button", USE_BUTTON, UIParent, "SecureActionButtonTemplate")
+	if not ok or type(b) ~= "table" then
+		return nil
+	end
+	b:Hide()
+	b:SetFrameStrata("FULLSCREEN_DIALOG") -- above the card, which raises itself when clicked
+	b:RegisterForClicks("LeftButtonUp", "LeftButtonDown") -- works whichever way ActionButtonUseKeyDown is set
+	b:SetAttribute("type1", "item")
+	b:SetAttribute("unit1", "player") -- a scroll goes on you, not on your target
+	if type(RegisterStateDriver) == "function" then
+		-- Secure code hides it in combat; out of combat the driver leaves it alone.
+		RegisterStateDriver(b, "visibility", "[combat] hide")
+	end
+	-- Just before the game acts: the slot must still hold the item the card shows. When it does not,
+	-- this click uses nothing, and the card reads the bags again when the click ends.
+	b:SetScript("PreClick", function(self)
+		if InCombat() then
+			return -- hidden in combat; nothing may touch it there
+		end
+		root.Try(ns, "use", function()
+			local c = useFor
+			if c and ns.enabled and ns.db.bagsfulluse == true and SlotHolds(c) then
+				return
+			end
+			self:SetAttribute("item1", nil)
+			state.resync = true
+		end)
+	end)
+	b:SetScript("PostClick", function(_, _, down)
+		if down then
+			return
+		end
+		root.Try(ns, "use", function()
+			UI.Sound("click")
+			if state.resync and not InCombat() then
+				state.resync = nil
+				if ns.BagsFullShown() then
+					Update(true) -- points it anew
+				end
+			end
+		end)
+	end)
+	-- The card's Use button shows the hover, the press and the tooltip.
+	b:SetScript("OnEnter", UI.Safe(function()
+		ui.use:LockHighlight()
+		local onEnter = ui.use:GetScript("OnEnter")
+		if onEnter then
+			onEnter(ui.use)
+		end
+	end, ns))
+	b:SetScript("OnLeave", UI.Safe(function()
+		ui.use:UnlockHighlight()
+		ui.use:SetButtonState("NORMAL")
+		if GameTooltip then
+			GameTooltip:Hide()
+		end
+	end, ns))
+	b:SetScript("OnMouseDown", UI.Safe(function()
+		ui.use:SetButtonState("PUSHED")
+	end, ns))
+	b:SetScript("OnMouseUp", UI.Safe(function()
+		ui.use:SetButtonState("NORMAL")
+	end, ns))
+	useBtn = b
+	return b
+end
+
+-- Points the secure button at the card's item and lays it over the card's Use button, or puts it
+-- away. Out of combat only: in combat the game refuses, and the button is hidden already.
+function SyncUse()
+	if not ui then
+		return
+	end
+	if InCombat() then
+		UI.Enable(ui.use, false)
+		return
+	end
+	local c = state.list[state.idx]
+	local want = c ~= nil and ui.use:IsShown() == true and ns.BagsFullShown()
+	local b = want and BuildUse() or useBtn
+	local r = want and b and Rect(ui.use) or nil
+	local screen = r and Rect(UIParent) or nil
+	local okS, s = Call(b and b.GetEffectiveScale, b)
+	if not (screen and okS and not Secret(s) and type(s) == "number" and s > 0) then
+		if b then
+			b:Hide()
+			b:SetAttribute("item1", nil)
+		end
+		useFor = nil
+		UI.Enable(ui.use, false)
+		return
+	end
+	b:SetAttribute("item1", c.bag .. " " .. c.slot)
+	useFor = c
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", (r.l - screen.l) / s, (r.b - screen.b) / s)
+	b:SetSize((r.r - r.l) / s, (r.t - r.b) / s)
+	b:Show()
+	UI.Enable(ui.use, true)
+end
+
+-- Takes the secure button away (the card hid or is being dragged). In combat it is hidden already.
+function HideUse()
+	useFor = nil
+	if ui then
+		ui.use:UnlockHighlight()
+		ui.use:SetButtonState("NORMAL")
+	end
+	if useBtn and not InCombat() then
+		useBtn:Hide()
+	end
+end
+
 function ns.BagsFullShown()
 	return ui ~= nil and ui.card:IsShown() == true
 end
@@ -713,6 +907,7 @@ function ns.BagsFullHide()
 	if ui and ui.card:IsShown() then
 		ui.card:Hide()
 	end
+	HideUse() -- the card's OnHide does it too
 end
 
 -- Shows the card (or refreshes it, with a flash, when it is up already).
@@ -724,6 +919,12 @@ local function Open()
 	Update(not fresh)
 	if fresh then
 		ui.card:Show()
+		SyncUse() -- the card has a place on the screen now
+		if C_Timer and C_Timer.After then
+			C_Timer.After(0, function() -- and once more when the frame has laid it out
+				root.Try(ns, "bags full", SyncUse)
+			end)
+		end
 	else
 		UI.Flash(ui.card)
 	end
@@ -932,6 +1133,28 @@ ns:RegisterEvent(
 		end
 	end)
 )
+-- Combat locks the Use button. PLAYER_REGEN_DISABLED fires just before the lockdown starts: the
+-- last moment addon code may hide it (the visibility driver hides it too). The card's Use greys out
+-- and the line says right-click again until PLAYER_REGEN_ENABLED.
+ns:RegisterEvent(
+	"PLAYER_REGEN_DISABLED",
+	Chain("PLAYER_REGEN_DISABLED", function()
+		HideUse()
+		fighting = true
+		if ns.BagsFullShown() then
+			Render()
+		end
+	end)
+)
+ns:RegisterEvent(
+	"PLAYER_REGEN_ENABLED",
+	Chain("PLAYER_REGEN_ENABLED", function()
+		fighting = false
+		if ns.BagsFullShown() then
+			Render()
+		end
+	end)
+)
 ns:RegisterEvent(
 	"GET_ITEM_INFO_RECEIVED",
 	Chain("GET_ITEM_INFO_RECEIVED", function(_, itemId)
@@ -945,7 +1168,8 @@ ns:RegisterEvent(
 local onDisable, onOption = ns.OnDisable, ns.OnOptionChanged
 function ns.OnDisable()
 	ns.BagsFullHide()
-	lootOpen = false
+	HideUse()
+	lootOpen, fighting = false, false -- PLAYER_REGEN_ENABLED may come while it is off
 	if onDisable then
 		onDisable()
 	end
@@ -957,7 +1181,7 @@ function ns.OnOptionChanged(...)
 		if ns.db.bagsfulldelete ~= true then
 			state.confirm = nil
 		end
-		Render() -- the Delete button comes or goes
+		Render() -- the Delete and Use buttons come or go
 	end
 	if onOption then
 		return onOption(...)
