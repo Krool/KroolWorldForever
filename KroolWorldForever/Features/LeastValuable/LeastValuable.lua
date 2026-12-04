@@ -62,6 +62,7 @@ local SKIPPED = {
 	{ "reagent", "class reagent", "class reagents" },
 	{ "material", "material a recipe you know uses", "materials a recipe you know uses" },
 	{ "consumable", "consumable", "consumables" },
+	{ "bufffood", "buff food", "buff foods" },
 	{ "ammo", "stack of ammunition", "stacks of ammunition" },
 	{ "openable", "unopened container", "unopened containers" },
 	{ "quest", "quest item", "quest items" },
@@ -119,6 +120,15 @@ local function Context()
 	}
 end
 
+-- Whether the item is a buff food (Well Fed and the like), from Food Reminder's data: its FOODS
+-- list, every food and drink whose eating gives a buff (tools/food-data). The standalone build
+-- embeds Food Reminder for this data; nil-safe all the same.
+local function BuffFood(id)
+	local food = root.features and root.features.food
+	local list = type(food) == "table" and type(food.Data) == "table" and food.Data.FOODS
+	return type(list) == "table" and list[id] ~= nil
+end
+
 -- Whether a recipe this character knows uses the item, from Reagent Uses' recipe data and the
 -- recipes it recorded for this character (nil-safe: the standalone build may not have it).
 local function KnownMaterial(id)
@@ -169,6 +179,9 @@ local function Facts(ctx, link, id)
 			or (classID == MISC and SKIP_MISC[subclassID]) or nil
 		if not f.skip and classID == CONSUMABLE and ns.db.skipconsumables then
 			f.skip = "consumable"
+		end
+		if not f.skip and ns.db.keepbufffood and BuffFood(id) then
+			f.skip = "bufffood"
 		end
 		if not f.skip and ns.db.keepmaterials and KnownMaterial(id) then
 			f.skip = "material"
@@ -569,8 +582,8 @@ end
 ns.title = "Least Valuable"
 ns.description = "Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack "
 	.. "at the best of its vendor price, auction price and disenchant value. It never marks quest items, keys, "
-	.. "ammunition, class reagents, profession tools, unopened containers, equipment-set gear, items worth nothing "
-	.. "(the Hearthstone), or anything you /kwl ignore."
+	.. "ammunition, class reagents, profession tools, unopened containers, equipment-set gear, buff food, items worth "
+	.. "nothing (the Hearthstone), or anything you /kwl ignore."
 ns.icon = "Interface\\Icons\\INV_Misc_Coin_01"
 ns.blurb = "Marks the bag slot worth the least"
 ns.options = {
@@ -598,6 +611,16 @@ ns.options = {
 		tooltip = "Potions, elixirs, food, scrolls and bandages are never marked, nor counted in the Bags Full card. "
 			.. "Off: they are priced like any other item, and Never Mark keeps the ones you want.",
 		default = false,
+	},
+	{
+		-- Owner, 2026-12-03: buff food is worth more; stray apples, ham and mutton chops are the
+		-- ones to delete, and anything else is the player's own Never Mark.
+		key = "keepbufffood",
+		type = "toggle",
+		label = "Never Mark Buff Food",
+		tooltip = "Food that gives a buff when you eat it (Well Fed and the like) is never marked, nor offered on the Bags Full card. "
+			.. "Plain food that only restores health is priced like any other item.",
+		default = true,
 	},
 	{
 		key = "keepmaterials",
@@ -767,7 +790,7 @@ function ns.OnDisable()
 end
 
 function ns.OnOptionChanged()
-	dirty = true -- "Never Mark Consumables" and "Never Mark Crafting Materials" change what counts
+	dirty = true -- the Never Mark options (consumables, buff food, materials) change what counts
 	ns.Place()
 end
 

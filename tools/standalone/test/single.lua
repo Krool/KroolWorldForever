@@ -113,6 +113,10 @@ if root.features.disenchant and root.features.disenchant.embedded then
 	check("embedded Disenchant: Evaluate works", pcall(DE.Evaluate, 2589, 2, 4, 10), true)
 	check("embedded Disenchant: Best works", pcall(DE.Best, 100, 200, 50), true)
 end
+if root.features.food and root.features.food.embedded then
+	check("embedded Food Reminder: its buff food list is there", type(root.features.food.Data.FOODS), "table")
+	check("embedded Food Reminder: Spiced Wolf Meat is in it", root.features.food.Data.FOODS[2680] ~= nil, true)
+end
 if root.features.killvalue and root.features.killvalue.embedded then
 	check("embedded Kill Value: Compute works", pcall(root.public.KillValue.Compute, 299), true)
 end

@@ -267,7 +267,7 @@ local function LootEntry(ctx, link, id, count, isQuest)
 		return e
 	end
 	if f.skip then
-		e.take, e.label = true, "value unknown"
+		e.take, e.label = true, f.skip == "bufffood" and "buff food" or "value unknown"
 		return e
 	end
 	local bound = f.bind == BIND_ON_PICKUP

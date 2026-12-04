@@ -8,7 +8,7 @@ hand-copied code.
 
 - `addons.json`: the manifest, one entry per standalone.
   - `key` is the feature's registry key, `folder` is `KW_<Name>`, and `title` is "KW <Title>".
-  - `features` lists folders under `KroolWorldForever/Features`. `embedded` lists provider folders carried for their data only: Disenchant for Least Valuable and Quest Reward Value, Kill Value for Rare Alert.
+  - `features` lists folders under `KroolWorldForever/Features`. `embedded` lists provider folders carried for their data only: Disenchant for Least Valuable and Quest Reward Value, Food Reminder for Least Valuable (its buff food list, 0.31.3), Kill Value for Rare Alert.
   - `optionalDeps` go in the TOC. `relations` are CurseForge slugs and types.
   - `curseId` stays empty until the project exists.
   - `held: true`: on the owner's install only, left out of every release. See "Held features" in the repo CLAUDE.md. Nothing is held now.

@@ -114,7 +114,7 @@
       "iconTexture": "Interface\\Icons\\INV_Misc_Coin_01",
       "category": "Interface Enhancements",
       "features": ["LeastValuable"],
-      "embedded": ["Disenchant"],
+      "embedded": ["Disenchant", "FoodReminder"],
       "optionalDeps": ["Auctionator"],
       "relations": [{ "slug": "auctionator", "type": "optionalDependency" }],
       "curseId": "1806571"

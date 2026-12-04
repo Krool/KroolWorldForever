@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.31.3
+
+- **Least Valuable: buff food is kept, plain food is fair game.** Food that gives a buff when you
+  eat it (Well Fed and the like: Spiced Wolf Meat, Westfall Stew, Crab Cake) is never marked and
+  never offered on the Bags Full card, so the coin goes to the stray apples, ham and mutton chops
+  instead. Buff food you loot with full bags counts as worth taking. New option Never Mark Buff
+  Food (on). Anything else you want kept, Never Mark it on the card or `/kwl ignore` it.
+
 ## 0.31.2
 
 - **Least Valuable: food and potions can be marked again.** Never Mark Consumables is now off by

@@ -269,6 +269,31 @@ ns.Ignore(POTION)
 check("an ignored consumable stays out", Why(0, 1), "ignored")
 ns.Unignore(tostring(POTION))
 
+-- Buff food stays out by default (owner, 2026-12-03); plain food is the stray apple to delete.
+local WOLF, APPLE = 2680, 4539 -- Spiced Wolf Meat (Well Fed), Goldenbark Apple (plain)
+Items[WOLF] = { name = "Spiced Wolf Meat", quality = 1, sell = 1, class = 0 } -- 1c: cheaper than 5 apples
+Items[APPLE] = { name = "Goldenbark Apple", quality = 1, sell = 1, class = 0 }
+check("data: Spiced Wolf Meat is a buff food in Food Reminder's list", root.features.food.Data.FOODS[WOLF] ~= nil, true)
+check("data: Goldenbark Apple is not", root.features.food.Data.FOODS[APPLE], nil)
+check("option: Never Mark Buff Food is on by default", db.keepbufffood, true)
+EmptyBags()
+Put(0, 1, { id = WOLF })
+Put(0, 2, { id = APPLE, count = 5 })
+check("buff food: left out", Why(0, 1), "bufffood")
+check("plain food: counted", Why(0, 2), "counted")
+check("plain food: marked, though buff food is cheaper", Mark(), "Goldenbark Apple")
+check("buff food: counted in the skipped text", select(3, ns.Scan()).bufffood, 1)
+root.SetOption(ns, "keepbufffood", false)
+check("buff food: counted with the option off", Why(0, 1), "counted")
+root.SetOption(ns, "keepbufffood", true)
+root.SetOption(ns, "skipconsumables", true)
+check("Never Mark Consumables still covers buff food", Why(0, 1), "consumable")
+root.SetOption(ns, "skipconsumables", false)
+local realFood = root.features.food
+root.features.food = nil
+check("no Food Reminder data: buff food is priced like other food", Why(0, 1), "counted")
+root.features.food = realFood
+
 -- With Never Mark Crafting Materials on, a material a recipe this character knows uses is not marked.
 check("option: Never Mark Crafting Materials is off by default", ns.db.keepmaterials, false)
 root.SetOption(ns, "keepmaterials", true)
@@ -847,6 +872,12 @@ OpenLoot({ { link = LootLink(GREENLOOT), qty = 1 } })
 Err(ERR_INV_FULL)
 check("unknown value (unpriced green): worth taking", st.verdict, "worth")
 check("unknown value: labeled", ui.loot.text:find("value unknown", 1, true) ~= nil, true)
+CloseLoot()
+Items[2680] = { name = "Spiced Wolf Meat", quality = 1, sell = 6, class = 0 }
+OpenLoot({ { link = LootLink(2680), qty = 1 } })
+Err(ERR_INV_FULL)
+check("buff food loot: worth taking", st.verdict, "worth")
+check("buff food loot: labeled", ui.loot.text:find("buff food", 1, true) ~= nil, true)
 CloseLoot()
 Items[LATE] = nil
 OpenLoot({ { link = LootLink(LATE), qty = 1 } })
