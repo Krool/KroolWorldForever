@@ -305,6 +305,7 @@ On by default: yes. Toggle: `/kwf leastvaluable on|off`. Commands: `/kwl, /least
 | Bags Full Card | On | When a full bag stops a pickup, shows a small card with your least valuable item and what the loot is worth, so you can decide what to make room for. It keeps off your open bags, and it never drops, sells, loots or deletes anything by itself. |
 | Delete Button On The Card | On | Adds a Delete button to the Bags Full card. It deletes the item the card shows, to make room, and only when you click it. A deleted item cannot be brought back. Off: the card only shows text and a mark. |
 | Confirm Before Deleting | On | The card's Delete button asks before it deletes. Off: one click deletes. A rare or better item always asks. |
+| Use Button On The Card | On | Adds a Use button to the Bags Full card when its item is a potion, elixir, flask or scroll you can use. One click uses one, on you, as a right-click in your bags does. Out of combat only: the game locks it in a fight, so it greys out until the fight ends. Off: the card says to right-click it in your bags. |
 
 ### Quest Reward Value
 
