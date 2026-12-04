@@ -290,7 +290,7 @@ On by default: yes. Toggle: `/kwf fortune on|off`. Commands: `/sayge, /kwsayge`.
 
 ### Least Valuable
 
-Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack at the best of its vendor price, auction price and disenchant value. It never marks quest items, keys, ammunition, class reagents, profession tools, unopened containers, equipment-set gear, items worth nothing (the Hearthstone), or anything you /kwl ignore.
+Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack at the best of its vendor price, auction price and disenchant value. It never marks quest items, keys, ammunition, class reagents, profession tools, unopened containers, equipment-set gear, buff food, items worth nothing (the Hearthstone), or anything you /kwl ignore.
 
 On by default: yes. Toggle: `/kwf leastvaluable on|off`. Commands: `/kwl, /leastvaluable`.
 
@@ -299,6 +299,7 @@ On by default: yes. Toggle: `/kwf leastvaluable on|off`. Commands: `/kwl, /least
 | Mark It In Your Bags | On | A copper coin in the top-right corner of the slot worth the least, in the default bags. Its value counts the whole stack. /kwl ignore <item> stops an item from being marked. |
 | Say It On The Tooltip | On | Adds what the marked slot is worth, and at which price, to its tooltip. |
 | Never Mark Consumables | Off | Potions, elixirs, food, scrolls and bandages are never marked, nor counted in the Bags Full card. Off: they are priced like any other item, and Never Mark keeps the ones you want. |
+| Never Mark Buff Food | On | Food that gives a buff when you eat it (Well Fed and the like) is never marked, nor offered on the Bags Full card. Plain food that only restores health is priced like any other item. |
 | Never Mark Crafting Materials | Off | Cloth, leather, ore, herbs and meat that any recipe this character knows uses are never marked, even when that recipe no longer gives skill (Linen Cloth for Linen Bandage). Needs Reagent Uses. Off: they are priced like any other item, and your ignore list keeps the ones you want. |
 | Bags Full Card | On | When a full bag stops a pickup, shows a small card with your least valuable item and what the loot is worth, so you can decide what to make room for. It keeps off your open bags, and it never drops, sells, loots or deletes anything by itself. |
 | Delete Button On The Card | On | Adds a Delete button to the Bags Full card. It deletes the item the card shows, to make room, and only when you click it. A deleted item cannot be brought back. Off: the card only shows text and a mark. |
