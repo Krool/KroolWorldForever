@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.31.4
+
+- **Least Valuable: "Or use it" on the Bags Full card.** When the item the card offers to
+  delete is a potion, elixir, flask or scroll you can use, the card says so: right-click it in
+  your bags and the slot frees up as well, without throwing its worth away. For a stack it says
+  how many uses that takes. Food is left out: the stray apples are the ones to delete.
+
 ## 0.31.3
 
 - **Least Valuable: buff food is kept, plain food is fair game.** Food that gives a buff when you

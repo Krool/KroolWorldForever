@@ -139,6 +139,14 @@ fail if it is ever reached. The one action is the Delete button, below.
     delete: move <item> into your <bag>" instead. An item two bags take goes to the first in bag
     order. A slot freeing up in a special bag the loot all fits hides the card. The bag's name
     comes from `C_Container.GetBagName`, else "reagent bag" or "specialty bag".
+  - **Or use it (0.31.4; owner, 2026-12-03: "OR USE scroll of stamina"):** for a potion,
+    elixir, flask or scroll (consumable subclasses 1 to 4 in Forever's Item table: Minor Healing
+    Potion 1, Elixir of Lion's Strength 2, Scroll of Stamina 4) that `C_Item.IsUsableItem` says
+    this character can use, the hint line reads "Or use it: right-click it in your bags to free
+    the slot", or "(3 uses free the slot)" for a stack. Not food (5: the owner deletes the stray
+    apples), bandages (7) or oils and stones (8). A special bag's hint comes first. Text only: the
+    card never uses an item (a Use button would be a secure item button, and an action: the
+    owner's call).
   - `<` and `>` walk the candidates in `/kwl` order (cheapest first, ties in bag order). Never
     Mark calls `ns.Ignore` and shows the next one. With the default bags open, the browsed slot
     is flashed with the same copper coin (a second frame; the bag mark stays put).

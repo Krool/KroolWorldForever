@@ -955,6 +955,41 @@ FireEvent("BAG_UPDATE_DELAYED")
 check("freed slots: gone", Card(), false)
 FillBags()
 
+-- "Or use it" (0.31.4; owner, 2026-12-03: "OR USE scroll of stamina"): a potion, elixir, flask or
+-- scroll the player can use. Advice only: nothing is used.
+local SCROLL, PLAINFOOD = 1180, 4539 -- Scroll of Stamina (consumable 0/4), Goldenbark Apple (0/5)
+Items[SCROLL] = { name = "Scroll of Stamina", quality = 1, sell = 1, class = 0, sub = 4 }
+Items[PLAINFOOD] = { name = "Goldenbark Apple", quality = 1, sell = 1, class = 0, sub = 5 }
+OpenLoot({ { link = LootLink(GEM), qty = 1 } })
+Put(0, 2, { id = SCROLL })
+FireEvent("BAG_UPDATE_DELAYED")
+Err(ERR_INV_FULL)
+ToFirst()
+check("use hint: the scroll is the candidate", st.list[st.idx].id, SCROLL)
+check("use hint: says use it", Hinted("Or use it:"), true)
+check("use hint: one frees the slot", Hinted("right-click it in your bags to free the slot."), true)
+Put(0, 2, { id = SCROLL, count = 3 })
+FireEvent("BAG_UPDATE_DELAYED")
+Err(ERR_INV_FULL)
+ToFirst()
+check("use hint: a stack says how many uses", Hinted("(3 uses free the slot)"), true)
+UsableItems[SCROLL] = false
+Err(ERR_INV_FULL)
+check("use hint: none when this character cannot use it", ui.hint.text, "")
+UsableItems[SCROLL] = nil
+Items[SCROLL].sub = 1 -- a potion
+Err(ERR_INV_FULL)
+check("use hint: a potion too", Hinted("Or use it:"), true)
+Items[SCROLL].sub = 4
+Put(0, 2, { id = PLAINFOOD, count = 3 })
+FireEvent("BAG_UPDATE_DELAYED")
+Err(ERR_INV_FULL)
+ToFirst()
+check("use hint: plain food is for deleting, no hint", st.list[st.idx].id .. ":" .. ui.hint.text, PLAINFOOD .. ":")
+CloseLoot()
+FillBags()
+FireEvent("BAG_UPDATE_DELAYED")
+
 -- Off switches.
 Err(ERR_INV_FULL)
 root.SetOption(ns, "bagsfull", false)

@@ -329,8 +329,13 @@ C_Item = {
 		return 134400
 	end,
 	RequestLoadItemDataByID = function() end,
+	-- Whether the player can use it now; UsableItems[id] = false for one they cannot (level, class).
+	IsUsableItem = function(item)
+		return UsableItems[IdOf(item)] ~= false, false
+	end,
 }
 ItemNames = {}
+UsableItems = {}
 
 CanDisenchant = false
 C_SpellBook = {

@@ -589,9 +589,28 @@ local function BagText(sb)
 	return "your " .. (sb.name or (sb.reagent and "reagent bag" or "specialty bag"))
 end
 
--- The line above the verdict: how a special bag makes room, or "". With room in one and an item
--- it takes in a general bag, moving that is enough. A candidate from a special bag needs that move
--- after the delete, unless the loot fits the bag and goes into the freed slot itself.
+-- Whether this character can use the item now (level, class): C_Item.IsUsableItem.
+local function Usable(id)
+	local ok, usable = Call(C_Item and C_Item.IsUsableItem, id)
+	return ok and not Secret(usable) and usable == true
+end
+
+-- A potion, elixir, flask or scroll this character can use: using it frees the slot as well as a
+-- delete does, and gets its worth (owner, 2026-12-03: "OR USE scroll of stamina"). Advice only:
+-- the player right-clicks it; the card never uses an item.
+local function UseHint(c)
+	if not (c and c.use and Usable(c.id)) then
+		return nil
+	end
+	local how = c.count > 1 and ("right-click it in your bags (" .. c.count .. " uses free the slot).")
+		or "right-click it in your bags to free the slot."
+	return GREEN .. "Or use it:|r " .. how
+end
+
+-- The line above the verdict: how a special bag makes room, else whether to use the item, or "".
+-- With room in one and an item it takes in a general bag, moving that is enough. A candidate from
+-- a special bag needs that move after the delete, unless the loot fits the bag and goes into the
+-- freed slot itself.
 local function Hint(c)
 	local room = state.room or {}
 	if room.now then
@@ -605,7 +624,7 @@ local function Hint(c)
 		end
 		return GREY .. "It is in " .. BagText(sb) .. ": the loot goes into the freed slot.|r"
 	end
-	return ""
+	return UseHint(c) or ""
 end
 
 -- Draws the state into the card.

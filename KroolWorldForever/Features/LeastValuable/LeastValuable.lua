@@ -51,6 +51,11 @@ local KEEP = {
 	[4470] = "tool", -- Simple Wood
 }
 local CONSUMABLE = 0 -- item class: potions, food, scrolls, bandages (option "skipconsumables")
+-- Consumable subclasses worth using rather than dropping (Forever's Item table, 71139): potion 1
+-- (Minor Healing Potion), elixir 2, flask 3, scroll 4 (Scroll of Stamina). The Bags Full card says
+-- "Or use it" for these (owner, 2026-12-03). Not food (5: the stray apples are for deleting),
+-- bandages (7) or oils and stones (8).
+local USE = { [1] = true, [2] = true, [3] = true, [4] = true }
 
 -- What /kwl says it left out (slots, one and many), in this order. "nosale" and empty slots go
 -- unsaid.
@@ -174,6 +179,7 @@ local function Facts(ctx, link, id)
 			sell = type(sellPrice) == "number" and sellPrice > 0 and sellPrice or nil,
 			-- the reagent bag takes it (C_Item.GetItemInfo's 17th return, ItemDocumentation.lua)
 			reagent = isCraftingReagent == true or nil,
+			use = classID == CONSUMABLE and USE[subclassID] or nil, -- one to use rather than drop
 		}
 		f.skip = KEEP[id] or SKIP_CLASS[classID] or (classID == WEAPON and SKIP_WEAPON[subclassID])
 			or (classID == MISC and SKIP_MISC[subclassID]) or nil
@@ -283,6 +289,7 @@ function ns.SlotValue(bag, slot, ctx)
 		stale = stale,
 		-- a tradeable item valued at the vendor only because the auction house has no price yet
 		noAuction = ctx.hasAH and not bound and not auction and f.quality >= 1 or nil,
+		use = f.use, -- a potion, elixir, flask or scroll: the card suggests using it
 	}
 end
 
