@@ -200,11 +200,11 @@ On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue
 
 | Setting | Default | What it does |
 |---|---|---|
-| Learn From My Loot | On | Records what corpses drop so new or rebalanced creatures get real numbers. |
+| Learn From My Loot | On | Records what corpses drop, and what you skin, herb or mine from them, so new or rebalanced creatures get real numbers. |
 | Use Vendor Prices | On | Vendor sell price as fallback and floor. |
 | Use Auctionator Prices | On | If Auctionator is installed, price drops from the auction house minus the cut. |
 | Add My Skinning To The Total | On | When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total. |
-| Show Skinning Value | Off | Also shows the skinning value of creatures you cannot skin (not part of the total). |
+| Show Skinning Value | Off | Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it. |
 | Show On Friendly Creatures | Off | Also adds the line to creatures you cannot attack. |
 | Show On Herbs, Veins And Pools | On | Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
 | Login Message | On | Prints one line at login. |
