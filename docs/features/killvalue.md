@@ -149,6 +149,23 @@ reads as loot, and is deduped away when the corpse was looted first.
 node line, because node loot is not learned. Node windows carry the GameObject's id, so learning
 them per object would work the way skins do now.
 
+### Outside Forever loot data (checked 2026-12-05)
+
+None of these is wired in. The player's own loot and the factors above are the live correction.
+- **Wowhead's Forever database** (`wowhead.com/forever`) has the most data: each NPC page lists
+  drops and a skinning tab, with counts out of kills, such as Cinderscale Whelp's 8,571 recorded
+  skins. Its pages answer 403 to scripts (Cloudflare), and its terms do not allow bulk collection.
+  Only a few pages were read, in the owner's browser.
+- **wow-everlake-world-data** (github.com/buildthehomelab, GPL-3.0) is a realm project's
+  TrinityCore SQL, made from Wowhead Forever counts, EG Link (CC BY 4.0), Icy Veins' Forever
+  database, QuestieDB, NorgannonDB and others. It holds Forever loot and skinning rows with
+  their sources. The files are updates on top of a TrinityCore Forever world dump, so using them
+  means building that world in MySQL. GPL-3.0 data in this MIT addon is the owner's call.
+- **Community trackers:** forever.lokiy.dev serves its data as `loot.json` (4,414 kills from 2
+  uploaders on 2026-12-05, fewer than the owner's own 6,368), foreverdroprate.com and
+  thewowdb.com. None states a license for its data.
+- **QuestieDB's Forever drop tables** give Wowhead drop rates only for quest objective items.
+
 ### Caveats
 
 * **Era baseline, not Forever truth.** Data is `Full_DB/ClassicDB_1_12_1_z2815` from
