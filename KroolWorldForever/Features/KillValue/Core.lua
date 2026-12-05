@@ -14,9 +14,12 @@
 -- installed, its price minus the auction house cut. Never an AH price for bind-on-pickup or
 -- poor-quality (grey) items; quest items are worth 0.
 --
--- Gathering (Skinning, Herbalism, Mining on creatures) comes from the baseline only. It joins the
--- total when the player knows the profession with enough skill; a gathering loot window is
--- never learned as corpse loot.
+-- Gathering (Skinning, Herbalism, Mining on creatures) comes from the baseline's gathering list,
+-- else (a creature Forever added, or one the baseline says does not skin but you skinned) from a
+-- guess for its kind: the mean yield of baseline creatures of its type and family at its level
+-- (Data.skinPrior), read from its tooltip. Your own gathering windows are learned per creature
+-- (db.skins) and blended in the same way as loot. It joins the total when the player knows the
+-- profession with enough skill; a gathering loot window is never learned as corpse loot.
 --
 -- Nodes (herbs, mining veins, fishing pools; Nodes.lua, generated) are valued the same way:
 -- expected quantity per node (every mine of a vein counted) times the item's price. Baseline
@@ -42,7 +45,9 @@ local OLD_SHARE = 0.1 -- a kill value is marked "old prices" when this much of i
 local REPORT_TOP, REPORT_RARE = 10, 5 -- contributor rows kept per breakdown
 local MAX_NPCS = 2500 -- learned creatures kept
 local MAX_ITEMS = 100 -- learned item rows kept per creature
-local RECENT_MAX = 200 -- looted corpse GUIDs remembered for dedupe
+local RECENT_MAX = 200 -- looted corpse GUIDs remembered for dedupe (and as many gathered ones)
+local PRIOR_REACH = 5 -- levels beyond a kind's guessed range that still take its nearest guess
+local SEEN_MAX = 1000 -- creatures whose tooltip kind and level are held this session
 local SKILL_TTL = 60 -- seconds before gathering skills are read again (SKILL_LINES_CHANGED also does)
 -- Skill lines per gathering kind: the profession and its Forever child line (SkillLine, 1.60.1.70790).
 local GATHER_SKILLS = { S = { 393, 2947 }, H = { 182, 2944 }, M = { 186, 2946 } }
@@ -243,10 +248,27 @@ local function LootSet(npcId)
 	return set
 end
 
--- A gathering yield, not loot: some creature gathers into it and this one does not drop it.
--- Checked against every creature, because the baseline lacks some creatures' gathering lists.
-local function GatherKind(itemId, loot)
-	local kind = GatherItems()[itemId]
+-- Trade goods subclasses (Enum.ItemClass.Tradegoods) that gathering yields: 6 Leather (Skinning),
+-- 7 Metal & Stone (Mining), 9 Herb. Forever's own skinning items (Fel Leather, Pristine Hide and
+-- Pristine Scale, 248824 to 249429) are Leather there; no baseline creature yields them.
+local TRADE_GATHER = { [6] = "S", [7] = "M", [9] = "H" }
+
+local function ClassKind(itemId)
+	if not (C_Item and C_Item.GetItemInfoInstant) then
+		return nil
+	end
+	local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, itemId)
+	if ok and not Secret(class) and not Secret(sub) and class == Enum.ItemClass.Tradegoods then
+		return TRADE_GATHER[sub]
+	end
+	return nil
+end
+
+-- A gathering yield, not loot: some creature gathers into it (or, with byClass, it is leather,
+-- ore, stone or a herb) and this one does not drop it. Checked against every creature, because
+-- the baseline lacks some creatures' gathering lists.
+local function GatherKind(itemId, loot, byClass)
+	local kind = GatherItems()[itemId] or (byClass and ClassKind(itemId)) or nil
 	if kind and not loot[itemId] then
 		return kind
 	end
@@ -261,7 +283,7 @@ local function GatherWindow(npcId, e)
 	end
 	local loot, kind = LootSet(npcId), nil
 	for id in pairs(e.items) do
-		local k = GatherKind(id, loot)
+		local k = GatherKind(id, loot, true)
 		if not k or (kind and k ~= kind) then
 			return nil
 		end
@@ -354,6 +376,7 @@ end
 -- -------------------------------------------------------------------- learned data
 
 local recentList, recentSet = {}, {}
+local skinList, skinSet = {}, {} -- gathered corpse GUIDs, for dedupe
 
 -- The era baseline's coin runs off by level on Forever (the owner's 129 creatures with 10+ kills:
 -- observed / baseline 0.71 at levels 1-9 up to 2.25 at 40-49). A factor per 10 levels, from the
@@ -387,6 +410,71 @@ function FKV.CoinFactor(lvl)
 	return type(lvl) == "number" and coinFactor[math.floor(lvl / 10)] or 1
 end
 
+-- Drops run off on Forever the same way, pool by pool and item by item (the owner's 189 creatures
+-- with 10+ kills, 2026-12-05: the green world-drop pools up to 4.7 times the baseline, white world
+-- gear a fifth to a third of it, 1 world recipe of 16 expected, 0 bags of 10; Copper and Tin Ore,
+-- which 1.12 miners and kobolds drop, 0 of 67 expected). Two sets of factors from
+-- the player's creatures with LOOT_KILLS or more kills: one per reference pool (shared tables:
+-- world drops, greys, recipes, bags), one per item for creatures' own drops. Each is (seen +
+-- LOOT_SHRINK) / (expected + LOOT_SHRINK), so little evidence stays near 1. An item a creature gets
+-- from several sources counts toward each in proportion to what that source gives. Built at load;
+-- they move every creature that shares the pool or the drop, killed or not. Checked on the owner's
+-- data by building them from half the creatures: the other half's loot fit 7% better (Poisson
+-- deviance).
+local LOOT_KILLS = 10
+local LOOT_SHRINK = 5
+local poolFactor, itemFactor = {}, {}
+
+function FKV.BuildLootFactors(db)
+	local poolSeen, poolExp, itemSeen, itemExp = {}, {}, {}, {}
+	for npcId, rec in pairs(db.learned or {}) do
+		local base = type(rec) == "table" and type(rec.n) == "number" and rec.n >= LOOT_KILLS and type(rec.items) == "table" and GetMob(npcId)
+		if base then
+			local total = {} -- the baseline's expected quantity per item, every source together
+			for _, d in ipairs(base.drops) do
+				total[d[1]] = (total[d[1]] or 0) + d[2]
+			end
+			for _, r in ipairs(base.refs) do
+				for _, d in ipairs(GetRef(r[1])) do
+					total[d[1]] = (total[d[1]] or 0) + d[2] * r[2]
+				end
+			end
+			local function Share(id, q) -- what was seen of `id`, credited to a source giving q of it
+				local seenQ, all = rec.items[id], total[id]
+				return seenQ and all and all > 0 and seenQ * q / all or 0
+			end
+			for _, d in ipairs(base.drops) do
+				itemExp[d[1]] = (itemExp[d[1]] or 0) + d[2] * rec.n
+				itemSeen[d[1]] = (itemSeen[d[1]] or 0) + Share(d[1], d[2])
+			end
+			for _, r in ipairs(base.refs) do
+				local ref = r[1]
+				for _, d in ipairs(GetRef(ref)) do
+					local q = d[2] * r[2]
+					poolExp[ref] = (poolExp[ref] or 0) + q * rec.n
+					poolSeen[ref] = (poolSeen[ref] or 0) + Share(d[1], q)
+				end
+			end
+		end
+	end
+	poolFactor, itemFactor = {}, {}
+	for ref, e in pairs(poolExp) do
+		poolFactor[ref] = (poolSeen[ref] + LOOT_SHRINK) / (e + LOOT_SHRINK)
+	end
+	for id, e in pairs(itemExp) do
+		itemFactor[id] = (itemSeen[id] + LOOT_SHRINK) / (e + LOOT_SHRINK)
+	end
+	FKV.poolFactors, FKV.itemFactors = poolFactor, itemFactor
+end
+
+-- What a reference pool's (or a creature's own drop of an item) baseline is multiplied by.
+function FKV.PoolFactor(ref)
+	return poolFactor[ref] or 1
+end
+function FKV.ItemFactor(id)
+	return itemFactor[id] or 1
+end
+
 -- Called with the feature's saved slice once it exists (and by tests after swapping it).
 function FKV.AttachDB(db)
 	ns.db = db
@@ -404,8 +492,15 @@ function FKV.AttachDB(db)
 	for _, g in ipairs(recentList) do
 		recentSet[g] = true
 	end
-	FKV.BuildCoinFactors(db)
+	db.skins = db.skins or {}
+	db.recentSkin = db.recentSkin or {}
+	skinList, skinSet = db.recentSkin, {}
+	for _, g in ipairs(skinList) do
+		skinSet[g] = true
+	end
 	FKV.cleaned = CleanGatherLoot(db) -- creatures cleaned now (reported at login)
+	FKV.BuildCoinFactors(db)
+	FKV.BuildLootFactors(db)
 end
 
 local function Learned(npcId)
@@ -473,6 +568,122 @@ function FKV.RecordCorpse(npcId, guid, coin, items)
 	return true
 end
 
+-- -------------------------------------------------------------------- what the tooltip saw
+
+-- Per creature, this session: its kind ("type:family", the client's creature type and family
+-- ids, as Data.skinPrior is keyed) and the highest level seen. A Forever creature has no baseline
+-- level or kind; its tooltip gives both. db.skins keeps them for creatures you have gathered.
+local seen, seenCount = {}, 0
+
+local function Plain(v)
+	if Secret(v) then
+		return nil
+	end
+	return v
+end
+
+-- Reads the hovered unit's creature type, family and level. Any secret value reads as unknown.
+function FKV.NoteUnit(npcId, unit)
+	if not npcId or type(unit) ~= "string" then
+		return
+	end
+	local okT, _, typeId = pcall(UnitCreatureType, unit)
+	local okF, _, familyId = pcall(UnitCreatureFamily, unit)
+	local okL, level = pcall(UnitLevel, unit)
+	typeId, familyId, level = okT and Plain(typeId), okF and Plain(familyId), okL and Plain(level)
+	if type(typeId) ~= "number" then
+		return
+	end
+	local kind = typeId .. ":" .. (type(familyId) == "number" and familyId or 0)
+	local s = seen[npcId]
+	level = type(level) == "number" and level > 0 and level or nil
+	if s and s.k == kind and (not level or (s.lvl and s.lvl >= level)) then
+		return
+	end
+	if not s then
+		if seenCount >= SEEN_MAX then
+			seen, seenCount = {}, 0
+		end
+		seenCount = seenCount + 1
+		s = {}
+		seen[npcId] = s
+	end
+	s.k = kind
+	if level and (not s.lvl or level > s.lvl) then
+		s.lvl = level
+	end
+	local rec = ns.db and ns.db.skins and ns.db.skins[npcId]
+	if type(rec) == "table" then
+		rec.k, rec.lvl = s.k, math.max(rec.lvl or 0, s.lvl or 0)
+	end
+	FKV.Invalidate(npcId)
+end
+
+-- Kind and level for a creature: this session's tooltip, else what its gathering record kept
+-- (also when this session's tooltip gave no level).
+local function UnitInfo(npcId)
+	local s = seen[npcId]
+	if s and s.lvl then
+		return s
+	end
+	local rec = ns.db and ns.db.skins and ns.db.skins[npcId]
+	if type(rec) == "table" and rec.k then
+		return rec
+	end
+	return s
+end
+FKV.UnitInfo = UnitInfo
+
+local function GatheredRec(npcId)
+	local rec = ns.db and ns.db.skins and ns.db.skins[npcId]
+	if type(rec) == "table" and type(rec.n) == "number" and rec.n > 0 and type(rec.items) == "table" then
+		return rec
+	end
+	return nil
+end
+FKV.GetGathered = GatheredRec
+
+-- Counts one gathered corpse (a Skinning, Herbalism or Mining window) and what it gave. The same
+-- caps as loot: MAX_NPCS creatures, MAX_ITEMS items each, the last RECENT_MAX corpses deduped.
+function FKV.RecordSkin(npcId, guid, kind, items)
+	if not (ns.db and ns.db.skins) or not npcId or type(guid) ~= "string" or skinSet[guid] then
+		return false
+	end
+	skinSet[guid] = true
+	skinList[#skinList + 1] = guid
+	while #skinList > RECENT_MAX do
+		skinSet[table.remove(skinList, 1)] = nil
+	end
+	local skins = ns.db.skins
+	local rec = skins[npcId]
+	if type(rec) ~= "table" or type(rec.items) ~= "table" then
+		rec = { n = 0, items = {} }
+		skins[npcId] = rec
+		local count, worst, worstN = 0, nil, nil
+		for id, r in pairs(skins) do
+			count = count + 1
+			if id ~= npcId and (not worstN or (r.n or 0) < worstN) then
+				worst, worstN = id, r.n or 0
+			end
+		end
+		if count > MAX_NPCS and worst then
+			skins[worst] = nil
+		end
+	end
+	rec.n = (rec.n or 0) + 1
+	rec.kind = kind
+	local s = seen[npcId]
+	if s then
+		rec.k, rec.lvl = s.k, math.max(rec.lvl or 0, s.lvl or 0)
+	end
+	for id, q in pairs(items or {}) do
+		rec.items[id] = (rec.items[id] or 0) + q
+		TrimItems(rec, id)
+	end
+	FKV.Invalidate(npcId)
+	return true
+end
+
 -- A loot window opened on a live creature is a pickpocket, not a corpse.
 local function IsLiveUnit(guid)
 	for _, token in ipairs({ "target", "mouseover", "focus" }) do
@@ -489,10 +700,10 @@ end
 
 -- Reads the open loot window and attributes every slot to its source corpse. Only creature
 -- GUIDs count (fishing, objects and item containers have other kinds). Any secret value
--- aborts the whole capture. A gathering window is skipped when the player knows that
--- gathering profession (or it cannot be told): skinning after looting is already deduped, and
--- skinning first means the corpse had nothing to loot, or someone else looted it.
--- Returns the number of corpses newly recorded.
+-- aborts the whole capture. A gathering window is not loot when the player knows that
+-- gathering profession (or it cannot be told): it is recorded as gathering instead (skinning
+-- first means the corpse had nothing to loot, or someone else looted it).
+-- Returns the number of corpses newly recorded as loot (gathered ones are in db.skins).
 function FKV.CaptureLoot()
 	if not (ns.db and cfg.learn) then
 		return 0
@@ -557,7 +768,9 @@ function FKV.CaptureLoot()
 			local e = per[guid]
 			local kind = GatherWindow(npcId, e)
 			local gathered = kind ~= nil and FKV.GatherSkill(kind) ~= 0
-			if not gathered and FKV.RecordCorpse(npcId, guid, e.coin, e.items) then
+			if gathered then
+				FKV.RecordSkin(npcId, guid, kind, e.items)
+			elseif FKV.RecordCorpse(npcId, guid, e.coin, e.items) then
 				recorded = recorded + 1
 			end
 		end
@@ -679,6 +892,7 @@ function FKV.ClearCaches()
 	FKV.ClearPriceCache()
 	mobCache, refCache, gatherItems, nodeCache = {}, {}, nil, {}
 	skillsAt = nil
+	seen, seenCount = {}, 0
 end
 
 -- Called when the client delivers item data we asked for: prices that fell back to the
@@ -708,6 +922,89 @@ local function ByValue(a, b)
 	return a.id < b.id
 end
 
+-- The skinning guess for a creature's kind at its level (Data.skinPrior), or nil: the nearest
+-- guessed level within PRIOR_REACH. Only kinds that nearly always skin have guesses.
+local function SkinPrior(info)
+	local byLevel = info and info.k and ns.Data and ns.Data.skinPrior and ns.Data.skinPrior[info.k]
+	local lvl = info and info.lvl
+	if type(byLevel) ~= "table" or type(lvl) ~= "number" or lvl < 1 then
+		return nil
+	end
+	for d = 0, PRIOR_REACH do
+		local s = byLevel[lvl - d] or byLevel[lvl + d]
+		if s then
+			return ParsePairs(s)
+		end
+	end
+	return nil
+end
+
+-- Gathering yield per corpse, item by item, into acc: skin (value), gather (kind), skinSrc
+-- ("baseline", "guess" or "skins"), skins (corpses you gathered), need and canGather.
+-- The baseline's gathering list is the prior; without one, the guess for the creature's kind,
+-- but for a baseline creature only once you have gathered it (the baseline says it does not
+-- skin). Your gathered corpses blend in as loot does; with no prior they count from
+-- MIN_OBSERVED on. Returns the part of the value priced from old auction data and its age.
+local function AddGathering(acc, npcId, base)
+	local G = GatheredRec(npcId)
+	local n = G and G.n or 0
+	local prior, kind, src
+	if base and #base.skin > 0 then
+		prior, kind, src = base.skin, base.gather, "baseline"
+	elseif not base or n > 0 then
+		local guess = SkinPrior(UnitInfo(npcId))
+		if guess and (not G or G.kind == "S") then
+			prior, kind, src = guess, "S", "guess"
+		end
+	end
+	if G and not kind then
+		kind = G.kind
+	end
+	local qty, ids = {}, {}
+	for _, d in ipairs(prior or {}) do
+		qty[d[1]] = (qty[d[1]] or 0) + d[2]
+		ids[d[1]] = true
+	end
+	if G and G.kind == kind then
+		for id in pairs(G.items) do
+			ids[id] = true
+		end
+	else
+		n = 0 -- gathered another way than the prior says: the prior alone
+	end
+	local old, oldAge = 0, nil
+	for id in pairs(ids) do
+		local itemPrior = qty[id]
+		if prior and itemPrior == nil and n < MIN_OBSERVED then
+			itemPrior = 0
+		end
+		local est = FKV.Blend(n > 0 and G.items[id] or 0, n, itemPrior)
+		if est and est > 0 then
+			local price, _, age = FKV.Price(id)
+			if price then
+				acc.skin = acc.skin + est * price
+				if root.AuctionStale(age) then
+					old, oldAge = old + est * price, math.max(oldAge or 0, age)
+				end
+			end
+		end
+	end
+	if acc.skin <= 0 then
+		return 0, nil
+	end
+	acc.gather = kind or "S"
+	acc.skins = n
+	acc.skinSrc = n > 0 and "skins" or src
+	local info = UnitInfo(npcId)
+	acc.lvl = acc.lvl or (info and type(info.lvl) == "number" and info.lvl > 0 and info.lvl) or nil
+	local skill = FKV.GatherSkill(acc.gather)
+	if skill and skill > 0 then
+		acc.need = FKV.GatherNeed(acc.lvl)
+		acc.canGather = skill >= acc.need
+	end
+	return old, oldAge
+end
+
 -- Returns nil (nothing known) or a breakdown:
 --   { total, gold, loot, rare, skin, gather, need, canGather, skinCounted, known, unknown,
 --     kills, source, top = { {id, qty, value, src, age}... }, raretop = { same, below the rare threshold },
@@ -727,10 +1024,12 @@ function FKV.Compute(npcId)
 	local n = L and L.n or 0
 	local acc
 	if not base and n < MIN_OBSERVED then
-		if n == 0 then
+		-- Too little loot to say, but its skinning may be known (gathered, or guessed for its kind).
+		acc = { learning = true, source = "learning", kills = n, known = 0, unknown = 0, top = {}, raretop = {}, skin = 0 }
+		AddGathering(acc, npcId, nil)
+		if n == 0 and acc.skin <= 0 then
 			return nil
 		end
-		acc = { learning = true, source = "learning", kills = n, known = 0, unknown = 0, top = {}, raretop = {} }
 	else
 		acc = {
 			rare = 0,
@@ -750,13 +1049,14 @@ function FKV.Compute(npcId)
 		}
 		-- baseline quantities per item (an item can arrive via several pools)
 		local baseQty = {}
-		if base then
+		if base then -- with the learned factors for Forever (FKV.BuildLootFactors)
 			for _, d in ipairs(base.drops) do
-				baseQty[d[1]] = (baseQty[d[1]] or 0) + d[2]
+				baseQty[d[1]] = (baseQty[d[1]] or 0) + d[2] * FKV.ItemFactor(d[1])
 			end
 			for _, r in ipairs(base.refs) do
+				local f = FKV.PoolFactor(r[1])
 				for _, d in ipairs(GetRef(r[1])) do
-					baseQty[d[1]] = (baseQty[d[1]] or 0) + d[2] * r[2]
+					baseQty[d[1]] = (baseQty[d[1]] or 0) + d[2] * r[2] * f
 				end
 			end
 		end
@@ -805,29 +1105,12 @@ function FKV.Compute(npcId)
 				acc.unknown = acc.unknown + 1
 			end
 		end
-		local skinOld, skinAge = 0, nil -- skinning value priced from old auction data
-		if base then
-			for _, d in ipairs(base.skin) do
-				local price, _, age = FKV.Price(d[1])
-				if price then
-					acc.skin = acc.skin + d[2] * price
-					if root.AuctionStale(age) then
-						skinOld, skinAge = skinOld + d[2] * price, math.max(skinAge or 0, age)
-					end
-				end
-			end
-		end
+		-- skinning value, and the part of it priced from old auction data
+		local skinOld, skinAge = AddGathering(acc, npcId, base)
 		acc.total = acc.gold + acc.loot
-		if acc.skin > 0 then
-			local skill = FKV.GatherSkill(acc.gather)
-			if skill and skill > 0 then
-				acc.need = FKV.GatherNeed(acc.lvl)
-				acc.canGather = skill >= acc.need
-				if acc.canGather and cfg.gather then
-					acc.skinCounted = true
-					acc.total = acc.total + acc.skin
-				end
-			end
+		if acc.skin > 0 and acc.canGather and cfg.gather then
+			acc.skinCounted = true
+			acc.total = acc.total + acc.skin
 		end
 		-- Old prices: the part of the total priced from auction data over root.STALE_DAYS old.
 		local old, oldest = 0, nil
@@ -880,6 +1163,8 @@ function FKV.SourceTag(acc)
 		return ("learned, %d kills"):format(acc.kills or 0)
 	elseif acc.source == "blended" then
 		return "blended"
+	elseif (acc.kills or 0) == 0 then
+		return "no loot seen yet" -- a creature known only by its skinning
 	end
 	return ("learning (%d kills)"):format(acc.kills or 0)
 end

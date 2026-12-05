@@ -10,7 +10,9 @@ contributors with their price source, and a `rare drops` line for the sub-0.1% t
 kept out of the total. If you can skin the creature (or herb or mine it), its gathering value
 is added and listed. The line is tagged with where the numbers come from:
 `(baseline)`, `(learned, n kills)`, `(blended)`, or `learning (n kills)` while a creature has
-no baseline and fewer than 3 looted corpses.
+no baseline and fewer than 3 looted corpses (`no loot seen yet` when it is known only by its
+skinning). The skinning line says `skinning (guess)` when it is guessed from the creature's kind
+and `skinning (n corpses)` once you have skinned it (0.33.0).
 
 Nothing is looked up inside instances: unit tooltip data is secret there.
 
@@ -80,8 +82,72 @@ Two corrections from the player's own data, both built or applied at load:
   after 10 kills it misses 3% of the time), and a party member's loot looks like a missing drop.
   Rare drops are the point of farming, so an item Forever removed fades through the K = 10 blend
   instead (Copper Ore on npc 1731 counts 10/34 of its baseline after 24 kills).
+- **Loot factors (0.33.0).** Drops run off pool by pool too. The owner's 189 creatures with 10+
+  kills (6,368 corpses, 2026-12-05), against the baseline: green world-drop pools (cmangos
+  reference tables 60103 to 60155) up to 4.7 times as often, grey world gear (60000 to 60003)
+  1.6 to 3.5 times, white world gear (604xx) a fifth to a third, the world recipe pool (50502)
+  1 of 16 expected, bags (60442, 60443) 0 of 10, Copper and Tin Ore on miners and kobolds 0 of
+  67. `FKV.BuildLootFactors` builds one factor per reference pool and one per item of a
+  creature's own drops, from the creatures with 10+ kills: (seen + 5) / (expected + 5). An item
+  a creature gets from several sources is credited to each by its share of the expected count.
+  The factors scale every creature's baseline, killed or not, before the K = 10 blend. Built at
+  load, nothing hard-coded. Checked by building them from half the creatures (by npc id
+  parity): the other half's loot fit about 7% better (Poisson deviance 2975 to 2762 and 3434 to
+  3186; vendor-value error 0.640 to 0.615 and 0.497 to 0.486). Values at release: grey world
+  gear x3.2, the green pools x2.3 to x2.8, white world gear x0.4 to x0.6, recipes x0.28, bags
+  x0.44, Copper Ore x0.12.
 - **School of Fish (game object 180184)** is left out of Nodes.lua: cmangos points the pool at
   Peacebloom's loot (1415), so it read Peacebloom x20.
+
+## Gathering on creatures (0.33.0)
+
+The owner (2026-12-05): "the dragonkin in riverglades didnt seem to show skinning value but are
+skinnable". Cinderscale Whelp (262473) and Cinderscale Warrior (262477) are Forever creatures the
+1.12 baseline lacks, so they had no skinning list. Wowhead's Forever pages show them skinning into
+Thick and Heavy Leather (8,571 and 6,516 recorded skins). Three layers now:
+
+1. **The baseline's gathering list**, as before.
+2. **A guess for the creature's kind** (`Data.skinPrior`, generated). A kind is creature type and
+   family (`UnitCreatureType` and `UnitCreatureFamily` ids, the same ids as cmangos'
+   `CreatureType` and `Family`). A kind gets guesses only when 90% or more of its spawned 1.12
+   creatures skin (at least 5 skinnable). Dragonkin are 99%, and wolves, cats, bears, boars,
+   raptors, crocolisks, gorillas, tallstriders, scorpids, turtles, bats, hyenas and wind serpents
+   are 91 to 100%. Spiders (2%), crabs (0%), carrion birds (3%), owls (0%) and family-less beasts
+   (80%) get none. A level's guess is the spawn-weighted mean yield of the kind's skinnable
+   creatures within the narrowest of 1, 2, 4 or 8 levels that holds two of them. Script targets
+   (no loot and no coin) are left out: Idol Oven Fire Target is a level 1 "dragonkin" with a level 50
+   skinning table. The tooltip reads the kind and level (the highest seen) on every hover, and a
+   creature takes the nearest guessed level within 5. A Forever creature gets the guess straight
+   away. A baseline creature whose list is empty gets it only once you have skinned it, because
+   1.12 says it does not skin. The guess for level 40 dragonkin is 0.60 Thick Leather and 0.44
+   Heavy Leather, plus 4 to 5% each of Worn Dragonscale, Thick Hide and Heavy Hide. Wowhead's
+   Cinderscale Whelps show 49% and 39%, plus 3 to 4% of each of the others.
+3. **What you gather** (`db.skins[npcId] = { n, kind, items, k, lvl }`). A gathering window (see
+   Caveats) is recorded there, not dropped. The last 200 gathered corpses are deduped by GUID, and
+   the caps match loot: 2500 creatures, 100 items each. It blends like loot, with K = 10 skins
+   toward the baseline or the guess. With neither, your skins alone count from 3 on. The record
+   keeps the creature's kind and level, so the guess survives a reload.
+
+The kill-value line shows for a creature known only by its skinning when you can skin it (or know
+Skinning at too low a skill, or Show Skinning Value is on), as `(no loot seen yet)` plus the
+skinning line. Otherwise there is no line, as before. The needed skill uses the tooltip's level
+when the baseline has none.
+
+**Forever's own skinning items.** Fel Leather and Fel Hide (248825, 248824) and Pristine Hide and
+Pristine Scale (249428, 249429) are Trade Goods: Leather in Forever's Item table. No baseline
+creature skins into them, so a window holding them is told apart by item class
+(`C_Item.GetItemInfoInstant`: class 7, subclass 6 Leather, 7 Metal & Stone or 9 Herb). Starshell
+and Dream-Touched Dragonscale (219487, 219402) are Miscellaneous. A skinning window that holds one
+reads as loot, and is deduped away when the corpse was looted first.
+
+**Unverified in game (0.33.0).**
+- A Cinderscale Whelp's tooltip reads `UnitCreatureType` id 2 (Dragonkin) and no family.
+- Its `(no loot seen yet)` line and its `skinning (guess)` line both show.
+- `/fkv status` counts `gathered` corpses once you have skinned a few.
+
+**Not covered yet.** Herbs, veins and pools Forever added (Mount Hyjal's, for one) still have no
+node line, because node loot is not learned. Node windows carry the GameObject's id, so learning
+them per object would work the way skins do now.
 
 ### Caveats
 
@@ -97,12 +163,15 @@ Two corrections from the player's own data, both built or applied at load:
   already looted, such as skinning, is ignored.
 * **Gathering windows are not loot (0.6.0).** Skinning a corpse that had nothing to loot opens
   the skinning window first. A window is treated as gathering when it has no coins, every item
-  is a gathering yield of one kind (any baseline creature skins, herbs or mines into it, and this
-  creature's baseline loot does not list it), and you know that profession (or the skill cannot
-  be read). It is not recorded, so a corpse you only skinned does not count. Before 0.6.0 such
+  is a gathering yield of one kind (any baseline creature skins, herbs or mines into it, or since
+  0.33.0 it is Leather, Metal & Stone or Herb by item class, and this creature's baseline loot
+  does not list it), and you know that profession (or the skill cannot be read). It is not loot,
+  so a corpse you only skinned does not count as a looted corpse. Since 0.33.0 it is learned as
+  gathering instead (see Gathering on creatures). Before 0.6.0 such
   windows were learned as loot; a one-time cleanup removes those items and keeps the corpse
   counts (launch data: Light Leather and Ruined Leather Scraps on 22 creatures).
-* **Gathering in the total (0.6.0).** Gathering values come from the baseline only. When you
+* **Gathering in the total (0.6.0).** Gathering values come from the baseline (since 0.33.0 also
+  the kind's guess and your own skins: Gathering on creatures). When you
   know the profession (Skinning 393, Herbalism 182, Mining 186, or their Forever child lines
   2947, 2944, 2946, read with `C_SkillInfo.GetSkillLineInfoByID`) with enough skill for the
   creature, its value joins the total (`Add My Skinning To The Total`, on). Needed skill is the
@@ -170,7 +239,7 @@ Public API: `KroolWorldForever.KillValue.GetKillValue(npcId)` returns copper per
     node tools\killvalue-data\gen-data.js
 
 downloads the classic-db dump into `tools\killvalue-data\sqlcache` (gitignored) on first run and rewrites
-`KroolWorldForever\Features\KillValue\Data.lua`. Current output: 5046 creatures, 462 reference pools, 6645 items, about 2.7 MB.
+`KroolWorldForever\Features\KillValue\Data.lua`. Current output: 4963 creatures, 462 reference pools, 6645 items, skinning guesses for 14 kinds, about 2.8 MB.
 
     node tools\killvalue-data\gen-nodes.js 1.60.1.70959
 

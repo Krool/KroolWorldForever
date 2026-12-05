@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.33.0
+
+- **Kill Value: skinning for creatures the old tables lack.** Riverglades' Cinderscale dragonkin,
+  like other creatures Forever added, showed no skinning value though you can skin them. Now:
+  - **A guess from its kind.** A dragonkin, wolf, cat, bear, boar, raptor or other kind of beast
+    that nearly always skinned in 1.12 gets a skinning value from that kind's creatures at its
+    level, marked `skinning (guess)`. Spiders, crabs, carrion birds and owls get none: they
+    almost never skinned.
+  - **What you skin.** Kill Value now learns what each creature skins into (herbs and ore too),
+    and the line says `skinning (4 corpses)`. Forever's own leathers (Fel and Pristine) count as
+    skinning.
+  - A creature you have never looted but can skin gets a line that says `no loot seen yet`, with
+    its skinning value.
+- **Kill Value: drop rates corrected from your own loot.** Shared loot tables run off on Forever:
+  from 6,368 looted corpses, green world drops came 2 to 4.7 times as often as the old tables
+  say, white world gear a fifth to a third as often, world recipes and bags almost never, and
+  1.12's ore drops on miners and kobolds not at all. Kill Value now works out a factor for each
+  shared table and each creature drop from your creatures with 10 or more kills. It applies them
+  to every creature that shares them, including ones you have never killed. The factors are
+  worked out again at every login.
+
 ## 0.32.0
 
 - **Least Valuable: a Use button on the Bags Full card.** When the item the card shows is a

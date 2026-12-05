@@ -109,9 +109,15 @@ for (const r of rows("creature_template")) {
     skinId: +r[cti.skinninglootid],
     lvl: +r[cti.maxlevel], rank: +r[cti.rank],
     hp: Math.round(+r[cti.maxlevelhealth] * (+r[cti.healthmultiplier] || 1)),
+    type: +r[cti.creaturetype], family: +r[cti.family],
   });
 }
 console.log("creatures:", mobs.size, "(" + totems + " totems left out)");
+
+// Spawns per creature (the world's `creature` table), for the skinning guesses below.
+const cri = columns("creature");
+const spawns = new Map();
+for (const r of rows("creature")) spawns.set(+r[cri.id], (spawns.get(+r[cri.id]) || 0) + 1);
 
 // ---- item classes (for gather-type detection) ------------------------------
 // Classify a skinning template by what it yields: trade goods subclass 9 = Herb,
@@ -184,6 +190,59 @@ for (const ref of [...usedRefs].sort((a, b) => a - b)) {
   refLines.push("[" + ref + "]=\"" + encodeItems(ex.items, MIN_Q) + "\",");
 }
 
+// ---- skinning guesses by kind ------------------------------------------------
+// Forever adds creatures this database lacks (Riverglades' Cinderscale dragonkin), and they skin
+// like their kind. A kind is creature type and family ("2:0" dragonkin, "1:1" wolf; the client's
+// UnitCreatureType and UnitCreatureFamily ids). Only kinds whose spawned creatures nearly all skin
+// get a guess (SKIN_SHARE of spawns, at least SKIN_MOBS skinnable creatures): dragonkin and most
+// beast families do, spiders, crabs, carrion birds, owls and family-less beasts do not. A level's
+// guess is the spawn-weighted mean skinning yield of the kind's skinnable creatures within the
+// narrowest of SKIN_REACH levels that holds two of them (one at the widest).
+const SKIN_SHARE = 0.9, SKIN_MOBS = 5, SKIN_REACH = [1, 2, 4, 8];
+const kinds = new Map(); // "type:family" -> { all, skin, mobs: [{ lvl, w, items }] }
+for (const [entry, m] of mobs) {
+  const w = spawns.get(entry);
+  // Spawned, and something you kill for loot: a script target such as Idol Oven Fire Target (a
+  // level 1 "dragonkin" with a level 50 skinning table) has neither loot nor coin.
+  if (!w || m.lvl < 1 || !(m.lootId || m.gmax)) continue;
+  const key = m.type + ":" + m.family;
+  if (!kinds.has(key)) kinds.set(key, { all: 0, skin: 0, mobs: [] });
+  const k = kinds.get(key);
+  k.all += w;
+  if (!(m.skinId && skinLoot.has(m.skinId))) continue;
+  const ex = expand(skinLoot.get(m.skinId), true, 0);
+  if (gatherPrefix(ex.items) !== "" || ex.items.size === 0) continue; // herbed or mined, not skinned
+  k.skin += w;
+  k.mobs.push({ lvl: m.lvl, w, items: ex.items });
+}
+const priorLines = [];
+for (const key of [...kinds.keys()].sort()) {
+  const k = kinds.get(key);
+  if (k.mobs.length < SKIN_MOBS || k.skin < SKIN_SHARE * k.all) continue;
+  const lo = Math.min(...k.mobs.map((m) => m.lvl)), hi = Math.max(...k.mobs.map((m) => m.lvl));
+  const levels = [];
+  for (let lvl = lo; lvl <= hi; lvl++) {
+    let near = [];
+    for (const reach of SKIN_REACH) {
+      near = k.mobs.filter((m) => Math.abs(m.lvl - lvl) <= reach);
+      if (near.length >= 2) break;
+    }
+    if (!near.length) continue;
+    const sum = new Map();
+    let weight = 0;
+    for (const m of near) {
+      weight += m.w;
+      for (const [it, q] of m.items) sum.set(it, (sum.get(it) || 0) + q * m.w);
+    }
+    const avg = new Map([...sum].map(([it, q]) => [it, q / weight]));
+    for (const it of avg.keys()) usedItems.add(it);
+    levels.push("[" + lvl + "]=\"" + encodeItems(avg, 0.005) + "\"");
+  }
+  priorLines.push("[\"" + key + "\"]={" + levels.join(",") + "}, -- " + k.mobs.length + " skinnable creatures, " +
+    Math.round((100 * k.skin) / k.all) + "% of spawns skin, levels " + lo + "-" + hi);
+}
+console.log("skinning guesses:", priorLines.length, "kinds");
+
 // Per droppable item: vendor sell price (copper), and meta = quality * 16 + bonding
 // (bonding 0 none, 1 pickup, 2 equip, 3 use, 4 quest).
 const sellLines = [], metaLines = [];
@@ -209,6 +268,8 @@ const header = [
   "-- Data.meta[item]  = quality * 16 + bonding (bonding 1 pickup, 2 equip, 3 use, 4 quest)",
   "-- skin segment prefix H: / M: = gathered with Herbalism / Mining, not Skinning",
   "-- expQty = drop probability x average stack size, per kill.",
+  "-- Data.skinPrior[\"type:family\"][level] = \"item:expQty,...\": the skinning guess for a creature",
+  "--                           the baseline lacks (UnitCreatureType and UnitCreatureFamily ids).",
   "-- Generated " + new Date().toISOString().slice(0, 10) + ": " + mobsWithData + " creatures, " +
     refLines.length + " reference pools, " + metaLines.length + " items, " + sellCount + " sell prices, " + bopCount + " bind-on-pickup.",
   "",
@@ -221,7 +282,8 @@ const out = header.join("\n") +
   "local ref = {\n" + refLines.join("\n") + "\n}\n" +
   "local sell = {\n" + sellLines.join("\n") + "\n}\n" +
   "local meta = {\n" + metaLines.join("\n") + "\n}\n" +
-  "ns.Data = { mob = mob, ref = ref, sell = sell, meta = meta, source = \"Era baseline (" + SOURCE_NAME + ")\", creatures = " + mobsWithData + ", items = " + metaLines.length + " }\n";
+  "local skinPrior = {\n" + priorLines.join("\n") + "\n}\n" +
+  "ns.Data = { mob = mob, ref = ref, sell = sell, meta = meta, skinPrior = skinPrior, source =\"Era baseline (" + SOURCE_NAME + ")\", creatures = " + mobsWithData + ", items = " + metaLines.length + " }\n";
 fs.writeFileSync(OUT, out);
 console.log("wrote " + OUT + ": " + mobsWithData + " creatures, " + refLines.length + " refs, " +
   metaLines.length + " items, " + sellCount + " sell prices, " + bopCount + " BoP, " +

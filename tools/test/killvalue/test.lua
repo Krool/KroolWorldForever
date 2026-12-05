@@ -100,6 +100,22 @@ check("a vein whose only ore Forever made a quest item has no line", N.node["Inc
 check("nor its templates", N.id[1610], nil)
 	check("quest-only gatherables left out", N.node["Doom Weed"], nil)
 	check("node items have vendor prices", N.sell[2770] ~= nil, true)
+
+	-- skinning guesses by kind (type:family) and level, for creatures the baseline lacks
+	local P = D.skinPrior
+	check("skinning guesses shipped", type(P), "table")
+	check("dragonkin have a guess", type(P and P["2:0"]), "table")
+	local d40 = P and P["2:0"] and P["2:0"][40] or ""
+	check("level 40 dragonkin: Thick Leather (Cinderscale Whelps skin into it)", d40:find("4304:", 1, true) ~= nil, true)
+	check("level 40 dragonkin: Heavy Leather", d40:find("4234:", 1, true) ~= nil, true)
+	check("wolves have a guess", type(P and P["1:1"]), "table")
+	check("spiders do not (1.12 spiders almost never skin)", P and P["1:3"], nil)
+	check("crabs do not", P and P["1:8"], nil)
+	check("carrion birds do not", P and P["1:7"], nil)
+	check("beasts with no family do not (80% skin)", P and P["1:0"], nil)
+	check("humanoids do not", P and P["7:0"], nil)
+	check("no guess below a kind's lowest creature (no level 1 dragonkin)", P and P["2:0"] and P["2:0"][1], nil)
+	check("guessed items have vendor prices", D.sell[4304] ~= nil, true)
 end
 
 -- ---------------------------------------------------------------- lifecycle
@@ -629,6 +645,57 @@ do
 	check("learned creature GetKillValue", FKV.GetKillValue(9000020), l3.total)
 end
 
+-- ---------------------------------------------------------------- loot factors (pools and items)
+
+do
+	fresh()
+	setItems()
+	local function qtyOf(acc, id)
+		for _, list in ipairs({ acc.top, acc.raretop }) do
+			for _, c in ipairs(list) do
+				if c.id == id then
+					return c.qty
+				end
+			end
+		end
+		return nil
+	end
+	-- 9000120 (killed 20 times) and 9000121 (never) share pool 8000050 and drop item3 themselves
+	ns.Data.mob[9000120] = "0:0|9100003:0.5|8000050:1||12:0:900"
+	ns.Data.mob[9000121] = "0:0|9100003:0.5|8000050:1||12:0:900"
+	ns.Data.ref[8000050] = "9100002:0.1"
+	FKV.ClearCaches()
+	check("no learned data: pools at 1", FKV.PoolFactor(8000050), 1)
+	check("no learned data: items at 1", FKV.ItemFactor(9100003), 1)
+	-- the pool expects 0.1 x 20 = 2 of item2 (12 seen); the own drop 0.5 x 20 = 10 of item3 (0 seen)
+	FKV.AttachDB({ learned = { [9000120] = { n = 20, coin = 0, items = { [9100002] = 12 } } } })
+	near("pool factor: (12 + 5) / (2 + 5)", FKV.PoolFactor(8000050), 17 / 7)
+	near("item factor: (0 + 5) / (10 + 5)", FKV.ItemFactor(9100003), 1 / 3)
+	check("a pool nobody killed stays at 1", FKV.PoolFactor(8000051), 1)
+	local b = FKV.Compute(9000121)
+	near("never killed: its pool drop scaled", qtyOf(b, 9100002), 0.1 * 17 / 7)
+	near("never killed: its own drop scaled", qtyOf(b, 9100003), 0.5 / 3)
+	check("still the baseline", b.source, "baseline")
+	local a = FKV.Compute(9000120)
+	near("killed: its loot blends toward the scaled baseline", qtyOf(a, 9100002), (12 + 10 * 0.1 * 17 / 7) / 30)
+
+	-- fewer than 10 kills count for nothing
+	FKV.AttachDB({ learned = { [9000120] = { n = 9, coin = 0, items = { [9100002] = 12 } } } })
+	check("9 kills: no pool factor", FKV.PoolFactor(8000050), 1)
+	check("9 kills: no item factor", FKV.ItemFactor(9100003), 1)
+
+	-- an item from two sources is credited to each by what it gives
+	ns.Data.mob[9000122] = "0:0|9100002:0.1|8000050:1||12:0:900" -- item2: 0.1 its own + 0.1 from the pool
+	FKV.ClearCaches()
+	FKV.AttachDB({ learned = { [9000122] = { n = 20, coin = 0, items = { [9100002] = 8 } } } })
+	near("half the sightings to the pool: (4 + 5) / (2 + 5)", FKV.PoolFactor(8000050), 9 / 7)
+	near("half to its own drop", FKV.ItemFactor(9100002), 9 / 7)
+
+	-- a creature the baseline lacks gives no factors; nor does a malformed record
+	FKV.AttachDB({ learned = { [9000199] = { n = 50, coin = 0, items = { [9100002] = 50 } }, [9000122] = { n = "x" } } })
+	check("no baseline, bad record: nothing", next(FKV.poolFactors) == nil and next(FKV.itemFactors) == nil, true)
+end
+
 -- ---------------------------------------------------------------- corpse dedupe and caps
 
 do
@@ -881,6 +948,164 @@ do
 	slot(I, link(9100005), G(9000100, "NS2"), 1)
 	check("skill unknown: treated as skinning", FKV.CaptureLoot(), 0)
 	C_SkillInfo = saved
+end
+
+-- ---------------------------------------------------------------- gathering: learned and guessed
+
+do
+	fresh()
+	setItems()
+	ItemCache[9100005] = { sell = 100, quality = 1, class = 7, sub = 6 } -- leather a baseline creature skins into
+	ItemCache[9100008] = { sell = 300, quality = 1, class = 7, sub = 6 } -- Forever's leather: no baseline creature yields it
+	ItemCache[9100009] = { sell = 40, quality = 1, class = 7, sub = 5 } -- cloth: trade goods, never gathered
+	ItemCache[9100006] = { sell = 20, quality = 1, class = 7, sub = 9 } -- a herb
+	ns.Data.mob[9000100] = "0:0|9100001:0.5||9100005:1|5:0:100" -- skins into item5
+	ns.Data.mob[9000101] = "0:0|9100001:0.5|||2:0:50" -- the baseline says it does not skin
+	ns.Data.mob[9000103] = "0:0|9100001:0.5||H:9100006:1|10:0:200" -- herbalism creature
+	ns.Data.skinPrior["9:9"] = { [10] = "9100005:1", [20] = "9100008:0.5,9100005:0.5" }
+	ns.Data.skinPrior["9:8"] = { [10] = "9100005:1" }
+	FKV.ClearCaches()
+	SkillLines = { [393] = { rank = 300 } }
+	FKV.RefreshSkills()
+	local db = ns.db
+	local function window(guid, ...) -- id, qty, id, qty ...: one loot window from that corpse
+		local args = { ... }
+		Loot.slots = {}
+		for i = 1, #args, 2 do
+			Loot.slots[#Loot.slots + 1] = { type = Enum.LootSlotType.Item, link = link(args[i]), sources = { guid, args[i + 1] } }
+		end
+		return FKV.CaptureLoot()
+	end
+	local function hover(npcId, spawn, ctype, family, level)
+		local g = G(npcId, spawn)
+		Units.mouseover = { guid = g, dead = false, canAttack = true, ctype = ctype, family = family, level = level }
+		return Hover(g)
+	end
+
+	-- your own gathering windows are learned, per creature
+	check("a skinning window is not loot", window(G(9000100, "GS1"), 9100005, 2), 0)
+	local rec = db.skins[9000100]
+	check("it is learned as gathering", rec and rec.n, 1)
+	check("with what it gave", rec and rec.items[9100005], 2)
+	check("and how it was gathered", rec and rec.kind, "S")
+	window(G(9000100, "GS1"), 9100005, 2)
+	check("the same corpse counts once (LOOT_READY, then LOOT_OPENED)", db.skins[9000100].n, 1)
+	check("looted first", window(G(9000100, "GS2"), 9100001, 1), 1)
+	window(G(9000100, "GS2"), 9100005, 1)
+	check("then skinned: learned too", db.skins[9000100].n, 2)
+	check("and still not loot", FKV.GetLearned(9000100).items[9100005], nil)
+	SkillLines[182] = { rank = 300 }
+	FKV.RefreshSkills()
+	window(G(9000103, "GH1"), 9100006, 1)
+	check("herbing a creature is learned as herbalism", db.skins[9000103] and db.skins[9000103].kind, "H")
+
+	-- Forever's own leather is leather, though no baseline creature skins into it
+	check("Forever leather alone is a skinning window", window(G(9000109, "GS3"), 9100008, 1), 0)
+	check("learned for a creature with no baseline", db.skins[9000109] and db.skins[9000109].items[9100008], 1)
+	check("cloth alone is loot", window(G(9000109, "GS4"), 9100009, 1), 1)
+	check("Forever leather with cloth is loot", window(G(9000109, "GS5"), 9100008, 1, 9100009, 1), 1)
+	SkillLines = {}
+	FKV.RefreshSkills()
+	check("Forever leather without Skinning is loot", window(G(9000109, "GS6"), 9100008, 1), 1)
+	SkillLines = { [393] = { rank = 300 } }
+	FKV.RefreshSkills()
+
+	-- a creature the baseline lacks, of a kind that skins: the guess for its kind at its level
+	local left, right = hover(9000110, "K1", 9, 9, 10)
+	check("never looted but it skins: a line", left[1], "Kill value")
+	check("it says no loot is seen yet", right[1]:find("no loot seen yet", 1, true) ~= nil, true)
+	check("and shows the skinning guess", has(left, "skinning (guess)"), true)
+	local a = FKV.Compute(9000110)
+	check("no total yet", a.total, nil)
+	near("guess: 1 x item5 @100", a.skin, 100)
+	check("marked as a guess", a.skinSrc, "guess")
+	check("needs as much as its tooltip level says (level 10: 1)", a.need, 1)
+	check("you can skin it", a.canGather, true)
+	hover(9000111, "K2", 9, 8, 15)
+	near("5 levels from the nearest guess: taken", FKV.Compute(9000111) and FKV.Compute(9000111).skin, 100)
+	hover(9000112, "K3", 9, 8, 16)
+	check("6 levels away: none", FKV.Compute(9000112), nil)
+	left = hover(9000113, "K4", 9, 7, 10)
+	check("a kind with no guess (spiders): no line", #left, 0)
+	check("never hovered: nothing known", FKV.Compute(9000119), nil)
+	left = hover(9000118, "K5", Secret(), 9, 10)
+	check("a secret creature type: nothing guessed", #left, 0)
+	hover(9000117, "K6", 9, 9, 40)
+	check("no guess near level 40", FKV.Compute(9000117), nil)
+	SkillLines = {}
+	FKV.RefreshSkills()
+	left = hover(9000110, "K7", 9, 9, 10)
+	check("without Skinning, a creature known only by its skinning has no line", #left, 0)
+	FKV.cfg.skin = true
+	left = hover(9000110, "K8", 9, 9, 10)
+	check("unless Show Skinning Value is on", has(left, "skinning (guess)"), true)
+	FKV.cfg.skin = false
+	SkillLines = { [393] = { rank = 300 } }
+	FKV.RefreshSkills()
+
+	-- the baseline says it does not skin: no guess, until you skin it
+	hover(9000101, "B1", 9, 9, 10)
+	check("a baseline creature with no skinning list gets no guess", FKV.Compute(9000101).skin, 0)
+	window(G(9000101, "B1w"), 9100005, 2)
+	a = FKV.Compute(9000101)
+	near("skinned once: the guess, blended with it ((2 + 10 x 1) / 11 x 100)", a.skin, 12 / 11 * 100)
+	check("tagged by the corpses you skinned", a.skinSrc, "skins")
+	check("one corpse", a.skins, 1)
+	check("the record keeps its kind", db.skins[9000101].k, "9:9")
+	check("and its level", db.skins[9000101].lvl, 10)
+	FKV.ClearCaches()
+	near("after a reload the record still gives the guess", FKV.Compute(9000101).skin, 12 / 11 * 100)
+	left = Hover(G(9000101, "B2"))
+	check("the counted line says where it comes from", has(left, "skinning (1 corpse)"), true)
+
+	-- no baseline and no guess: from your skins alone, once there are MIN_OBSERVED
+	hover(9000114, "N1", 9, 7, 20)
+	window(G(9000114, "N1w"), 9100008, 1)
+	window(G(9000114, "N2"), 9100008, 1)
+	check("two skins, no guess: nothing yet", FKV.Compute(9000114), nil)
+	window(G(9000114, "N3"), 9100008, 1)
+	a = FKV.Compute(9000114)
+	near("three: what you skinned (1 x item8 @300)", a and a.skin, 300)
+	check("learning loot, skinning known", a and a.learning, true)
+	local out = capture(function()
+		ns.Slash("id 9000114")
+	end)
+	check("/fkv id shows the skinning of a creature with no loot seen", has(out, "skinning (3 corpses): +"), true)
+
+	-- with loot learned too, the skinning joins the total
+	hover(9000115, "L1", 9, 9, 20)
+	for i = 1, 3 do
+		window(G(9000115, "L" .. i .. "x"), 9100001, 1)
+	end
+	a = FKV.Compute(9000115)
+	check("learned loot", a.source, "learned")
+	near("guess at level 20: 0.5 x 300 + 0.5 x 100", a.skin, 200)
+	check("level 20 needs 100", a.need, 100)
+	check("counted", a.skinCounted, true)
+	near("total: loot 50 + skinning 200", a.total, 250)
+	left = hover(9000115, "L9", 9, 9, 20)
+	check("listed as a guess under the total", has(left, "skinning (guess)"), true)
+
+	out = capture(function()
+		ns.Slash("status")
+	end)
+	check("/fkv status counts gathered corpses", has(out, "gathered: 5 creatures, 8 corpses"), true)
+	capture(function()
+		ns.Slash("reset learned")
+	end)
+	check("/fkv reset learned erases gathering too", next(ns.db.skins), nil)
+
+	-- capped like loot
+	for i = 1, 2501 do
+		FKV.RecordSkin(9500000 + i, G(9500000 + i, "CAP"), "S", { [9100005] = 1 })
+	end
+	local n = 0
+	for _ in pairs(ns.db.skins) do
+		n = n + 1
+	end
+	check("at most 2500 gathered creatures kept", n, 2500)
+	SkillLines = {}
+	FKV.RefreshSkills()
 end
 
 -- ---------------------------------------------------------------- one-time cleanup of learned yields

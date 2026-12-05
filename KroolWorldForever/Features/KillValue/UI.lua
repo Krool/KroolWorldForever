@@ -77,19 +77,54 @@ local function IsAttackable(unit)
 	return true
 end
 
+-- "skinning", "skinning (guess)" or "skinning (4 skins)": where the gathering value comes from.
+local function GatherLabel(acc)
+	local label = GATHER[acc.gather] or GATHER.S
+	if acc.skinSrc == "guess" then
+		return label .. " (guess)"
+	elseif acc.skinSrc == "skins" then
+		return label .. (" (%d %s)"):format(acc.skins, acc.skins == 1 and "corpse" or "corpses")
+	end
+	return label
+end
+FKV.GatherLabel = GatherLabel
+
+-- The gathering line shows outside the total when you know the profession at too low a skill,
+-- when the option shows it anyway, or (no total yet) when you can gather it.
+local function GatherShown(acc, cfg)
+	return (acc.skin or 0) > 0 and not acc.skinCounted and (acc.canGather == false or cfg.skin or (acc.learning and acc.canGather)) or false
+end
+
+local function AddGatherLine(tooltip, acc, cfg)
+	if not GatherShown(acc, cfg) then
+		return
+	end
+	local label = "  " .. GatherLabel(acc)
+	if acc.canGather == false then
+		label = label .. ", needs " .. acc.need -- the player knows it, at too low a skill
+	end
+	tooltip:AddDoubleLine(label, "+" .. Money(acc.skin), 0.6, 0.6, 0.6, 0.7, 0.7, 0.7)
+end
+
 local function AddLines(tooltip, data)
 	local cfg = FKV.cfg
 	local npcId = FKV.ParseGUID(data and data.guid)
-	if not npcId or not IsAttackable(TooltipUnit(tooltip)) then
+	local unit = TooltipUnit(tooltip)
+	if not npcId or not IsAttackable(unit) then
 		return
 	end
+	FKV.NoteUnit(npcId, unit) -- its kind and level, for the skinning guess
 	local acc = FKV.Compute(npcId)
 	if not acc then
 		return
 	end
 	local tag = "|cff888888(" .. FKV.SourceTag(acc) .. ")|r"
 	if acc.learning then
+		if (acc.kills or 0) == 0 and not GatherShown(acc, cfg) then
+			return -- known only by a skinning value it would not show
+		end
 		tooltip:AddDoubleLine(LINE_LABEL, tag, 0.2, 1, 0.6, 1, 1, 1)
+		AddGatherLine(tooltip, acc, cfg)
 		return
 	end
 	if acc.known == 0 and acc.unknown > 0 and acc.gold <= 0 then
@@ -120,7 +155,7 @@ local function AddLines(tooltip, data)
 			n = n + 1
 		end
 		if acc.skinCounted then
-			tooltip:AddDoubleLine("  " .. GATHER[acc.gather], Money(acc.skin), 0.7, 0.7, 0.7, 0.8, 0.8, 0.8)
+			tooltip:AddDoubleLine("  " .. GatherLabel(acc), Money(acc.skin), 0.7, 0.7, 0.7, 0.8, 0.8, 0.8)
 		end
 		if acc.rare >= 100 then
 			tooltip:AddDoubleLine(
@@ -135,15 +170,7 @@ local function AddLines(tooltip, data)
 			)
 		end
 	end
-	if acc.skin > 0 and not acc.skinCounted then
-		local label = "  " .. GATHER[acc.gather]
-		if acc.canGather == false then
-			label = label .. ", needs " .. acc.need -- the player knows it, at too low a skill
-		end
-		if acc.canGather == false or cfg.skin then
-			tooltip:AddDoubleLine(label, "+" .. Money(acc.skin), 0.6, 0.6, 0.6, 0.7, 0.7, 0.7)
-		end
-	end
+	AddGatherLine(tooltip, acc, cfg)
 end
 
 -- -------------------------------------------------------------------- node tooltip
@@ -285,6 +312,10 @@ local function Report(npcId, label)
 	local cfg = FKV.cfg
 	if acc.learning then
 		Print(("%s (creature %d): %s"):format(label, npcId, FKV.SourceTag(acc)))
+		if acc.skin > 0 then
+			local why = acc.canGather == false and (", needs " .. acc.need) or ""
+			Print("  " .. GatherLabel(acc) .. why .. ": +" .. Money(acc.skin))
+		end
 		return
 	end
 	Print(
@@ -322,10 +353,10 @@ local function Report(npcId, label)
 		end
 	end
 	if acc.skinCounted then
-		Print("  " .. GATHER[acc.gather] .. " (you can, in total): " .. Money(acc.skin))
+		Print("  " .. GatherLabel(acc) .. ", you can, in total: " .. Money(acc.skin))
 	elseif acc.skin > 0 then
 		local why = acc.canGather == false and ("needs " .. acc.need .. ", not in total") or "not in total"
-		Print("  " .. GATHER[acc.gather] .. " (" .. why .. "): +" .. Money(acc.skin))
+		Print("  " .. GatherLabel(acc) .. ", " .. why .. ": +" .. Money(acc.skin))
 	end
 	if acc.unknown > 0 then
 		Print("  " .. acc.unknown .. " drop(s) have no known price")
@@ -393,6 +424,12 @@ local function Status()
 		)
 	)
 	Print(("learned: %d creatures, %d corpses looted (learning %s)"):format(npcs, corpses, FKV.cfg.learn and "on" or "off"))
+	local gNpcs, gCorpses = 0, 0
+	for _, rec in pairs((ns.db and ns.db.skins) or {}) do
+		gNpcs = gNpcs + 1
+		gCorpses = gCorpses + (rec.n or 0)
+	end
+	Print(("gathered: %d creatures, %d corpses skinned, herbed or mined"):format(gNpcs, gCorpses))
 	local N = ns.Nodes or {}
 	Print(("nodes: %d herbs, %d veins, %d fishing pools (skills from Forever build %s; tooltips %s)"):format(
 		N.herbs or 0,
@@ -444,11 +481,11 @@ function ns.HubStatus()
 	return "|cffaaaaaa" .. table.concat(parts, "  ·  ") .. "|r"
 end
 ns.options = {
-	{ key = "learn", type = "toggle", label = "Learn From My Loot", tooltip = "Records what corpses drop so new or rebalanced creatures get real numbers.", default = FKV.DEFAULTS.learn },
+	{ key = "learn", type = "toggle", label = "Learn From My Loot", tooltip = "Records what corpses drop, and what you skin, herb or mine from them, so new or rebalanced creatures get real numbers.", default = FKV.DEFAULTS.learn },
 	{ key = "vendor", type = "toggle", label = "Use Vendor Prices", tooltip = "Vendor sell price as fallback and floor.", default = FKV.DEFAULTS.vendor },
 	{ key = "ah", type = "toggle", label = "Use Auctionator Prices", tooltip = "If Auctionator is installed, price drops from the auction house minus the cut.", default = FKV.DEFAULTS.ah },
 	{ key = "gather", type = "toggle", label = "Add My Skinning To The Total", tooltip = "When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total.", default = FKV.DEFAULTS.gather },
-	{ key = "skin", type = "toggle", label = "Show Skinning Value", tooltip = "Also shows the skinning value of creatures you cannot skin (not part of the total).", default = FKV.DEFAULTS.skin },
+	{ key = "skin", type = "toggle", label = "Show Skinning Value", tooltip = "Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it.", default = FKV.DEFAULTS.skin },
 	{ key = "friendly", type = "toggle", label = "Show On Friendly Creatures", tooltip = "Also adds the line to creatures you cannot attack.", default = FKV.DEFAULTS.friendly },
 	{ key = "nodes", type = "toggle", label = "Show On Herbs, Veins And Pools", tooltip = "Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low.", default = FKV.DEFAULTS.nodes },
 	{ key = "hello", type = "toggle", label = "Login Message", tooltip = "Prints one line at login.", default = FKV.DEFAULTS.hello },
@@ -560,8 +597,10 @@ function ns.OnSlash(msg)
 		if arg == "learned" then
 			ns.db.learned = {}
 			ns.db.recent = {}
+			ns.db.skins = {}
+			ns.db.recentSkin = {}
 			FKV.AttachDB(ns.db)
-			Print("learned loot data erased")
+			Print("learned loot and gathering data erased")
 		else
 			for k, v in pairs(FKV.DEFAULTS) do
 				Set(k, v)

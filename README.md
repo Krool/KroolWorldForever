@@ -396,8 +396,10 @@ Nov 4, 2026. Report anything odd as a
 `/kw errors` prints.
 
 **Where do Kill Value's numbers come from?** A vanilla 1.12 loot baseline (cmangos classic-db), blended
-with the drop rates you record yourself as you loot. Forever may have rebalanced some loot, so creatures
-you farm get more accurate over time.
+with the drop rates you record yourself as you loot. Forever has rebalanced some loot, so creatures
+you farm get more accurate over time. Your loot also corrects shared drops (world greens, recipes,
+bags) for every creature, killed or not. Skinning works the same way. A creature the 1.12 tables lack
+gets a guess from creatures of its kind until you have skinned it.
 
 **Why does Quest Trash say "keep" so often?** Every unknown fails toward keep. Tradable items are never
 told "delete", and repeatable or seasonal quest items are always kept.

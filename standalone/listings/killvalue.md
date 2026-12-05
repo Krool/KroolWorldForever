@@ -15,7 +15,8 @@ Hover a creature and its tooltip says what one kill is worth on average.
 
 - Coins, plus each drop's chance times its price, plus the skinning if you can skin it.
 - Prices come from Auctionator when you have it, else from vendor prices.
-- It starts from Vanilla drop tables and learns this game's real drop rates from what you loot.
+- It starts from Vanilla drop tables and learns this game's real drop rates from what you loot. Your loot also corrects shared drops (world greens, recipes, bags) for creatures you have never killed.
+- It learns what you skin too. A creature this game added, such as a Riverglades dragonkin, gets a skinning guess from creatures of its kind until you have skinned it.
 - Herbs, mining veins and fishing pools show what one is worth: everything it yields, every mine of a vein counted, and the Herbalism or Mining it needs when yours is too low. `/fkv node <name>` gives the breakdown.
 - `/fkv` gives the full breakdown for your target; `/fkv id <npcId>` for any creature.
 - Inside instances the game hides creature tooltip data from addons, so it shows nothing there.

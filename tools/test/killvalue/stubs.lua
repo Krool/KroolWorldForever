@@ -235,12 +235,39 @@ function UnitName(token)
 	local u = Units[token]
 	return u and u.name or "Target"
 end
+-- Creature type and family (name, id), and level: u.ctype, u.family, u.level (ids; nil = none).
+function UnitCreatureType(token)
+	local u = Units[token]
+	if u and u.ctype ~= nil then
+		return "Type", u.ctype
+	end
+	return nil
+end
+function UnitCreatureFamily(token)
+	local u = Units[token]
+	if u and u.family ~= nil then
+		return "Family", u.family
+	end
+	return nil
+end
+function UnitLevel(token)
+	local u = Units[token]
+	return u and u.level or 0
+end
 
 -- ---------------------------------------------------------------- items
 
-ItemCache = {} -- [itemID] = { quality=, sell=, bind=, class=, name= }; missing = not cached
+ItemCache = {} -- [itemID] = { quality=, sell=, bind=, class=, sub=, name= }; missing = not cached
 LoadRequests = {}
 C_Item = {
+	-- Instant (no server query), like the client: class and subclass from ItemCache.
+	GetItemInfoInstant = function(itemID)
+		local i = ItemCache[itemID]
+		if not i then
+			return nil
+		end
+		return itemID, "type", "sub", "", 0, i.class or 15, i.sub or 0
+	end,
 	GetItemInfo = function(itemID)
 		local i = ItemCache[itemID]
 		if not i then
