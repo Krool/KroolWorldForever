@@ -28,8 +28,8 @@
                           "version":  "0.34.2"
                       },
     "movers":  {
-                   "hash":  "bff3cd96377c29d19c1037e8836803429763f4ff3c417b512c801d39aa9c76d0",
-                   "version":  "0.30.4"
+                   "hash":  "d4fbe0666c686d8b39534dde78aa42509f00ea36310a324de5f6a530676e6a8d",
+                   "version":  "0.35.0"
                },
     "questtrash":  {
                        "hash":  "b4667855cb5412b2e41e3fd3a839d6d82458f2f0672548c2d6534e92d0aab847",
@@ -40,8 +40,8 @@
                   "version":  "0.34.1"
               },
     "reagents":  {
-                     "hash":  "85f379f8418cf59968c06bee2c23b797a1ef1ec57d5432390089c71bfb839070",
-                     "version":  "0.34.1"
+                     "hash":  "0cfaa952c22a7bbf07cbd3baf06f97a82d0089366159bf7c72c26ffc483b9920",
+                     "version":  "0.35.0"
                  },
     "rewardvalue":  {
                         "hash":  "febcecec0d0765db6a3245eeced399acbbbaff798d414c19852c837cd415c14b",
@@ -52,8 +52,8 @@
                    "version":  "0.30.2"
                },
     "skillup":  {
-                    "hash":  "376e99e496836fb956386089d0e06a5c8dbf9844c7beaf8731846424727f51d6",
-                    "version":  "0.34.3"
+                    "hash":  "85aabe81b7ebf49d91820a1d709cb5222eeea59da651b1c8525101a0e145eb11",
+                    "version":  "0.35.0"
                 },
     "transports":  {
                        "hash":  "0059c7f9d684d3e3b811af4bc9ee19f1d9dc8da87045ed2f167b241ed473cec4",
