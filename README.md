@@ -264,7 +264,7 @@ On by default: yes. Toggle: `/kwf camp on|off`. Commands: `/kwc, /campguide`.
 
 ### Skill-Up Odds
 
-In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that ranks your recipes by the gold a point costs. Blizzard never published the chance, so it runs from 100% at yellow to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by every yellow or green craft on your characters. At your skill cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away.
+In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that ranks your recipes by the gold a point costs. Blizzard never published the chance, so it runs from 100% at yellow to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by every yellow or green craft on your characters. Turn on Show Recipes You Don't Know to rank the recipes you could learn now as well, marked and with where to learn them. At your skill cap the panel names the rank to learn next and the nearest who teach it, with a map pin a click away.
 
 On by default: yes. Toggle: `/kwf skillup on|off`. Commands: `/kwu, /skillup`.
 
@@ -272,6 +272,7 @@ On by default: yes. Toggle: `/kwf skillup on|off`. Commands: `/kwu, /skillup`.
 |---|---|---|
 | Show Odds In The Recipe List | On | Puts the skill-up chance beside each recipe's arrow. Hover it for how it is worked out and what a point costs. |
 | Show The Next Skill Point Panel | On | Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average. At your skill cap it names the next rank and who teaches it, nearest first. |
+| Show Recipes You Don't Know | Off | Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With the crafting window's own Unlearned filter on, they get odds in its list too. What learning one costs is not counted. The check box under the panel turns this on and off as well. |
 | Subtract What The Result Sells For | On | Takes the crafted item's vendor price off the cost of a craft. |
 | Value The Result At Auction | On | Uses the crafted item's Auctionator price (after the 5% cut) when it beats the vendor price and is at most 3 days old, for results that stack, like potions and bars. A craft that sells for more than its reagents shows in green. Turn it off if you vendor what you craft. |
 | Value Gear At Auction Too | Off | Also uses the auction price for a result that does not stack, like armor, weapons and bags. One listing sets the price of such an item, so it may never sell for it. |
