@@ -596,17 +596,24 @@ do
 	check("a point for each recorded day", hf.points, DaysWith(COPPER))
 	check("more than one day to draw", hf.points > 1, true)
 	check("the footer: usual, latest and listed", hf.footer.text:find("Usual", 1, true) ~= nil and hf.footer.text:find("Latest", 1, true) ~= nil and hf.footer.text:find("listed", 1, true) ~= nil, true)
-	check("no message over a graph", hf.message.text, "")
 	check("room under the house: under it", ns.historyPlaced, "below")
 	GameTooltip:Reset()
 	hf.hits[1].scripts.OnEnter(hf.hits[1])
 	check("a point's tooltip: its day's price", #GameTooltip.left > 0 and tostring(GameTooltip.left[1]):find("Lowest price", 1, true) ~= nil, true)
 
+	-- No recorded day: no window (owner, 2026-12-06).
+	hf:Hide()
+	C_AuctionHouse.SendSellSearchQuery(Key(COPPER), {}, false)
+	check("selling: the item's history too", hf:IsShown() and hf.name.text, "Copper Ore")
 	C_AuctionHouse.SendSellSearchQuery(Key(SWORD), {}, false)
-	check("selling: the item's history too", hf:IsShown() and hf.name.text, "Cruel Sword")
-	check("gear has none, and says why", hf.points == 0 and hf.message.text:find("Gear is not in the record", 1, true) ~= nil, true)
+	check("gear has no record: no window", hf:IsShown(), false)
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
 	C_AuctionHouse.SendSearchQuery(Key(RECIPE), {}, false)
-	check("an item never recorded: says so", hf.message.text:find("No price history yet", 1, true) ~= nil, true)
+	check("an item never recorded: no window, the last graph goes", hf:IsShown(), false)
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	hf.id = RECIPE
+	ns.RefreshHistory()
+	check("a redraw with no day to draw hides it", hf:IsShown(), false)
 
 	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
 	C_AuctionHouse.SendBrowseQuery({ searchString = "linen", sorts = {}, filters = {}, itemClassFilters = {} })

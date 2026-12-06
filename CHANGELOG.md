@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.35.1
+
+- **Market Movers: no empty price history window.** Looking at an item Market Movers has no
+  recorded day for (gear, or an item no scan has seen yet) no longer opens the Price History
+  window with a message. Nothing shows, and the previous item's graph goes away.
+
 ## 0.35.0
 
 - **Market Movers: a price history graph.** When you look at one item in the auction house, to buy

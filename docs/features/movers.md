@@ -159,8 +159,10 @@ graph". `History.lua`.
   The left labels are the highest and lowest price on the graph, the bottom ones the first and
   last day. Each dot has a hover: the day, the price (and how many scans it averages), units
   listed. The footer: usual, latest (its day, the change against usual), units listed.
-- **No graph:** gear says it is not in the record; an item with no recorded day says the record
-  starts with the next full Auctionator scan.
+- **No graph, no window (0.35.1):** an item with no recorded day (gear, or one no scan has seen)
+  shows nothing, and the last item's graph hides. 0.35.0 opened the window with a message instead;
+  owner, 2026-12-06: "the graph when searching doesnt need to show when i have no data to show". A
+  redraw that finds no day left (they age out after `KEEP_DAYS`) hides it too.
 - **When it hides:** a browse query that is not a full scan (a new search: Core's
   `SendBrowseQuery` hook), `AUCTION_HOUSE_CLOSED`, the option off, the feature off. It is a
   child of `AuctionHouseFrame`, so it also hides with the house. A full scan landing redraws it.

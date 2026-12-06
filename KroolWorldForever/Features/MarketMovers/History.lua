@@ -7,7 +7,8 @@
 -- sell views and Auctionator's Selling tab and buy dialog each ask the house about one item through
 -- them. A new search (a browse query that is not a full scan, seen by Core's hook) means the player
 -- moved on, so the graph hides. It belongs to AuctionHouseFrame and hides when the house closes.
--- Read only: it never buys, bids, posts or cancels.
+-- An item with no recorded day gets no window (0.35.1). Read only: it never buys, bids, posts or
+-- cancels.
 
 local _, root = ...
 local ns = root.Feature("movers")
@@ -133,9 +134,6 @@ local function Build(ah)
 	frame.footer:SetPoint("BOTTOMLEFT", 12, 10)
 	frame.footer:SetPoint("BOTTOMRIGHT", -12, 10)
 	frame.footer:SetWordWrap(false)
-	frame.message = UI.Text(frame, "GameFontDisable", "CENTER")
-	frame.message:SetPoint("TOPLEFT", 12, -58)
-	frame.message:SetPoint("BOTTOMRIGHT", -12, 30)
 	frame.lines, frame.dots, frame.hits = {}, {}, {}
 	frame:Hide()
 end
@@ -158,7 +156,6 @@ local function Clear()
 	frame.first:SetText("")
 	frame.last:SetText("")
 	frame.footer:SetText("")
-	frame.message:SetText("")
 	frame.points = 0
 end
 
@@ -269,21 +266,13 @@ local function Draw(hist)
 	frame.footer:SetText(table.concat(bits, GREY .. "  ·  |r"))
 end
 
--- Fills the window for the item: the graph, or why there is none.
-local function Fill(id)
+-- Fills the window with the item's graph.
+local function Fill(id, hist)
 	frame.id = id
 	frame.name:SetText(NameOf(id))
 	local ok, icon = pcall(C_Item.GetItemIconByID, id)
 	UI.SetIcon(frame.icon, ok and icon or 134400)
 	Clear()
-	local hist, why = ns.History(id)
-	if not hist then
-		frame.message:SetText(
-			why == "gear" and "Gear is not in the record: its price depends on the exact piece."
-				or "No price history yet. Each full Auctionator scan adds a day."
-		)
-		return
-	end
 	Draw(hist)
 end
 
@@ -330,7 +319,9 @@ local function HouseShown()
 	return type(ah) == "table" and type(ah.IsShown) == "function" and ah:IsShown() and ah or nil
 end
 
--- Shows the item's graph beside the open auction house.
+-- Shows the item's graph beside the open auction house. An item with no recorded day (gear, or
+-- one no scan has seen) gets no window at all (owner, 2026-12-06: "the graph when searching doesnt
+-- need to show when i have no data to show"), and the last item's graph goes away.
 function ns.ShowHistory(id)
 	if not (ns.enabled and ns.db.history and ns.HasClock()) then
 		return
@@ -339,10 +330,15 @@ function ns.ShowHistory(id)
 	if not ah then
 		return
 	end
+	local hist = ns.History(id)
+	if not hist then
+		ns.HideHistory()
+		return
+	end
 	if not frame then
 		Build(ah)
 	end
-	Fill(id)
+	Fill(id, hist)
 	ns.historyPlaced = Place(ah)
 	frame:Show()
 end
@@ -358,11 +354,12 @@ function ns.RefreshHistory()
 	if not frame or not frame:IsShown() then
 		return
 	end
-	if not (ns.enabled and ns.db.history) then
+	local hist = ns.enabled and ns.db.history and ns.History(frame.id)
+	if not hist then
 		frame:Hide()
 		return
 	end
-	Fill(frame.id)
+	Fill(frame.id, hist)
 end
 
 function ns.HistoryFrame()

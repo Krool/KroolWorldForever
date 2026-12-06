@@ -39,7 +39,7 @@ ns.options = {
 		label = "Price History On The Auction House",
 		tooltip = "When you look at one item in the auction house, to buy or to sell, a small graph beside the house "
 			.. "shows its lowest price on each day of Market Movers' record (up to two weeks), over its usual price. "
-			.. "Hover a point for that day. Gear is not recorded.",
+			.. "Hover a point for that day. An item with no recorded day gets no graph, and gear is never recorded.",
 		default = true,
 	},
 	{
