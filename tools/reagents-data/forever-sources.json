@@ -1,0 +1,27 @@
+{
+  "about": [
+    "Where recipes are learned that neither Forever's client tables nor the cmangos classic-db say: Forever's new trainer recipes, and Elixir of Minor Strength, which Forever's trainers teach. gen-data.js adds each one's source letters, and its learn skill when the data has none.",
+    "Read by hand on Wowhead's Forever spell pages (wowhead.com/forever/spell=<id>), 2026-12-05: the Quick Facts 'Requires <profession> (<skill>)' line and the 'Taught by' tab. Only those two facts are kept. 'T' means NPCs teach it: profession trainers for all of them but the four Discolored Healing Potions, which Apothecary Renferrel (Royal Apothecary Society) and an 'Odd Child' teach.",
+    "Not found there, so left out: Occult Poison II (1214168) and Spinefin Halibut (1247741). Forever's camp recipes (Camp Tent and the rest, yellow and grey at 20) and the classic specials (Smelt Dark Iron, Gordok Ogre Suit, Dimensional Ripper and the like) were not looked up.",
+    "The client's SkillLineAbility.MinSkillLineRank is 1 for every one of them, so the learn skill is not in the client."
+  ],
+  "recipes": {
+    "2329": { "name": "Elixir of Minor Strength", "src": "T", "learn": 15 },
+    "1244431": { "name": "Minor Healing Potion", "src": "T", "learn": 1 },
+    "1244432": { "name": "Lesser Healing Potion", "src": "T", "learn": 55 },
+    "1244433": { "name": "Healing Potion", "src": "T", "learn": 110 },
+    "1244645": { "name": "Lesser Discolored Healing Potion", "src": "T", "learn": 55 },
+    "1244646": { "name": "Discolored Healing Potion", "src": "T", "learn": 110 },
+    "1244647": { "name": "Greater Discolored Healing Potion", "src": "T", "learn": 155 },
+    "1244648": { "name": "Superior Discolored Healing Potion", "src": "T", "learn": 215 },
+    "1249630": { "name": "Cerulean Dye", "src": "T", "learn": 40 },
+    "1249631": { "name": "Magenta Dye", "src": "T", "learn": 120 },
+    "1249632": { "name": "Viridian Dye", "src": "T", "learn": 215 },
+    "1249633": { "name": "Sulfuric Acid", "src": "T", "learn": 40 },
+    "1249634": { "name": "Sandpaper", "src": "T", "learn": 120 },
+    "1249637": { "name": "Smelt Azerothium", "src": "T", "learn": 275 },
+    "1259342": { "name": "Simple Poultice", "src": "T", "learn": 90 },
+    "1259347": { "name": "Woolen Tourniquet", "src": "T", "learn": 120 },
+    "1306126": { "name": "Smelt Heavy Thorium", "src": "T", "learn": 300 }
+  }
+}

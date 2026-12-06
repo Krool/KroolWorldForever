@@ -43,8 +43,16 @@ Engineering                                  7 recipes
   (`NEVER_LEARNABLE`). They showed on Mithril Bar, Razor Arrow, Solid Blasting Powder and five
   other materials. A general rule ("no item, trainer or quest teaches it") also caught real
   recipes an NPC or a quest script teaches (Smelt Dark Iron, Gordok Ogre Suit, Dimensional
-  Ripper), so it was not used. 39 recipes still have no known source: those taught by an NPC or a
+  Ripper), so it was not used. 39 recipes had no known source: those taught by an NPC or a
   quest script, and Forever's own (Camping, dyes, Smelt Azerothium). They stay.
+- **Read by hand (0.34.1):** `tools/reagents-data/forever-sources.json` gives 17 of them a source
+  and a learn skill, from Wowhead's Forever spell pages (2026-12-05: the "Requires" line and the
+  "Taught by" tab, nothing else). All 17 are taught by NPCs: the dyes, Sulfuric Acid, Sandpaper,
+  Smelt Azerothium and Smelt Heavy Thorium, First Aid's healing potions, Simple Poultice and
+  Woolen Tourniquet, and Elixir of Minor Strength by trainers; the four Discolored Healing Potions
+  by Apothecary Renferrel. The client's `MinSkillLineRank` is 1 for all of them, so the skill is not
+  in the client. Still unknown: Occult Poison II, Spinefin Halibut, the camp recipes and the
+  classic specials (22 in all). A recipe Forever adds later goes in that file the same way.
 
 `tools/test/run.js` fails when `Data.lua`'s build differs from the API allowlist's build, so both
 are regenerated together when a game build drops.

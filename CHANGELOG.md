@@ -2,6 +2,11 @@
 
 ## 0.34.1
 
+- **Reagent Uses: where Forever's new recipes are learned.** The dyes, Sulfuric Acid, Sandpaper, Smelt
+  Azerothium, Smelt Heavy Thorium, the healing potions First Aid makes, Simple Poultice, Woolen
+  Tourniquet and the Discolored Healing Potions now say who teaches them (trainers, or Apothecary
+  Renferrel for the Discolored Healing Potions) and from what skill.
+  Skill-Up Odds uses this for recipes you don't know.
 - **Reagent Uses: game update 71309.** SAF-T Tabs and SAF-T Copper Bomb now use Linen Cloth
   where they used a Linen Cloak. Skywall Souffle and Pincer Bites no longer use Simple Flour, and
   Skywall Souffle takes one Small Egg instead of two.

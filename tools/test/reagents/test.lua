@@ -76,6 +76,11 @@ Check(type(D) == "table" and D.build == "1.60.1.71309", "Data.lua loads with its
 Check(D.recipes[12722] == nil and D.recipes[12719] == nil, "never-learnable recipes are left out (Goblin Radio, Explosive Arrow)")
 Check(D.uses[3030] == nil, "so Razor Arrow, used only by Explosive Arrow, lists nothing")
 Check(D.recipes[23486] ~= nil, "Dimensional Ripper - Everlook (taught by a quest script) stays")
+-- Forever's new trainer recipes, read by hand from Wowhead (forever-sources.json, 0.34.1).
+Check(D.recipes[1249630] and D.recipes[1249630][5] == "T" and D.recipes[1249630][6] == 40, "Cerulean Dye: a trainer, from Alchemy 40")
+Check(D.recipes[1249637] and D.recipes[1249637][5] == "T" and D.recipes[1249637][6] == 275, "Smelt Azerothium: a trainer, from Mining 275")
+Check(D.recipes[2329] and D.recipes[2329][5] == "T" and D.recipes[2329][6] == 15, "Elixir of Minor Strength: Forever's trainers teach it, from 15")
+Check(D.recipes[1214168] and D.recipes[1214168][5] == "", "Occult Poison II: still not known where it is learned")
 do
 	local bad, recipes, used = 0, 0, 0
 	for id, r in pairs(D.recipes) do

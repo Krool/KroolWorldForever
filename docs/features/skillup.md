@@ -167,7 +167,7 @@ it off/on".
   when the client does not know it (`GetRecipeInfo` is nil or `learned` is false), it is in
   Skill-Up's table, and the base skill has reached the skill it is learned at. That is Reagent Uses'
   learn skill (Forever's recipe item, else the classic-db trainer level moved with Forever's
-  yellow). When the data has none (67 recipes, most of them Forever's new ones), the yellow skill
+  yellow). When the data has none (51 recipes since 0.34.1's hand-read sources), the yellow skill
   stands in, since a recipe can always be learned by then, and the tooltip says so. Recipes the
   profession starts with (`S`) are never offered. KW Skill-Up Odds embeds Reagent Uses for this
   (`standalone/addons.json`).

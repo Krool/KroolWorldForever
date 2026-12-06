@@ -12,6 +12,8 @@
 // - The cmangos classic-db dump (classicdb.js) for what the client does not hold: trainer learn
 //   levels, and whether a recipe item is sold, dropped, fished or a quest reward. Vanilla data, so it
 //   only fills gaps; Forever's own numbers win wherever both exist.
+// - forever-sources.json: where Forever's new trainer recipes are learned and at what skill, read by
+//   hand from Wowhead's Forever pages (neither source above holds it).
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -266,6 +268,8 @@ const NEVER_LEARNABLE = new Set([12719, 12720, 12722, 12900, 12904]);
 const droppedNames = [];
 let hiddenResults = 0;
 let shifted = 0;
+const foreverSources = JSON.parse(fs.readFileSync(path.join(__dirname, "forever-sources.json"), "utf8")).recipes;
+let handUsed = 0;
 for (const [spell, rec] of [...recipes]) {
   const known = recipeItems.get(spell);
   // Every item that teaches it is gone from the client, and nothing else does: never obtainable
@@ -312,6 +316,14 @@ for (const [spell, rec] of [...recipes]) {
       learn = Math.max(1, learn - (eraY - rec.yellow));
       shifted++;
     }
+  }
+  // Read by hand where neither table says (forever-sources.json): its letters, and its skill when
+  // the data has none.
+  const hand = foreverSources[spell];
+  if (hand) {
+    for (const l of hand.src || "") rec.sources.add(l);
+    if (!learn && hand.learn > 0) learn = hand.learn;
+    handUsed++;
   }
   if (rec.sources.has("S")) learn = 0;
   if (learn && rec.yellow && learn > rec.yellow) learn = 0;
@@ -383,4 +395,4 @@ console.log(`Data.lua: ${recipes.size} recipes in ${lines.size} professions, ${u
 console.log("skipped", JSON.stringify(skipped), "dropped", JSON.stringify(dropped));
 console.log(`kept ${hiddenResults} recipes whose crafted item the client hides; shifted ${shifted} trainer levels by Forever's threshold change`);
 console.log("dropped as unobtainable (no teaching item in the client): " + droppedNames.join(", "));
-console.log(`learn level known for ${withLearn}; sources ${JSON.stringify(bySource)}`);
+console.log(`learn level known for ${withLearn}; sources ${JSON.stringify(bySource)}; ${handUsed} from forever-sources.json`);
