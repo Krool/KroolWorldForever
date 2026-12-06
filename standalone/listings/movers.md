@@ -9,7 +9,7 @@
 
 ## Summary
 
-After Auctionator scans the auction house, see what is priced unusually: materials and other items that rose or fell against their usual price, bargains under the vendor price, how the items in your bags stand, and a price history graph for the item you look at. Gear is left out.
+After Auctionator scans the auction house, see what is priced unusually: items that rose or fell against their usual price, bargains under the vendor price, how your bags stand, and a price history graph for the item you look at. Gear is left out.
 
 ## Description
 
