@@ -21,7 +21,7 @@ Krool World Forever is fifteen small addons for WoW Forever in one. Hover an ene
 - [Rare Alert](https://www.curseforge.com/wow/addons/kw-rare-alert): a sound, a screen message and a chat line when a rare enemy is near, with its value and best drops. A button or key targets and marks it. It sees rares through enemy nameplates, which Forever starts with off: /kwr nameplates turns them on.
 - [Disenchant Value](https://www.curseforge.com/wow/addons/kw-disenchant-value): what a green or better item disenchants into, and what that is worth.
 - [Camp Guide](https://www.curseforge.com/wow/addons/kw-camp-guide): the buff each camp object gives at your level, and whether one of your class buffs already covers it.
-- [Skill-Up Odds](https://www.curseforge.com/wow/addons/kw-skill-up-odds): each recipe's chance to give a skill point, which recipe gives the cheapest next point, at your cap the nearest trainer for the next rank, and craft profit on recipe tooltips.
+- [Skill-Up Odds](https://www.curseforge.com/wow/addons/kw-skill-up-odds): each recipe's chance to give a skill point, which recipe gives the cheapest next point, who sells the recipes you lack (with QuestieDB), at your cap the nearest trainer for the next rank, and craft profit on recipe tooltips.
 - [Sayge's Fortune](https://www.curseforge.com/wow/addons/kw-sayges-fortune): tracks Sayge's hidden 4-hour fortune timer on every character.
 - [Least Valuable](https://www.curseforge.com/wow/addons/kw-least-valuable): marks your cheapest bag item. When your bags are full, it tells you whether the loot is worth making room for.
 - [Quest Reward Value](https://www.curseforge.com/wow/addons/kw-quest-reward-value): marks the quest reward worth the most.

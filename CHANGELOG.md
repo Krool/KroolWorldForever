@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.36.0
+
+- **Skill-Up Odds: who sells a recipe you have not learned.** With QuestieDB installed, an unknown
+  recipe in the Next Skill Point panel names the vendors of your side that sell its recipe,
+  nearest first, with their zone and distance. Its row reads "vendor, Darnassus", and a click puts
+  a map pin on the nearest. Forever's new patterns, which the data could only call "a recipe
+  item", are covered too: Pattern: Forceful Heavy Armor Kit is sold by Saenorion in Darnassus. When
+  only the other side's vendors sell it, it says so: Raptor Hide Harness's pattern is sold only by
+  Tunkk, a Horde vendor in Arathi Highlands. Without QuestieDB the panel shows what it did before.
+
 ## 0.35.2
 
 - **Skill-Up Odds: a click on a recipe in the Next Skill Point panel selects it.** The panel used

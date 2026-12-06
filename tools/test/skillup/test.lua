@@ -1219,6 +1219,122 @@ do
 	check("option on again: the line", #Tip(PLANS).lines, 2)
 end
 
+-- ---------------------------------------------------------------- who sells it (0.36.0)
+
+-- A recipe you have not learned: QuestieDB's vendors of its recipe items, your side's nearest
+-- first, and a click puts the map pin on the nearest.
+do
+	local D = root.features.reagents.Data
+	local KIT, KIT_ITEM = 1255095, 252812 -- Forceful Heavy Armor Kit; its pattern (Forever's own: "R")
+	local HARNESS, HARNESS_ITEM = 4096, 13287 -- Raptor Hide Harness; its pattern
+	check("data: the pattern teaches the kit", D.teaches[KIT_ITEM], KIT)
+	check("data: the kit's source is only a recipe item", D.recipes[KIT][5], "R")
+	check("data: the harness is a vendor's", D.recipes[HARNESS][5], "V")
+	local kit = { id = KIT, name = "Forceful Heavy Armor Kit", unknown = true, src = "R", learn = 135 }
+	local harness = { id = HARNESS, name = "Raptor Hide Harness", unknown = true, src = "V", learn = 140 }
+	local function ToastText()
+		local t = root.UI.ToastOf(panel)
+		return t and t.text and tostring(t.text.text) or ""
+	end
+
+	-- Without QuestieDB: the letters, and a word on what it would add.
+	ns.ForgetSellers()
+	check("no QuestieDB: no sellers", ns.WhereToBuy(KIT), nil)
+	check("...the row tag keeps the letters", tostring(ns.UnknownTag(kit)):find(": recipe", 1, true) ~= nil, true)
+	check("...the tooltip says what QuestieDB would add", tostring(ns.SellerLines(kit)[1]):find("With QuestieDB installed", 1, true) ~= nil, true)
+	check("...not for a trainer's recipe", #ns.SellerLines({ id = 1, unknown = true, src = "T" }), 0)
+
+	AreaNames = { [1657] = "Darnassus", [11] = "Wetlands", [357] = "Feralas", [45] = "Arathi Highlands" }
+	C_Map.GetAreaInfo = function(area)
+		return AreaNames[area]
+	end
+	local Vendors = { [KIT_ITEM] = { 3005, 4225, 7854, 8160, 9999 }, [HARNESS_ITEM] = { 2819 } }
+	local Npcs = {
+		[4225] = { "Saenorion", "A", { [1657] = { { 50, 50 } } } },
+		[8160] = { "Nioma", "A", { [11] = { { 40, 60 } } } },
+		[3005] = { "Mahu", "H", { [357] = { { 20, 20 } } } },
+		[7854] = { "Jangdor Swiftstrider", "H", { [357] = { { 70, 30 } } } },
+		[2819] = { "Tunkk", "H", { [45] = { { 74, 33 } } } }, -- a zone with no map in this world
+		[9999] = { "Hostile Peddler", nil, { [1657] = { { 10, 10 } } } }, -- hostile to both
+	}
+	LibQuestieDB = {}
+	ItemDB = {
+		vendors = function(id)
+			return Vendors[id]
+		end,
+	}
+	NpcDB = {
+		name = function(id)
+			return Npcs[id] and Npcs[id][1]
+		end,
+		friendlyToFaction = function(id)
+			return Npcs[id] and Npcs[id][2]
+		end,
+		spawns = function(id)
+			return Npcs[id] and Npcs[id][3]
+		end,
+	}
+	PlayerFaction = "Alliance"
+	PlayerMapID, PlayerPos = 1457, { 0.5, 0.52 } -- in Darnassus, beside Saenorion
+	ns.ForgetSellers()
+	local buy = ns.WhereToBuy(KIT)
+	check("the kit: your side's vendors", buy and #buy.mine, 2)
+	check("...the nearest first", buy.mine[1].name, "Saenorion")
+	check("...in his zone, by the client's name", buy.mine[1].place, "Darnassus")
+	check("...a distance on your continent", buy.mine[1].yards ~= nil and buy.mine[1].yards < 100, true)
+	check("...another continent's after, with no distance", buy.mine[2].name == "Nioma" and buy.mine[2].yards == nil, true)
+	check("...the other side's apart", #buy.other == 2 and buy.otherSide == "Horde", true)
+	check("...one hostile to both left out", buy.mine[3] == nil and buy.other[3] == nil, true)
+	check("the row tag: vendor and the nearest's zone", tostring(ns.UnknownTag(kit)):find(": vendor, Darnassus", 1, true) ~= nil, true)
+	check("the learn line: a vendor now, not a recipe item", tostring(ns.LearnLine(kit)):find("a recipe a vendor sells", 1, true) ~= nil, true)
+	local lines = ns.SellerLines(kit)
+	check("the tooltip: sold by", lines[1], "Sold by:")
+	check("...the nearest with zone and distance", tostring(lines[2]):find("Saenorion, Darnassus (", 1, true) ~= nil, true)
+	check("...then the next", tostring(lines[3]):find("Nioma, Wetlands", 1, true) ~= nil, true)
+	check("...and the click", tostring(lines[4]):find("map pin", 1, true) ~= nil, true)
+	check("...no Horde names", tostring(table.concat(lines, " ")):find("Mahu", 1, true), nil)
+
+	local harnessBuy = ns.WhereToBuy(HARNESS)
+	check("the harness: no vendor of your side", #harnessBuy.mine, 0)
+	check("...a Horde one", harnessBuy.other[1].name, "Tunkk")
+	check("...placed by zone name with no map", harnessBuy.other[1].place, "Arathi Highlands")
+	check("the row tag: a Horde vendor", tostring(ns.UnknownTag(harness)):find(": Horde vendor", 1, true) ~= nil, true)
+	check("the tooltip: only Horde vendors", tostring(ns.SellerLines(harness)[1]):find("Only Horde vendors sell it:|r Tunkk, Arathi Highlands.", 1, true) ~= nil, true)
+
+	-- A click: the pin on the nearest, or why there is none.
+	Waypoint = nil
+	Items[KIT_ITEM] = { name = "Pattern: Forceful Heavy Armor Kit" }
+	check("a click on the kit: not a recipe to select", ns.ShowRecipe(kit), false)
+	check("...the map pin on Saenorion, in Darnassus", Waypoint and Waypoint.uiMapID, 1457)
+	check("...the toast names him and the pattern", ToastText():find("Map pin on Saenorion, Darnassus", 1, true) ~= nil and ToastText():find("sells Pattern: Forceful Heavy Armor Kit", 1, true) ~= nil, true)
+	check("...logged", ns.db.clicks[#ns.db.clicks].list, "pinned")
+	Waypoint = nil
+	ns.ShowRecipe(harness)
+	check("a click on the harness: no pin", Waypoint, nil)
+	check("...the toast says only Horde vendors sell it", ToastText():find("Only Horde vendors sell it: Tunkk, Arathi Highlands.", 1, true) ~= nil, true)
+
+	-- A Horde character: the other way round.
+	PlayerFaction = "Horde"
+	buy = ns.WhereToBuy(KIT)
+	check("Horde: Mahu and Jangdor are yours", #buy.mine == 2 and buy.otherSide == "Alliance", true)
+	check("Horde: the harness's Tunkk is yours", ns.WhereToBuy(HARNESS).mine[1].name, "Tunkk")
+	check("Horde: Tunkk's place with no distance", ns.SellerText(ns.WhereToBuy(HARNESS).mine[1]), "Tunkk, Arathi Highlands")
+	PlayerFaction = "Alliance"
+
+	-- QuestieDB that errors, or names nothing: no sellers, no error.
+	ItemDB.vendors = function()
+		error("questiedb broke")
+	end
+	ns.ForgetSellers()
+	check("QuestieDB errors: no sellers", ns.WhereToBuy(KIT), nil)
+	check("...the tag falls back to the letters", tostring(ns.UnknownTag(kit)):find(": recipe", 1, true) ~= nil, true)
+	check("...and the tooltip says nothing of QuestieDB", #ns.SellerLines(kit), 0)
+	LibQuestieDB, ItemDB, NpcDB, AreaNames = nil, nil, nil, nil
+	C_Map.GetAreaInfo = nil
+	ns.ForgetSellers()
+	PlayerMapID, PlayerPos = 1439, nil
+end
+
 -- ---------------------------------------------------------------- slash and hub
 
 out = capture(function()

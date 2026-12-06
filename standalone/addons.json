@@ -84,13 +84,13 @@
       "key": "skillup",
       "folder": "KW_SkillUpOdds",
       "title": "KW Skill-Up Odds",
-      "notes": "In the crafting window: the chance each recipe gives a skill point, tuned by your crafts, the cheapest next point, at your cap who teaches the next rank, and craft profit on recipe tooltips.",
+      "notes": "In the crafting window: the chance each recipe gives a skill point, tuned by your crafts, the cheapest next point, who sells the recipes you lack, at your cap who teaches the next rank, and craft profit on recipe tooltips.",
       "iconTexture": "Interface\\Icons\\Trade_BlackSmithing",
       "category": "Interface Enhancements",
       "features": ["SkillUp"],
       "embedded": ["ReagentUses"],
-      "optionalDeps": ["Auctionator"],
-      "relations": [{ "slug": "auctionator", "type": "optionalDependency" }],
+      "optionalDeps": ["Auctionator", "QuestieDB"],
+      "relations": [{ "slug": "auctionator", "type": "optionalDependency" }, { "slug": "questiedb", "type": "optionalDependency" }],
       "curseId": "1806553"
     },
     {

@@ -44,6 +44,7 @@ local function Side()
 	end
 	return group == "Alliance" and "A" or group == "Horde" and "H" or nil
 end
+ns.PlayerSide = Side -- Sellers.lua
 
 local function Level()
 	return type(UnitLevel) == "function" and Num(Call(UnitLevel, "player")) or nil

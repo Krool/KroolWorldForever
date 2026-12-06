@@ -268,6 +268,49 @@ see recipe profit listed below that". `Profit.lua`, option Show Craft Profit On 
 - **Not seen in the game yet:** where the lines land on a recipe tooltip next to Auctionator's, and
   whether `GetRecipeSchematic` answers for a recipe of a profession the character lacks.
 
+## Who sells a recipe you have not learned (0.36.0)
+
+Owner, 2026-12-06: "i dont see rapter hide harness on my night elf in darnassus, how can we clarify
+where to learn it", then "same with forceful armor kit". `Sellers.lua`.
+
+- **What was wrong:** the panel said "not known: vendor" (Raptor Hide Harness) or "not known:
+  recipe" (the Forceful kits, Forever's own patterns, which neither the client tables nor the
+  classic-db place). Wowhead's Forever pages (read 2026-12-06): Pattern: Raptor Hide Harness is
+  sold only by Tunkk (Hammerfall, Horde, one in stock); Wowhead says it becomes Pattern: Raptor
+  Hide Belt on a move to the Alliance. Pattern: Forceful Heavy Armor Kit: Saenorion (Darnassus) and
+  Nioma (The Hinterlands) for the Alliance, Mahu (Thunder Bluff) and Jangdor Swiftstrider (Feralas)
+  for the Horde. Pattern: Forceful Medium Armor Kit: eight vendors, both capitals of each side.
+- **Source: QuestieDB, read in game.** Its Forever data (1.1.7) carries `vendors` (item field 14)
+  for these patterns, Forever's new ones included: Forceful Medium's eight match Wowhead's; Forceful
+  Heavy's has three of the four (no Nioma). Nothing is baked from it: the addon reads its public
+  `ItemDB.vendors(item)` and `NpcDB.name / spawns / friendlyToFaction(npc)` (QuestieDB is GPL-3.0;
+  Quest Trash reads it the same way). Without QuestieDB the panel shows the source letters as
+  before, and the tooltip says QuestieDB would name the vendors. The standalone lists QuestieDB as
+  an optional dependency (TOC OptionalDeps and the CurseForge relation).
+- **Which items:** Reagent Uses' `Data.teaches`, turned around (recipe -> its recipe items).
+- **Where they stand:** `spawns` is `{ [AreaTable id] = { { x, y }, ... } }`, x and y in percent
+  of that zone's map. `C_Map.GetAreaInfo(area)` names the zone; the zone's map is the Zone map of
+  that name found by walking `C_Map.GetMapChildrenInfo` down from Azeroth (947), Kalimdor and the
+  Eastern Kingdoms (both names are the client's, so it holds in any language).
+  `C_Map.GetWorldPosFromMapPos` turns the spot into a world position for the distance and the map
+  pin (`Core/Map.lua`). A zone with no map found keeps its name and no distance. The pin goes on
+  the vendor's own zone map first (Darnassus lies inside Teldrassil's outline), then where the
+  client places it.
+- **Sides:** `friendlyToFaction` "A", "H", "AH" (both); nil (hostile to both) is left out. The
+  player's side's vendors are listed nearest first (another continent's after, by name); when only
+  the other side's sell it, the row reads "Horde vendor" and the tooltip "Only Horde vendors sell
+  it: Tunkk, Arathi Highlands."
+- **The panel:** an unknown row's tag is "not known: vendor, <nearest's zone>". Its tooltip adds
+  "Sold by:" and the nearest three (zone and distance), then "Click for a map pin on the nearest."
+  A click pins the nearest and toasts "Map pin on Saenorion, Darnassus (40 yards): sells Pattern:
+  Forceful Heavy Armor Kit." (click log: `pinned`). The learn line says "a recipe a vendor sells"
+  where QuestieDB names a vendor and the data had only "R".
+- **Cost:** each recipe's vendors and each NPC's spots are read once a session (`ForgetSellers`
+  clears them); the distance is worked out on each panel fill, from one `PlayerSpot`.
+- **Unseen in game:** that QuestieDB's `ItemDB` and `NpcDB` globals answer these fields as Quest
+  Trash's do, that `GetAreaInfo` and the map names agree for every zone, and Forever's map tree
+  under 947.
+
 ## Where to learn the next rank (0.30.0)
 
 **Owner's request, 2026-12-02:** at the cap the panel said only "train the next rank"; "i would

@@ -54,15 +54,71 @@ local function HowList(src, words)
 	return out
 end
 
--- "not known: trainer/vendor" for a panel row.
+-- The recipe's source letters, with "vendor" where QuestieDB names a vendor and the data did not
+-- (Forever's new patterns read only "recipe item": R).
+local function Src(o)
+	local src = tostring(o.src or "")
+	if o.unknown and not src:find("V", 1, true) and ns.HasSellers(o.id) then
+		src = "V" .. src:gsub("R", "")
+	end
+	return src
+end
+
+-- "not known: vendor, Darnassus" for a panel row: the nearest vendor's zone when QuestieDB names
+-- one of the player's side, "Horde vendor" when only the other side's sell it, else the letters.
 function ns.UnknownTag(o)
-	local how = HowList(o.src, HOW_SHORT)
+	local buy = ns.WhereToBuy(o.id)
+	local first = buy and buy.mine[1]
+	if first then
+		return Blue("not known") .. Grey(": vendor" .. (first.place and (", " .. first.place) or ""))
+	end
+	local src = Src(o)
+	if buy and buy.otherSide then
+		src = src:gsub("[VR]", "")
+	end
+	local how = HowList(src, HOW_SHORT)
+	if buy and buy.otherSide then
+		table.insert(how, 1, buy.otherSide .. " vendor")
+	end
 	return Blue("not known") .. Grey(": " .. (#how > 0 and table.concat(how, "/") or "where unknown"))
+end
+
+-- Who sells it, for the tooltip: the nearest three of the player's side, or the other side's when
+-- only they sell it. Without QuestieDB, a line on what it would add.
+function ns.SellerLines(o)
+	local out = {}
+	local buy = ns.WhereToBuy(o.id)
+	if not buy then
+		if not ns.HasSellerData() and Src(o):find("[VR]") then
+			out[1] = Grey("With QuestieDB installed, this names who sells it.")
+		end
+		return out
+	end
+	if #buy.mine > 0 then
+		out[1] = "Sold by:"
+		for i = 1, math.min(3, #buy.mine) do
+			out[#out + 1] = "  " .. ns.SellerText(buy.mine[i])
+		end
+		if #buy.mine > 3 then
+			out[#out + 1] = Grey(("  and %d more"):format(#buy.mine - 3))
+		end
+		out[#out + 1] = Grey("Click for a map pin on the nearest.")
+		return out
+	end
+	local names = {}
+	for i = 1, math.min(2, #buy.other) do
+		names[i] = ns.SellerText(buy.other[i])
+	end
+	if #buy.other > 2 then
+		names[#names + 1] = ("%d more"):format(#buy.other - 2)
+	end
+	out[1] = ("|cffff9955Only %s vendors sell it:|r %s."):format(buy.otherSide, table.concat(names, "; "))
+	return out
 end
 
 -- The tooltip's first line for a recipe you do not know: how and from what skill you learn it.
 function ns.LearnLine(o)
-	local how = HowList(o.src, HOW_LONG)
+	local how = HowList(Src(o), HOW_LONG)
 	local text = Blue("You do not know this recipe.") .. " "
 	if #how > 0 then
 		text = text .. "Learn it from " .. table.concat(how, " or ")
@@ -180,6 +236,9 @@ function ns.TipLines(o)
 	if o.unknown then
 		title = title .. " " .. Blue("(not known)")
 		add(ns.LearnLine(o))
+		for _, line in ipairs(ns.SellerLines(o)) do
+			add(line)
+		end
 	end
 	add(
 		("%s at %d, %s at %d, %s at %d. Your skill: %d."):format(
@@ -533,9 +592,14 @@ local function SelectInList(node)
 	return ok and picked ~= nil
 end
 
--- "Learn it from a recipe a vendor sells." for a recipe the list cannot show.
+-- "Learn it from a recipe a vendor sells." for a recipe the list cannot show; "Only Horde vendors
+-- sell it: Tunkk, Arathi Highlands." when QuestieDB names only the other side's.
 function ns.LearnShort(o)
-	local how = HowList(o.src, HOW_LONG)
+	local buy = ns.WhereToBuy(o.id)
+	if buy and #buy.mine == 0 and buy.other[1] then
+		return ("Only %s vendors sell it: %s."):format(buy.otherSide, ns.SellerText(buy.other[1]))
+	end
+	local how = HowList(Src(o), HOW_LONG)
 	if #how == 0 then
 		return "Where it is learned is not in the data."
 	end
@@ -574,9 +638,17 @@ end
 -- Forever's list never holds a recipe you have not learned: its Camelot
 -- Professions.GenerateCraftingDataProvider turns Unlearned off on every rebuild
 -- (SetShowUnlearned(GetDefaultShowUnlearned()), false), and its filter menu has no Unlearned
--- entry. So an unknown recipe's click says how to learn it instead.
+-- entry. So an unknown recipe's click puts the map pin on the nearest vendor of the player's side
+-- that sells it (Sellers.lua, 0.36.0), or says how to learn it.
 function ns.ShowRecipe(o)
 	if o.unknown then
+		local buy = ns.WhereToBuy(o.id)
+		local s = buy and buy.mine[1]
+		if s and ns.PinSeller(s) then
+			LogClick(o.id, "pinned")
+			UI.Toast(panel, ("Map pin on %s: sells %s."):format(ns.SellerText(s), ns.BookName(s.item) or "its recipe"), "ok")
+			return false
+		end
 		LogClick(o.id, "unknown")
 		UI.Toast(panel, (o.name or "That recipe") .. ": you have not learned it. " .. ns.LearnShort(o), "warn")
 		return false
@@ -1067,7 +1139,8 @@ ns.description = "In the crafting window: the chance each recipe gives a skill p
 	.. "ranks your recipes by the gold a point costs. Blizzard never published the chance, so it runs from 100% at yellow "
 	.. "to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by "
 	.. "every yellow or green craft on your characters. Turn on Show Recipes You Don't Know to rank the recipes you "
-	.. "could learn now as well, marked and with where to learn them. At your skill cap the panel names the rank to "
+	.. "could learn now as well, marked and with where to learn them: with QuestieDB installed, the vendors of your "
+	.. "side that sell the recipe, nearest first, and a click puts a map pin on one. At your skill cap the panel names the rank to "
 	.. "learn next and the nearest who teach it, with a map pin a click away. On a recipe's tooltip, Craft Profit "
 	.. "says what one craft earns: the crafted item's price less its materials."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
@@ -1075,7 +1148,7 @@ ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
 -- In the 1.60.1.70938 client (ManifestInterfaceData, fileID 135769).
 ns.tabIcon = "Interface\\Icons\\Spell_ChargePositive"
-ns.blurb = "Skill-up odds, the cheapest next point, and where to train"
+ns.blurb = "Skill-up odds, the cheapest next point, and where to learn"
 ns.options = {
 	{
 		key = "list",
@@ -1095,7 +1168,7 @@ ns.options = {
 		key = "unknown",
 		type = "toggle",
 		label = "Show Recipes You Don't Know",
-		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With the crafting window's own Unlearned filter on, they get odds in its list too. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
+		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With QuestieDB installed, it names the vendors of your side that sell the recipe, nearest first; click one of these recipes for a map pin on the nearest. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
 		default = false,
 	},
 	{

@@ -2,12 +2,12 @@
 
 - **Folder:** KW_SkillUpOdds
 - **Main category:** Professions. **More:** Auction & Economy.
-- **Relations:** Auctionator, optional.
+- **Relations:** Auctionator, optional. QuestieDB, optional.
 - **Logo:** `standalone/logos/skillup.png`
 
 ## Summary
 
-In the crafting window: the chance each recipe gives a skill point, a Next Skill Point panel that ranks your recipes by what a point costs, at your skill cap the nearest teacher of the next rank, and craft profit on recipe tooltips.
+In the crafting window: each recipe's chance of a skill point, a panel ranking recipes by what a point costs, who sells the recipes you lack, the nearest teacher of your next rank, and craft profit on recipe tooltips.
 
 ## Description
 
@@ -15,6 +15,7 @@ In the crafting window: the chance each recipe gives a skill point, a Next Skill
 - The chance runs from 100% at yellow to 8% just before grey: the usual straight line, lifted near grey to fit 1,100 measured crafts. Every yellow or green craft on your characters tunes it. Hover for the numbers and what a point costs.
 - A Next Skill Point panel ranks your learned recipes by the gold a point costs on average, and only reorders when a recipe is clearly cheaper.
 - Tick Show recipes you don't know under the panel to rank the recipes you could learn at your skill as well. They get a grey icon, a blue name and where to learn them (trainer, vendor, drop or quest). Untick it to hide them again.
+- With [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) installed, a recipe you don't know names the vendors of your side that sell it, nearest first, with zone and distance. Forever's new patterns included. Click it for a map pin on the nearest. When only the other side's vendors sell it, it says so.
 - At your skill cap the panel names the rank to learn next and who teaches it, nearest first: trainers (Forever's new ones included), the vendors of the Expert cooking, first aid and fishing books, and the Artisan quest givers. Click one for a map pin. A trainer you visit who teaches a rank it did not know about is added.
 - Prices come from Auctionator when you have it, and from the vendor prices it has seen.
 - A potion, bar or other stacking result that sells at auction for more than its reagents cost shows as a gain, and ranks ahead of every recipe that costs gold.
