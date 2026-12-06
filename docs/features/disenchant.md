@@ -62,6 +62,24 @@ Disenchant                                   27s 75c
   5-20 (ItemDisenchantLoot 335-338, build 70888); 1.12 has none. Their yield is server-side and
   unmeasured, so those tooltips show the 1.12 Small Glimmering Shard and say "(unconfirmed on
   Forever)".
+  - **Wowhead's Forever records (read 2026-12-05, not used yet).** Small Glimmering Shard's
+    "Disenchanted from" list has seven blues of item level 20 or less, all 18 to 20. Their own
+    "Disenchanting" lists mix eras, told apart by their totals:
+    - **Recent (small totals):** no shard at all.
+      - Blackwater Cutlass (weapon, 19): Greater Magic Essence x2-3 in 15 of 21, Strange Dust
+        x3-4 in 6.
+      - Chanting Blade (weapon, 18): essence x2-3 in 27 of 34, dust in 7.
+      - Cavedweller Bracers (armor, 18): dust x3-4 in 33 of 45, essence x2-3 in 12.
+      - Blackened Defias Leggings (armor, 19): dust x3-4 in 9 of 11, essence in 2.
+      - Stonemason Trousers (armor, 20): dust x3-4 in 6 of 6.
+    - **Older (larger totals):** the green 16-20 table. Goblin Screwdriver, 234 in all: essence
+      x1-2 in 168, dust x2-3 in 50, shard in 16. Shards at 2 to 7% on the others.
+    - **Oldest:** Stormbringer Belt, a shard in 27 of 27.
+  - **What it suggests:** today's blues of item level 16-20 give a green's materials in larger
+    amounts, with no shard. Armor gives dust x3-4 about 75% of the time, else essence x2-3;
+    weapons the other way round. That is about 117 recent disenchants on 5 items, and nothing for
+    blues under 18. Changing the table waits for the owner's call, or for the addon's own `seen`
+    log: 43 disenchants on 2026-12-05, none of them blue.
 - **What disenchanting really gives (0.16.3).** Each disenchant is recorded in `ns.db.seen`, the
   last 300, with the item, its client quality and item level, the table used, and the materials
   that came out. The item is the bag item that locked as Disenchant (13262) was cast on it
