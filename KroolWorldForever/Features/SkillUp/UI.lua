@@ -438,9 +438,10 @@ local function SelectRecipe(id)
 	end
 end
 
--- A row's click opens its recipe through C_TradeSkillUI.OpenRecipe. The client's answer
--- (OPEN_RECIPE_RESPONSE) is Blizzard's own code to handle, so nothing here selects in the window.
--- Two things made it miss (owner, 2026-12-05: "sometimes it shows it and sometimes it doesnt";
+-- A row's click selects its recipe in the list (SelectInList, 0.35.2), and asks the client through
+-- C_TradeSkillUI.OpenRecipe only when the list cannot be read. Before 0.35.2 it always asked, and
+-- Blizzard's own code handled the answer (OPEN_RECIPE_RESPONSE) by rebuilding the list.
+-- Two things made that miss (owner, 2026-12-05: "sometimes it shows it and sometimes it doesnt";
 -- Blizzard_Professions and Blizzard_SharedXML, wow-ui-source forever 71309):
 -- - The answer rebuilds the list with the categories that were collapsed when the window last
 --   closed (CraftingPage.collapses, stored on hide), and the list then selects only among expanded
@@ -489,7 +490,7 @@ local function OpenCategories(node)
 	end
 end
 
-local function HiddenWhy(o)
+local function HiddenWhy()
 	local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
 	local list = type(page) == "table" and page.RecipeList
 	local search = type(list) == "table" and list.SearchBox
@@ -497,15 +498,55 @@ local function HiddenWhy(o)
 	if type(text) == "string" and text ~= "" then
 		return "Your search hides it: clear the search box."
 	end
-	if o.unknown and C_TradeSkillUI and Call(C_TradeSkillUI.GetShowUnlearned) == false then
-		return "Unlearned recipes are filtered out: tick Unlearned in the list's filter."
-	end
 	return "The list's filters hide it."
 end
 
--- The last clicks (ns.db.clicks, 20): the recipe, whether the list had it ("found", "hidden" or
--- "unread": no list to look in), and what the crafting window showed half a second later. Evidence
--- for the next report on clicks, read from SavedVariables (0.34.3).
+-- Selects the recipe's row as the player's own click on it would (0.35.2). The client's answer to
+-- C_TradeSkillUI.OpenRecipe did not come in time: the owner's click log (2026-12-06) had 11 of 13
+-- clicks on a recipe the list held end on the recipe shown before. Blizzard's handler puts the
+-- answer off while the list's data is changing, or when the answer names a profession line other
+-- than the one shown, until the next list update. So: open the row's categories in the list as it
+-- stands, then the list's own SelectRecipe, which shows the recipe and scrolls to it. Returns true
+-- when the list selected it.
+local function SelectInList(node)
+	local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+	local list = type(page) == "table" and page.RecipeList
+	if type(list) ~= "table" or type(list.SelectRecipe) ~= "function" then
+		return false
+	end
+	local p = node.parent
+	while type(p) == "table" do
+		if type(p.IsCollapsed) == "function" and type(p.SetCollapsed) == "function" then
+			local ok, collapsed = pcall(p.IsCollapsed, p)
+			if ok and collapsed == true then
+				pcall(p.SetCollapsed, p, false)
+			end
+		end
+		p = p.parent
+	end
+	local d = type(node.GetData) == "function" and node:GetData() or node.data
+	local info = type(d) == "table" and d.recipeInfo
+	if type(info) ~= "table" then
+		return false
+	end
+	local ok, picked = pcall(list.SelectRecipe, list, info, true)
+	return ok and picked ~= nil
+end
+
+-- "Learn it from a recipe a vendor sells." for a recipe the list cannot show.
+function ns.LearnShort(o)
+	local how = HowList(o.src, HOW_LONG)
+	if #how == 0 then
+		return "Where it is learned is not in the data."
+	end
+	return "Learn it from " .. table.concat(how, " or ") .. "."
+end
+
+-- The last clicks (ns.db.clicks, 20): the recipe, what the click did ("selected" in the list;
+-- "found" in the list but asked of the client; "unread": no list to look in, asked of the client;
+-- "hidden" by the search or filters; "unknown": not learned, so not in Forever's list), and what
+-- the crafting window showed half a second later. Evidence for the next report on clicks, read
+-- from SavedVariables (0.34.3).
 local CLICK_LOG = 20
 local function LogClick(id, where)
 	local log = ns.db.clicks
@@ -529,17 +570,31 @@ local function LogClick(id, where)
 	end
 end
 
--- Opens the row's recipe in the crafting window. Returns false when the list hides it.
+-- Opens the row's recipe in the crafting window. Returns false when the list cannot show it.
+-- Forever's list never holds a recipe you have not learned: its Camelot
+-- Professions.GenerateCraftingDataProvider turns Unlearned off on every rebuild
+-- (SetShowUnlearned(GetDefaultShowUnlearned()), false), and its filter menu has no Unlearned
+-- entry. So an unknown recipe's click says how to learn it instead.
 function ns.ShowRecipe(o)
+	if o.unknown then
+		LogClick(o.id, "unknown")
+		UI.Toast(panel, (o.name or "That recipe") .. ": you have not learned it. " .. ns.LearnShort(o), "warn")
+		return false
+	end
 	local node, searched = ListedRecipe(o.id)
-	LogClick(o.id, not searched and "unread" or node and "found" or "hidden")
 	if searched and not node then
-		UI.Toast(panel, (o.name or "That recipe") .. " is not in the list. " .. HiddenWhy(o), "warn")
+		LogClick(o.id, "hidden")
+		UI.Toast(panel, (o.name or "That recipe") .. " is not in the list. " .. HiddenWhy(), "warn")
 		return false
 	end
 	if node then
 		OpenCategories(node)
+		if SelectInList(node) then
+			LogClick(o.id, "selected")
+			return true
+		end
 	end
+	LogClick(o.id, node and "found" or "unread")
 	SelectRecipe(o.id)
 	return true
 end

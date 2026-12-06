@@ -173,9 +173,30 @@ panel that ranks learned recipes by the gold a point costs on average.
   each skill or list update and each result the client loads, so clicks were lost now and then.
   Now the rows are filled in place, only rows left unused are hidden, and a row with its tooltip up
   redraws the tooltip.
-- **Click record (0.34.3).** `ns.db.clicks` keeps the last 20 clicks: the recipe, whether the list
-  had it (`found`, `hidden`, or `unread` with no list), and the recipe the window showed half a
-  second later (`showing`, `landed`). Read it from SavedVariables before guessing at a click report.
+- **Click record (0.34.3).** `ns.db.clicks` keeps the last 20 clicks: the recipe, what the click
+  did (`list`: see the next bullet), and the recipe the window showed half a second later
+  (`showing`, `landed`). Read it from SavedVariables before guessing at a click report.
+- **The list selects it (0.35.2).** Owner, 2026-12-06: "i still click recipes and it doesnt
+  properly select the recipe in the ui". The click record had Green Iron Shoulders found in the list
+  on 11 of 13 clicks, and the window still on Sharpening Wheel (the recipe shown before) half a second
+  later. Blizzard's `OPEN_RECIPE_RESPONSE` handler puts the answer off until the next
+  `TRADE_SKILL_LIST_UPDATE` while `IsDataSourceChanging()`, or when the answer's expansion line is
+  neither the one shown nor its parent's child; which of the two held is not known. Now a click on
+  a recipe the list holds opens that row's collapsed categories in the list as it stands
+  (`node.parent:SetCollapsed(false)` up the tree), then calls the list's own
+  `RecipeList:SelectRecipe(recipeInfo, true)`. That fires the same selection event a click on the
+  row does (`ProfessionsRecipeListMixin.Event.OnRecipeSelected`, which the crafting page answers
+  with its schematic) and scrolls to it. `OpenRecipe` is the fallback when the list cannot be
+  read or does not select it. The stored collapses are still cleared, so a later rebuild keeps the
+  categories open. Taint: this runs Blizzard's selection from addon code. `CraftRecipe` is not
+  restricted (the API docs, 71309), so crafting after it is not blocked. **Unseen in game.**
+  Logged `list` values: `selected`, `found` (in the list, the client asked), `unread` (no list,
+  the client asked), `hidden`, `unknown`.
+- **Unknown recipes are never in the list (0.35.2).** Forever's Camelot
+  `Professions.GenerateCraftingDataProvider` calls `C_TradeSkillUI.SetShowUnlearned(false)` on every
+  rebuild, and its filter menu (Camelot `SetupFilterMenu`) has no Unlearned entry. 0.34.2's toast
+  ("tick Unlearned in the list's filter") could not be followed. A click on an unknown recipe now
+  says how it is learned, from the data's source letters, and asks nothing of the client.
 - Recipes are enumerated from the data (the profession's line), not `GetAllRecipeIDs` /
   `GetFilteredRecipeIDs`: those are not in the generated API docs, so the lint rejects them.
 

@@ -639,13 +639,14 @@ do
 	page.RecipeList.SearchBox = nil
 	panel.rows[1]:Click()
 	check("hidden by a filter: the toast says so", ToastText():find("filters hide it", 1, true) ~= nil, true)
-	C_TradeSkillUI.GetShowUnlearned = function()
-		return false
-	end
-	check("an unknown recipe, Unlearned off: not opened", ns.ShowRecipe({ id = 999001, name = "Odd Recipe", unknown = true }), false)
-	check("the toast names the Unlearned filter", ToastText():find("tick Unlearned", 1, true) ~= nil, true)
-	check("and the recipe", ToastText():find("Odd Recipe is not in the list", 1, true) ~= nil, true)
-	C_TradeSkillUI.GetShowUnlearned = nil
+	-- 0.35.2: Forever's list never holds an unlearned recipe, so its click says how to learn it.
+	check("an unknown recipe: not opened", ns.ShowRecipe({ id = 999001, name = "Odd Recipe", unknown = true, src = "V" }), false)
+	check("...nothing asked of the client", #Opened, before)
+	check("...the toast says how to learn it", ToastText():find("Odd Recipe: you have not learned it. Learn it from a recipe a vendor sells.", 1, true) ~= nil, true)
+	check("...and no filter to tick", ToastText():find("Unlearned", 1, true), nil)
+	check("...the log says so", ns.db.clicks[#ns.db.clicks].list, "unknown")
+	ns.ShowRecipe({ id = 999002, name = "Odder Recipe", unknown = true, src = "" })
+	check("an unknown recipe with no source: says the data has none", ToastText():find("not in the data", 1, true) ~= nil, true)
 	nodes = {}
 	panel.rows[1]:Click()
 	check("an empty list (still loading): the client is asked anyway", Opened[#Opened] == VEST and #Opened == before + 1, true)
@@ -653,8 +654,8 @@ do
 	-- 0.34.3: the last 20 clicks are kept, with what the window showed half a second later.
 	local log = ns.db.clicks
 	check("clicks are logged", type(log) == "table" and #log >= 5, true)
-	check("a click on a found recipe says so", log[#log - 4].list, "found")
-	check("a hidden one too", log[#log - 3].list, "hidden")
+	check("a click on a found recipe says so", log[#log - 5].list, "found")
+	check("a hidden one too", log[#log - 4].list, "hidden")
 	check("and one with no list to read", log[#log].list, "unread")
 	page.SchematicForm = {
 		GetRecipeInfo = function()
@@ -670,6 +671,49 @@ do
 		panel.rows[1]:Click()
 	end
 	check("the log keeps the last 20", #ns.db.clicks, 20)
+
+	-- 0.35.2: the list selects the row itself, as the player's click on it would, after opening
+	-- its categories in the list as it stands. The client is not asked.
+	local picked
+	page.RecipeList.SelectRecipe = function(self, info, scroll)
+		picked = { list = self, id = info.recipeID, fav = info.favoritesInstance, scroll = scroll }
+		return picked
+	end
+	local function Category(id, collapsed, parent)
+		local c = { data = { categoryInfo = { categoryID = id } }, parent = parent, collapsed = collapsed }
+		function c:IsCollapsed()
+			return self.collapsed
+		end
+		function c:SetCollapsed(v)
+			self.collapsed = v
+		end
+		return c
+	end
+	local outer = Category(7, true)
+	local inner = Category(70, true, outer)
+	local other = Category(8, true)
+	nodes = { Node(VEST, nil, true), Node(VEST, inner), Node(BOOTS, other) }
+	before = #Opened
+	panel.rows[1]:Click()
+	check("a listed recipe: the list selects it", picked and picked.id, VEST)
+	check("...the list's own row, not its favorite copy", picked.fav, nil)
+	check("...scrolled to", picked.scroll, true)
+	check("...its categories opened in the list", outer.collapsed == false and inner.collapsed == false, true)
+	check("...others left as they were", other.collapsed, true)
+	check("...the client is not asked", #Opened, before)
+	check("...the log says selected", ns.db.clicks[#ns.db.clicks].list, "selected")
+	page.RecipeList.SelectRecipe = function()
+		return nil
+	end
+	panel.rows[1]:Click()
+	check("the list cannot select it: the client is asked", #Opened == before + 1 and Opened[#Opened] == VEST, true)
+	check("...the log says found", ns.db.clicks[#ns.db.clicks].list, "found")
+	page.RecipeList.SelectRecipe = function()
+		error("list broke")
+	end
+	panel.rows[1]:Click()
+	check("the list's call errors: the client is asked", #Opened, before + 2)
+	page.RecipeList.SelectRecipe = nil
 	page.SchematicForm = nil
 	listBox.GetDataProvider, page.collapses = nil, nil
 end

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.2
+
+- **Skill-Up Odds: a click on a recipe in the Next Skill Point panel selects it.** The panel used
+  to ask the game to open the recipe, and the game often put that off, so the window stayed on the
+  recipe it showed before. Now the click selects the recipe's row in the list itself, opening its
+  categories and scrolling to it, as your own click on the row would.
+- **Skill-Up Odds: a recipe you have not learned says how to learn it when clicked.** Forever's
+  recipe list never shows unlearned recipes and has no filter to show them, so the old advice to
+  tick Unlearned could not be followed.
+
 ## 0.35.1
 
 - **Market Movers: no empty price history window.** Looking at an item Market Movers has no
