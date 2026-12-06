@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.1
+
+- **Reagent Uses: game update 71309.** SAF-T Tabs and SAF-T Copper Bomb now use Linen Cloth
+  where they used a Linen Cloak. Skywall Souffle and Pincer Bites no longer use Simple Flour, and
+  Skywall Souffle takes one Small Egg instead of two.
+- All game data checked against build 71309: recipes and their skill levels, trainers, boats and
+  zeppelins, lockboxes, food buffs, disenchanting and herb and ore skills. Nothing else changed.
+
 ## 0.34.0
 
 - **Skill-Up Odds: recipes you don't know.** Tick **Show recipes you don't know** under the Next

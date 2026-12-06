@@ -32,9 +32,9 @@ before writing addon code.
   (2026-10-21) showed no lasting change from `ffxGlow`, horizon/farclip, `volumeFogLevel` or
   Compute Effects. No fog feature. See docs/07.
 - Install folder is `World of Warcraft\_forever_`, Battle.net product `wowf` (confirmed 2026-10-20).
-  Live launched (2026-11-04) on 1.60.1.70790. **Live is now 71139 (2026-11-25, the installed
+  Live launched (2026-11-04) on 1.60.1.70790. **Live is now 71309 (installed 2026-12-04, the
   `.build.info`), Interface still 16001.** The allowlist is built from wow-ui-source `forever` at
-  71139 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
+  71309 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
   days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses', Boats And
   Zeppelins' and Food Reminder's `Data.lua`, Skill-Up's `Trainers.lua` and Quest Trash's `Locks.lua`
   are regenerated for the same build (commands in each generator's header);

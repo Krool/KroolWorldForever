@@ -1,6 +1,6 @@
 -- Reagent Uses under the stub client, inside the whole bundle: the data, the tooltip, the
 -- known-recipe scan, the character roster, options and /ru, saved-data migration, and the other
--- tooltip features. Fixture facts come from Data.lua for build 1.60.1.71139.
+-- tooltip features. Fixture facts come from Data.lua for build 1.60.1.71309.
 
 local root = __ns
 local ns = root.features.reagents
@@ -71,7 +71,7 @@ local D = ns.Data
 
 -- ---------------------------------------------------------------- data
 
-Check(type(D) == "table" and D.build == "1.60.1.71139", "Data.lua loads with its build")
+Check(type(D) == "table" and D.build == "1.60.1.71309", "Data.lua loads with its build")
 -- Vanilla engineering recipes nothing ever taught (0.28.3); one an NPC teaches stays.
 Check(D.recipes[12722] == nil and D.recipes[12719] == nil, "never-learnable recipes are left out (Goblin Radio, Explosive Arrow)")
 Check(D.uses[3030] == nil, "so Razor Arrow, used only by Explosive Arrow, lists nothing")
