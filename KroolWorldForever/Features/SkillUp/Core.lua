@@ -695,14 +695,17 @@ end
 -- what it would have brought, for the tooltip. A result the client has not cached yet has no stack
 -- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
 -- re-prices the panel.
-function ns.CraftCost(id)
+function ns.CraftCost(id, unknown)
 	local T = C_TradeSkillUI
 	local sch = T and Call(T.GetRecipeSchematic, id, false)
+	if type(sch) ~= "table" and unknown then
+		sch = ns.DataSchematic(id)
+	end
 	if type(sch) ~= "table" then
 		return nil
 	end
 	local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
-	local res = { cost = 0, reagents = {}, resale = 0 }
+	local res = { cost = 0, reagents = {}, resale = 0, fromData = sch.fromData }
 	for _, slot in ipairs(type(sch.reagentSlotSchematics) == "table" and sch.reagentSlotSchematics or {}) do
 		local qty = Num(slot.quantityRequired)
 		if qty and qty > 0 and (basic == nil or slot.reagentType == nil or slot.reagentType == basic) then
@@ -860,8 +863,9 @@ function ns.ForgetProfession()
 end
 
 -- Everything shown for one recipe at the open profession's skill. withCost adds the craft's cost
--- and the expected gold per skill point (perPoint).
-function ns.Evaluate(id, info, prof, withCost)
+-- and the expected gold per skill point (perPoint). skill: a recipe you do not know has no arrow,
+-- so it is held against this skill (ns.UnknownSkill); info is then false.
+function ns.Evaluate(id, info, prof, withCost, skill)
 	local r = ns.Recipe(id)
 	prof = prof or ns.OpenProfession()
 	if not (r and prof and prof.lvl) then
@@ -870,20 +874,20 @@ function ns.Evaluate(id, info, prof, withCost)
 	if info == nil then
 		info = C_TradeSkillUI and Call(C_TradeSkillUI.GetRecipeInfo, id)
 	end
-	local clientBand = type(info) == "table" and ns.BandOf(info.relativeDifficulty) or nil
-	local eff = ns.EffectiveSkill(r, prof.lvl, prof.mod, clientBand)
+	local clientBand = not skill and type(info) == "table" and ns.BandOf(info.relativeDifficulty) or nil
+	local eff = skill or ns.EffectiveSkill(r, prof.lvl, prof.mod, clientBand)
 	local band = clientBand or (eff and ns.Band(eff, r))
 	if not band then
 		return nil
 	end
 	local o = ns.Odds(r, eff, band)
-	o.id, o.r, o.skill = id, r, eff or prof.lvl
+	o.id, o.r, o.skill, o.eff = id, r, eff or prof.lvl, eff
 	if prof.max and prof.max > 0 and prof.lvl >= prof.max then
 		o.capped, o.chance, o.perCraft = true, 0, 0
 		o.cap = prof.max -- names the rank to learn next (NextRank.lua)
 	end
 	if withCost then
-		o.craft = ns.CraftCost(id)
+		o.craft = ns.CraftCost(id, skill ~= nil)
 		if o.craft and o.craft.net and o.perCraft and o.perCraft > 0 then
 			o.perPoint = o.craft.net / o.perCraft
 		end
@@ -891,22 +895,180 @@ function ns.Evaluate(id, info, prof, withCost)
 	return o
 end
 
--- Learned recipes of the open profession that can still give a point, cheapest point first.
+-- -------------------------------------------------------------------- recipes you do not know
+
+-- Option unknown (0.34.0, owner's request 2026-12-05): the panel also ranks the recipes you could
+-- learn at your skill but have not. Which recipes can be learned, how and at what skill comes from
+-- Reagent Uses' generated data (Forever's client tables and the classic-db's trainers and recipe
+-- sources): the bundle carries it, and KW Skill-Up Odds embeds it. It leaves out recipes nothing
+-- teaches, which Skill-Up's own table still holds.
+
+local function LearnData()
+	local R = root.features and root.features.reagents
+	local D = type(R) == "table" and R.Data or nil
+	if type(D) == "table" and type(D.recipes) == "table" then
+		return D
+	end
+	return nil
+end
+ns.LearnData = LearnData
+
+local byLine -- profession line -> { recipe ids in LearnData }
+local function LearnableOn(line)
+	local D = LearnData()
+	if not D then
+		return nil
+	end
+	if not byLine then
+		byLine = {}
+		for id, rec in pairs(D.recipes) do
+			if type(rec) == "table" and type(rec[1]) == "number" then
+				local t = byLine[rec[1]] or {}
+				t[#t + 1] = id
+				byLine[rec[1]] = t
+			end
+		end
+	end
+	return byLine[line]
+end
+
+-- The skill a recipe can be learned at, its source letters (T trainer, V vendor, D drop, F fishing,
+-- Q quest, R a recipe item from somewhere unknown, "" not in the data) and whether the skill is a
+-- stand-in. nil for a recipe the profession starts with (S), and for one the data does not hold.
+-- With no skill in the data, its yellow skill stands in: a recipe can always be learned by then.
+function ns.LearnAt(id)
+	local D = LearnData()
+	local rec = D and D.recipes[id]
+	local r = ns.Recipe(id)
+	if type(rec) ~= "table" or not r then
+		return nil
+	end
+	local src = type(rec[5]) == "string" and rec[5] or ""
+	if src:find("S", 1, true) then
+		return nil
+	end
+	local learn = type(rec[6]) == "number" and rec[6] > 0 and rec[6] or nil
+	return learn or r.y, src, learn == nil
+end
+
+-- An unknown recipe's reagents when the client gives no schematic for it: the data's uses table
+-- (material -> recipe, count, ...), turned around once. The result is left out: the data has no
+-- count for it.
+local reagentsOf
+function ns.DataSchematic(id)
+	local D = LearnData()
+	if not (D and type(D.uses) == "table") then
+		return nil
+	end
+	if not reagentsOf then
+		reagentsOf = {}
+		for item, list in pairs(D.uses) do
+			if type(list) == "table" then
+				for i = 1, #list - 1, 2 do
+					local rid, qty = list[i], list[i + 1]
+					local t = reagentsOf[rid] or {}
+					t[#t + 1] = { reagents = { { itemID = item } }, quantityRequired = qty }
+					reagentsOf[rid] = t
+				end
+			end
+		end
+	end
+	local slots = reagentsOf[id]
+	return slots and { reagentSlotSchematics = slots, fromData = true } or nil
+end
+
+-- Which skill the recipes you know matched their arrows with, per profession line: { bonus, base }
+-- counts, from the last ranking. Only recipes where the two disagree count.
+local votes = {}
+
+-- The skill a recipe you do not know is held against. It has no arrow to tell the base skill from
+-- base plus bonus (racials), so the recipes you know decide; base when none had to.
+function ns.UnknownSkill(prof)
+	local mod = prof.mod or 0
+	local v = votes[prof.line]
+	if mod ~= 0 and v and v.bonus > v.base then
+		return prof.lvl + mod
+	end
+	return prof.lvl
+end
+
+local function SpellName(id)
+	local name = C_Spell and Call(C_Spell.GetSpellName, id)
+	if type(name) == "string" and name ~= "" and not Secret(name) then
+		return name
+	end
+	return nil
+end
+
+-- One recipe you do not know, as the panel shows it: nil when you could not learn it at your skill
+-- or it cannot give a point. o.unknown, o.src, o.learn, o.learnGuessed say how to learn it.
+function ns.EvaluateUnknown(id, prof, withCost, info)
+	prof = prof or ns.OpenProfession()
+	if not (prof and prof.lvl) then
+		return nil
+	end
+	local learn, src, guessed = ns.LearnAt(id)
+	if not learn or prof.lvl < learn then
+		return nil
+	end
+	local o = ns.Evaluate(id, false, prof, withCost, ns.UnknownSkill(prof))
+	if not o or o.band == "grey" then
+		return nil
+	end
+	o.unknown, o.src, o.learn, o.learnGuessed = true, src, learn, guessed
+	local made = LearnData().recipes[id][4]
+	made = type(made) == "number" and made > 0 and made or nil
+	local name = type(info) == "table" and not Secret(info.name) and type(info.name) == "string" and info.name or nil
+	o.name = name or SpellName(id) or (made and ItemName(made)) or ("recipe " .. id)
+	o.icon = type(info) == "table" and Num(info.icon)
+		or (made and C_Item and Num(Call(C_Item.GetItemIconByID, made)))
+		or (C_Spell and Num(Call(C_Spell.GetSpellTexture, id)))
+	return o
+end
+
+-- The recipes of the open profession that can still give a point, cheapest point first: the ones
+-- you know, and with option unknown the ones you could learn now.
 function ns.Rank(prof)
 	prof = prof or ns.OpenProfession()
 	if not prof then
 		return nil
 	end
-	local list = {}
+	local list, known = {}, {}
+	local v = { bonus = 0, base = 0 }
+	local mod = prof.mod or 0
 	local T = C_TradeSkillUI
 	for id in pairs(ns.Data.lines[prof.line].recipes) do
 		local info = T and Call(T.GetRecipeInfo, id)
-		if type(info) == "table" and info.learned and info.canSkillUp ~= false and not info.disabled then
-			local o = ns.Evaluate(id, info, prof, true)
-			if o and o.band ~= "grey" then
-				o.name = not Secret(info.name) and info.name or ItemName(id)
-				o.icon = Num(info.icon)
-				list[#list + 1] = o
+		if type(info) == "table" and info.learned then
+			known[id] = true
+			if info.canSkillUp ~= false and not info.disabled then
+				local o = ns.Evaluate(id, info, prof, true)
+				if o and o.band ~= "grey" then
+					o.name = not Secret(info.name) and info.name or ItemName(id)
+					o.icon = Num(info.icon)
+					list[#list + 1] = o
+				end
+				if o and o.eff and mod ~= 0 and ns.Band(prof.lvl, o.r) ~= ns.Band(prof.lvl + mod, o.r) then
+					if o.eff == prof.lvl + mod then
+						v.bonus = v.bonus + 1
+					else
+						v.base = v.base + 1
+					end
+				end
+			end
+		end
+	end
+	votes[prof.line] = v
+	if ns.db.unknown then
+		for _, id in ipairs(LearnableOn(prof.line) or {}) do
+			if not known[id] and ns.Recipe(id) then
+				local info = T and Call(T.GetRecipeInfo, id)
+				if not (type(info) == "table" and info.learned) then
+					local o = ns.EvaluateUnknown(id, prof, true, info)
+					if o then
+						list[#list + 1] = o
+					end
+				end
 			end
 		end
 	end

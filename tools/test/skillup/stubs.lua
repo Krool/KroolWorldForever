@@ -161,6 +161,16 @@ end
 function Widget:SetTexture(t)
 	self.texture = t
 end
+function Widget:SetDesaturated(v)
+	self.desaturated = v and true or false
+end
+-- UICheckButtonTemplate: the checked state.
+function Widget:SetChecked(v)
+	self.checked = v and true or false
+end
+function Widget:GetChecked()
+	return self.checked
+end
 -- Anchors are recorded, so a test can check what a frame is docked to.
 function Widget:ClearAllPoints()
 	self.points = {}

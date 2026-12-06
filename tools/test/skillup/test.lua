@@ -81,7 +81,8 @@ check("resale on by default", db.resale, true)
 check("results valued at auction by default", db.resaleAH, true)
 check("but not gear", db.resaleGear, false)
 check("measuring on by default", db.learn, true)
-check("stats are not an option", ns.options[7], nil)
+check("recipes you do not know: off by default", db.unknown, false)
+check("stats are not an option", ns.options[8], nil)
 capture(function()
 	FireEvent("PLAYER_LOGIN")
 end)
@@ -571,7 +572,7 @@ local rowsShown = 0
 for _, r in ipairs(panel.rows) do
 	rowsShown = rowsShown + (r.shown and 1 or 0)
 end
-check("panel is as tall as its rows", panel.height, 30 + rowsShown * 42 - 2 + 8)
+check("panel is as tall as its rows", panel.height, 30 + rowsShown * 42 - 2 + 8 + 24)
 check("best row first", panel.rows[1].o.id, VEST)
 check("its gold a point", tostring(panel.rows[1].cost.text):find("a point", 1, true) ~= nil, true)
 check("every row has its gold a point", has({ panel.rows[3].cost.text }, "a point") and has({ panel.rows[4].cost.text }, "a point"), true)
@@ -666,9 +667,137 @@ ProfessionsFrame:Show()
 FireEvent("TRADE_SKILL_SHOW")
 RunTimers()
 check("at the cap the panel says so", tostring(panel.message.text):find("At your cap", 1, true) ~= nil and panel.message.shown, true)
-check("in one row's height", panel.height, 30 + 42 - 2 + 8)
+check("in one row's height", panel.height, 30 + 42 - 2 + 8 + 24)
 check("and lists nothing", panel.rows[1].shown, false)
 SkillMax = 75
+
+-- ---------------------------------------------------------------- recipes you do not know (0.34.0)
+
+-- Real Tailoring rows of Reagent Uses' data: Brown Linen Pants (trainer, skill 25), Heavy Woolen
+-- Gloves (trainer, 60), Bolt of Linen Cloth (the profession starts with it), Linen Bag (starts with
+-- it, a trainer too). The stub client knows none of them.
+local PANTS, WOOL_GLOVES, BOLT_RECIPE, LINEN_BAG = 3914, 3843, 2963, 3755
+Skill[197], SkillMod = 50, 0
+ns.ForgetProfession()
+check("learn data: Reagent Uses' recipes", ns.LearnData() ~= nil, true)
+local learnAt, learnSrc, learnGuess = ns.LearnAt(PANTS)
+check("learned from a trainer at 25", tostring(learnAt) .. learnSrc .. tostring(learnGuess), "25Tfalse")
+learnAt, learnSrc, learnGuess = ns.LearnAt(SHIRT)
+check("no skill in the data: its yellow stands in", tostring(learnAt) .. learnSrc .. tostring(learnGuess), "35Ttrue")
+check("a recipe the profession starts with is not offered", ns.LearnAt(BOLT_RECIPE), nil)
+check("nor one it starts with that a trainer also teaches", ns.LearnAt(LINEN_BAG), nil)
+
+local function Unknowns(l)
+	local out, n = {}, 0
+	for _, o in ipairs(l or {}) do
+		if o.unknown then
+			out[o.id], n = o, n + 1
+		end
+	end
+	return out, n
+end
+local _, offCount = Unknowns(ns.Rank())
+check("off: only the recipes you know", offCount, 0)
+
+root.SetOption(ns, "unknown", true)
+local ranked = ns.Rank()
+local unk, unkCount = Unknowns(ranked)
+check("on: recipes you could learn are ranked", unkCount > 5, true)
+check("Brown Linen Pants among them", unk[PANTS] ~= nil, true)
+check("the unlearned shirt too", unk[SHIRT] ~= nil, true)
+check("one that needs more skill than yours is left out", unk[WOOL_GLOVES], nil)
+check("so is one you start with", unk[BOLT_RECIPE], nil)
+local knownStay = 0
+for _, o in ipairs(ranked) do
+	knownStay = knownStay + ((o.id == VEST or o.id == BOOTS or o.id == ROBE or o.id == CLOAK) and not o.unknown and 1 or 0)
+end
+check("the recipes you know stay, unmarked", knownStay, 4)
+local pants = unk[PANTS]
+check("held against your skill", pants.skill, 50)
+check("at its yellow skill", pants.band, "yellow")
+check("the curve's 100% there", Milli(pants.curve), 1000)
+check("how it is learned", pants.src .. pants.learn, "T25")
+check("no schematic for it: reagents from the data", pants.craft and pants.craft.fromData, true)
+check("two bolts of linen in them", (function()
+	for _, rg in ipairs(pants.craft.reagents) do
+		if rg.id == BOLT then
+			return rg.qty
+		end
+	end
+end)(), 2)
+check("priced, so it has a gold a point", pants.perPoint ~= nil, true)
+check("named by the client's spell name, or what it makes", type(pants.name) == "string" and pants.name ~= "", true)
+local _, pantsLines = ns.TipLines(pants)
+check("tooltip: not known", has(pantsLines, "You do not know this recipe."), true)
+check("tooltip: how and from what skill", has(pantsLines, "Learn it from a trainer, from skill 25."), true)
+check("tooltip: where the reagents came from", has(pantsLines, "so these come from the recipe data"), true)
+check("tooltip: learning costs not counted", has(pantsLines, "Not counted: what learning it costs."), true)
+local _, shirtLines = ns.TipLines(unk[SHIRT])
+check("tooltip: a stand-in skill says so", has(shirtLines, "shows from its yellow skill (35)"), true)
+
+RunTimers()
+check("the check box shows it on", panel.unknownCheck.checked, true)
+local urow, krow
+for _, r in ipairs(panel.rows) do
+	if r.shown and r.o then
+		if r.o.unknown then
+			urow = urow or r
+		else
+			krow = krow or r
+		end
+	end
+end
+check("a panel row for a recipe you do not know", urow ~= nil, true)
+check("its icon greyed out", urow and urow.icon.desaturated, true)
+check("its name in blue", urow and tostring(urow.name.text):find("|cff7fbfff", 1, true) == 1, true)
+check("tagged not known, with how", urow and has({ urow.detail.text }, "not known"), true)
+check("a known recipe's icon in colour", krow and krow.icon.desaturated, false)
+check("and no tag", krow and has({ krow.detail.text }, "not known"), false)
+urow.scripts.OnEnter(urow)
+check("row tooltip title says not known", tostring(GameTooltip.title):find("(not known)", 1, true) ~= nil, true)
+check("and how to learn it", has(GameTooltip.lines, "You do not know this recipe."), true)
+
+-- The window's own Unlearned filter lists the shirt: with the option on it gets odds too.
+box:InitRow(shirtRow, shirtNode)
+check("an unlearned row in the window's list gets odds", shirtRow.kwfOdds.shown, true)
+shirtRow.kwfHit.scripts.OnEnter(shirtRow.kwfHit)
+check("its tooltip says it is not known", has(GameTooltip.lines, "You do not know this recipe."), true)
+
+-- The bonus (racials): unknown recipes have no arrow, so the recipes you know decide.
+SkillMod = 10
+ns.ForgetProfession()
+ns.Rank()
+check("arrows on the base skill: unknown recipes held against it", ns.UnknownSkill(ns.OpenProfession()), 50)
+ForceBand[VEST] = Enum.TradeskillRelativeDifficulty.Easy -- green at 60, yellow at 50
+ForceBand[CLOAK] = Enum.TradeskillRelativeDifficulty.Trivial -- grey at 60, green at 50
+ns.ForgetProfession()
+ns.Rank()
+check("arrows on base plus bonus: so are unknown recipes", ns.UnknownSkill(ns.OpenProfession()), 60)
+ForceBand[VEST], ForceBand[CLOAK], SkillMod = nil, nil, 0
+ns.ForgetProfession()
+ns.Rank()
+
+local said = capture(function()
+	ns.OnSlash("unknown")
+end)
+check("/kwu unknown turns it off", db.unknown, false)
+check("and says so", has(said, "recipes you know only"), true)
+ns.OnSlash("unknown")
+check("and on again", db.unknown, true)
+
+panel.unknownCheck:SetChecked(false)
+panel.unknownCheck:Click()
+check("the panel's check box turns it off", db.unknown, false)
+RunTimers()
+local still, grey = false, false
+for _, r in ipairs(panel.rows) do
+	still = still or (r.shown and r.o and r.o.unknown) == true
+	grey = grey or r.icon.desaturated == true
+end
+check("and the rows go", still, false)
+check("every icon in colour again", grey, false)
+box:InitRow(shirtRow, shirtNode)
+check("off: the unlearned row gets nothing", shirtRow.kwfOdds.shown, false)
 
 -- ---------------------------------------------------------------- at the cap: where to learn the next rank
 
@@ -735,7 +864,7 @@ check("in Alterac Mountains", rows[2] and tostring(rows[2].detail.text):find("Al
 check("then Theramore, on another continent", rows[3] and rows[3].teacher.name, "Timothy Worthington")
 check("which has no distance", rows[3] and rows[3].cost.text, "")
 check("named by its flight master's town", rows[3] and tostring(rows[3].detail.text):find("Theramore", 1, true) ~= nil, true)
-check("the panel fits the heading and three rows", panel.height, 30 + 4 * 42 - 2 + 8)
+check("the panel fits the heading and three rows", panel.height, 30 + 4 * 42 - 2 + 8 + 24)
 check("a level the player has goes unsaid", tostring(rows[1].detail.text):find("level", 1, true), nil)
 
 rows[1].scripts.OnEnter(rows[1])

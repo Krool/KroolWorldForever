@@ -152,6 +152,48 @@ panel that ranks learned recipes by the gold a point costs on average.
 - Recipes are enumerated from the data (the profession's line), not `GetAllRecipeIDs` /
   `GetFilteredRecipeIDs`: those are not in the generated API docs, so the lint rejects them.
 
+## Recipes you do not know (0.34.0)
+
+**Owner's request, 2026-12-05:** "can the skill thing have like a toggle for unknown recipes and
+you could see the skill gain from those and make it clear whats known/not and allow you to toggle
+it off/on".
+
+- **Option `unknown`** (Show Recipes You Don't Know, off by default). A check box under the panel
+  (`UI.Check`, Show recipes you don't know) sets it too, through `root.SetOption`, and so does
+  `/kwu unknown`. The panel grew 24 px for it.
+- **Which recipes.** Reagent Uses' generated data (`root.features.reagents.Data.recipes`), not
+  Skill-Up's own table: that one is all of SkillLineAbility, so it still holds recipes nothing
+  teaches (vanilla's never-learnable ones), which Reagent Uses' generator drops. A recipe is offered
+  when the client does not know it (`GetRecipeInfo` is nil or `learned` is false), it is in
+  Skill-Up's table, and the base skill has reached the skill it is learned at. That is Reagent Uses'
+  learn skill (Forever's recipe item, else the classic-db trainer level moved with Forever's
+  yellow). When the data has none (67 recipes, most of them Forever's new ones), the yellow skill
+  stands in, since a recipe can always be learned by then, and the tooltip says so. Recipes the
+  profession starts with (`S`) are never offered. KW Skill-Up Odds embeds Reagent Uses for this
+  (`standalone/addons.json`).
+- **Its odds.** An unknown recipe has no arrow, so it is held against one skill: the base skill, or
+  base plus bonus when more of the learned recipes' arrows matched that (counted in each `ns.Rank`,
+  only where the two give different bands; `ns.UnknownSkill`). Then the same curve and scale as a
+  learned recipe.
+- **Its cost.** `GetRecipeSchematic` as for any recipe. If the client gives none for a recipe the
+  player does not know (unverified in game), its reagents come from Reagent Uses' `uses` table,
+  turned around once (`ns.DataSchematic`). The result is then not counted, because the data has no
+  count for it, and the tooltip says so. What learning costs (a trainer's fee, a recipe item) is
+  never counted, and the tooltip says that too.
+- **How it looks.** It is ranked with the learned recipes by the same rules, so it can come first.
+  Its icon is desaturated, its name blue (`ff7fbfff`), its rank number grey, and its detail line starts
+  `not known: trainer` (or vendor, drop, fishing, quest, recipe, or "where unknown"). The tooltip
+  title ends `(not known)` and its first line says how and from what skill it is learned.
+- **The crafting window's list.** Blizzard's own Unlearned filter (`C_TradeSkillUI.SetShowUnlearned`,
+  the window's filter menu) lists unlearned recipes. With the option on, such a row gets odds when
+  the player could learn it now. The addon never changes that filter.
+- **Not handled:** specialization recipes (Gnomish or Goblin Engineering, Dragonscale, Elemental
+  or Tribal Leatherworking, Armorsmith or Weaponsmith) are offered to everyone who has the skill.
+  A trainer's level requirement is not checked either.
+- **Unverified in game:** whether `GetRecipeInfo` and `GetRecipeSchematic` answer for recipes the
+  player does not know, the check box's place under the rows, and that a click on an unknown row
+  (`C_TradeSkillUI.OpenRecipe`) does nothing harmful.
+
 ## Where to learn the next rank (0.30.0)
 
 **Owner's request, 2026-12-02:** at the cap the panel said only "train the next rank"; "i would

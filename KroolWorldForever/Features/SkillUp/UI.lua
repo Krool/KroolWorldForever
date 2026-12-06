@@ -25,6 +25,56 @@ local function Grey(text)
 	return "|cffaaaaaa" .. text .. "|r"
 end
 
+-- A recipe you do not know: its name and tag in this blue, its icon greyed out.
+local UNKNOWN_HEX = "ff7fbfff"
+
+local function Blue(text)
+	return "|c" .. UNKNOWN_HEX .. text .. "|r"
+end
+
+-- Where a recipe is learned, from the data's source letters: short for a panel row, long for the
+-- tooltip.
+local HOW_SHORT = { T = "trainer", V = "vendor", D = "drop", F = "fishing", Q = "quest", R = "recipe" }
+local HOW_LONG = {
+	T = "a trainer",
+	V = "a recipe a vendor sells",
+	D = "a recipe that drops",
+	F = "a recipe fished up",
+	Q = "a quest",
+	R = "a recipe item",
+}
+
+local function HowList(src, words)
+	local out = {}
+	for letter in tostring(src or ""):gmatch("%u") do
+		if words[letter] then
+			out[#out + 1] = words[letter]
+		end
+	end
+	return out
+end
+
+-- "not known: trainer/vendor" for a panel row.
+function ns.UnknownTag(o)
+	local how = HowList(o.src, HOW_SHORT)
+	return Blue("not known") .. Grey(": " .. (#how > 0 and table.concat(how, "/") or "where unknown"))
+end
+
+-- The tooltip's first line for a recipe you do not know: how and from what skill you learn it.
+function ns.LearnLine(o)
+	local how = HowList(o.src, HOW_LONG)
+	local text = Blue("You do not know this recipe.") .. " "
+	if #how > 0 then
+		text = text .. "Learn it from " .. table.concat(how, " or ")
+	else
+		text = text .. "Where it is learned is not in the data"
+	end
+	if o.learnGuessed then
+		return text .. (". The data has no skill for it, so it shows from its yellow skill (%d)."):format(o.learn)
+	end
+	return text .. (", from skill %d."):format(o.learn)
+end
+
 -- -------------------------------------------------------------------- text
 
 local function Round(x)
@@ -127,6 +177,10 @@ function ns.TipLines(o)
 	else
 		title = "Skill-Up Odds: unknown"
 	end
+	if o.unknown then
+		title = title .. " " .. Blue("(not known)")
+		add(ns.LearnLine(o))
+	end
 	add(
 		("%s at %d, %s at %d, %s at %d. Your skill: %d."):format(
 			Hex("yellow", "Yellow"),
@@ -209,6 +263,12 @@ function ns.TipLines(o)
 		else
 			add("|cffff9955No price for " .. tostring(c.missing) .. "|r" .. Grey(": scan the auction house or visit a vendor that sells it."))
 		end
+		if c.fromData then
+			add(Grey("The game gave no reagents for a recipe you do not know, so these come from the recipe data. What the result sells for is not counted."))
+		end
+	end
+	if o.unknown then
+		add(Grey("Not counted: what learning it costs."))
 	end
 	return title, lines
 end
@@ -294,7 +354,11 @@ local function DecorateRow(_, row, node)
 		hit:SetMouseClickEnabled(false)
 		hit:SetScript("OnEnter", function(self)
 			root.TryQuiet(ns, "tooltip", function()
-				ShowTip(self, ns.Evaluate(row.kwfRecipe, nil, nil, true))
+				if row.kwfUnknown then
+					ShowTip(self, ns.EvaluateUnknown(row.kwfRecipe, nil, true))
+				else
+					ShowTip(self, ns.Evaluate(row.kwfRecipe, nil, nil, true))
+				end
 			end)
 		end)
 		hit:SetScript("OnLeave", function()
@@ -306,16 +370,25 @@ local function DecorateRow(_, row, node)
 	end
 	fs:Hide()
 	row.kwfHit:Hide()
-	row.kwfRecipe = nil
+	row.kwfRecipe, row.kwfUnknown = nil, nil
 	if not (ns.enabled and ns.db and ns.db.list) then
 		return
 	end
 	local info = RowInfo(node)
-	if not info or not info.learned or not info.canSkillUp then
+	if not info then
 		return
 	end
 	local id = Num(info.recipeID)
-	local o = id and ns.Evaluate(id, info, nil, false)
+	local o
+	if info.learned then
+		if not info.canSkillUp then
+			return
+		end
+		o = id and ns.Evaluate(id, info, nil, false)
+	elseif ns.db.unknown and id then
+		-- The window's own Unlearned filter lists it: odds only when you could learn it now.
+		o = ns.EvaluateUnknown(id, nil, false, info)
+	end
 	local text = ns.OddsText(o)
 	if not text then
 		return
@@ -323,7 +396,7 @@ local function DecorateRow(_, row, node)
 	fs:SetText(text)
 	fs:Show()
 	row.kwfHit:Show()
-	row.kwfRecipe = id
+	row.kwfRecipe, row.kwfUnknown = id, o.unknown
 	local label = row.Label
 	local width = Num(row.GetWidth and row:GetWidth())
 	local textWidth = Num(fs.GetStringWidth and fs:GetStringWidth()) or 24
@@ -461,11 +534,30 @@ local function PlaceTab()
 	end
 end
 
--- The panel is as tall as its rows: title bar, the rows (40 high, 42 apart), a small margin.
-local PANEL_TOP, PANEL_BOTTOM, ROW_STEP = 30, 8, 42
+-- The panel is as tall as its rows: title bar, the rows (40 high, 42 apart), a small margin, and
+-- the check box for recipes you do not know.
+local PANEL_TOP, PANEL_BOTTOM, ROW_STEP, FOOTER = 30, 8, 42, 24
 
 local function PanelHeight(rows)
-	return PANEL_TOP + math.max(rows, 1) * ROW_STEP - 2 + PANEL_BOTTOM
+	return PANEL_TOP + math.max(rows, 1) * ROW_STEP - 2 + PANEL_BOTTOM + FOOTER
+end
+
+local UNKNOWN_TIP = "Also ranks the recipes you could learn at your skill but have not: a grey icon, a blue name, "
+	.. "and where to learn it. What learning one costs is not counted."
+
+-- Under the rows: Show recipes you don't know (option unknown).
+local function BuildFooter(f)
+	local cb = UI.Check(f, 22, function(_, on)
+		root.SetOption(ns, "unknown", on)
+	end)
+	cb:SetPoint("BOTTOMLEFT", 8, 6)
+	UI.Tip(cb, function()
+		return "Recipes You Don't Know", { UNKNOWN_TIP }
+	end)
+	local label = UI.Text(f, "GameFontHighlightSmall")
+	label:SetPoint("LEFT", cb, "RIGHT", 2, 1)
+	label:SetText("Show recipes you don't know")
+	f.unknownCheck, f.unknownLabel = cb, label
 end
 
 local function BuildPanel()
@@ -498,7 +590,8 @@ local function BuildPanel()
 	end
 	local list = CreateFrame("Frame", nil, f)
 	list:SetPoint("TOPLEFT", 10, -PANEL_TOP)
-	list:SetPoint("BOTTOMRIGHT", -12, PANEL_BOTTOM)
+	list:SetPoint("BOTTOMRIGHT", -12, PANEL_BOTTOM + FOOTER)
+	BuildFooter(f)
 	f.rows = {}
 	for i = 1, PANEL_ROWS do
 		f.rows[i] = BuildRow(list, i)
@@ -639,10 +732,12 @@ function ns.RefreshPanel()
 	panel.fresh = false
 	local flash = ns.flashRecipe
 	ns.flashRecipe = nil
+	panel.unknownCheck:SetChecked(ns.db.unknown and true or false)
 	for _, row in ipairs(panel.rows) do
 		row:Hide()
 		row.o, row.teacher, row.where = nil, nil, nil
 		row.best:Hide()
+		row.icon:SetDesaturated(false)
 	end
 	panel.header:Hide()
 	if not prof then
@@ -665,11 +760,15 @@ function ns.RefreshPanel()
 		end
 		local row = panel.rows[i]
 		row.o = o
-		row.rank:SetText(o.perPoint and ("|cffffd100" .. i .. "|r") or Grey(tostring(i)))
+		row.rank:SetText(o.perPoint and not o.unknown and ("|cffffd100" .. i .. "|r") or Grey(tostring(i)))
 		UI.SetIcon(row.icon, o.icon or ns.icon)
-		row.name:SetText(o.name or "?")
+		row.icon:SetDesaturated(o.unknown and true or false)
+		row.name:SetText(o.unknown and Blue(o.name or "?") or (o.name or "?"))
 		row.cost:SetText(PerPointText(o))
 		local bits = {}
+		if o.unknown then
+			bits[1] = ns.UnknownTag(o)
+		end
 		local odds = ns.OddsText(o)
 		if odds then
 			bits[#bits + 1] = odds
@@ -682,7 +781,7 @@ function ns.RefreshPanel()
 		if o.craft and o.craft.stale then
 			bits[#bits + 1] = "|cffff9955old prices|r"
 		end
-		local have = C_TradeSkillUI and Num(Call(C_TradeSkillUI.GetCraftableCount, o.id))
+		local have = not o.unknown and C_TradeSkillUI and Num(Call(C_TradeSkillUI.GetCraftableCount, o.id))
 		if have and have > 0 then
 			bits[#bits + 1] = Grey("[" .. have .. "]")
 		end
@@ -697,7 +796,7 @@ function ns.RefreshPanel()
 		shown = shown + 1
 	end
 	if shown == 0 then
-		Fit(1, "No learned recipe here can give a point.")
+		Fit(1, ns.db.unknown and "No recipe you know or could learn here can give a point." or "No learned recipe here can give a point.")
 	else
 		Fit(shown, nil)
 	end
@@ -786,8 +885,9 @@ ns.title = "Skill-Up Odds"
 ns.description = "In the crafting window: the chance each recipe gives a skill point, and a Next Skill Point panel that "
 	.. "ranks your recipes by the gold a point costs. Blizzard never published the chance, so it runs from 100% at yellow "
 	.. "to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by "
-	.. "every yellow or green craft on your characters. At your skill cap the panel names the rank to learn next and "
-	.. "the nearest who teach it, with a map pin a click away."
+	.. "every yellow or green craft on your characters. Turn on Show Recipes You Don't Know to rank the recipes you "
+	.. "could learn now as well, marked and with where to learn them. At your skill cap the panel names the rank to "
+	.. "learn next and the nearest who teach it, with a map pin a click away."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -808,6 +908,13 @@ ns.options = {
 		label = "Show The Next Skill Point Panel",
 		tooltip = "Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average. At your skill cap it names the next rank and who teaches it, nearest first.",
 		default = true,
+	},
+	{
+		key = "unknown",
+		type = "toggle",
+		label = "Show Recipes You Don't Know",
+		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With the crafting window's own Unlearned filter on, they get odds in its list too. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
+		default = false,
 	},
 	{
 		key = "resale",
@@ -912,8 +1019,13 @@ function ns.OnSlash(msg)
 		PrintStatus()
 	elseif msg == "panel" then
 		root.SetOption(ns, "panel", not ns.db.panel)
+	elseif msg == "unknown" then
+		root.SetOption(ns, "unknown", not ns.db.unknown)
+		ns:Print(ns.db.unknown and "the panel also ranks recipes you could learn now." or "the panel ranks the recipes you know only.")
 	elseif msg == "help" then
-		ns:Print("/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu options.")
+		ns:Print(
+			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu options."
+		)
 	else
 		PrintTable()
 	end

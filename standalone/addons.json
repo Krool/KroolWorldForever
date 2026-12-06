@@ -88,7 +88,7 @@
       "iconTexture": "Interface\\Icons\\Trade_BlackSmithing",
       "category": "Interface Enhancements",
       "features": ["SkillUp"],
-      "embedded": [],
+      "embedded": ["ReagentUses"],
       "optionalDeps": ["Auctionator"],
       "relations": [{ "slug": "auctionator", "type": "optionalDependency" }],
       "curseId": "1806553"

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.34.0
+
+- **Skill-Up Odds: recipes you don't know.** Tick **Show recipes you don't know** under the Next
+  Skill Point panel (or in its settings, or type `/kwu unknown`) to rank the recipes you could
+  learn at your skill alongside the ones you know, by the same odds and gold a point. They are easy
+  to tell apart: a grey icon, a blue name, and "not known: trainer" (or vendor, drop, quest) under
+  it. The tooltip says where to learn one and from what skill. What learning it costs is not
+  counted. Recipes that need more skill than you have stay hidden. With the crafting window's own
+  Unlearned filter on, those recipes get odds in its list too. Untick the box to hide them again.
+
 ## 0.33.0
 
 - **Kill Value: skinning for creatures the old tables lack.** Riverglades' Cinderscale dragonkin,
