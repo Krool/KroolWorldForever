@@ -648,7 +648,49 @@ do
 	nodes = {}
 	panel.rows[1]:Click()
 	check("an empty list (still loading): the client is asked anyway", Opened[#Opened] == VEST and #Opened == before + 1, true)
+
+	-- 0.34.3: the last 20 clicks are kept, with what the window showed half a second later.
+	local log = ns.db.clicks
+	check("clicks are logged", type(log) == "table" and #log >= 5, true)
+	check("a click on a found recipe says so", log[#log - 4].list, "found")
+	check("a hidden one too", log[#log - 3].list, "hidden")
+	check("and one with no list to read", log[#log].list, "unread")
+	page.SchematicForm = {
+		GetRecipeInfo = function()
+			return { recipeID = Opened[#Opened] }
+		end,
+	}
+	nodes = { Node(VEST, top) }
+	panel.rows[1]:Click()
+	RunTimers()
+	check("half a second later: the recipe the window shows", log[#log].showing, VEST)
+	check("and that it landed", log[#log].landed, true)
+	for _ = 1, 25 do
+		panel.rows[1]:Click()
+	end
+	check("the log keeps the last 20", #ns.db.clicks, 20)
+	page.SchematicForm = nil
 	listBox.GetDataProvider, page.collapses = nil, nil
+end
+
+-- 0.34.3: a refresh fills the rows in place. Hiding a row while the mouse is down drops the click,
+-- and refreshes come on every bag change, so a row that stays must not blink.
+do
+	local first, hid = panel.rows[1], 0
+	first.Hide = function(self)
+		hid = hid + 1
+		self.shown = false
+	end
+	ns.RefreshPanel()
+	check("a refresh does not hide a row that stays", hid, 0)
+	check("the row is still shown", first.shown, true)
+	first.Hide = nil
+	local used = 0
+	for _, r in ipairs(panel.rows) do
+		used = used + (r.shown and 1 or 0)
+	end
+	local spare = panel.rows[used + 1]
+	check("rows past the list are hidden", spare == nil or spare.shown == false, true)
 end
 panel.rows[1].scripts.OnEnter(panel.rows[1])
 check("row hover tooltip", has(GameTooltip.lines, "A point costs"), true)

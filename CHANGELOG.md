@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.34.3
+
+- **Skill-Up Odds: clicks on the Next Skill Point panel no longer get lost.** The panel updated
+  after every craft, bag change, auction scan and item load by hiding its rows for a moment, and
+  a click that landed then did nothing. The rows now update in place.
+
 ## 0.34.2
 
 - **Skill-Up Odds: clicking a recipe in the Next Skill Point panel now always opens it.** It

@@ -503,9 +503,36 @@ local function HiddenWhy(o)
 	return "The list's filters hide it."
 end
 
+-- The last clicks (ns.db.clicks, 20): the recipe, whether the list had it ("found", "hidden" or
+-- "unread": no list to look in), and what the crafting window showed half a second later. Evidence
+-- for the next report on clicks, read from SavedVariables (0.34.3).
+local CLICK_LOG = 20
+local function LogClick(id, where)
+	local log = ns.db.clicks
+	if type(log) ~= "table" then
+		log = {}
+		ns.db.clicks = log
+	end
+	local e = { id = id, list = where }
+	log[#log + 1] = e
+	while #log > CLICK_LOG do
+		table.remove(log, 1)
+	end
+	if C_Timer and C_Timer.After then
+		C_Timer.After(0.5, function()
+			local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+			local form = type(page) == "table" and page.SchematicForm
+			local info = type(form) == "table" and Call(form.GetRecipeInfo, form)
+			e.showing = type(info) == "table" and Num(info.recipeID) or nil
+			e.landed = e.showing == id
+		end)
+	end
+end
+
 -- Opens the row's recipe in the crafting window. Returns false when the list hides it.
 function ns.ShowRecipe(o)
 	local node, searched = ListedRecipe(o.id)
+	LogClick(o.id, not searched and "unread" or node and "found" or "hidden")
 	if searched and not node then
 		UI.Toast(panel, (o.name or "That recipe") .. " is not in the list. " .. HiddenWhy(o), "warn")
 		return false
@@ -793,6 +820,7 @@ local function ShowTeachers(prof, fresh)
 			bits[#bits + 1] = ("|cffff5555level %d|r"):format(s.level)
 		end
 		row.detail:SetText(table.concat(bits, Grey("  ")))
+		row.used = true
 		row:Show()
 		if fresh then
 			UI.FadeIn(row, i * 0.04)
@@ -802,10 +830,7 @@ local function ShowTeachers(prof, fresh)
 	Fit(shown + 1, nil)
 end
 
-function ns.RefreshPanel()
-	if not (panel and panel:IsShown()) then
-		return
-	end
+local function FillPanel()
 	local list, prof = ns.Rank()
 	local fresh = panel.fresh
 	panel.fresh = false
@@ -813,8 +838,7 @@ function ns.RefreshPanel()
 	ns.flashRecipe = nil
 	panel.unknownCheck:SetChecked(ns.db.unknown and true or false)
 	for _, row in ipairs(panel.rows) do
-		row:Hide()
-		row.o, row.teacher, row.where = nil, nil, nil
+		row.o, row.teacher, row.where, row.used = nil, nil, nil, false
 		row.best:Hide()
 		row.icon:SetDesaturated(false)
 	end
@@ -866,6 +890,7 @@ function ns.RefreshPanel()
 		end
 		row.detail:SetText(table.concat(bits, Grey("  ")))
 		row.best:SetShown(i == 1 and o.perPoint ~= nil)
+		row.used = true
 		row:Show()
 		if fresh then
 			UI.FadeIn(row, (i - 1) * 0.04) -- rows arrive one after another
@@ -878,6 +903,28 @@ function ns.RefreshPanel()
 		Fit(1, ns.db.unknown and "No recipe you know or could learn here can give a point." or "No learned recipe here can give a point.")
 	else
 		Fit(shown, nil)
+	end
+end
+
+-- Refills the rows in place. Until 0.34.3 every refresh hid all the rows and showed them again,
+-- and the client drops a click whose button is hidden while the mouse is down. Refreshes come on
+-- every bag change (each craft), each auction scan and each item the client loads, so clicks were
+-- lost now and then (owner, 2026-12-05: "doesnt respond to clicks well"). Now only rows left
+-- unused are hidden, and a row whose tooltip is up gets its new content.
+function ns.RefreshPanel()
+	if not (panel and panel:IsShown()) then
+		return
+	end
+	FillPanel()
+	for _, row in ipairs(panel.rows) do
+		if not row.used then
+			row:Hide()
+		elseif GameTooltip and Call(GameTooltip.IsOwned, GameTooltip, row) == true then
+			local enter = row:GetScript("OnEnter")
+			if enter then
+				enter(row)
+			end
+		end
 	end
 end
 

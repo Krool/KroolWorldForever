@@ -166,6 +166,16 @@ panel that ranks learned recipes by the gold a point costs on average.
     table, so a click cannot select a recipe the window would not. **Unseen in game:** that
     removing the entry leaves crafting unaffected (`CraftRecipe` carries no restriction in the
     API docs).
+- **Clicks lost to refreshes (0.34.3).** After 0.34.2 the owner still found the panel slow to answer
+  clicks ("doesnt respond to clicks well"), with nothing in BugSack. `RefreshPanel` hid every row
+  and showed the used ones again, and the client drops a click when its button hides while the
+  mouse is down. Refreshes come 0.2 s after each bag change (every craft), each Auctionator scan,
+  each skill or list update and each result the client loads, so clicks were lost now and then.
+  Now the rows are filled in place, only rows left unused are hidden, and a row with its tooltip up
+  redraws the tooltip.
+- **Click record (0.34.3).** `ns.db.clicks` keeps the last 20 clicks: the recipe, whether the list
+  had it (`found`, `hidden`, or `unread` with no list), and the recipe the window showed half a
+  second later (`showing`, `landed`). Read it from SavedVariables before guessing at a click report.
 - Recipes are enumerated from the data (the profession's line), not `GetAllRecipeIDs` /
   `GetFilteredRecipeIDs`: those are not in the generated API docs, so the lint rejects them.
 
