@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.35.0
+
+- **Market Movers: a price history graph.** When you look at one item in the auction house, to buy
+  it or to sell it, a small window beside the house draws its lowest price on each day of Market
+  Movers' record (up to two weeks), over a line at its usual price. Hover a point for that day's
+  price, scans and units listed. It goes away when you search for something else or leave the
+  auction house. Drag it and it stays where you put it; `/kwm reset` puts it back. Gear is not
+  recorded, so it has no graph. Turn it off with Price History On The Auction House.
+- **Skill-Up Odds: craft profit on recipe tooltips.** A recipe's tooltip (Plans, Patterns,
+  Formulas and the like) now shows Craft Profit under Auctionator's Vendor and Auction lines: what
+  the item it makes sells for, at auction after the 5% cut or to a vendor, less its materials. A
+  line under it gives both numbers. Enchants make no item and get no line. Turn it off with Show
+  Craft Profit On Recipe Tooltips.
+
 ## 0.34.3
 
 - **Skill-Up Odds: clicks on the Next Skill Point panel no longer get lost.** The panel updated

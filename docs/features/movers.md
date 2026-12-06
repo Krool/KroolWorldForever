@@ -144,10 +144,37 @@ When one item is listed under two keys, the cheapest price and all units count.
   for the standalone. Opened this way it stays when the house closes.
 - **`/kwm print`:** the top three of each list in chat.
 
+## Price history (0.35.0)
+
+Owner, 2026-12-06: "when im searchign for an item to sell or buy, i want to see the price histroy
+graph". `History.lua`.
+
+- **Which item:** hooks (`hooksecurefunc`) on `C_AuctionHouse.SendSearchQuery` and
+  `SendSellSearchQuery`. Blizzard's buy and sell views and Auctionator's Selling tab and buy
+  dialog each ask about one item through them; the item key's `itemID` is the item. Read only.
+- **What it draws:** each day of `ah[faction].days` with the item, up to `KEEP_DAYS` (14), today
+  included: the day's average lowest price (`s / n`), as a line with a dot per day, x by date so
+  missing days leave a gap in time. A faint line at the usual price (`ns.Usual`, the report's
+  median of up to 7 days before today). Green when the latest day is at or above usual, red below.
+  The left labels are the highest and lowest price on the graph, the bottom ones the first and
+  last day. Each dot has a hover: the day, the price (and how many scans it averages), units
+  listed. The footer: usual, latest (its day, the change against usual), units listed.
+- **No graph:** gear says it is not in the record; an item with no recorded day says the record
+  starts with the next full Auctionator scan.
+- **When it hides:** a browse query that is not a full scan (a new search: Core's
+  `SendBrowseQuery` hook), `AUCTION_HOUSE_CLOSED`, the option off, the feature off. It is a
+  child of `AuctionHouseFrame`, so it also hides with the house. A full scan landing redraws it.
+- **Where:** a place the owner dragged it to (`ns.db.historyPos`) wins; `/kwm reset` forgets it
+  with the window's. Otherwise under the auction house when there is room, else beside it on the
+  side the Market Movers window is not on, else the right edge of the screen.
+- **Option:** Price History On The Auction House (on by default).
+- **Not seen in the game yet.** In particular: that Auctionator's Selling tab and buy dialog do go
+  through these two calls (its search code is not read here, only the Blizzard API), and how the
+  window sits under a tall auction house on the owner's screen.
+
 ## Not copied from Midas
 
-A price chart per item, and odds of selling at a price. Both need weeks of history and a model of
-sales; this record is two weeks of lowest prices.
+Odds of selling at a price. It needs a model of sales; this record is two weeks of lowest prices.
 
 ## Known limits
 

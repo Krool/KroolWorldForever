@@ -38,6 +38,9 @@ Engineering                                  7 recipes
   fills gaps; Forever's numbers win where both exist.
 - A recipe with no teaching item in the client is dropped as unobtainable. The generator prints
   the list.
+- `teaches[recipe item] = recipe` (0.35.0): which recipe each recipe item teaches, from the same
+  teaching effects. Reagent Uses does not read it; Skill-Up Odds prices a recipe's tooltip with it
+  (docs/features/skillup.md, Craft profit). An item teaching two kept recipes would be left out.
 - **Never learnable (0.28.3):** five vanilla engineering recipes nothing ever taught (Explosive
   Arrow, Goblin "Boom" Box, Goblin Radio, Mobile Alarm, Gnomish Ham Radio) are dropped by name
   (`NEVER_LEARNABLE`). They showed on Mithril Bar, Razor Arrow, Solid Blasting Powder and five

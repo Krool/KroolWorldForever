@@ -7,7 +7,7 @@
 
 ## Summary
 
-In the crafting window: the chance each recipe gives a skill point, a Next Skill Point panel that ranks your recipes by what a point costs, and at your skill cap the nearest teacher of the next rank.
+In the crafting window: the chance each recipe gives a skill point, a Next Skill Point panel that ranks your recipes by what a point costs, at your skill cap the nearest teacher of the next rank, and craft profit on recipe tooltips.
 
 ## Description
 
@@ -18,6 +18,7 @@ In the crafting window: the chance each recipe gives a skill point, a Next Skill
 - At your skill cap the panel names the rank to learn next and who teaches it, nearest first: trainers (Forever's new ones included), the vendors of the Expert cooking, first aid and fishing books, and the Artisan quest givers. Click one for a map pin. A trainer you visit who teaches a rank it did not know about is added.
 - Prices come from Auctionator when you have it, and from the vendor prices it has seen.
 - A potion, bar or other stacking result that sells at auction for more than its reagents cost shows as a gain, and ranks ahead of every recipe that costs gold.
+- On a recipe's tooltip (Plans, Patterns, Formulas and the like), Craft Profit under Auctionator's lines says what one craft earns: what the item it makes sells for, at auction after the 5% cut or to a vendor, less its materials.
 - `/kwu` shows how your crafts sit against the curve, overall and range by range.
 
 Settings: Esc > Options > AddOns > KW Skill-Up Odds.

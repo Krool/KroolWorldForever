@@ -82,7 +82,8 @@ check("results valued at auction by default", db.resaleAH, true)
 check("but not gear", db.resaleGear, false)
 check("measuring on by default", db.learn, true)
 check("recipes you do not know: off by default", db.unknown, false)
-check("stats are not an option", ns.options[8], nil)
+check("craft profit on recipe tooltips: on by default", db.profit, true)
+check("stats are not an option", ns.options[9], nil)
 capture(function()
 	FireEvent("PLAYER_LOGIN")
 end)
@@ -1091,6 +1092,89 @@ Skill[197], SkillMax = savedTailoring, 75
 PlayerMapID, PlayerPos = 1439, nil
 ns.ForgetProfession()
 
+-- ---------------------------------------------------------------- recipe profit (0.35.0)
+
+-- A recipe item's tooltip: what one craft earns, under Auctionator's lines.
+do
+	local D = root.features.reagents.Data
+	local PLANS, SPELL, OUT = 3870, 3504, 3840 -- Plans: Green Iron Shoulders
+	local IRON, STONE, DYE = 3575, 3486, 2605 -- Iron Bar x7, Heavy Grinding Stone, Green Dye
+	check("data: the Plans teach Green Iron Shoulders", D.teaches[PLANS], SPELL)
+	check("data: which make the shoulders", D.recipes[SPELL][4], OUT)
+	check("the tooltip hook is in", ns.profitHooked, true)
+	Items[OUT] = { name = "Green Iron Shoulders", sell = 1500, class = 4, stack = 1 }
+	Items[IRON] = { name = "Iron Bar", class = 7 }
+	Items[STONE] = { name = "Heavy Grinding Stone", class = 7 }
+	Items[DYE] = { name = "Green Dye", class = 7 }
+	Prices[IRON], Prices[STONE], Prices[DYE] = 2000, 1500, 500 -- materials 7 x 20s + 15s + 5s = 1g 60s
+	Prices[OUT] = 40000 -- 3g 80s after the cut
+	local function Tip(id)
+		GameTooltip:SetOwner(UIParent)
+		ns.OnProfitTooltip(GameTooltip, { id = id })
+		return GameTooltip
+	end
+	local function Right()
+		return tostring(GameTooltip.right[1])
+	end
+
+	local tt = Tip(PLANS)
+	check("a recipe: Craft Profit", tt.lines[1], "Craft Profit")
+	check("...a gain in green: 3g 80s less 1g 60s", Right(), "|cff40ff40+|r" .. root.Money(22000))
+	check("...then what it sells for and what it takes", tostring(tt.lines[2]):find("Sells for", 1, true) ~= nil and tostring(tt.lines[2]):find(root.Money(16000), 1, true) ~= nil, true)
+	check("...from Reagent Uses' data when the client has no schematic", Schematics[SPELL], nil)
+
+	Schematics[SPELL] = { out = OUT, qmin = 1, qmax = 3, reagents = { { IRON, 7 }, { STONE, 1 }, { DYE, 1 } } }
+	tt = Tip(PLANS)
+	check("the client's schematic: what a craft makes counts (2 on average)", Right(), "|cff40ff40+|r" .. root.Money(2 * 38000 - 16000))
+	check("...and says so", tostring(tt.lines[2]):find("2 made sell for", 1, true) ~= nil, true)
+	Schematics[SPELL] = nil
+
+	Prices[OUT] = 10000
+	Tip(PLANS)
+	check("a loss in red", Right(), "|cffff5555-|r" .. root.Money(16000 - 9500))
+	Prices[OUT] = nil
+	tt = Tip(PLANS)
+	check("no auction price: the vendor price", Right(), "|cffff5555-|r" .. root.Money(16000 - 1500))
+	check("...and says it is a vendor's", tostring(tt.lines[2]):find("to a vendor", 1, true) ~= nil, true)
+	Items[OUT].sell = 0
+	Tip(PLANS)
+	check("no price for the result: says so", Right(), "|cffaaaaaano price for Green Iron Shoulders|r")
+	Items[OUT].sell, Prices[OUT] = 1500, 40000
+	Prices[DYE] = nil
+	Tip(PLANS)
+	check("no price for a material: names it", Right(), "|cffaaaaaano price for Green Dye|r")
+	Prices[DYE] = 500
+	Ages[OUT] = 5
+	Tip(PLANS)
+	check("an old auction price is marked", Right():find("(old prices)", 1, true) ~= nil, true)
+	Ages[OUT] = nil
+	Tip(PLANS)
+	check("...and a fresh one is not", Right():find("old prices", 1, true), nil)
+	AuctionatorOn(false)
+	Tip(PLANS)
+	check("no Auctionator: says it needs it", Right(), "|cffaaaaaaneeds Auctionator prices|r")
+	AuctionatorOn(true)
+
+	local formula
+	for item, spell in pairs(D.teaches) do
+		if D.recipes[spell] and D.recipes[spell][4] == 0 then
+			formula = item
+			break
+		end
+	end
+	check("data: some recipe item teaches an enchant", formula ~= nil, true)
+	check("an enchant makes no item: no line", #Tip(formula).lines, 0)
+	check("not a recipe item: no line", #Tip(IRON).lines, 0)
+	check("a secret item id: no line, no error", #Tip(Secret(PLANS)).lines, 0)
+	GameTooltip:SetOwner(UIParent)
+	ns.OnProfitTooltip({}, { id = PLANS })
+	check("other tooltips are left alone", #GameTooltip.lines, 0)
+	root.SetOption(ns, "profit", false)
+	check("option off: no line", #Tip(PLANS).lines, 0)
+	root.SetOption(ns, "profit", true)
+	check("option on again: the line", #Tip(PLANS).lines, 2)
+end
+
 -- ---------------------------------------------------------------- slash and hub
 
 out = capture(function()
@@ -1115,6 +1199,9 @@ capture(function()
 	SlashCmdList.KROOLWORLDFOREVER("skillup off")
 end)
 check("/kw skillup off turns it off", ns.enabled, false)
+GameTooltip:SetOwner(UIParent)
+ns.OnProfitTooltip(GameTooltip, { id = 3870 })
+check("off: no Craft Profit on recipes", #GameTooltip.lines, 0)
 logged = #st.log
 Craft(VEST, "Off-1", 1)
 check("off: crafts not recorded", #st.log, logged)

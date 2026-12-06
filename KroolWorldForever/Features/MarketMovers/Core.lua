@@ -215,6 +215,9 @@ function ns.WatchQueries()
 	ns.queryHooked = pcall(hooksecurefunc, C_AuctionHouse, "SendBrowseQuery", function(q)
 		local ok, full = pcall(ns.IsFullQuery, q)
 		ns.lastQuery = ok and full and "full" or "search"
+		if ns.lastQuery == "search" and ns.HideHistory then
+			ns.HideHistory() -- a new search: the item the price history showed is behind the player
+		end
 	end)
 end
 

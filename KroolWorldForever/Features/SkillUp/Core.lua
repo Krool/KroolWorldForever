@@ -27,6 +27,7 @@ local RESOLVE_DELAY = 4 -- seconds after a craft before "no point" is final
 local RESOLVE_TRIES = 3 -- timer rounds a craft waits while a newer craft is still casting
 local CHAIN_GAP = 30 -- seconds: log entries this close on one profession are one run of crafts
 local CUT = 0.05 -- auction house cut on the crafted item
+ns.CUT = CUT
 local MAX_VENDOR = 3000
 local TRADE_GOODS, REAGENT = 7, 5 -- item classes worth learning vendor prices for
 
@@ -694,10 +695,10 @@ end
 -- weapons, bags) a single listing sets it, so it counts only with option resaleGear; unsold holds
 -- what it would have brought, for the tooltip. A result the client has not cached yet has no stack
 -- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
--- re-prices the panel.
-function ns.CraftCost(id, unknown)
+-- re-prices the panel. sch: a schematic to price instead of the client's (recipe profit's fallback).
+function ns.CraftCost(id, unknown, sch)
 	local T = C_TradeSkillUI
-	local sch = T and Call(T.GetRecipeSchematic, id, false)
+	sch = sch or (T and Call(T.GetRecipeSchematic, id, false))
 	if type(sch) ~= "table" and unknown then
 		sch = ns.DataSchematic(id)
 	end

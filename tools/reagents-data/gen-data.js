@@ -361,7 +361,8 @@ out += "-- lines[profession skill line] = { English name, Forever child skill li
 out += "-- recipes[recipe spell] = { line, yellow, grey, created item or 0, sources, learn skill or 0 }\n";
 out += "--   Green starts halfway: floor((yellow + grey) / 2). Sources, one letter each: S known with the\n";
 out += "--   profession, T trainer, V vendor, D drop, F fishing, Q quest, R recipe item (source unknown).\n";
-out += "-- uses[material item] = { recipe, count, recipe, count, ... }\n\n";
+out += "-- uses[material item] = { recipe, count, recipe, count, ... }\n";
+out += "-- teaches[recipe item] = the recipe it teaches (Plans, Patterns, Formulas; Skill-Up's recipe profit)\n\n";
 out += 'local _, root = ...\nlocal ns = root.Feature("reagents")\n\n';
 out += "ns.Data = {\n";
 out += `\tbuild = ${lua(build)},\n`;
@@ -379,6 +380,24 @@ for (const [spell, r] of [...recipes].sort((a, b) => a[0] - b[0])) {
 out += "\t},\n\tuses = {\n";
 for (const [item, list] of [...uses].sort((a, b) => a[0] - b[0])) {
   out += `\t\t[${item}] = { ${list.map(([s, c]) => s + ", " + c).join(", ")} },\n`;
+}
+out += "\t},\n\tteaches = {\n";
+{
+  // An item that teaches two kept recipes is left out: its tooltip could not say which one it means.
+  const teaches = new Map();
+  const twice = new Set();
+  for (const [recipe, set] of recipeItems) {
+    if (!recipes.has(recipe)) continue;
+    for (const item of set) {
+      if (teaches.has(item) && teaches.get(item) !== recipe) twice.add(item);
+      teaches.set(item, recipe);
+    }
+  }
+  for (const item of twice) teaches.delete(item);
+  for (const [item, recipe] of [...teaches].sort((a, b) => a[0] - b[0])) {
+    out += `\t\t[${item}] = ${recipe},\n`;
+  }
+  console.log(`teaches: ${teaches.size} recipe items (${twice.size} that teach two recipes left out)`);
 }
 out += "\t},\n}\n";
 

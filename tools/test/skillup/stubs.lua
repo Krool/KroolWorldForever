@@ -320,6 +320,7 @@ GameTooltip = { lines = {} }
 function GameTooltip:SetOwner(owner)
 	self.owner = owner
 	self.lines = {}
+	self.right = {}
 	self.title = nil
 end
 function GameTooltip:SetText(t)
@@ -328,8 +329,10 @@ end
 function GameTooltip:AddLine(t)
 	table.insert(self.lines, t)
 end
-function GameTooltip:AddDoubleLine(l)
+function GameTooltip:AddDoubleLine(l, r)
 	table.insert(self.lines, l)
+	self.right = self.right or {}
+	self.right[#self.lines] = r
 end
 function GameTooltip:Show()
 	self.shown = true

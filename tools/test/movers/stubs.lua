@@ -61,6 +61,7 @@ Browse, BrowseExtra = {}, {}
 FullBrowse = true
 BrowseCalls = 0
 Queries = {} -- every browse query sent
+ItemQueries = {} -- every one-item query sent
 C_AuctionHouse = {
 	SendBrowseQuery = function(q)
 		Queries[#Queries + 1] = q
@@ -78,6 +79,13 @@ C_AuctionHouse = {
 	end,
 	HasFullBrowseResults = function()
 		return FullBrowse
+	end,
+	-- One item's listings: Blizzard's buy and sell views and Auctionator's Selling tab ask this way.
+	SendSearchQuery = function(itemKey)
+		ItemQueries[#ItemQueries + 1] = itemKey
+	end,
+	SendSellSearchQuery = function(itemKey)
+		ItemQueries[#ItemQueries + 1] = itemKey
 	end,
 }
 

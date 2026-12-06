@@ -221,6 +221,32 @@ it off/on".
   player does not know, the check box's place under the rows, and that a click on an unknown row
   (`C_TradeSkillUI.OpenRecipe`) does nothing harmful.
 
+## Craft profit on recipe tooltips (0.35.0)
+
+Owner, 2026-12-06: "when i look at a recipe, i see vendor price, auctino price, but i also want to
+see recipe profit listed below that". `Profit.lua`, option Show Craft Profit On Recipe Tooltips
+(on by default).
+
+- **Which recipe:** Reagent Uses' `Data.teaches[recipe item] = recipe`, written by its generator
+  from Forever's ItemEffect (the same teaching effects it already used to drop recipes nothing
+  teaches). 1,682 recipe items at 71309; none teaches two kept recipes (the generator would leave
+  such an item out).
+- **The line:** `Craft Profit  +1g 20s` (green) or `-30s` (red), then a grey line with what the
+  result sells for and what the materials cost. It is added by an Item tooltip post-call, after
+  Auctionator's (it loads first), so it sits under its Vendor and Auction lines.
+- **Materials:** `ns.CraftCost`, as the panel prices them: the cheaper of a vendor price seen at a
+  merchant and Auctionator's, the cheapest of a slot's alternatives. The client's schematic first;
+  when it has none (`GetRecipeSchematic` on another profession's recipe may return nothing), Reagent
+  Uses' data, and then a craft is taken to make one.
+- **The result:** its Auctionator price after the 5% cut, or its vendor price when that is more,
+  times the average a craft makes. Unlike the panel, gear's auction price counts here (Value Gear At
+  Auction Too is about ranking skill points; on a recipe's tooltip it is the only price there is).
+  An old auction price (over 3 days) is used and marked "(old prices)", as Disenchant Value does.
+- **No number:** "no price for <item>" names the material or result with no price; without
+  Auctionator, "needs Auctionator prices". An enchant makes no item: no line.
+- **Not seen in the game yet:** where the lines land on a recipe tooltip next to Auctionator's, and
+  whether `GetRecipeSchematic` answers for a recipe of a profession the character lacks.
+
 ## Where to learn the next rank (0.30.0)
 
 **Owner's request, 2026-12-02:** at the cap the panel said only "train the next rank"; "i would

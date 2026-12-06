@@ -1,5 +1,6 @@
 -- Market Movers: the definition, slash command, hub card and lifecycle. See Core.lua for the record
--- and the report, and Window.lua for the window and the auction house button.
+-- and the report, Window.lua for the window and the auction house button, and History.lua for the
+-- price history of the item you look at in the house.
 
 local _, root = ...
 local ns = root.Feature("movers")
@@ -10,7 +11,8 @@ ns.title = "Market Movers"
 ns.description = "After Auctionator scans the auction house, shows what is priced unusually: trade materials and "
 	.. "other items that rose or fell against their usual price, bargains listed under the vendor price or far under "
 	.. "usual, and how the items in your bags stand. Gear is left out. It keeps its own daily record of the scans, so "
-	.. "the first comparison comes the day after your first scan. Needs Auctionator."
+	.. "the first comparison comes the day after your first scan. When you look at one item to buy or sell, a graph "
+	.. "beside the auction house shows its price on each recorded day. Needs Auctionator."
 ns.icon = "Interface\\Icons\\INV_Ore_Copper_01"
 ns.blurb = "Price moves and bargains since the last scan"
 ns.options = {
@@ -29,6 +31,15 @@ ns.options = {
 		label = "Button On The Auction House",
 		tooltip = "A small button above the auction house's top right corner with the number of movers and bargains. "
 			.. "A click opens or closes the window.",
+		default = true,
+	},
+	{
+		key = "history",
+		type = "toggle",
+		label = "Price History On The Auction House",
+		tooltip = "When you look at one item in the auction house, to buy or to sell, a small graph beside the house "
+			.. "shows its lowest price on each day of Market Movers' record (up to two weeks), over its usual price. "
+			.. "Hover a point for that day. Gear is not recorded.",
 		default = true,
 	},
 	{
@@ -107,6 +118,7 @@ local function Changed()
 	HubChanged()
 	ns.UpdateButton()
 	ns.RefreshWindow()
+	ns.RefreshHistory()
 end
 
 local function NameOf(id)
@@ -168,13 +180,14 @@ function ns.OnSlash(msg)
 		PrintReport()
 	elseif msg == "reset" then
 		ns.ResetPlace()
-		ns:Print("the window is back in its own place: beside the auction house.")
+		ns.ResetHistoryPlace()
+		ns:Print("the window and the price history are back in their own places, beside the auction house.")
 	elseif msg == "bargains" or msg == "deals" then
 		ns.OnOpen("deals")
 	elseif msg == "bags" then
 		ns.OnOpen("bags")
 	elseif msg == "help" then
-		ns:Print("/kwm - the window; /kwm bargains; /kwm bags; /kwm print - the top moves in chat; /kwm reset - forget where the window was dragged; /kwm options")
+		ns:Print("/kwm - the window; /kwm bargains; /kwm bags; /kwm print - the top moves in chat; /kwm reset - forget where the window and the price history were dragged; /kwm options")
 	else
 		ns.OnOpen()
 	end
@@ -234,6 +247,7 @@ local function RefreshSoon()
 	C_Timer.After(0.2, function()
 		soon = false
 		root.Try(ns, "refresh", ns.RefreshWindow)
+		root.Try(ns, "price history", ns.RefreshHistory)
 	end)
 end
 
@@ -258,6 +272,7 @@ function ns.OnLoad()
 		ns.Prune()
 	end
 	ns.WatchQueries()
+	ns.WatchItemQueries()
 	ns.auctionHooked = root.OnAuctionPrices(function()
 		root.Try(ns, "scan", OnScan)
 	end)
@@ -268,6 +283,7 @@ function ns.OnDisable()
 	if f then
 		f:Hide()
 	end
+	ns.HideHistory()
 	ns.UpdateButton()
 end
 
@@ -286,10 +302,12 @@ ns:RegisterEvent("AUCTION_HOUSE_SHOW", function()
 	ns.openedThisVisit = false
 	retries = 0
 	ns.WatchQueries()
+	ns.WatchItemQueries()
 	root.Try(ns, "auction house button", ns.UpdateButton)
 end)
 ns:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
 	ns.ahOpen = false
+	ns.HideHistory() -- it belongs to the house: it must not come back with the next visit's first view
 	local f = ns.WindowFrame()
 	if ns.autoOpened and f and f:IsShown() then
 		f:Hide() -- it opened by itself for this visit, so it leaves with it

@@ -564,6 +564,105 @@ AuctionatorOn(false)
 check("hub without Auctionator", ns.HubStatus(), "|cffff5555Needs Auctionator|r")
 AuctionatorOn(true)
 
+-- ---------------------------------------------------------------- price history (0.35.0)
+
+-- Looking at one item (to buy or to sell) draws its record beside the house.
+do
+	local function Key(id)
+		return { itemID = id, itemLevel = 1, itemSuffix = 0, battlePetSpeciesID = 0 }
+	end
+	local function DaysWith(id)
+		local n, today = 0, ns.Day()
+		for d, day in pairs(House().days) do
+			if d > today - ns.KEEP_DAYS and type(day[id]) == "table" then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	local ahBottom = 300
+	AuctionHouseFrame.GetBottom = function()
+		return ahBottom
+	end
+	screenW, ahLeft, ahRight = 1600, 16, 906
+	AuctionHouseFrame:Show()
+	ns.ahOpen = true
+	check("the one-item queries are watched", ns.itemHooked, true)
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	local hf = ns.HistoryFrame()
+	check("buying: the item's price history shows", hf ~= nil and hf:IsShown(), true)
+	check("it belongs to the auction house", hf.parent, AuctionHouseFrame)
+	check("it names the item", hf.name.text, "Copper Ore")
+	check("a point for each recorded day", hf.points, DaysWith(COPPER))
+	check("more than one day to draw", hf.points > 1, true)
+	check("the footer: usual, latest and listed", hf.footer.text:find("Usual", 1, true) ~= nil and hf.footer.text:find("Latest", 1, true) ~= nil and hf.footer.text:find("listed", 1, true) ~= nil, true)
+	check("no message over a graph", hf.message.text, "")
+	check("room under the house: under it", ns.historyPlaced, "below")
+	GameTooltip:Reset()
+	hf.hits[1].scripts.OnEnter(hf.hits[1])
+	check("a point's tooltip: its day's price", #GameTooltip.left > 0 and tostring(GameTooltip.left[1]):find("Lowest price", 1, true) ~= nil, true)
+
+	C_AuctionHouse.SendSellSearchQuery(Key(SWORD), {}, false)
+	check("selling: the item's history too", hf:IsShown() and hf.name.text, "Cruel Sword")
+	check("gear has none, and says why", hf.points == 0 and hf.message.text:find("Gear is not in the record", 1, true) ~= nil, true)
+	C_AuctionHouse.SendSearchQuery(Key(RECIPE), {}, false)
+	check("an item never recorded: says so", hf.message.text:find("No price history yet", 1, true) ~= nil, true)
+
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	C_AuctionHouse.SendBrowseQuery({ searchString = "linen", sorts = {}, filters = {}, itemClassFilters = {} })
+	check("a new search hides it", hf:IsShown(), false)
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	local before = hf.points
+	Now = Now + 600
+	Scan({ [COPPER] = { 2500, 150 } })
+	check("a full scan does not hide it", hf:IsShown(), true)
+	check("...and redraws it", hf.points >= before, true)
+
+	ahBottom = 100
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("no room under the house: beside it on the right", ns.historyPlaced, "right")
+	screenW, ahLeft, ahRight = 2400, 400, 1290 -- room on both sides
+	ns.db.pos = nil
+	if ns.WindowShown() then
+		ns.WindowFrame():Hide()
+	end
+	ns.OnOpen()
+	local placedBefore = ns.placed
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("the Market Movers window on the right: the other side", placedBefore == "right" and ns.historyPlaced, "left")
+	ns.WindowFrame():Hide()
+	screenW, ahLeft, ahRight = 1600, 16, 906
+	ns.db.historyPos = { "CENTER", "CENTER", 10, 20 }
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("dragged: stays where the player put it", ns.historyPlaced, "saved")
+	capture(function()
+		ns.OnSlash("reset")
+	end)
+	check("/kwm reset forgets it", ns.db.historyPos == nil and ns.historyPlaced ~= "saved", true)
+
+	local secret = Secret and Secret(COPPER)
+	hf:Hide()
+	if secret then
+		C_AuctionHouse.SendSearchQuery({ itemID = secret }, {}, false)
+		check("a secret item id shows nothing", hf:IsShown(), false)
+	end
+
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	FireEvent("AUCTION_HOUSE_CLOSED")
+	check("closing the house hides it", hf:IsShown(), false)
+	ns.ahOpen = true
+	root.SetOption(ns, "history", false)
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("option off: nothing shows", hf:IsShown(), false)
+	root.SetOption(ns, "history", true)
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("option on again: it shows", hf:IsShown(), true)
+	AuctionHouseFrame:Hide()
+	hf:Hide()
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("no house on screen: nothing shows", hf:IsShown(), false)
+end
+
 -- ---------------------------------------------------------------- on/off
 
 win:Show()
@@ -573,6 +672,9 @@ end)
 check("/kwf movers off", ns.enabled, false)
 check("off: the window closes", win:IsShown(), false)
 check("off: the button hides", ns.ahButton:IsShown(), false)
+AuctionHouseFrame:Show()
+C_AuctionHouse.SendSearchQuery({ itemID = COPPER, itemLevel = 1, itemSuffix = 0, battlePetSpeciesID = 0 }, {}, false)
+check("off: no price history", ns.HistoryFrame():IsShown(), false)
 local before = House().now.at
 Now = At(2026, 12, 12, 12, 0)
 ns.ahOpen = true

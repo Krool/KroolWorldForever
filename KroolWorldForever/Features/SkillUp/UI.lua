@@ -1013,7 +1013,8 @@ ns.description = "In the crafting window: the chance each recipe gives a skill p
 	.. "to 8% just before grey (the common straight line, lifted near grey to fit 1,100 measured crafts), tuned by "
 	.. "every yellow or green craft on your characters. Turn on Show Recipes You Don't Know to rank the recipes you "
 	.. "could learn now as well, marked and with where to learn them. At your skill cap the panel names the rank to "
-	.. "learn next and the nearest who teach it, with a map pin a click away."
+	.. "learn next and the nearest who teach it, with a map pin a click away. On a recipe's tooltip, Craft Profit "
+	.. "says what one craft earns: the crafted item's price less its materials."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -1041,6 +1042,16 @@ ns.options = {
 		label = "Show Recipes You Don't Know",
 		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With the crafting window's own Unlearned filter on, they get odds in its list too. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
 		default = false,
+	},
+	{
+		key = "profit",
+		type = "toggle",
+		label = "Show Craft Profit On Recipe Tooltips",
+		tooltip = "On a recipe's tooltip (Plans, Patterns, Formulas and the like), under its Vendor and Auction lines: "
+			.. "what one craft earns. That is the crafted item's Auctionator price after the 5% cut, or its vendor price "
+			.. "when that is more, less its materials at the cheaper of their auction and vendor prices. Gear counts at "
+			.. "its auction price here, where one listing can set it.",
+		default = true,
 	},
 	{
 		key = "resale",
@@ -1256,6 +1267,7 @@ function ns.OnLoad()
 end
 
 function ns.OnEnable()
+	ns.HookProfit()
 	ns.SetupProfessions()
 	ns.UpdatePanel()
 	ns.RedecorateRows()
