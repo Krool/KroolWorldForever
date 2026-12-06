@@ -18,8 +18,11 @@ Least valuable in your bags                       30c
 - **Best price:** the highest of the vendor price, the item's own auction price (by link, so
   suffixes and item levels are told apart) and its disenchant value, with the 5% auction cut taken
   off the last two. This is Disenchant Value's `ns.Best`; it now also returns the copper.
-- **Bound items** have no auction price. Their disenchant value counts only when you can disenchant
-  yourself (`C_SpellBook.ContainsAnyDisenchantSpell`); an unbound item's counts either way.
+- **Bound items** have no auction price.
+- **Disenchant value counts only when you can disenchant** (`C_SpellBook.ContainsAnyDisenchantSpell`),
+  bound or not. Until 0.34.2 an unbound item's counted on every character; the owner (2026-12-05):
+  "i wouldnt assume the bs is an enchanter". So on a character without Enchanting, an unbound green
+  with no auction price is left out (Unpriced, below) instead of priced at its disenchant.
 - **Low blues** (item level 20 or less): Forever's disenchant results for them are unmeasured. When
   the disenchant value is the one used, the detail text adds "(unconfirmed)".
 - **Each slot on its own:** of two part stacks of one item, the smaller is the cheaper slot.
@@ -51,7 +54,7 @@ Without these rules the cheapest slot would often be something you keep.
 | Flint and Tinder, Simple Wood | by id (4471, 4470) | |
 | Unopened containers | `hasLoot` (clams, lockboxes) | what they are worth is inside |
 | Equipment-set gear | `GetContainerItemEquipmentSetInfo` | |
-| Unpriced uncommon or better | unbound, green or better, no auction price and no disenchant value | a BoE green's vendor price says nothing about its worth; scan the auction house |
+| Unpriced uncommon or better | unbound, green or better, no auction price, and no disenchant value or no Enchanting | a BoE green's vendor price says nothing about its worth; scan the auction house |
 | Ignored items | `/kwl ignore` | anything else you keep |
 
 Classes and ids come from the 1.12 item data (`tools/killvalue-data`, checked 2026-11-10):

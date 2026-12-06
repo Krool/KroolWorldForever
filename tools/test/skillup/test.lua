@@ -580,6 +580,76 @@ check("the panel's order", panel.rows[2].o.id .. "," .. panel.rows[3].o.id .. ",
 check("no old-price flag on fresh prices", has({ panel.rows[1].detail.text }, "old prices"), false)
 panel.rows[1]:Click()
 check("click selects the recipe", Opened[#Opened], VEST)
+
+-- 0.34.2: the client's answer rebuilds the list with the categories collapsed when the window last
+-- closed, and selects only among expanded rows. A click first opens the recipe's stored-collapsed
+-- categories; a recipe the search or filters hide gets a toast instead of a silent miss.
+do
+	local page = ProfessionsFrame.CraftingPage
+	local listBox = page.RecipeList.ScrollBox
+	local top = { data = { categoryInfo = { categoryID = 7 } } }
+	local sub = { data = { categoryInfo = { categoryID = 70 } }, parent = top }
+	local function Node(id, parent, fav)
+		local n = { parent = parent, data = { recipeInfo = { recipeID = id, favoritesInstance = fav } } }
+		function n:GetData()
+			return self.data
+		end
+		return n
+	end
+	local nodes, excluded = {}, nil
+	local dp = {
+		IsEmpty = function()
+			return #nodes == 0
+		end,
+		FindElementDataByPredicate = function(_, pred, exclude)
+			excluded = exclude
+			for _, n in ipairs(nodes) do
+				if pred(n) then
+					return n
+				end
+			end
+		end,
+	}
+	local function ToastText()
+		local t = root.UI.ToastOf(panel)
+		return t and t.text and tostring(t.text.text) or ""
+	end
+	listBox.GetDataProvider = function()
+		return dp
+	end
+	page.collapses = { [7] = true, [70] = true, [8] = true }
+	nodes = { Node(VEST, nil, true), Node(VEST, sub), Node(BOOTS, top) }
+	panel.rows[1]:Click()
+	check("click: the list is searched with collapsed categories included", excluded, false)
+	check("click: the recipe's stored-collapsed categories open", page.collapses[7] == nil and page.collapses[70] == nil, true)
+	check("click: other categories stay as the player left them", page.collapses[8], true)
+	check("click: and the recipe opens", Opened[#Opened], VEST)
+
+	local before = #Opened
+	nodes = { Node(BOOTS, top) }
+	page.RecipeList.SearchBox = {
+		GetText = function()
+			return "boots"
+		end,
+	}
+	panel.rows[1]:Click()
+	check("hidden by the search: nothing opens", #Opened, before)
+	check("hidden by the search: the toast says so", ToastText():find("clear the search box", 1, true) ~= nil, true)
+	page.RecipeList.SearchBox = nil
+	panel.rows[1]:Click()
+	check("hidden by a filter: the toast says so", ToastText():find("filters hide it", 1, true) ~= nil, true)
+	C_TradeSkillUI.GetShowUnlearned = function()
+		return false
+	end
+	check("an unknown recipe, Unlearned off: not opened", ns.ShowRecipe({ id = 999001, name = "Odd Recipe", unknown = true }), false)
+	check("the toast names the Unlearned filter", ToastText():find("tick Unlearned", 1, true) ~= nil, true)
+	check("and the recipe", ToastText():find("Odd Recipe is not in the list", 1, true) ~= nil, true)
+	C_TradeSkillUI.GetShowUnlearned = nil
+	nodes = {}
+	panel.rows[1]:Click()
+	check("an empty list (still loading): the client is asked anyway", Opened[#Opened] == VEST and #Opened == before + 1, true)
+	listBox.GetDataProvider, page.collapses = nil, nil
+end
 panel.rows[1].scripts.OnEnter(panel.rows[1])
 check("row hover tooltip", has(GameTooltip.lines, "A point costs"), true)
 

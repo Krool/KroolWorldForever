@@ -438,6 +438,85 @@ local function SelectRecipe(id)
 	end
 end
 
+-- A row's click opens its recipe through C_TradeSkillUI.OpenRecipe. The client's answer
+-- (OPEN_RECIPE_RESPONSE) is Blizzard's own code to handle, so nothing here selects in the window.
+-- Two things made it miss (owner, 2026-12-05: "sometimes it shows it and sometimes it doesnt";
+-- Blizzard_Professions and Blizzard_SharedXML, wow-ui-source forever 71309):
+-- - The answer rebuilds the list with the categories that were collapsed when the window last
+--   closed (CraftingPage.collapses, stored on hide), and the list then selects only among expanded
+--   rows (the tree view finds with ExcludeCollapsed). A recipe under such a category was never
+--   selected. Its categories are taken out of that stored set first, so the rebuild opens them: an
+--   entry removed, never one added.
+-- - A recipe the list's search or filters leave out is not in the list at all. Those are the
+--   player's settings, so a toast says what hides it.
+
+-- The recipe's node in the list as it stands, collapsed categories included, and whether the list
+-- could be searched (false: no list yet, so just ask the client).
+local function ListedRecipe(id)
+	local box = RecipeBox()
+	local dp = box and Call(box.GetDataProvider, box)
+	if type(dp) ~= "table" or type(dp.FindElementDataByPredicate) ~= "function" then
+		return nil, false
+	end
+	if type(dp.IsEmpty) == "function" and Call(dp.IsEmpty, dp) == true then
+		return nil, false
+	end
+	local ok, node = pcall(dp.FindElementDataByPredicate, dp, function(n)
+		local d = type(n) == "table" and (type(n.GetData) == "function" and n:GetData() or n.data)
+		local r = type(d) == "table" and d.recipeInfo
+		return type(r) == "table" and r.recipeID == id and not r.favoritesInstance
+	end, false) -- false: TreeDataProviderConstants.IncludeCollapsed
+	if not ok then
+		return nil, false
+	end
+	return type(node) == "table" and node or nil, true
+end
+
+local function OpenCategories(node)
+	local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+	local stored = type(page) == "table" and page.collapses
+	if type(stored) ~= "table" then
+		return
+	end
+	local p = node.parent
+	while type(p) == "table" do
+		local d = p.data
+		local cat = type(d) == "table" and type(d.categoryInfo) == "table" and d.categoryInfo.categoryID
+		if cat ~= nil and cat ~= false and stored[cat] then
+			stored[cat] = nil
+		end
+		p = p.parent
+	end
+end
+
+local function HiddenWhy(o)
+	local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+	local list = type(page) == "table" and page.RecipeList
+	local search = type(list) == "table" and list.SearchBox
+	local text = type(search) == "table" and Call(search.GetText, search)
+	if type(text) == "string" and text ~= "" then
+		return "Your search hides it: clear the search box."
+	end
+	if o.unknown and C_TradeSkillUI and Call(C_TradeSkillUI.GetShowUnlearned) == false then
+		return "Unlearned recipes are filtered out: tick Unlearned in the list's filter."
+	end
+	return "The list's filters hide it."
+end
+
+-- Opens the row's recipe in the crafting window. Returns false when the list hides it.
+function ns.ShowRecipe(o)
+	local node, searched = ListedRecipe(o.id)
+	if searched and not node then
+		UI.Toast(panel, (o.name or "That recipe") .. " is not in the list. " .. HiddenWhy(o), "warn")
+		return false
+	end
+	if node then
+		OpenCategories(node)
+	end
+	SelectRecipe(o.id)
+	return true
+end
+
 local function BuildRow(parent, i)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetHeight(40)
@@ -486,7 +565,7 @@ local function BuildRow(parent, i)
 				end
 			elseif self.o then
 				UI.Sound("click")
-				SelectRecipe(self.o.id)
+				ns.ShowRecipe(self.o)
 			end
 		end, ns)
 	)

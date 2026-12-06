@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.34.2
+
+- **Skill-Up Odds: clicking a recipe in the Next Skill Point panel now always opens it.** It
+  missed for a recipe under a category that was collapsed when you last closed the crafting
+  window. That category now opens to show it. When your search or a filter hides the recipe, a
+  message says which, instead of nothing happening.
+- **Least Valuable and Quest Reward Value: disenchanting counts only if you can disenchant.** An
+  item that doesn't bind used to count its disenchant value on every character, as if each one
+  were an enchanter. Now a character without Enchanting goes by the vendor and auction prices.
+  An unscanned green (no auction price) is then left unmarked, as before.
+
 ## 0.34.1
 
 - **Reagent Uses: where Forever's new recipes are learned.** The dyes, Sulfuric Acid, Sandpaper, Smelt

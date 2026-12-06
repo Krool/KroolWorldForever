@@ -2,8 +2,8 @@
 -- worth its stack (vendor price times the count) at the best of the vendor's price, the auction
 -- house's and the disenchant value, priced the way Least Valuable does (Disenchant Value's
 -- Evaluate and Best, so the 5% auction cut comes off the last two). A reward that binds when
--- picked up (bind type 1, or 4 for a quest item) has no auction price, and its disenchant counts
--- only when you can disenchant it yourself. Advice only: it never selects or accepts a reward.
+-- picked up (bind type 1, or 4 for a quest item) has no auction price. A disenchant counts only when
+-- you can disenchant yourself, bound or not (owner, 2026-12-05). Advice only: it never selects or accepts a reward.
 --
 -- No mark with fewer than two choices, while any choice is still loading, when every choice is
 -- worth nothing, or when the top two are worth the same.
@@ -150,7 +150,7 @@ local function Price(c, ctx)
 		auction = root.AuctionPrice(link)
 		age = auction and root.AuctionAge(link) or nil
 	end
-	if ctx.DE and ctx.DE.Evaluate and (not bound or ctx.canDE) then
+	if ctx.DE and ctx.DE.Evaluate and ctx.canDE then
 		local e = ctx.DE.Evaluate(id, quality, classID, itemLevel)
 		de = e and e.value or nil
 		deStale = e and e.stale or nil
@@ -364,8 +364,8 @@ ns.OnItemTooltip = OnItemTooltip -- test seam
 
 ns.title = "Quest Reward Value"
 ns.description = "Marks the quest reward choice worth the most, with a coin on its button, at the quest giver and in "
-	.. "the quest log: each choice at the best of its vendor price, Auction House price (Auctionator) and disenchant "
-	.. "value. It only marks; you still pick the reward. Without Auctionator it counts vendor prices only."
+	.. "the quest log: each choice at the best of its vendor price, Auction House price (Auctionator) and, for an "
+	.. "enchanter, disenchant value. It only marks; you still pick the reward. Without Auctionator it counts vendor prices only."
 ns.icon = "Interface\\Icons\\INV_Misc_Coin_02"
 ns.blurb = "Marks the quest reward worth the most"
 ns.options = {

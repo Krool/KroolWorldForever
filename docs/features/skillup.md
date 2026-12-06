@@ -148,7 +148,24 @@ panel that ranks learned recipes by the gold a point costs on average.
   overview tab's width, so it sits past the tab column. Closing it sets the Panel option off
   (`root.SetOption`). Its toggle is our own `LargeSideTabButtonTemplate` tab under the lowest
   shown profession tab (re-placed after `RefreshRightTabs`), unchecked so it never looks like the
-  open profession. Row click: `C_TradeSkillUI.OpenRecipe`.
+  open profession. Row click: `C_TradeSkillUI.OpenRecipe` (below).
+- **Row click (0.34.2).** The owner (2026-12-05): a click "sometimes ... shows it and sometimes it
+  doesnt". Blizzard's code (wow-ui-source forever 71309) handles the client's answer,
+  `OPEN_RECIPE_RESPONSE`, by rebuilding the list (`CraftingPage:Init`), and two things made it miss:
+  - **Collapsed categories.** The rebuild collapses the categories that were collapsed when the
+    window last closed (`CraftingPage.collapses`, stored only on hide), not the ones collapsed now.
+    The list then selects among expanded rows only (`SelectElementDataByPredicate`, through the
+    tree view's `ExcludeCollapsed`). So a recipe under a category collapsed at the last close was
+    never selected, and the window kept the old recipe. The click now finds the recipe in the
+    list with collapsed rows included and removes its categories from that stored set first. It
+    only removes entries: what the player collapsed elsewhere stays.
+  - **Search and filters.** A recipe the search box or a filter leaves out is not in the list at
+    all. Those are the player's settings, so nothing is opened and a toast says what hides it: the
+    search, the Unlearned filter (for an unknown recipe) or the filters.
+  - The selection itself stays Blizzard's: the addon only asks the client and edits that one
+    table, so a click cannot select a recipe the window would not. **Unseen in game:** that
+    removing the entry leaves crafting unaffected (`CraftRecipe` carries no restriction in the
+    API docs).
 - Recipes are enumerated from the data (the profession's line), not `GetAllRecipeIDs` /
   `GetFilteredRecipeIDs`: those are not in the generated API docs, so the lint rejects them.
 

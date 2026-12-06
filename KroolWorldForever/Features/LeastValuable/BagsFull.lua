@@ -299,7 +299,7 @@ local function LootEntry(ctx, link, id, count, isQuest)
 	local bound = f.bind == BIND_ON_PICKUP
 	local vendor = f.sell
 	local auction = not bound and f.auction or nil
-	local de = (not bound or ctx.canDE) and f.de or nil
+	local de = ctx.canDE and f.de or nil -- only an enchanter's disenchant counts
 	if not bound and f.quality >= UNCOMMON and not auction and not de then
 		e.take, e.label = true, "value unknown" -- the same items the bag mark leaves out
 		return e

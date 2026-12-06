@@ -1,8 +1,8 @@
 -- Least Valuable: a copper coin on the bag slot worth the least, so you know what to sell or drop
 -- first. A slot is worth its whole stack at the best of three prices: the vendor's, the auction
 -- house's and the disenchant value (both after the 5% auction cut, compared the way Disenchant
--- Value does). A bound item has no auction price, and its disenchant counts only when you can
--- disenchant it yourself. The mark is advice only: nothing here sells, moves or deletes by itself.
+-- Value does). A bound item has no auction price. A disenchant counts only when you can disenchant
+-- yourself, bound or not (owner, 2026-12-05: a blacksmith is not assumed to be an enchanter). The mark is advice only: nothing here sells, moves or deletes by itself.
 -- The one action is the Bags Full card's Delete button (BagsFull.lua), on the player's own click.
 --
 -- Never marked, since the cheapest slot would otherwise often be something you keep:
@@ -260,7 +260,7 @@ function ns.SlotValue(bag, slot, ctx)
 	local bound = info.isBound == true
 	local vendor = info.hasNoValue ~= true and f.sell or nil
 	local auction = not bound and f.auction or nil
-	local de = (not bound or ctx.canDE) and f.de or nil
+	local de = ctx.canDE and f.de or nil
 	if not bound and f.quality >= UNCOMMON and not auction and not de then
 		return nil, "unpriced"
 	end
@@ -588,7 +588,8 @@ end
 
 ns.title = "Least Valuable"
 ns.description = "Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack "
-	.. "at the best of its vendor price, auction price and disenchant value. It never marks quest items, keys, "
+	.. "at the best of its vendor price, auction price and, on a character with Enchanting, disenchant value. "
+	.. "It never marks quest items, keys, "
 	.. "ammunition, class reagents, profession tools, unopened containers, equipment-set gear, buff food, items worth "
 	.. "nothing (the Hearthstone), or anything you /kwl ignore."
 ns.icon = "Interface\\Icons\\INV_Misc_Coin_01"
@@ -814,7 +815,7 @@ end
 ns:RegisterEvent("BAG_UPDATE_DELAYED", Changed)
 ns:RegisterEvent("EQUIPMENT_SETS_CHANGED", Changed)
 ns:RegisterEvent("SPELLS_CHANGED", function()
-	dirty = true -- learning to disenchant reprices bound gear; the next look rescans
+	dirty = true -- learning to disenchant reprices gear; the next look rescans
 end)
 ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemId)
 	if not Secret(itemId) and pending[itemId] then -- the secret check first: testing a secret errors

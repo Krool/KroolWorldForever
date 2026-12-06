@@ -168,12 +168,20 @@ check("old price kept", e.stale, 5)
 check("old price dated", ns.Detail(e):find("seen 5 days ago", 1, true) ~= nil, true)
 Prices[CLOTH], Ages[CLOTH] = nil, nil
 
--- Greens: disenchant counts for an unbound one; a bound one only if you can disenchant it.
+-- Greens: disenchant counts only when you can disenchant, bound or not (0.34.2).
 EmptyBags()
 MatPrices()
 Put(0, 1, { id = CHEST })
+CanDisenchant = false
+local noDE, why = ns.SlotValue(0, 1)
+check("unbound green, no enchanter: no disenchant value, so unpriced", noDE == nil and why, "unpriced")
+Prices[CHEST] = 900
 e = ns.SlotValue(0, 1)
-check("unbound green: disenchant value", e.how .. ":" .. e.value, "disenchant:" .. DE_VALUE * 0.95)
+check("unbound green, no enchanter: its auction price", e.how, "auction")
+Prices[CHEST] = nil
+CanDisenchant = true
+e = ns.SlotValue(0, 1)
+check("unbound green, enchanter: disenchant value", e.how .. ":" .. e.value, "disenchant:" .. DE_VALUE * 0.95)
 Put(0, 1, { id = CHEST, bound = true })
 CanDisenchant = false
 e = ns.SlotValue(0, 1)
@@ -906,12 +914,14 @@ AuctionatorOn(true)
 Prices[LOWLOOT] = nil
 CloseLoot()
 
--- A low blue as loot: its disenchant value is unconfirmed, and the card says so.
+-- A low blue as loot: its disenchant value is unconfirmed, and the card says so (an enchanter's).
 Prices[10978] = 3000
+CanDisenchant = true
 OpenLoot({ { link = LootLink(LOWBLUE), qty = 1 } })
 Err(ERR_INV_FULL)
 check("low blue loot: priced by disenchant", st.shown.how, "disenchant")
 check("low blue loot: the card says unconfirmed", ui.loot.text:find("(unconfirmed)", 1, true) ~= nil, true)
+CanDisenchant = false
 Prices[10978] = nil
 CloseLoot()
 

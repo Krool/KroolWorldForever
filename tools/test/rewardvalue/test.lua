@@ -124,9 +124,13 @@ check("auction value beats vendor", Marked(), 3)
 check("how: auction", ns.best.how, "auction")
 Prices[RING] = nil
 
--- The disenchant value beats the vendor's.
+-- The disenchant value beats the vendor's, for an enchanter only (0.34.2).
 MatPrices()
 Choose(SWORD, CHEST, DAGGER)
+CanDisenchant = false
+OpenQuest()
+check("no enchanter: nothing is priced by disenchant", ns.best == nil or ns.best.how ~= "disenchant", true)
+CanDisenchant = true
 OpenQuest()
 check("disenchant value beats vendor", Marked(), 2)
 check("how: disenchant", ns.best.how, "disenchant")

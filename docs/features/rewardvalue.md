@@ -15,8 +15,9 @@ Best value: 1g 20s (Auction House)
 - **The stack:** the best price times the count shown on the reward (`GetQuestItemInfo("choice", i)`).
 - **Best price:** the same as Least Valuable: Disenchant Value's `Evaluate` and `Best`, with the 5%
   auction cut off the Auction House and disenchant values. The Auction House price is by item link.
-- **Rewards that bind on pickup** (bind type 1, or 4 for a quest item) have no auction price. Their
-  disenchant value counts only when you can disenchant yourself.
+- **Rewards that bind on pickup** (bind type 1, or 4 for a quest item) have no auction price.
+- **Disenchant value counts only when you can disenchant yourself,** bound or not (0.34.2; before,
+  an unbound reward's counted on every character).
 - **Without Auctionator** only vendor prices count (the tooltip says so).
 - **Low blues** (item level 20 or less): Forever's disenchant results for them are unmeasured, so a
   disenchant-based value carries "(unconfirmed)" on the tooltip.
