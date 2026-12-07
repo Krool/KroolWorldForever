@@ -20,12 +20,12 @@
                     "version":  "0.38.0"
                 },
     "killvalue":  {
-                      "hash":  "8cc71bfafc913ca46b1bad23b078f10a12e81a3a108e7addf4779e3f673dae57",
-                      "version":  "0.38.0"
+                      "hash":  "c918f95caae7aefcf0c566a6e552ff1c48bc25b5c35899a4d1b1da594f73805f",
+                      "version":  "0.39.0"
                   },
     "leastvaluable":  {
-                          "hash":  "4348cb0bab0a47ca5319ce956d75ef6354969e2408bc7bef351bdd34518f5e96",
-                          "version":  "0.38.0"
+                          "hash":  "726433ada50f77e854cd71210ab393d52882639a79f5cd77a03c24307fe3719b",
+                          "version":  "0.39.0"
                       },
     "movers":  {
                    "hash":  "86a92ed090cab33cbd254069c703abd98723d3346b957a39919dd3ef3dcb7393",
@@ -36,8 +36,8 @@
                        "version":  "0.38.0"
                    },
     "rares":  {
-                  "hash":  "e515372f8523e3a5def4f266b8988da3835223d3888bd0aa1511f545727b449c",
-                  "version":  "0.38.0"
+                  "hash":  "8390bfe35481fcb087eba4a281ce2adba663569f0234a0001e1bee9612519a5b",
+                  "version":  "0.39.0"
               },
     "reagents":  {
                      "hash":  "0b34464be51b79d838e3f012ef6a69eab190eab5806ecc6480ccfc22b3e8e7f7",
@@ -52,8 +52,8 @@
                    "version":  "0.38.0"
                },
     "skillup":  {
-                    "hash":  "28a301b26f15333a41b257c1de51b7f1a6bc1861fe7041e1e8156e97ea664654",
-                    "version":  "0.38.0"
+                    "hash":  "bdd69e1d8f9196470eb43ddcdd35387df8eb836e17c7b34137d27de3f729c451",
+                    "version":  "0.39.0"
                 },
     "transports":  {
                        "hash":  "99ef6175917d702a04f487fc21159bde2f405fed40540de855b8404599d1a717",
