@@ -14,9 +14,9 @@ local _, root = ...
 local ns = root.Feature("reagents")
 
 ns.title = "Reagent Uses"
-ns.description = "Hold a key over a crafting material and its tooltip lists every recipe that uses it, grouped by profession and colored by your skill, with who knows each one or where it is learned."
+ns.description = "Hold a key over a crafting material and its tooltip lists every recipe that uses it, grouped by profession and colored by your skill, with who knows each one or where it is learned. The hub's search box (or /ru search) finds any recipe or material: its reagents, who makes each one, and what uses it."
 ns.icon = "Interface\\Icons\\INV_Fabric_Silk_01"
-ns.blurb = "Hold a key over a material to see its recipes"
+ns.blurb = "A material's recipes on its tooltip; search any recipe"
 ns.slash = { "/ru", "/reagentuses" }
 
 ns.MODIFIERS = {
@@ -530,7 +530,10 @@ end
 
 function ns.OnSlash(msg)
 	msg = type(msg) == "string" and strtrim(msg):lower() or ""
-	if msg == "" or msg == "options" or msg == "settings" then
+	local word, rest = msg:match("^(%S*)%s*(.-)$")
+	if word == "search" or word == "find" then
+		root.OpenSearch(rest) -- the hub's box in the bundle, a window of its own in the standalone
+	elseif msg == "" or msg == "options" or msg == "settings" then
 		-- Opening the panel is restricted in combat (C_SettingsUtil.OpenSettingsPanel, HasRestrictions).
 		if InCombatLockdown and InCombatLockdown() then
 			ns:Print("the settings open after combat.")
@@ -540,7 +543,7 @@ function ns.OnSlash(msg)
 	elseif msg == "chars" or msg == "characters" then
 		root.OpenCharacters()
 	else
-		ns:Print(("/ru opens the settings; /ru chars lists your characters (%s track, untrack and forget)."):format(root.cmd or "/ru"))
+		ns:Print(("/ru search [words] finds a recipe or material; /ru opens the settings; /ru chars lists your characters (%s track, untrack and forget)."):format(root.cmd or "/ru"))
 	end
 end
 

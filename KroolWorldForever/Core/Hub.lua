@@ -2,12 +2,21 @@
 -- is doing right now, an on/off switch, and the way in (its own window when it has one, and its
 -- settings page). Features describe themselves for it with ns.icon, ns.blurb and ns.HubStatus().
 -- Built on first open, never at file scope.
+--
+-- Since 0.37.0 (owner, 2026-12-07) a search box sits above the cards (Core/Search.lua): two letters
+-- or more swap the cards for what matches, the features first, then what the features find
+-- (Reagent Uses: recipes and materials). Clearing the box brings the cards back. The window also
+-- resizes from its bottom-right corner; the cards stretch with it and the list scrolls when they do
+-- not all fit.
 
 local _, root = ...
 local UI = root.UI
 
 local W, CARD_H, GAP, TOP = 470, 62, 6, -32
 local SCROLLBAR = 24 -- extra width for UIPanelScrollFrameTemplate's bar, which sits right of the list
+local BOTTOM = 66 -- the two button rows under the cards
+local CARD_TEXT = 246 -- a card's width less its blurb's: the icon on the left, the switch and buttons on the right
+local MIN_H = -TOP + 30 + 2 * (CARD_H + GAP) + BOTTOM -- two cards at least
 local hub -- built on first open
 
 -- How many cards fit a screen `screenHeight` UI units tall (768 at the default UI scale), leaving
@@ -57,7 +66,8 @@ local ON_COLOR, OFF_COLOR = { 0.2, 1, 0.6 }, { 0.45, 0.45, 0.45 }
 local function Card(parent, F, i)
 	local card = CreateFrame("Button", nil, parent, "InsetFrameTemplate")
 	card:SetPoint("TOPLEFT", 0, -(i - 1) * (CARD_H + GAP))
-	card:SetSize(W - 20, CARD_H)
+	card:SetPoint("RIGHT", parent, "RIGHT") -- as wide as the list: the window resizes
+	card:SetHeight(CARD_H)
 	card.feature = F
 	UI.Hover(card, "card")
 	if card.RegisterForClicks then
@@ -104,13 +114,13 @@ local function Card(parent, F, i)
 	card.title:SetText(F.title or F.key)
 	card.blurb = UI.Text(card, "GameFontHighlightSmall")
 	card.blurb:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-	card.blurb:SetWidth(W - 266)
+	card.blurb:SetWidth(W - 20 - CARD_TEXT) -- Layout widens it with the window
 	card.blurb:SetWordWrap(false)
 	card.blurb:SetTextColor(0.8, 0.8, 0.8)
 	card.blurb:SetText(F.blurb or "")
 	card.status = UI.Text(card, "GameFontHighlightSmall")
 	card.status:SetPoint("TOPLEFT", card.blurb, "BOTTOMLEFT", 0, -3)
-	card.status:SetWidth(W - 266)
+	card.status:SetWidth(W - 20 - CARD_TEXT)
 	card.status:SetWordWrap(false)
 
 	-- Right side: on/off, then the way in.
@@ -164,43 +174,106 @@ local function Card(parent, F, i)
 	return card
 end
 
+-- The features whose name or blurb holds every word, for the search: a click opens one like its card.
+local function FeatureMatches(words)
+	local out = {}
+	for _, key in ipairs(root.featureOrder) do
+		local F = root.features[key]
+		local hay = ((F.title or key) .. "\n" .. (F.blurb or "")):lower()
+		local all = true
+		for _, w in ipairs(words) do
+			if not hay:find(w, 1, true) then
+				all = false
+				break
+			end
+		end
+		if all then
+			out[#out + 1] = {
+				name = F.title or key,
+				text = "|cffffd100" .. (F.title or key) .. "|r",
+				right = "|cff8c8c8c" .. (F.db.enabled and "Feature" or "Feature, off") .. "|r",
+				icon = F.icon or UI.ADDON_ICON,
+				tip = { F.title or key, { F.description } },
+				open = function()
+					Enter(F)
+				end,
+			}
+		end
+	end
+	return out
+end
+
+-- Fits the cards to the window: as wide as it is, and a scroll bar only when they do not all fit.
+local function Layout()
+	if not hub then
+		return
+	end
+	local w, h = hub:GetWidth(), hub:GetHeight()
+	w = type(w) == "number" and w > 0 and w or W
+	h = type(h) == "number" and h > 0 and h or MIN_H
+	local n = #hub.cards
+	local need = n * (CARD_H + GAP) - GAP
+	local room = h - (-TOP + 30) - BOTTOM
+	local scrolls = need > room + 0.5
+	local scroll = hub.scroll
+	scroll:ClearAllPoints()
+	scroll:SetPoint("TOPLEFT", 10, TOP - 30)
+	scroll:SetPoint("BOTTOMRIGHT", -(10 + (scrolls and SCROLLBAR or 0)), BOTTOM)
+	if type(scroll.ScrollBar) == "table" then
+		scroll.ScrollBar:SetShown(scrolls and not hub.searching)
+	end
+	if not scrolls then
+		scroll:SetVerticalScroll(0)
+	end
+	local cw = w - 20 - (scrolls and SCROLLBAR or 0)
+	hub.content:SetWidth(cw)
+	for _, card in ipairs(hub.cards) do
+		card.blurb:SetWidth(cw - CARD_TEXT)
+		card.status:SetWidth(cw - CARD_TEXT)
+	end
+	hub.divider:SetWidth(math.max(40, w - 84))
+	hub.more:SetShown(scrolls and not hub.searching)
+	hub.scrolls = scrolls
+end
+
 local function Build()
 	hub = UI.Window(root.ID.prefix .. "Hub", "Krool World", W, 10)
 	if type(hub.Inset) == "table" then
 		hub.Inset:Hide() -- each card is its own inset
 	end
 	-- The cards sit in a scroll frame, so the hub never grows past the screen: with more features
-	-- than fit, the list scrolls (mouse wheel or the bar) and the window keeps its height.
+	-- than fit, the list scrolls (mouse wheel or the bar). It opens a screenful tall; the player can
+	-- resize it from the corner, and it keeps that size (UI.Resizable).
 	local n = #root.featureOrder
 	local visible = math.min(n, root.HubRows(UIParent and UIParent.GetHeight and UIParent:GetHeight()))
-	local scrolls = n > visible
-	if scrolls then
-		hub:SetWidth(W + SCROLLBAR)
-	end
+	hub:SetSize(n > visible and W + SCROLLBAR or W, -TOP + 30 + visible * (CARD_H + GAP) + BOTTOM)
 	local scroll = CreateFrame("ScrollFrame", nil, hub, "UIPanelScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", 10, TOP - 30)
-	scroll:SetSize(W - 20, visible * (CARD_H + GAP) - GAP)
 	local content = CreateFrame("Frame", nil, scroll)
 	content:SetSize(W - 20, math.max(1, n * (CARD_H + GAP) - GAP))
 	scroll:SetScrollChild(content)
-	if not scrolls and type(scroll.ScrollBar) == "table" then
-		scroll.ScrollBar:Hide()
-	end
-	hub.scroll, hub.visibleCards = scroll, visible
+	hub.scroll, hub.content, hub.visibleCards = scroll, content, visible
 	hub.cards = {}
 	for i, key in ipairs(root.featureOrder) do
 		hub.cards[i] = Card(content, root.features[key], i)
 	end
-	local bottom = -TOP + 30 + visible * (CARD_H + GAP) + 66 -- two button rows below the cards
-	hub:SetHeight(bottom)
 
-	hub.intro = UI.Text(hub, "GameFontHighlight")
-	hub.intro:SetPoint("TOPLEFT", 68, -35)
-	hub.intro:SetWidth(W - 84)
-	hub.intro:SetWordWrap(false)
-	hub.intro:SetText("Each feature has its own switch. Click one to open it.")
+	-- The search box takes the line under the title; what it finds takes the cards' place.
+	hub.pane = UI.SearchPane(hub, {
+		hint = "Search features, recipes and materials",
+		extra = FeatureMatches,
+		onActive = function(on)
+			hub.searching = on
+			scroll:SetShown(not on)
+			Layout()
+		end,
+	})
+	hub.search = hub.pane.box
+	hub.search:SetPoint("TOPLEFT", 72, -34)
+	hub.search:SetPoint("RIGHT", hub, "RIGHT", -16, 0)
+	hub.pane.list:SetPoint("TOPLEFT", 8, TOP - 28)
+	hub.pane.list:SetPoint("BOTTOMRIGHT", -8, BOTTOM - 2)
 	hub.divider = UI.Divider(hub, W - 84)
-	hub.divider:SetPoint("TOPLEFT", hub.intro, "BOTTOMLEFT", 0, -6)
+	hub.divider:SetPoint("TOPLEFT", 68, -58)
 
 	hub.version = UI.Text(hub, "GameFontDisableSmall")
 	hub.version:SetPoint("BOTTOMLEFT", 14, 10)
@@ -210,12 +283,11 @@ local function Build()
 	hub.settings = UI.Button(hub, "All Settings", 110, function()
 		Settings(nil)
 	end)
-	hub.settings:SetPoint("BOTTOMRIGHT", -8, 4)
-	if scrolls then
-		hub.more = UI.Text(hub, "GameFontDisableSmall", "CENTER")
-		hub.more:SetPoint("BOTTOM", 0, 10)
-		hub.more:SetText(("%d features: scroll for more"):format(n))
-	end
+	hub.settings:SetPoint("BOTTOMRIGHT", -24, 4) -- clear of the resize grip in the corner
+	hub.more = UI.Text(hub, "GameFontDisableSmall", "CENTER")
+	hub.more:SetPoint("BOTTOM", 0, 10)
+	hub.more:SetText(("%d features: scroll for more"):format(n))
+	UI.Resizable(hub, "hub", W, MIN_H, Layout)
 	UI.Tip(hub.settings, function()
 		return "All Settings", { "Every feature's options on one page (Options > AddOns > Krool World Forever)." }
 	end)
@@ -291,6 +363,23 @@ function root.OpenHub()
 		for i, card in ipairs(hub.cards) do
 			UI.FadeIn(card, 0.04 * i) -- the cards arrive one after another
 		end
+	end
+end
+
+-- The bundle's search is the hub's box (Core/Search.lua's own window is for standalones): opens the
+-- hub when it is closed and searches for text, or just puts the cursor in the box.
+function root.OpenSearch(text)
+	if not hub then
+		Build()
+	end
+	if not hub:IsShown() then
+		root.OpenHub()
+	end
+	if type(text) == "string" and text ~= "" then
+		hub.pane.SetText(text)
+	end
+	if hub.search.SetFocus then
+		hub.search:SetFocus()
 	end
 end
 

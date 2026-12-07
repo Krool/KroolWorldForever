@@ -8,7 +8,7 @@
 
 ## Summary
 
-Hold Ctrl over a crafting material to see every recipe that uses it, colored by your skill, with where each recipe is learned and which of your characters know it. Built from WoW Forever's own recipe data.
+Hold Ctrl over a crafting material to see every recipe that uses it, or search any recipe for its reagents and who makes each one. Colored by your skill, with where each recipe is learned. Built from WoW Forever's own recipe data.
 
 ## Description
 
@@ -18,6 +18,16 @@ Hold Ctrl over a crafting material and its tooltip lists every recipe that uses 
 - The right side says who knows the recipe: you, and your other characters. Otherwise it says where the recipe is learned (Trainer, Vendor, Drop, Fishing, Quest, Recipe) and at what skill.
 - "x4" is how many of the material a recipe takes. "(used in 95)" means what the recipe makes goes into 95 more recipes, so Silk Cloth leads you to Bolt of Silk Cloth.
 - A clicked chat link shows the list without the key.
+
+**Search** (`/ru search`, or the search box at the top of the Krool World hub in the bundle)
+
+Type part of a name: a recipe, what it makes, or a material. Every profession is searched at once, not just the one you have open. Click a result for its page:
+
+- **How it is made:** the profession and skill, where the recipe is learned, its yellow and grey levels, and who of your characters knows it.
+- **Its reagents,** with how many of each and which profession makes them. Click one to open its own page, so Inlaid Mithril Cylinder leads to Mithril Bar and on to Smelt Mithril. Back returns.
+- **What uses it,** grouped by profession, as the tooltip lists it.
+
+Shift-click a result to link it in chat. The window resizes from its corner and remembers the size.
 
 **Settings** (Esc > Options > AddOns > KW Reagent Uses, or /ru)
 

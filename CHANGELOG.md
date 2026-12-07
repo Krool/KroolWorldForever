@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.37.0
+
+- **Reagent Uses: search any recipe or material.** Type part of a name in the search box at the
+  top of the Krool World hub (or `/ru search`, `/kw search`): every profession is searched, not
+  just the one you have open. Click a result for its page: the profession and skill that make it,
+  where the recipe is learned, its yellow and grey levels, who of your characters knows it, and its
+  reagents with how many of each and which profession makes them. Click a reagent to go on to its
+  own page (Inlaid Mithril Cylinder to Mithril Bar to Smelt Mithril); Back returns. Each page also
+  lists what uses the item, as the tooltip does. Shift-click a result to link it in chat. The
+  single KW Reagent Uses opens its own search window.
+- **The hub: search and resize.** The same box finds features by name: click one to open it, as
+  its card does. Drag the hub's bottom-right corner to make it bigger or smaller; the cards widen
+  with it, and it keeps the size. Right-click the corner to go back to the normal size.
+
 ## 0.36.1
 
 - **Market Movers: the price history graph no longer covers the auction house tabs.** It docks

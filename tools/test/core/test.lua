@@ -442,6 +442,98 @@ root.RefreshHub() -- a feature saying its bags changed, with the hub closed
 check("a closed hub asks no feature for its status", asked, 0)
 root.OpenHub()
 check("opening the hub asks again", asked > 0 and card.status.text, "fine")
+
+-- The search box (0.37.0): two letters or more swap the cards for what matches.
+local pane = hub.pane
+check("the hub has a search box", type(hub.search) == "table" and hub.search == pane.box, true)
+pane.box.GetText = function(self)
+	return self.text
+end
+pane.box:SetText("p")
+pane.box.hooks.OnTextChanged(pane.box, true)
+check("one letter searches nothing: the cards stay", hub.searching ~= true and hub.scroll:IsShown(), true)
+pane.box:SetText("Probe")
+pane.box.hooks.OnTextChanged(pane.box, true)
+check("a word swaps the cards for the results", hub.searching == true and not hub.scroll:IsShown() and pane.list:IsShown(), true)
+local first = pane.results[1]
+check("a feature's name finds its card", first ~= nil and first.name == "Probe" and type(first.open) == "function", true)
+local opened = 0
+local realOnOpen = probe.OnOpen
+probe.OnOpen = function()
+	opened = opened + 1
+end
+pane.rows[1].scripts.OnClick(pane.rows[1], "LeftButton")
+probe.OnOpen = realOnOpen
+check("clicking it opens the feature, as its card does", opened == 1 and not hub:IsShown(), true)
+root.OpenHub()
+pane.SetText("zzqq")
+check("nothing found: the list says so", #pane.results == 0 and pane.list.empty.text:find('Nothing matches "zzqq"', 1, true) ~= nil, true)
+pane.SetText("")
+check("an empty box brings the cards back", hub.searching == false and hub.scroll:IsShown() and not pane.list:IsShown(), true)
+
+-- Resizing (0.37.0): the cards follow the window's width; the bar shows only when they do not fit.
+local w, h = 700, 2000
+-- These stubs do not record sizes: the widgets measured here get setters that do.
+local function Sized(widget)
+	widget.SetWidth = function(self, v)
+		self.width = v
+	end
+	widget.SetSize = function(self, a, b)
+		self.width, self.height = a, b
+	end
+end
+Sized(hub.cards[1].blurb)
+Sized(hub)
+hub.GetWidth = function()
+	return w
+end
+hub.GetHeight = function()
+	return h
+end
+hub.hooks.OnSizeChanged(hub)
+check("tall enough for every card: no scroll bar", hub.scrolls == false and not hub.more:IsShown(), true)
+check("wider: the cards' text widens with it", hub.cards[1].blurb.width, 700 - 20 - 246)
+h = 400
+hub.hooks.OnSizeChanged(hub)
+check("short: the cards scroll", hub.scrolls == true and hub.more:IsShown(), true)
+check("...and give the bar its room", hub.cards[1].blurb.width, 700 - 20 - 24 - 246)
+local grip = hub.kwfGrip
+check("the hub has a resize grip", type(grip) == "table", true)
+local sized
+hub.StartSizing = function(_, corner)
+	sized = corner
+end
+grip.scripts.OnMouseDown(grip, "LeftButton")
+check("dragging the grip sizes from the corner", sized, "BOTTOMRIGHT")
+grip.scripts.OnMouseUp(grip, "LeftButton")
+local sizes = KroolWorldForeverDB.sizes or {}
+check("the size is saved for next time", sizes.hub and sizes.hub[1] == 700 and sizes.hub[2] == 400, true)
+grip.scripts.OnClick(grip, "RightButton")
+check("right-click forgets it and goes back to the normal size", sizes.hub == nil and hub.width ~= 700, true)
+hub.GetWidth, hub.GetHeight = nil, nil
+
+-- A saved size comes back, kept between the minimum and the screen.
+do
+	local f = CreateFrame("Frame")
+	Sized(f)
+	f:SetSize(400, 300)
+	f.GetWidth = function(self)
+		return self.width
+	end
+	f.GetHeight = function(self)
+		return self.height
+	end
+	KroolWorldForeverDB.sizes = { probe = { 640, 480 } }
+	root.UI.Resizable(f, "probe", 300, 200)
+	check("a saved size is restored", f.width == 640 and f.height == 480, true)
+	local g = CreateFrame("Frame")
+	Sized(g)
+	g:SetSize(400, 300)
+	g.GetWidth, g.GetHeight = f.GetWidth, f.GetHeight
+	KroolWorldForeverDB.sizes.tiny = { 10, 10 }
+	root.UI.Resizable(g, "tiny", 300, 200)
+	check("never smaller than the minimum", g.width == 300 and g.height == 200, true)
+end
 root.OpenHub()
 
 realPrint(("%d checks, %d failed"):format(count, failures))

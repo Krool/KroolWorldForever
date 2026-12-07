@@ -91,8 +91,10 @@ local function MainSlash(msg)
 		root.CharsCommand(key, arg)
 	elseif key == "errors" then
 		root.PrintErrors(arg)
+	elseif key == "search" or key == "find" then
+		root.OpenSearch(arg)
 	elseif key == "list" or key == "help" then
-		root.Print("/kw opens the hub; /kw settings; /kw errors; /kw chars; /kw track|untrack [name]; /kw forget <name>; /kw <feature> [on|off]:")
+		root.Print("/kw opens the hub; /kw search [words]; /kw settings; /kw errors; /kw chars; /kw track|untrack [name]; /kw forget <name>; /kw <feature> [on|off]:")
 		for _, k in ipairs(root.featureOrder) do
 			local f = root.features[k]
 			print(("  %s - %s %s"):format(k, f.title or k, FeatureState(f)))

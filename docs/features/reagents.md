@@ -88,7 +88,30 @@ drops its records.
 | Recipes Shown | 15 (5 to 50) | Past this many, each profession only shows its count. |
 
 `/ru` (or `/reagentuses`) opens the settings, after combat if you are in combat. `/ru chars`
-opens the character list.
+opens the character list. `/ru search [words]` opens the search.
+
+## Search (0.37.0)
+
+Asked for by a player who used Turtle WoW's AtlasLoot search to reach another profession's recipe
+(Inlaid Mithril Cylinder, as a non-blacksmith). AtlasLoot Classic Forever only filters the page
+it shows. `Search.lua` offers results to the shared search (`Core/Search.lua`): the hub's box in
+the bundle, and its own resizable window in the standalone (`root.OpenSearch`).
+
+- **Index.** Built once, on the first search, from `Data.lua`: every item some recipe makes or
+  uses (`i:<item>`) and every recipe that makes no item (`r:<spell>`, enchants). Names come from
+  the client (`C_Item.GetItemNameByID`, a recipe's spell name for what is not loaded yet); the
+  haystack is the name plus the names of the recipes that make it, so "smelt mithril" finds Mithril
+  Bar. Unloaded items are asked for once (`C_Item.RequestLoadItemDataByID`), and their arrival
+  redraws the open search after 0.3 s.
+- **Ranking.** Every word must match. A name that starts with the text comes first, then one with
+  a word starting with the first word, then the rest; within each, a recipe you know or can learn
+  first, then by name. At most 200 results.
+- **Pages.** A result opens a page: for each recipe that makes it, the profession and skill,
+  where it is learned, yellow and grey, who knows it, and the reagents (count, and which
+  professions make each). A reagent's row opens its own page; Back walks the history. Then "Used in
+  N recipes", grouped by profession as the tooltip groups them (`ns.Collect`). A gathered item says
+  no recipe makes it.
+- **Off.** With Reagent Uses off, the search finds no recipes and says the feature is off.
 
 ## Known limits
 

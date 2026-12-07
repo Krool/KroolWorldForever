@@ -551,6 +551,102 @@ function UI.Window(name, title, w, h, portrait)
 	return f
 end
 
+-- Window sizes the player chose, account-wide: <saved table>.sizes[key] = { w, h }.
+local function Sizes()
+	local sv = _G[root.ID.db]
+	if type(sv) ~= "table" then
+		return nil
+	end
+	if type(sv.sizes) ~= "table" then
+		sv.sizes = {}
+	end
+	return sv.sizes
+end
+
+local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-" -- the chat window's (FloatingChatFrame.xml)
+
+-- Lets the player resize a window from a grip in its bottom-right corner (0.37.0). The size is saved
+-- under key and comes back next time; right-click the grip for the window's own size again. Never
+-- smaller than minW x minH or larger than the screen. onSize(frame) lays the window out again; it runs
+-- now and on every change. Returns the grip.
+function UI.Resizable(frame, key, minW, minH, onSize)
+	local defW, defH = frame:GetWidth(), frame:GetHeight()
+	defW = type(defW) == "number" and defW > 0 and defW or minW
+	defH = type(defH) == "number" and defH > 0 and defH or minH
+	local function Bounds()
+		local maxW = UIParent and UIParent.GetWidth and UIParent:GetWidth()
+		local maxH = UIParent and UIParent.GetHeight and UIParent:GetHeight()
+		maxW = type(maxW) == "number" and maxW > minW and maxW or math.max(minW, defW) * 2
+		maxH = type(maxH) == "number" and maxH > minH and maxH or math.max(minH, defH) * 2
+		return maxW, maxH
+	end
+	local function Fit(w, h)
+		local maxW, maxH = Bounds()
+		return math.min(maxW, math.max(minW, w)), math.min(maxH, math.max(minH, h))
+	end
+	frame:SetResizable(true)
+	if frame.SetResizeBounds then
+		frame:SetResizeBounds(minW, minH, Bounds())
+	end
+	local saved = Sizes()
+	local s = saved and saved[key]
+	if type(s) == "table" and type(s[1]) == "number" and type(s[2]) == "number" then
+		frame:SetSize(Fit(s[1], s[2]))
+	end
+
+	local grip = CreateFrame("Button", nil, frame)
+	grip:SetSize(16, 16)
+	grip:SetPoint("BOTTOMRIGHT", -4, 4)
+	if grip.SetFrameLevel and frame.GetFrameLevel then
+		local level = frame:GetFrameLevel()
+		if type(level) == "number" then
+			grip:SetFrameLevel(level + 20)
+		end
+	end
+	grip:SetNormalTexture(GRIP .. "Up")
+	grip:SetHighlightTexture(GRIP .. "Highlight")
+	grip:SetPushedTexture(GRIP .. "Down")
+	if grip.RegisterForClicks then
+		grip:RegisterForClicks("RightButtonUp")
+	end
+	grip:SetScript("OnMouseDown", function(_, button)
+		if button == "LeftButton" then
+			frame:StartSizing("BOTTOMRIGHT")
+		end
+	end)
+	grip:SetScript("OnMouseUp", function(_, button)
+		if button ~= "LeftButton" then
+			return
+		end
+		frame:StopMovingOrSizing()
+		local w, h = frame:GetWidth(), frame:GetHeight()
+		local list = Sizes()
+		if list and type(w) == "number" and type(h) == "number" then
+			list[key] = { math.floor(w + 0.5), math.floor(h + 0.5) }
+		end
+	end)
+	grip:SetScript("OnClick", UI.Safe(function()
+		local list = Sizes()
+		if list then
+			list[key] = nil
+		end
+		frame:SetSize(defW, defH)
+		UI.Sound("click")
+	end))
+	UI.Tip(grip, function()
+		return "Resize", { "Drag to resize the window. It keeps its size next time.", "|cffaaaaaaRight-click for its normal size.|r" }
+	end)
+	if onSize then
+		-- Hooked, not set: the window's template may have a handler of its own.
+		frame:HookScript("OnSizeChanged", UI.Safe(function(self)
+			onSize(self)
+		end))
+		root.Try(nil, "window", onSize, frame)
+	end
+	frame.kwfGrip = grip
+	return grip
+end
+
 -- A vertical scroll list filling the window's inset; returns the scroll child.
 function UI.ScrollList(f, top, bottom)
 	local inset = f.Inset

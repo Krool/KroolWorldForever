@@ -469,6 +469,146 @@ do
 	end
 end
 
+-- ---------------------------------------------------------------- search (0.37.0)
+
+-- The friend's case: not a blacksmith, wants Inlaid Mithril Cylinder's materials.
+do
+	local CYL, MITHRIL, GOLD, TRUE, SMELT_MITHRIL = 9060, 3860, 3577, 6037, 10097
+	ItemNames[CYL], ItemNames[MITHRIL], ItemNames[GOLD], ItemNames[TRUE] = "Inlaid Mithril Cylinder", "Mithril Bar", "Gold Bar", "Truesilver Bar"
+	SpellNames[11454], SpellNames[SMELT_MITHRIL] = "Inlaid Mithril Cylinder", "Smelt Mithril"
+	local function Find(list, key)
+		for i, e in ipairs(list) do
+			if e.key == key then
+				return e, i
+			end
+		end
+	end
+	local found = ns.Search({ "inlaid" })
+	local cyl, at = Find(found, "i:" .. CYL)
+	Check(cyl ~= nil and at == 1, "search: 'inlaid' finds Inlaid Mithril Cylinder first")
+	Check(cyl and cyl.item == CYL and Plain(cyl.right):find("Blacksmithing 200", 1, true) ~= nil, "...an item row, named by the profession and skill that make it")
+	Check(cyl and Plain(cyl.text) == "Inlaid Mithril Cylinder", "...white: you have no Blacksmithing")
+	local bar = Find(ns.Search({ "smelt", "mithril" }), "i:" .. MITHRIL)
+	Check(bar ~= nil, "search: a recipe's name finds what it makes (Smelt Mithril, Mithril Bar)")
+	Check(#ns.Search({ "inlaid", "zebra" }) == 0, "search: every word must match")
+	Check(#ns.Search({}) == 0, "search: no words, no results")
+
+	local page = ns.SearchPage("i:" .. CYL)
+	Check(page and page.title == "Inlaid Mithril Cylinder" and page.item == CYL, "page: the item's name and tooltip")
+	local rows = page and page.rows or {}
+	Check(rows[1] and rows[1].header == "Reagents", "page: one recipe makes it, so its reagents come first")
+	Check(rows[2] and Plain(rows[2].note):find("Blacksmithing 200", 1, true) == 1 and Plain(rows[2].note):find("yellow 200, grey 225", 1, true) ~= nil, "page: the skill, where it is learned and its colors")
+	local mats = {}
+	for _, r in ipairs(rows) do
+		if r.key and r.indent and r.item and Plain(r.right):find("made with", 1, true) then
+			mats[r.item] = r
+		end
+	end
+	Check(mats[MITHRIL] and Plain(mats[MITHRIL].text) == "Mithril Bar x5" and mats[MITHRIL].key == "i:" .. MITHRIL, "page: Mithril Bar x5, a link to its own page")
+	Check(mats[GOLD] and Plain(mats[GOLD].right) == "made with Mining, Alchemy", "page: who makes each reagent (Gold Bar: Mining, and Alchemy's transmute)")
+	Check(mats[TRUE] ~= nil, "page: Truesilver Bar too")
+	local used
+	for _, r in ipairs(rows) do
+		if r.header and r.header:find("^Used in") then
+			used = r.header
+		end
+	end
+	Check(used == "Used in 6 recipes", "page: what uses it, counted like the tooltip")
+
+	local mpage = ns.SearchPage("i:" .. MITHRIL)
+	Check(mpage and mpage.title == "Mithril Bar" and mpage.rows[1].header == "Reagents" and Plain(mpage.rows[2].note):find("Mining", 1, true) == 1, "page: a material made by smelting")
+	Check(ns.SearchPage("i:2589") and Plain(ns.SearchPage("i:2589").rows[1].note):find("No recipe makes it", 1, true) ~= nil, "page: a gathered material says no recipe makes it (Linen Cloth)")
+	Check(ns.SearchPage("i:1") == nil and ns.SearchPage("nonsense") == nil, "page: an unknown key is nothing")
+
+	-- An item the client has not loaded: asked for, and the search redraws when it arrives.
+	local waiting = ns.SearchWaiting()
+	local someone
+	for item in pairs(waiting) do
+		someone = item
+		break
+	end
+	Check(someone ~= nil, "an unloaded item's name is asked of the server")
+	local refreshed = 0
+	local realRefresh = root.RefreshSearch
+	root.RefreshSearch = function()
+		refreshed = refreshed + 1
+	end
+	FireEvent("GET_ITEM_INFO_RECEIVED", someone, true)
+	FireEvent("ITEM_DATA_LOAD_RESULT", someone, true)
+	RunTimers()
+	root.RefreshSearch = realRefresh
+	Check(refreshed == 1 and waiting[someone] == nil, "...and its arrival redraws the search once")
+
+	-- Through the hub: the box, the list, a page, a reagent's page and Back.
+	root.OpenSearch("")
+	local hub = root.HubFrame()
+	local pane = hub.pane
+	pane.box.GetText = function(self)
+		return self.text
+	end
+	pane.SetText("inlaid mithril")
+	Check(hub:IsShown() and hub.searching == true and not hub.scroll:IsShown(), "/kw search: the hub's results take the cards' place")
+	local row
+	for _, r in ipairs(pane.rows) do
+		if r:IsShown() and r.entry and r.entry.key == "i:" .. CYL then
+			row = r
+		end
+	end
+	Check(row ~= nil, "the hub lists Inlaid Mithril Cylinder")
+	row.scripts.OnClick(row, "LeftButton")
+	Check(pane.page and pane.page.key == "i:" .. CYL and pane.list.title.text == "Inlaid Mithril Cylinder" and pane.list.back:IsShown(), "a click opens its page, with Back")
+	local barRow
+	for _, r in ipairs(pane.rows) do
+		if r:IsShown() and r.entry and r.entry.key == "i:" .. MITHRIL then
+			barRow = r
+		end
+	end
+	barRow.scripts.OnClick(barRow, "LeftButton")
+	Check(pane.page.key == "i:" .. MITHRIL and #pane.history == 1, "a reagent's row opens its own page")
+	pane.list.back.scripts.OnClick(pane.list.back)
+	Check(pane.page and pane.page.key == "i:" .. CYL, "Back returns to the cylinder")
+	pane.list.back.scripts.OnClick(pane.list.back)
+	Check(pane.page == nil and row:IsShown(), "...and again to the results")
+	Keys.SHIFT = true
+	local linked = 0
+	HandleModifiedItemClick = function()
+		linked = linked + 1
+	end
+	Items[CYL] = { name = "Inlaid Mithril Cylinder", quality = 1, sell = 100 }
+	row.scripts.OnClick(row, "LeftButton")
+	Keys.SHIFT = false
+	Check(linked == 1 and pane.page == nil, "shift-click links the item instead of opening it")
+
+	-- Off: no recipes, and the empty list says why.
+	root.SetEnabled(ns, false)
+	pane.SetText("inlaid")
+	Check(#pane.results == 0 and pane.list.empty.text:find("Reagent Uses is off", 1, true) ~= nil, "Reagent Uses off: nothing found, and the list says it is off")
+	root.SetEnabled(ns, true)
+	pane.SetText("")
+	Check(hub.searching == false and hub.scroll:IsShown(), "an empty box brings the cards back")
+	hub:Hide()
+
+	-- /ru search, and the standalone's own window.
+	local asked
+	local realOpen = root.OpenSearch
+	root.OpenSearch = function(text)
+		asked = text
+	end
+	SlashCmdList.KROOLWORLDFOREVER_REAGENTS("search Inlaid Mithril")
+	root.OpenSearch = realOpen
+	Check(asked == "inlaid mithril", "/ru search opens the search with its words")
+	root.OpenSearchWindow("")
+	local win = root.SearchFrame()
+	win.pane.box.GetText = function(self)
+		return self.text
+	end
+	win.pane.SetText("truesilver bar")
+	Check(win:IsShown() and win.pane.list:IsShown() and Find(win.pane.results, "i:" .. TRUE) ~= nil, "a standalone's window finds Truesilver Bar")
+	win.pane.SetText("")
+	Check(win.pane.list:IsShown() and Plain(win.pane.list.footer.text):find("Type a recipe", 1, true) ~= nil, "...and keeps its list, with a hint, when the box is empty")
+	win:Hide()
+end
+
 -- ---------------------------------------------------------------- secrets and errors
 
 SecretAsks = 0

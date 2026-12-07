@@ -156,6 +156,15 @@ Stress test 2026-10-21 (client 70245, realm server 70399): the first three passe
 - [ ] Kill Value: run an Auctionator full scan, then check AH-priced drops show "ah" as the source.
       Note whether Alliance and Horde share one auction house (Auctionator pools them).
 - [ ] The minimap addon-compartment button opens the settings (the 70245 UI loads it for Forever).
+- [ ] Search and resize 0.37.0: `/kw search inlaid` opens the hub with the box filled and Inlaid
+      Mithril Cylinder first. The box shows its magnifier, grey hint and clear X, and one letter
+      leaves the cards. Clicking the cylinder shows its reagents with "made with Mining"; clicking
+      Mithril Bar goes on to Smelt Mithril; Back returns twice. Shift-click links it in chat. On the
+      first search after login, a result still named after its recipe (Smelt Mithril) turns into
+      its item's name within a second or two, and a material search finds ores. Drag the corner
+      grip: the cards and their text widen, the scroll bar shows only when the cards do not fit, and
+      the size survives a `/reload`; right-click the grip for the normal size. Escape in the box
+      leaves it. BugSack stays empty.
 - [ ] Setups 0.5.0 window: `/kws` shows the class icons, part icons, star, refresh and red X art (none
       is a green square), the from/to card reads right, and hovering a part row after an apply lists
       its details. Then make a new level 1 character with a default set: the window opens on the

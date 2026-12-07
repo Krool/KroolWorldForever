@@ -152,7 +152,7 @@
       "folder": "ReagentUses",
       "db": "ReagentUsesDB",
       "title": "KW Reagent Uses",
-      "notes": "Hold Ctrl over a crafting material to see every recipe that uses it, colored by your skill, with where each recipe is learned and which of your characters know it.",
+      "notes": "Hold Ctrl over a crafting material to see every recipe that uses it, colored by your skill, with where each recipe is learned and which of your characters know it. /ru search finds any recipe or material: its reagents, who makes each one, and what uses it.",
       "iconTexture": "Interface\\Icons\\INV_Fabric_Silk_01",
       "category": "Professions",
       "features": ["ReagentUses"],
