@@ -409,7 +409,7 @@ check("from the vendor", src, "vendor")
 check("a vendor price has no age", age, nil)
 check("auction price otherwise", (ns.UnitCost(BOLT)), 1000)
 Ages[BOLT] = 2
-check("with its age", select(3, ns.UnitCost(BOLT)), 2)
+check("with its age", select(3, ns.UnitCost(BOLT)).age, 2)
 db.vendor[BOLT] = 1200
 check("a fresh auction price beats a dearer vendor", (ns.UnitCost(BOLT)), 1000)
 Ages[BOLT] = 5
@@ -471,8 +471,34 @@ ns.CraftCost(VEST)
 Items[VEST_ITEM] = cachedVest
 
 -- Auction prices (0.38.0, owner: "heavily lean toward the current prices ... with some protection
--- or warning about low volume low price listings"). Market Movers' record stands in here (the
--- movers suite tests the record itself).
+-- or warning about low volume low price listings"; 0.39.0, owner: "someone lists one for 75s trying
+-- to get other people to list that low but theres no volume to actually buy enough mithril for your
+-- craft grinding"). Market Movers' record stands in here (the movers suite tests the record).
+AHResults, AHFull, AHSent, AHThrottled = {}, {}, {}, false
+C_AuctionHouse = {
+	GetNumCommoditySearchResults = function(id)
+		return #(AHResults[id] or {})
+	end,
+	GetCommoditySearchResultInfo = function(id, i)
+		local r = AHResults[id] and AHResults[id][i]
+		return r and { itemID = id, unitPrice = r[1], quantity = r[2], numOwnerItems = r[3] or 0 }
+	end,
+	HasFullCommoditySearchResults = function(id)
+		return AHFull[id] ~= false
+	end,
+	MakeItemKey = function(id)
+		return { itemID = id }
+	end,
+	SendSearchQuery = function(key)
+		AHSent[#AHSent + 1] = key.itemID
+	end,
+	IsThrottledMessageSystemReady = function()
+		return not AHThrottled
+	end,
+	GetItemCommodityStatus = function()
+		return 2
+	end,
+}
 do
 	local M = root.features.movers
 	local realInfo = M.PriceInfo
@@ -482,24 +508,69 @@ do
 	end
 	Prices[BOLT], Ages[BOLT], db.vendor[BOLT] = 1000, 0, nil
 	check("prices: current by default", db.prices, "now")
-	Info[BOLT] = { at = Now, units = 40, usual = 1500, days = 5 }
+	Info[BOLT] = { at = Now, units = 400, usual = 1100, days = 5 }
 	local cc = ns.CraftCost(VEST)
 	check("current: the lowest listing now", cc.reagents[1].id == BOLT and cc.reagents[1].unit, 1000)
-	check("plenty listed: no mark", cc.few, nil)
-	Info[BOLT].units = 2
+	check("near the usual: no mark", cc.low, nil)
+	check("bought for 10 crafts where there are no odds", cc.crafts == 10 and cc.reagents[1].need, 10)
+	-- The owner's case: usually 1g 10s, one listed at 75s. Here: usually 15s, one at 10s.
+	Info[BOLT].usual = 1500
 	cc = ns.CraftCost(VEST)
-	check("two listed: marked few listed", cc.few and cc.few[1].id, BOLT)
-	check("...with its usual price", cc.few and cc.few[1].usualPrice, 1500)
-	check("...the cost stays current", cc.cost, 1010)
-	local fewO = ns.Evaluate(VEST, nil, nil, true)
-	local _, fewLines = ns.TipLines(fewO)
-	check("tooltip: names it, how many and its usual price", has(fewLines, "2 listed, usually"), true)
-	check("vendor-bought thread is never marked", #cc.few, 1)
-	Info[BOLT].units = 5
-	check("five listed: not marked", ns.CraftCost(VEST).few, nil)
-	local bigSch = { outputItemID = VEST_ITEM, reagentSlotSchematics = { { quantityRequired = 8, reagents = { { itemID = BOLT } } } } }
-	check("fewer listed than one craft needs: marked", ns.CraftCost(VEST, false, bigSch).few ~= nil, true)
+	check("far under the usual: a low listing", cc.low and cc.low[1].id, BOLT)
+	check("...priced at the usual", cc.reagents[1].unit, 1500)
+	check("...the listing kept", cc.low and cc.low[1].low, 1000)
+	check("...the cost follows", cc.cost, 1510)
+	check("vendor-bought thread is never marked", cc.low and #cc.low, 1)
+	local lowO = ns.Evaluate(VEST, nil, nil, true)
+	local _, lowLines = ns.TipLines(lowO)
+	check("tooltip: the low listing and the usual", has(lowLines, "Low listing:") and has(lowLines, "usually"), true)
+	check("tooltip: priced at the usual", has(lowLines, "auction, usual"), true)
+	check("the panel prices the next 10 points' crafts", lowO.craft.crafts, ns.BatchCrafts(lowO))
+	Info[BOLT].usual = 1300
+	check("just over three quarters of the usual: current", ns.CraftCost(VEST).reagents[1].unit, 1000)
+	Info[BOLT].usual = 1500
+	db.vendor[BOLT] = 1200
+	check("a vendor price under the usual beats it", ns.CraftCost(VEST).reagents[1].unit, 1200)
+	db.vendor[BOLT] = nil
+	Info[BOLT].units = 4
+	cc = ns.CraftCost(VEST)
+	check("fewer listed than 10 crafts need: not enough listed", cc.short and cc.short[1].short, 4)
+	local _, shortLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+	check("tooltip: how many of how many", has(shortLines, "Not enough listed:"), true)
+	Info[BOLT].units = 400
+	check("enough listed: no mark", ns.CraftCost(VEST).short, nil)
+	check("what the result sells for: as listed, no bait check", ns.AuctionOf(BOLT).price, 1000)
 
+	-- A search's listings (Depth.lua): the cheapest that cover the grind.
+	AHResults[BOLT] = { { 750, 1 }, { 1100, 300 }, { 1200, 500 } }
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", BOLT)
+	cc = ns.CraftCost(VEST)
+	check("searched: 10 crafts' worth, cheapest first", cc.reagents[1].unit, (750 + 9 * 1100) / 10)
+	check("...no low listing mark: the search shows the depth", cc.low, nil)
+	check("...counted", cc.depth, 1)
+	local _, depthLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+	check("tooltip: priced from the search", has(depthLines, "Searched at the auction house"), true)
+	check("one unit: the cheap listing", (ns.UnitCost(BOLT, 1)), 750)
+	local d = ns.BuyCost(BOLT, 1000)
+	check("past every listing: the dearest price", d.each, (750 + 300 * 1100 + 500 * 1200 + 199 * 1200) / 1000)
+	check("...and short, every listing seen", d.short and d.seen, 801)
+	AHFull[BOLT] = false
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", BOLT)
+	check("a partial list is never short", ns.BuyCost(BOLT, 1000).short, nil)
+	AHFull[BOLT] = nil
+	AHResults[BOLT] = { { 750, 1, 1 }, { 1100, 300 } }
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", BOLT)
+	check("your own listing is not yours to buy", (ns.UnitCost(BOLT, 1)), 1100)
+	AHResults[BOLT] = {}
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", BOLT)
+	check("an empty search keeps the last", (ns.UnitCost(BOLT, 1)), 1100)
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", Secret())
+	check("a secret item id is ignored", (ns.UnitCost(BOLT, 1)), 1100)
+	check("12 hours on: forgotten", ns.BuyCost(BOLT, 10, Now + 13 * 3600), nil)
+	ns.PruneDepth(Now + 13 * 3600)
+	check("...and pruned", db.depth.Alliance and db.depth.Alliance[BOLT] or db.depth.Neutral and db.depth.Neutral[BOLT], nil)
+	AHResults[BOLT] = { { 750, 1 }, { 1100, 300 } }
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", BOLT)
 	root.SetOption(ns, "prices", "usual")
 	cc = ns.CraftCost(VEST)
 	check("usual: the median of the record", cc.reagents[1].unit, 1500)
@@ -507,7 +578,9 @@ do
 	local _, usualLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
 	check("tooltip: auction, usual", has(usualLines, "auction, usual"), true)
 	Info[BOLT] = { at = Now, units = 40, days = 0 }
-	check("no earlier day yet: the current price stands in", ns.CraftCost(VEST).reagents[1].unit, 1000)
+	check("no earlier day yet: the current price stands in", ns.CraftCost(VEST).reagents[1].unit, (750 + 9 * 1100) / 10)
+	db.depth = nil
+	check("...Auctionator's without a search", ns.CraftCost(VEST).reagents[1].unit, 1000)
 	Info[BOLT] = { at = Now - 5 * 86400, usual = 1500, days = 4 }
 	db.vendor[BOLT] = 1200
 	check("a record over 3 days old loses to a vendor price, like an old auction price", ns.CraftCost(VEST).reagents[1].unit, 1200)
@@ -523,6 +596,14 @@ do
 	end
 	check("a record that errors: current, no error", ns.CraftCost(VEST).reagents[1].unit, 1000)
 	M.PriceInfo = realInfo
+end
+-- The grind: the crafts of the next 10 points, more than 10 once the odds fall under 100%.
+do
+	local r = ns.Recipe(VEST)
+	check("orange: a point a craft", ns.BatchCrafts({ r = r, eff = r.y - 10 }), 10)
+	check("yellow into green: more crafts than points", ns.BatchCrafts({ r = r, eff = r.y + 5 }) > 10, true)
+	check("near grey: only the points left", ns.BatchCrafts({ r = r, eff = r.g - 1 }) >= 1, true)
+	check("no odds: the default", ns.BatchCrafts({ r = r }), 10)
 end
 FireEvent("GET_ITEM_INFO_RECEIVED", Secret())
 check("a secret item id is ignored", ns.waiting[VEST_ITEM], true)
@@ -1008,6 +1089,51 @@ check("and it stays ticked on the next fill", panel.pricesCheck.checked, true)
 panel.pricesCheck:SetChecked(false)
 panel.pricesCheck:Click()
 check("unticking it goes back to current", db.prices, "now")
+RunTimers()
+
+-- Check Prices (0.39.0): at the auction house, searches the panel's materials one at a time.
+check("away from the auction house: no button", panel.checkButton:IsShown(), false)
+local checkOut = capture(function()
+	check("...and /kwu check says to open it", ns.OnSlash("check"), nil)
+end)
+check("...in chat", has(checkOut, "open it first"), true)
+FireEvent("AUCTION_HOUSE_SHOW")
+check("at the auction house: the button", panel.checkButton:IsShown(), true)
+local tallAtAH = panel:GetHeight()
+AHSent, db.depth = {}, nil
+local wanted = ns.CheckList(panel.list.ranked)
+check("it would search the materials not bought from a vendor", #wanted > 0, true)
+local vendorOnly = true
+for _, id in ipairs(wanted) do
+	vendorOnly = vendorOnly and id ~= THREAD
+end
+check("...never thread a vendor sells", vendorOnly, true)
+check("a click searches the first", ns.StartCheck(), #wanted)
+check("...one at a time", #AHSent, 1)
+check("...and says how far it is", panel.checkButton:GetText(), "Checking 1 of " .. #wanted)
+check("a second click while it runs does nothing", ns.StartCheck(), "busy")
+for i = 1, #wanted do
+	local id = AHSent[i]
+	AHResults[id] = { { 100, 50 } }
+	FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", id)
+end
+check("each result sends the next", #AHSent, #wanted)
+check("then it is done", ns.Checking(), nil)
+check("...and the button reads Check Prices again", panel.checkButton:GetText(), "Check Prices")
+check("searched: priced from the search", ns.BuyCost(wanted[1], 1).each, 100)
+check("again within 10 minutes: nothing to search", ns.StartCheck(), "fresh")
+db.depth, AHSent, AHThrottled = nil, {}, true
+ns.StartCheck()
+check("throttled: it waits", #AHSent, 0)
+AHThrottled = false
+FireEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+check("...until the auction house is ready", #AHSent, 1)
+RunTimers()
+check("results that never come: it moves on", #AHSent > 1, true)
+FireEvent("AUCTION_HOUSE_CLOSED")
+check("closing the auction house stops it", ns.Checking(), nil)
+check("...and hides the button", panel.checkButton:IsShown(), false)
+check("...and gives its room back", panel:GetHeight() < tallAtAH, true)
 RunTimers()
 
 panel.unknownCheck:SetChecked(false)

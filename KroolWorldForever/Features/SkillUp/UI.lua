@@ -184,8 +184,10 @@ local SOURCE = { vendor = "vendor", ah = "auction" }
 
 -- "vendor", "auction", "auction, today", "auction, 5 days old".
 local function SourceText(rg)
-	if rg.source == "ah" and rg.usual then
-		return "auction, usual" -- option prices "usual": the median of up to a week (0.38.0)
+	if rg.source == "ah" and (rg.usual or rg.low) then
+		return "auction, usual" -- option prices "usual" (0.38.0), or past a low listing (0.39.0)
+	elseif rg.source == "ah" and type(rg.depth) == "table" then
+		return ("auction, cheapest %d"):format(rg.depth.need) -- from a search (0.39.0)
 	elseif rg.source ~= "ah" or rg.age == nil then
 		return SOURCE[rg.source] or "?"
 	elseif rg.age == 0 then
@@ -312,17 +314,23 @@ function ns.TipLines(o)
 			if c.stale then
 				add(("|cffff9955Auction prices up to %d days old.|r"):format(c.stale) .. Grey(" Scan the auction house for fresh ones."))
 			end
-			if c.few then
+			if c.low then
 				local parts = {}
-				for _, rg in ipairs(c.few) do
-					parts[#parts + 1] = ("%s %d listed%s"):format(
-						ns.ItemName(rg.id),
-						rg.few,
-						rg.usualPrice and (", usually " .. root.Money(rg.usualPrice)) or ""
-					)
+				for _, rg in ipairs(c.low) do
+					parts[#parts + 1] = ("%s %s, usually %s"):format(ns.ItemName(rg.id), root.Money(rg.low), root.Money(rg.unit))
 				end
-				add("|cffff9955Few listed:|r " .. table.concat(parts, "; "))
-				add(Grey("A price only a few listings hold up may be gone after the first buy."))
+				add("|cffff9955Low listing:|r " .. table.concat(parts, "; "))
+				add(Grey("Far under the usual price, likely a listing or two that would not last the grind: priced at the usual. At the auction house, Check Prices shows what the grind's worth really costs."))
+			end
+			if c.short then
+				local parts = {}
+				for _, rg in ipairs(c.short) do
+					parts[#parts + 1] = ("%s %d of %d"):format(ns.ItemName(rg.id), rg.short, rg.need)
+				end
+				add("|cffff9955Not enough listed:|r " .. table.concat(parts, "; ") .. Grey((" for %d crafts"):format(c.crafts)))
+			end
+			if c.depth then
+				add(Grey(("Searched at the auction house: priced at what %d crafts' worth costs, cheapest listings first."):format(c.crafts)))
 			end
 			if c.resale and c.resale > 0 then
 				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. ResaleSource(c) .. ")"))
@@ -784,16 +792,22 @@ end
 -- The panel is as tall as its rows: title bar, the rows (40 high, 42 apart), a small margin, and
 -- the check box for recipes you do not know.
 local PANEL_TOP, PANEL_BOTTOM, ROW_STEP, FOOTER = 30, 8, 42, 24
+local CHECK_ROW = 26 -- Check Prices, over the footer while the auction house is open (0.39.0)
 
 local function PanelHeight(rows)
-	return PANEL_TOP + math.max(rows, 1) * ROW_STEP - 2 + PANEL_BOTTOM + FOOTER
+	local extra = panel and panel.checkShown and CHECK_ROW or 0
+	return PANEL_TOP + math.max(rows, 1) * ROW_STEP - 2 + PANEL_BOTTOM + FOOTER + extra
 end
 
 local UNKNOWN_TIP = "Also ranks the recipes you could learn at your skill but have not: a grey icon, a blue name, "
 	.. "and where to learn it. What learning one costs is not counted."
 local PRICES_TIP = "Ranks by each material's usual price, the median of up to a week of Market Movers' daily "
-	.. "record, instead of today's lowest listing: one cheap or costly listing no longer reorders the list. Off: "
-	.. "current prices, with a material few are listed of marked few listed."
+	.. "record, instead of what buying the grind's materials costs now. Off: current prices, where a listing far "
+	.. "under the usual price is taken for bait and marked low listing."
+local CHECK_TIP = "Searches the auction house for the materials of the recipes above, best first (up to 12), and "
+	.. "prices each at what the grind's worth costs: the cheapest listings that cover the crafts of the next 10 "
+	.. "points, so one cheap listing no longer sets the price. Only searches; it buys nothing. A search of your own "
+	.. "in the Buy tab counts too, for 12 hours."
 
 -- Under the rows: Show recipes you don't know (option unknown).
 local function BuildFooter(f)
@@ -858,6 +872,16 @@ local function BuildPanel()
 	list:SetPoint("TOPLEFT", 10, -PANEL_TOP)
 	list:SetPoint("BOTTOMRIGHT", -12, PANEL_BOTTOM + FOOTER)
 	BuildFooter(f)
+	f.list = list
+	local check = UI.Button(f, "Check Prices", 140, function()
+		ns.StartCheck()
+	end)
+	check:SetPoint("BOTTOM", 0, PANEL_BOTTOM + FOOTER - 2)
+	UI.Tip(check, function()
+		return "Check Prices", { CHECK_TIP }
+	end)
+	check:Hide()
+	f.checkButton = check
 	f.rows = {}
 	for i = 1, PANEL_ROWS do
 		f.rows[i] = BuildRow(list, i)
@@ -937,10 +961,68 @@ local function BuildTab()
 end
 
 -- One line in place of the rows (nil: the rows are showing), and the panel fits what it shows.
+-- Check Prices shows only at the auction house; the list makes room for it.
+local function SyncCheck()
+	local on = ns.enabled and ns.AuctionOpen() and true or false
+	panel.checkShown = on
+	panel.checkButton:SetShown(on)
+	panel.list:SetPoint("BOTTOMRIGHT", -12, PANEL_BOTTOM + FOOTER + (on and CHECK_ROW or 0))
+	if not ns.Checking() then
+		panel.checkButton:SetText("Check Prices")
+	end
+end
+
 local function Fit(rows, message)
 	panel.message:SetText(message or "")
 	panel.message:SetShown(message ~= nil)
+	panel.rowsShown = rows
 	panel:SetHeight(PanelHeight(rows))
+end
+
+function ns.UpdateCheckButton()
+	if panel then
+		SyncCheck()
+		panel:SetHeight(PanelHeight(panel.rowsShown or 1))
+	end
+end
+
+-- Check Prices: the click, /kwu check. Returns what it told the player.
+function ns.StartCheck()
+	if not ns.AuctionOpen() then
+		ns:Print("Check Prices searches the auction house: open it first, with a profession's crafting window.")
+		return "closed"
+	end
+	local list = panel and panel:IsShown() and panel.list.ranked or ns.Rank()
+	if type(list) ~= "table" then
+		ns:Print("Open a profession's crafting window first: Check Prices searches the materials of its recipes.")
+		return "noprof"
+	end
+	local n, why = ns.CheckPrices(list)
+	if why == "busy" then
+		return "busy"
+	elseif n == 0 then
+		if panel then
+			UI.Toast(panel, "Checked in the last 10 minutes")
+		end
+		return "fresh"
+	end
+	return n
+end
+
+function ns.OnCheckStep(done, total)
+	if panel then
+		panel.checkButton:SetText(("Checking %d of %d"):format(done, total))
+	end
+end
+
+function ns.OnCheckDone(n)
+	if panel then
+		panel.checkButton:SetText("Check Prices")
+		if n and n > 0 then
+			UI.Toast(panel, ("Checked %d %s"):format(n, n == 1 and "material" or "materials"))
+		end
+	end
+	ns.QueueRefresh()
 end
 
 local TEACHER_ROWS = 3
@@ -992,6 +1074,8 @@ end
 
 local function FillPanel()
 	local list, prof = ns.Rank()
+	panel.list.ranked = list -- what Check Prices searches
+	SyncCheck()
 	local fresh = panel.fresh
 	panel.fresh = false
 	local flash = ns.flashRecipe
@@ -999,6 +1083,10 @@ local function FillPanel()
 	panel.unknownCheck:SetChecked(ns.db.unknown and true or false)
 	if type(panel.pricesCheck) == "table" then
 		panel.pricesCheck:SetChecked(ns.db.prices == "usual")
+		-- Only where Market Movers is on to keep its record (in the bundle).
+		local has = ns.HasUsual()
+		panel.pricesCheck:SetShown(has)
+		panel.pricesLabel:SetShown(has)
 	end
 	for _, row in ipairs(panel.rows) do
 		row.o, row.teacher, row.where, row.used = nil, nil, nil, false
@@ -1046,8 +1134,10 @@ local function FillPanel()
 		end
 		if o.craft and o.craft.stale then
 			bits[#bits + 1] = "|cffff9955old prices|r"
-		elseif o.craft and o.craft.few then
-			bits[#bits + 1] = "|cffff9955few listed|r"
+		elseif o.craft and o.craft.short then
+			bits[#bits + 1] = "|cffff9955not enough listed|r"
+		elseif o.craft and o.craft.low then
+			bits[#bits + 1] = "|cffff9955low listing|r"
 		end
 		local have = not o.unknown and C_TradeSkillUI and Num(Call(C_TradeSkillUI.GetCraftableCount, o.id))
 		if have and have > 0 then
@@ -1180,7 +1270,11 @@ ns.description = "In the crafting window: the chance each recipe gives a skill p
 	.. "could learn now as well, marked and with where to learn them: with QuestieDB installed, the vendors of your "
 	.. "side that sell the recipe, nearest first, and a click puts a map pin on one. At your skill cap the panel names the rank to "
 	.. "learn next and the nearest who teach it, with a map pin a click away. On a recipe's tooltip, Craft Profit "
-	.. "says what one craft earns: the crafted item's price less its materials. With Market Movers on, a material few are listed of is marked, and Auction Prices can rank by the usual price (the median of a week) instead of today's."
+	.. "says what one craft earns: the crafted item's price less its materials. Auction prices come from Auctionator. "
+	.. "At the auction house, Check Prices under the panel searches the materials and prices each at what the grind's "
+	.. "worth costs, cheapest listings first, so one cheap listing does not set the price. With Market Movers on (the "
+	.. "bundle), a listing far under the usual price is marked low listing and priced at the usual, and Auction "
+	.. "Prices can rank by the usual price (the median of a week) instead."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -1213,12 +1307,14 @@ ns.options = {
 		key = "prices",
 		type = "choice",
 		label = "Auction Prices",
-		tooltip = "Current: the lowest price on the auction house now, what buying today costs. A material that "
-			.. "fewer than 5 are listed of (or fewer than one craft needs) is marked few listed, with its usual price. "
-			.. "Usual: the median of up to a week of daily prices from Market Movers' record, so one cheap or costly "
-			.. "listing does not reorder the panel. Both need Market Movers' record (the Krool World Forever bundle "
-			.. "with Market Movers on); Usual also needs a scan before today, and until then the current price stands "
-			.. "in. The check box under the panel switches this as well.",
+		tooltip = "Current: what buying the materials for the next 10 points costs now. A material searched at the "
+			.. "auction house (Check Prices under the panel, or your own search) is priced at its cheapest listings "
+			.. "that cover them; another at its lowest listing, unless that is far under its usual price: then it is "
+			.. "taken for a lone low listing, priced at the usual and marked low listing. "
+			.. "Usual: the median of up to a week of daily prices, so one cheap or costly listing does not reorder the "
+			.. "panel. The usual price comes from Market Movers' record (the Krool World Forever bundle with Market "
+			.. "Movers on) and needs a scan before today; until then the current price stands in. The check box under "
+			.. "the panel switches this as well.",
 		default = "now",
 		choices = {
 			{ value = "now", label = "Current" },
@@ -1342,14 +1438,20 @@ function ns.OnSlash(msg)
 		root.SetOption(ns, "unknown", not ns.db.unknown)
 		ns:Print(ns.db.unknown and "the panel also ranks recipes you could learn now." or "the panel ranks the recipes you know only.")
 	elseif msg == "prices" or msg == "usual" then
+		if not ns.HasUsual() then
+			ns:Print("usual prices come from Market Movers' record: the Krool World Forever bundle, with Market Movers on.")
+			return
+		end
 		root.SetOption(ns, "prices", ns.db.prices == "usual" and "now" or "usual")
 		ns:Print(
 			ns.db.prices == "usual" and "costs use usual prices (the median of up to a week)."
-				or "costs use current prices; a material few are listed of is marked."
+				or "costs use current prices: what buying the next 10 points' materials costs."
 		)
+	elseif msg == "check" then
+		ns.StartCheck()
 	elseif msg == "help" then
 		ns:Print(
-			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu prices switches between current and usual prices; /kwu options."
+			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu prices switches between current and usual prices; /kwu check searches the materials at the open auction house; /kwu options."
 		)
 	else
 		PrintTable()
@@ -1376,8 +1478,24 @@ function ns.OnRecorded(last)
 	ns.QueueRefresh()
 end
 
+-- Usual prices need Market Movers' record: in the bundle, with Market Movers on.
+function ns.HasUsual()
+	local M = root.features and root.features.movers
+	return type(M) == "table" and M.enabled and true or false
+end
+
 function ns.OnLoad()
 	ns.db.vendor = type(ns.db.vendor) == "table" and ns.db.vendor or {}
+	ns.LoadDepth()
+	-- A build without Market Movers (KW Skill-Up Odds) has no usual price: no Auction Prices setting.
+	if type(root.features.movers) ~= "table" then
+		for i = #ns.options, 1, -1 do
+			if ns.options[i].key == "prices" then
+				table.remove(ns.options, i)
+			end
+		end
+		ns.db.prices = "now"
+	end
 	ns.Stats()
 	-- Value The Result At Auction is on by default since 0.28.0. An "off" saved before that cannot be
 	-- told from the old default, so it is turned on once; turning it off afterwards sticks.

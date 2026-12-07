@@ -324,7 +324,10 @@ check("material: another recipe known does not count", Why(0, 1), "counted")
 R.db.known[root.CharKey()] = nil
 local savedR = root.features.reagents
 root.features.reagents = nil
-check("material: no Reagent Uses (standalone) is fine", Why(0, 1), "counted")
+check("material: no Reagent Uses (standalone), not flagged a material: counted", Why(0, 1), "counted")
+Items[LINEN].reagent = true
+check("material: no Reagent Uses, the game's crafting-material flag keeps it", Why(0, 1), "material")
+Items[LINEN].reagent = nil
 root.features.reagents = savedR
 root.SetOption(ns, "keepmaterials", false)
 UnitFullName = realFullName

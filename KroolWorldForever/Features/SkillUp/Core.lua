@@ -666,45 +666,102 @@ end
 -- Option prices (0.38.0, owner 2026-12-07: "we need to like heavily lean toward the current prices
 -- tho ... maybe its a toggle defaulted to current but with some protection or warning about low
 -- volume low price listings. the other side of the toggle would show the median and resort the
--- items accordingly"). "now": Auctionator's current price, what buying today costs. "usual": the
--- median daily price of Market Movers' record (root.PriceInfo), up to a week, so one cheap or
--- costly listing does not reorder the panel; the current price stands in until the record has a
--- day before today. Either way an auction price that fewer than FEW units (or fewer than one craft
--- needs) hold up is marked "few listed".
-ns.FEW = 5
+-- items accordingly"). "usual": the median daily price of Market Movers' record (root.PriceInfo),
+-- up to a week; the current price stands in until the record has a day before today.
+--
+-- "now" (the default) prices what buying the grind's materials costs now (0.39.0; owner, on
+-- 0.38.0's "few listed" mark: "someone lists one for 75s trying to get other people to list that
+-- low but theres no volume to actually buy enough mithril for your craft grinding"):
+-- - A material searched at the auction house in the last DEPTH_HOURS (Depth.lua): the cheapest
+--   listings that cover the units the grind needs, averaged.
+-- - Otherwise Auctionator's lowest listing, unless it is under LOW x the usual price: then it is
+--   taken for a lone low listing, priced at the usual and marked "low listing" (Check Prices, or a
+--   search for it, shows whether more sell that low).
+-- - Fewer listed than the grind needs: marked "not enough listed".
+-- The grind: the crafts of the next BATCH_POINTS points at the odds (ns.BatchCrafts).
+ns.LOW = 0.75
+ns.BATCH_POINTS = 10
+ns.BATCH_CRAFTS = 10 -- crafts priced where there are no odds (a recipe's tooltip)
 
--- An item's auction price under option prices: price, age in days, root.PriceInfo's record, and
--- whether it is the usual price. nil price when there is none.
-function ns.AuctionOf(id)
-	local info = root.PriceInfo(id)
-	if ns.db.prices == "usual" and info and info.usual then
-		local age = type(info.at) == "number" and type(time) == "function" and math.floor((time() - info.at) / 86400)
-		return info.usual, age and math.max(age, 0) or nil, info, true
+local function AgeOf(at)
+	local now = type(time) == "function" and Num(time())
+	if type(at) ~= "number" or not now then
+		return nil
 	end
-	local a = root.AuctionPrice(id)
-	return a, a and root.AuctionAge(id), info, false
+	return math.max(math.floor((now - at) / 86400), 0)
 end
 
--- Copper for one of an item, where it came from ("vendor" or "ah"), for an auction price its age
--- in days, the record (root.PriceInfo) and whether the usual price was taken: the cheaper of a
--- vendor price seen at a merchant and the auction price, except that a stale auction price never
--- beats a vendor price. nil when neither is known.
-function ns.UnitCost(itemID)
+-- An item's auction price under option prices: { price, age (days), info (root.PriceInfo), usual
+-- (the usual price was taken), depth (ns.BuyCost: priced from a search), low (the listing taken for
+-- bait), short (the units listed, fewer than need) }, or nil. need: the units to buy; nil prices
+-- one as listed, with no depth or bait check (what the crafted item sells for).
+function ns.AuctionOf(id, need)
+	local info = root.PriceInfo(id)
+	if ns.db.prices == "usual" and info and info.usual then
+		return { price = info.usual, age = AgeOf(info.at), info = info, usual = true }
+	end
+	if need then
+		local d = ns.BuyCost and ns.BuyCost(id, need)
+		if d then
+			return { price = d.each, age = 0, info = info, depth = d, short = d.short and d.seen or nil }
+		end
+	end
+	local a = root.AuctionPrice(id)
+	if not a then
+		return nil
+	end
+	local q = { price = a, age = root.AuctionAge(id), info = info }
+	if need then
+		local usual = info and Num(info.usual)
+		if usual and a < ns.LOW * usual then
+			q.low, q.price = a, usual
+		end
+		local units = info and Num(info.units)
+		if units and units < need then
+			q.short = units
+		end
+	end
+	return q
+end
+
+-- Copper for one of an item when buying need of them, where it came from ("vendor" or "ah"), and
+-- for an auction price ns.AuctionOf's record: the cheaper of a vendor price seen at a merchant and
+-- the auction price, except that a stale auction price never beats a vendor price. nil when
+-- neither is known.
+function ns.UnitCost(itemID, need)
 	local v = ns.db.vendor and ns.db.vendor[itemID]
-	local a, age, info, usual = ns.AuctionOf(itemID)
+	local q = ns.AuctionOf(itemID, need or 1)
+	local a = q and q.price
 	if v and a then
-		if v <= a or ns.Stale(age) then
+		if v <= a or ns.Stale(q.age) then
 			return v, "vendor"
 		end
-		return a, "ah", age, info, usual
+		return a, "ah", q
 	end
 	if v then
 		return v, "vendor"
 	end
 	if a then
-		return a, "ah", age, info, usual
+		return a, "ah", q
 	end
 	return nil
+end
+
+-- The crafts the next BATCH_POINTS points take with a recipe at the odds (fewer when grey comes
+-- first): what its materials are priced for. Orange gives a point a craft.
+function ns.BatchCrafts(o)
+	local r, eff = type(o) == "table" and o.r, type(o) == "table" and o.eff
+	if o.capped or not (r and eff) then
+		return ns.BATCH_CRAFTS
+	end
+	local k = ns.Scale().k or 1
+	local n = 0
+	for s = eff, math.min(eff + ns.BATCH_POINTS, r.g) - 1 do
+		local curve = ns.Curve(s, r)
+		local chance = curve and math.min(1, k * curve) or 1
+		n = n + 1 / math.max(chance, 0.05)
+	end
+	return math.max(1, math.ceil(n))
 end
 
 -- What one craft costs: { cost, missing, reagents = { {id, qty, unit, source, age} }, out, outQty,
@@ -718,7 +775,10 @@ end
 -- what it would have brought, for the tooltip. A result the client has not cached yet has no stack
 -- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
 -- re-prices the panel. sch: a schematic to price instead of the client's (recipe profit's fallback).
-function ns.CraftCost(id, unknown, sch)
+-- crafts: how many crafts the materials are bought for (ns.BatchCrafts; BATCH_CRAFTS by default).
+-- Each reagent also carries need (units for those crafts) and AuctionOf's usual, depth, low and
+-- short; res.low and res.short list the reagents marked, res.depth counts those priced by a search.
+function ns.CraftCost(id, unknown, sch, crafts)
 	local T = C_TradeSkillUI
 	sch = sch or (T and Call(T.GetRecipeSchematic, id, false))
 	if type(sch) ~= "table" and unknown then
@@ -728,31 +788,37 @@ function ns.CraftCost(id, unknown, sch)
 		return nil
 	end
 	local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
-	local res = { cost = 0, reagents = {}, resale = 0, fromData = sch.fromData }
+	crafts = math.max(1, math.floor(Num(crafts) or ns.BATCH_CRAFTS))
+	local res = { cost = 0, reagents = {}, resale = 0, fromData = sch.fromData, crafts = crafts }
 	for _, slot in ipairs(type(sch.reagentSlotSchematics) == "table" and sch.reagentSlotSchematics or {}) do
 		local qty = Num(slot.quantityRequired)
 		if qty and qty > 0 and (basic == nil or slot.reagentType == nil or slot.reagentType == basic) then
-			local bestId, bestUnit, bestSrc, bestAge, bestInfo, bestUsual
+			local need = qty * crafts
+			local bestId, bestUnit, bestSrc, bestQ
 			for _, rg in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
 				local rid = Num(rg.itemID)
 				if rid and rid > 0 then
-					local unit, src, age, info, usual = ns.UnitCost(rid)
+					local unit, src, q = ns.UnitCost(rid, need)
 					if not bestId or (unit and (not bestUnit or unit < bestUnit)) then
-						bestId, bestUnit, bestSrc, bestAge, bestInfo, bestUsual = rid, unit, src, age, info, usual
+						bestId, bestUnit, bestSrc, bestQ = rid, unit, src, q
 					end
 				end
 			end
 			if bestId then
-				local rg = { id = bestId, qty = qty, unit = bestUnit, source = bestSrc, age = bestAge, usual = bestUsual }
+				local q = bestQ or {}
+				local rg = { id = bestId, qty = qty, need = need, unit = bestUnit, source = bestSrc, age = q.age }
+				rg.usual, rg.depth, rg.low, rg.short = q.usual, q.depth, q.low, q.short
 				res.reagents[#res.reagents + 1] = rg
-				-- Few listed: an auction price that a handful of units hold up, or fewer than this
-				-- craft needs, may be gone after the first purchase.
-				local units = bestSrc == "ah" and type(bestInfo) == "table" and Num(bestInfo.units)
-				if units and units < math.max(ns.FEW, qty) then
-					rg.few, rg.usualPrice = units, Num(bestInfo.usual)
-					res.few = res.few or {}
-					res.few[#res.few + 1] = rg
+				for _, mark in ipairs({ "low", "short" }) do
+					if rg[mark] then
+						res[mark] = res[mark] or {}
+						res[mark][#res[mark] + 1] = rg
+					end
 				end
+				if rg.depth then
+					res.depth = (res.depth or 0) + 1
+				end
+				local bestAge = rg.age
 				if ns.Stale(bestAge) and (not res.stale or bestAge > res.stale) then
 					res.stale = bestAge
 				end
@@ -780,8 +846,9 @@ function ns.CraftCost(id, unknown, sch)
 			end
 			local each, src = sell or 0, "vendor"
 			if ns.db.resaleAH and cached then
-				local ah, age, _, usual = ns.AuctionOf(out)
-				res.resaleUsual = usual or nil
+				local q = ns.AuctionOf(out)
+				local ah, age = q and q.price, q and q.age
+				res.resaleUsual = q and q.usual or nil
 				if ah and ns.Stale(age) then
 					ah = nil -- an old price is no promise the result still sells for it
 				end
@@ -919,7 +986,7 @@ function ns.Evaluate(id, info, prof, withCost, skill)
 		o.cap = prof.max -- names the rank to learn next (NextRank.lua)
 	end
 	if withCost then
-		o.craft = ns.CraftCost(id, skill ~= nil)
+		o.craft = ns.CraftCost(id, skill ~= nil, nil, ns.BatchCrafts(o))
 		if o.craft and o.craft.net and o.perCraft and o.perCraft > 0 then
 			o.perPoint = o.craft.net / o.perCraft
 		end

@@ -135,11 +135,13 @@ local function BuffFood(id)
 end
 
 -- Whether a recipe this character knows uses the item, from Reagent Uses' recipe data and the
--- recipes it recorded for this character (nil-safe: the standalone build may not have it).
-local function KnownMaterial(id)
+-- recipes it recorded for this character. Without Reagent Uses (KW Least Valuable carries none,
+-- 0.39.0): whether the game flags it a crafting material (flagged: GetItemInfo's isCraftingReagent),
+-- which keeps more, never fewer.
+local function KnownMaterial(id, flagged)
 	local R = root.features and root.features.reagents
 	if type(R) ~= "table" or type(R.Data) ~= "table" or type(R.MyRecords) ~= "function" then
-		return false
+		return flagged == true and not Secret(flagged)
 	end
 	local uses, recipes = type(R.Data.uses) == "table" and R.Data.uses[id], R.Data.recipes
 	if type(uses) ~= "table" or type(recipes) ~= "table" then
@@ -189,7 +191,7 @@ local function Facts(ctx, link, id)
 		if not f.skip and ns.db.keepbufffood and BuffFood(id) then
 			f.skip = "bufffood"
 		end
-		if not f.skip and ns.db.keepmaterials and KnownMaterial(id) then
+		if not f.skip and ns.db.keepmaterials and KnownMaterial(id, isCraftingReagent) then
 			f.skip = "material"
 		end
 		if not f.skip then
@@ -635,7 +637,8 @@ ns.options = {
 		type = "toggle",
 		label = "Never Mark Crafting Materials",
 		tooltip = "Cloth, leather, ore, herbs and meat that any recipe this character knows uses are never marked, "
-			.. "even when that recipe no longer gives skill (Linen Cloth for Linen Bandage). Needs Reagent Uses. "
+			.. "even when that recipe no longer gives skill (Linen Cloth for Linen Bandage). That takes Reagent Uses' "
+			.. "data (the Krool World Forever bundle); without it, every item the game calls a crafting material is kept. "
 			.. "Off: they are priced like any other item, and your ignore list keeps the ones you want.",
 		default = false,
 	},

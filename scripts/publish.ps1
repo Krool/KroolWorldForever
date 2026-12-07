@@ -196,13 +196,18 @@ foreach ($e in $entries) {
 	$zip = Join-Path $DistDir "$($e.folder)-$Version.zip"
 	if (-not (Test-Path $zip)) { throw "$($e.folder): $zip is missing. Build it first (scripts\build.ps1)." }
 	$hash = ZipHash $zip
-	if (-not $Force -and $old.ContainsKey($e.key) -and $old[$e.key].hash -eq $hash) {
-		Write-Host "CurseForge: $($e.folder) unchanged since $($old[$e.key].version); not uploaded."
+	# The relations (the addons it works with) go up with a file, not in it: a change to them alone
+	# uploads too. An entry recorded before 0.39.0 has none and counts as the manifest's.
+	$relations = @($e.relations | Where-Object { $_ } | ForEach-Object { @{ slug = $_.slug; type = $_.type } })
+	$relKey = (@($relations) | ForEach-Object { "$($_.slug):$($_.type)" }) -join ','
+	$prev = if ($old.ContainsKey($e.key)) { $old[$e.key] } else { $null }
+	$prevRel = if ($prev -and ($prev.PSObject.Properties.Name -contains 'relations')) { [string]$prev.relations } else { $null }
+	if (-not $Force -and $prev -and $prev.hash -eq $hash -and ($null -eq $prevRel -or $prevRel -eq $relKey)) {
+		Write-Host "CurseForge: $($e.folder) unchanged since $($prev.version); not uploaded."
 		continue
 	}
 	$title = ($e.title -replace '^KW ', '')
 	$changelog = FeatureChangelog $title $Notes $Version
-	$relations = @($e.relations | Where-Object { $_ } | ForEach-Object { @{ slug = $_.slug; type = $_.type } })
 	if ($DryRun) {
 		Show-Plan "$($e.folder)-$Version" $e.curseId $zip $hash $changelog $relations
 		continue
@@ -210,7 +215,7 @@ foreach ($e in $entries) {
 	if (-not $cfToken) { Write-Host "CurseForge: $($e.folder) skipped (needs CF_API_KEY)."; continue }
 	if ($e.curseId -notmatch '^[0-9]+$') { throw "curseId for $($e.key) is not a number: $($e.curseId)" }
 	Publish-CurseForge $e.curseId $zip "$($e.folder)-$Version" $changelog $relations
-	$new[$e.key] = @{ hash = $hash; version = $Version }
+	$new[$e.key] = @{ hash = $hash; version = $Version; relations = $relKey }
 	$uploaded++
 }
 if ($DryRun) {

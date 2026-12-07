@@ -5,7 +5,8 @@
 --
 -- - Which recipe: Reagent Uses' Data.teaches (recipe item -> recipe, from Forever's ItemEffect).
 -- - Materials: ns.CraftCost, priced as the Next Skill Point panel prices them (the cheaper of a
---   vendor price seen at a merchant and Auctionator's). The client's schematic first, Reagent Uses'
+--   vendor price seen at a merchant and Auctionator's), bought for BATCH_CRAFTS crafts, so a searched
+--   material's depth and a low listing count as there (0.39.0). The client's schematic first, Reagent Uses'
 --   data when the client has none (then a craft is taken to make one).
 -- - The result: its Auctionator price after the 5% cut, or its vendor price when that is more,
 --   times what a craft makes. Unlike the panel (Value Gear At Auction Too, off by default), gear's
@@ -74,9 +75,10 @@ function ns.RecipeProfit(item)
 	end
 	local r = { spell = spell, out = out, qty = (c.out == out and c.outQty) or 1, cost = c.cost, stale = c.stale, missing = c.missing }
 	local each
-	local ah, age, _, usual = ns.AuctionOf(out) -- option prices: current or usual (0.38.0)
+	local q = ns.AuctionOf(out) -- option prices: current or usual (0.38.0)
+	local ah, age, usual = q and q.price, q and q.age, q and q.usual
 	local vendor = SellPrice(out)
-	r.few = c.few
+	r.low, r.short = c.low, c.short -- materials priced for BATCH_CRAFTS crafts (0.39.0)
 	if ah and (not vendor or ah * (1 - ns.CUT) > vendor) then
 		each, r.source, r.usual = ah * (1 - ns.CUT), "ah", usual or nil
 		if root.AuctionStale(age) and (not r.stale or age > r.stale) then
@@ -114,7 +116,11 @@ function ns.ProfitLines(tooltip, item)
 		return
 	end
 	local value = r.profit >= 0 and (GAIN .. "+|r" .. root.Money(r.profit)) or (LOSS .. "-|r" .. root.Money(-r.profit))
-	local note = r.stale and "(old prices)" or r.few and "(few listed)" or ns.db.prices == "usual" and "(usual prices)" or nil
+	local note = r.stale and "(old prices)"
+		or r.short and "(not enough listed)"
+		or r.low and "(low listing)"
+		or ns.db.prices == "usual" and "(usual prices)"
+		or nil
 	tooltip:AddDoubleLine(LABEL, value .. (note and (" " .. (note == "(usual prices)" and GREY or OLD) .. note .. "|r") or ""))
 	local made = r.qty ~= 1 and (QtyText(r.qty) .. " made sell for ") or "Sells for "
 	tooltip:AddLine(
