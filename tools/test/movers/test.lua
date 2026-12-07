@@ -625,6 +625,27 @@ do
 	check("a full scan does not hide it", hf:IsShown(), true)
 	check("...and redraws it", hf.points >= before, true)
 
+	-- Under the tab row, not over it (owner, 2026-12-06: "the price history blocks the auction page
+	-- tabs"). No tab to measure: Blizzard's 28 below the frame.
+	check("under the house's tabs, not on them", hf.anchor[2] == AuctionHouseFrame and hf.anchor[4] == 0 and hf.anchor[5], -34)
+	local function Tab(bottom)
+		local t = CreateFrame("Button", nil, AuctionHouseFrame)
+		t.GetBottom = function()
+			return bottom
+		end
+		return t
+	end
+	AuctionHouseFrame.BuyTab = Tab(ahBottom - 28)
+	AuctionHouseFrame.Tabs = { AuctionHouseFrame.BuyTab, Tab(ahBottom - 40) } -- an addon's tab hangs lower
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("measured: under the lowest tab", ns.historyPlaced == "below" and hf.anchor[5], -46)
+	AuctionHouseFrame.Tabs[2]:Hide()
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("a hidden tab does not count", hf.anchor[5], -34)
+	AuctionHouseFrame.BuyTab, AuctionHouseFrame.Tabs = nil, nil
+	ahBottom = 180 -- room for the graph under the frame, not under the tabs too
+	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
+	check("no room under the tabs: beside the house", ns.historyPlaced, "right")
 	ahBottom = 100
 	C_AuctionHouse.SendSearchQuery(Key(COPPER), {}, false)
 	check("no room under the house: beside it on the right", ns.historyPlaced, "right")

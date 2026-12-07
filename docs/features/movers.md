@@ -167,8 +167,16 @@ graph". `History.lua`.
   `SendBrowseQuery` hook), `AUCTION_HOUSE_CLOSED`, the option off, the feature off. It is a
   child of `AuctionHouseFrame`, so it also hides with the house. A full scan landing redraws it.
 - **Where:** a place the owner dragged it to (`ns.db.historyPos`) wins; `/kwm reset` forgets it
-  with the window's. Otherwise under the auction house when there is room, else beside it on the
-  side the Market Movers window is not on, else the right edge of the screen.
+  with the window's. Otherwise under the auction house's tab row when there is room, else beside
+  it on the side the Market Movers window is not on, else the right edge of the screen.
+- **Under the tabs (0.36.1):** the house's tabs (Buy, Sell, Auctions, and Auctionator's Selling,
+  Cancelling and Auctionator beside them) hang below its frame: Blizzard anchors the Buy tab at
+  `BOTTOMLEFT` y -28 (`Shared/Blizzard_AuctionHouseFrame.xml`, forever branch). 0.35.0 docked the
+  graph 6 px under the frame, over the tabs (seen in game 2026-12-06; owner: "the price history
+  blocks the auction page tabs"). `TabDrop` measures the lowest shown tab in `BuyTab` and
+  `AuctionHouseFrame.Tabs`, in screen pixels, and falls back to 28. Auctionator's tabs sit on the
+  same row as the Buy tab (the owner's screenshot), so the Buy tab covers them even if they are
+  not in `Tabs` (its code is not read here). The room check counts the drop too.
 - **Option:** Price History On The Auction House (on by default).
 - **Not seen in the game yet.** In particular: that Auctionator's Selling tab and buy dialog do go
   through these two calls (its search code is not read here, only the Blizzard API), and how the

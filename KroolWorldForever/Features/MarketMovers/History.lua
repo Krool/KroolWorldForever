@@ -276,9 +276,39 @@ local function Fill(id, hist)
 	Draw(hist)
 end
 
--- Where it goes. A place the player dragged it to wins. Otherwise under the auction house when
--- there is room, else beside it on the side the Market Movers window is not on, else at the right
--- edge of the screen. Returns which, for tests.
+-- How far the house's tab row (Buy, Sell, Auctions, and the tabs Auctionator adds beside them)
+-- hangs below its frame, in screen pixels: down to the lowest shown tab, else Blizzard's 28 (the
+-- Buy tab sits at BOTTOMLEFT y -28 in Blizzard_AuctionHouseFrame.xml). 0.36.1, owner 2026-12-06:
+-- "the price history blocks the auction page tabs".
+local TAB_DROP = 28
+local function TabDrop(ah)
+	local scale = ah:GetEffectiveScale()
+	local bottom = ah:GetBottom() * scale
+	local low
+	local tabs = { ah.BuyTab }
+	if type(ah.Tabs) == "table" then
+		for _, t in ipairs(ah.Tabs) do
+			tabs[#tabs + 1] = t
+		end
+	end
+	for _, t in ipairs(tabs) do
+		if type(t) == "table" and type(t.GetBottom) == "function" and t:IsShown() then
+			local b = t:GetBottom()
+			if type(b) == "number" then
+				b = b * t:GetEffectiveScale()
+				low = low and math.min(low, b) or b
+			end
+		end
+	end
+	if low and low < bottom then
+		return bottom - low
+	end
+	return TAB_DROP * scale
+end
+
+-- Where it goes. A place the player dragged it to wins. Otherwise under the auction house's tabs
+-- when there is room, else beside it on the side the Market Movers window is not on, else at the
+-- right edge of the screen. Returns which, for tests.
 local function Place(ah)
 	frame:ClearAllPoints()
 	local pos = ns.db.historyPos
@@ -287,10 +317,12 @@ local function Place(ah)
 		return "saved"
 	end
 	local movers = ns.WindowShown() and ns.placed or nil
+	local drop = TAB_DROP
 	local ok, side = pcall(function()
 		local mine = frame:GetEffectiveScale()
 		local k = ah:GetEffectiveScale() / mine
-		if ah:GetBottom() * k - GAP - HH >= 0 then
+		drop = TabDrop(ah) / mine
+		if ah:GetBottom() * k - drop - GAP - HH >= 0 then
 			return "below"
 		end
 		local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale() / mine
@@ -303,7 +335,7 @@ local function Place(ah)
 	end)
 	side = ok and side or "edge"
 	if side == "below" then
-		frame:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 0, -GAP)
+		frame:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 0, -(drop + GAP))
 	elseif side == "right" then
 		frame:SetPoint("BOTTOMLEFT", ah, "BOTTOMRIGHT", GAP, 0)
 	elseif side == "left" then

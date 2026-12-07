@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1
+
+- **Market Movers: the price history graph no longer covers the auction house tabs.** It docks
+  under the row of tabs (Buy, Sell, Auctions and Auctionator's) instead of right under the window,
+  so they stay clickable. A graph you dragged somewhere stays there; `/kwm reset` puts it back.
+
 ## 0.36.0
 
 - **Skill-Up Odds: who sells a recipe you have not learned.** With QuestieDB installed, an unknown
