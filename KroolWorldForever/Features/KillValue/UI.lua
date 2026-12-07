@@ -460,7 +460,8 @@ end
 
 ns.title = "Kill Value"
 ns.description = "Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. "
-	.. "Herbs, mining veins and fishing pools show what they yield the same way."
+	.. "Herbs, mining veins and fishing pools show what they yield the same way. "
+	.. "The search box finds where an item drops and what a creature or boss drops (classic drop data)."
 ns.icon = "Interface\\Icons\\INV_Misc_Coin_02"
 ns.blurb = "Gold per kill, herb, vein and pool"
 
@@ -536,6 +537,7 @@ local function Help()
 	Print("  /fkv                    breakdown for your target")
 	Print("  /fkv id <npcId>         breakdown for any creature")
 	Print("  /fkv node <name>        value of a herb, vein or fishing pool (Copper Vein)")
+	Print("  /fkv search <text>      where an item drops, what a creature or boss drops, a zone's bosses")
 	Print("  /fkv status | config | options | reset [learned] | help")
 	Print("  /fkv detail <0-10> | cut <pct> | rare <pct>")
 	Print("  /fkv learn | vendor | ah | gather | skin | friendly | nodes | hello    (on/off switches)")
@@ -553,6 +555,8 @@ function ns.OnSlash(msg)
 	local cfg = FKV.cfg
 	if not ns.db then
 		Print("not loaded yet")
+	elseif cmd == "search" or cmd == "find" then
+		root.OpenSearch(arg) -- the hub's box in the bundle, a window of its own in the standalone
 	elseif TOGGLES[cmd] then
 		local key = TOGGLES[cmd][1]
 		Set(key, not cfg[key])
@@ -686,6 +690,9 @@ end)
 ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemId)
 	if not Secret(itemId) and itemId then -- the secret check first: testing a secret errors
 		FKV.ItemLoaded(itemId)
+		if ns.SearchItemLoaded then
+			ns.SearchItemLoaded(itemId) -- Search.lua: a name its pages asked for
+		end
 	end
 end)
 ns:RegisterEvent("AUCTION_HOUSE_CLOSED", function()

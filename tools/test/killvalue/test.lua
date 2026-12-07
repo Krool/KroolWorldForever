@@ -1707,6 +1707,248 @@ do
 	FKV.RefreshSkills()
 end
 
+-- ---------------------------------------------------------------- drop search (Search.lua)
+
+do
+	local root = __ns
+	local function Plain(s)
+		return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+	end
+	local function Find(list, key)
+		for i, e in ipairs(list) do
+			if e.key == key then
+				return e, i
+			end
+		end
+	end
+	local function RowWith(page, text)
+		for _, r in ipairs(page and page.rows or {}) do
+			if Plain(r.text or r.note or r.header):find(text, 1, true) then
+				return r
+			end
+		end
+	end
+	local function Creatures(page)
+		local n = 0
+		for _, r in ipairs(page.rows) do
+			if r.key and r.key:find("^c:") then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	-- QuestieDB as the addon exposes it: names and zones for a few creatures and items.
+	local function fakeQuestie()
+		LibQuestieDB = {}
+		local names = { [3] = "Test Worm", [6109] = "Test Warlord", [1748] = "Test Warden", [900] = "Test Vendor" }
+		local zones = { [3] = 12, [6109] = 1377, [1748] = 1377, [900] = 12 }
+		NpcDB = {
+			name = function(id)
+				return names[id]
+			end,
+			zoneID = function(id)
+				return zones[id]
+			end,
+			friendlyToFaction = function(id)
+				return id == 900 and "A" or nil
+			end,
+		}
+		ItemDB = {
+			name = function(id)
+				return ({ [2592] = "Wool Cloth", [887] = "Test Club", [18704] = "Test Mantle", [22890] = "Test Tome", [3944] = "Test Gem" })[id]
+			end,
+			objectDrops = function(id)
+				return id == 18704 and { 77 } or nil
+			end,
+			itemDrops = function(id)
+				return id == 18704 and { 22890 } or nil
+			end,
+			vendors = function(id)
+				return id == 887 and { 900, 901 } or nil
+			end,
+		}
+		ObjectDB = {
+			name = function()
+				return "Test Chest"
+			end,
+		}
+		C_Map = {
+			GetAreaInfo = function(a)
+				return ({ [12] = "Elwynn Test", [1377] = "Silithus Test" })[a]
+			end,
+		}
+	end
+	local function noQuestie()
+		LibQuestieDB, NpcDB, ItemDB, ObjectDB, C_Map = nil, nil, nil, nil, nil
+	end
+
+	fresh()
+	ns.SearchReset()
+	fakeQuestie()
+
+	-- an item: its creatures by chance
+	local found = ns.Search({ "wool" })
+	local wool, at = Find(found, "i:2592")
+	check("search: 'wool' finds Wool Cloth", wool ~= nil, true)
+	check("...first (its name starts with the query)", at, 1)
+	check("...an item row with a tooltip", wool.item == 2592 and wool.icon ~= nil, true)
+	local club = Find(ns.Search({ "club" }), "i:887")
+	check("...and a count of its creatures", club ~= nil and Plain(club.right), "drops from 8")
+	local page = ns.SearchPage("i:887")
+	check("page: titled with the item's name", Plain(page.title), "Test Club")
+	local worm = RowWith(page, "Test Worm")
+	check("page: lists Test Worm, with its zone", worm ~= nil and Plain(worm.text):find("Elwynn Test", 1, true) ~= nil, true)
+	check("page: ...its chance and level", worm ~= nil and Plain(worm.right):find("L25", 1, true) ~= nil and Plain(worm.right):find("10%%") ~= nil, true)
+	check("page: a creature row opens its page", worm.key, "c:3")
+	check("page: classic data is said", RowWith(page, "classic drop data") ~= nil, true)
+	local prev, sorted = 1e9, true
+	for _, r in ipairs(page.rows) do
+		if r.key and r.key:find("^c:") and r.indent then
+			local pct = tonumber(Plain(r.right):match("([%d%.]+)%%$")) or 0
+			if pct > prev + 1e-9 then
+				sorted = false
+			end
+			prev = pct
+		end
+	end
+	check("page: chances run down the list", sorted, true)
+	local vendor = RowWith(page, "Test Vendor")
+	check("page: Questie's vendor, with its side", vendor ~= nil and Plain(vendor.right) == "Alliance", true)
+
+	-- the cap
+	ItemCache[2589] = { name = "Linen Cloth", quality = 1 }
+	local direct = #(ns.SearchIndex().direct[2589] or {}) / 2
+	local cap = ns.SearchPage("i:2589")
+	check("a common item lists at most 40 creatures of its own", Creatures(cap) <= 40 + 5, true)
+	check("...and says how many more", direct > 40 and RowWith(cap, "more creatures") ~= nil, true)
+
+	-- a reference pool item: world drop
+	local gem = ns.SearchPage("i:3944")
+	check("ref pool: the item's page has a world drop section", RowWith(gem, "World drop") ~= nil, true)
+	check("...naming how many creatures", RowWith(gem, "creatures can drop it") ~= nil, true)
+	check("...and showing only the best few", Creatures(gem) <= 5, true)
+	ItemCache[3944] = { name = "Test Gem", quality = 3 }
+	ns.SearchReset()
+	local gemEntry = Find(ns.Search({ "test", "gem" }), "i:3944")
+	check("...the result row says world drop", gemEntry ~= nil and Plain(gemEntry.right) == "world drop", true)
+	check("...with its name", gemEntry ~= nil and Plain(gemEntry.text) == "Test Gem", true)
+
+	-- containers
+	local mantle = ns.SearchPage("i:18704")
+	check("page: contained in an object and an item", RowWith(mantle, "Test Chest") ~= nil and RowWith(mantle, "Test Tome") ~= nil, true)
+
+	-- a creature: its loot
+	local boss = Find(ns.Search({ "warlord" }), "c:6109")
+	check("search: a creature name finds the creature", boss ~= nil, true)
+	check("...with level, rank and zone", boss ~= nil and Plain(boss.right):find("L63 Boss Silithus Test", 1, true) ~= nil, true)
+	local loot = ns.SearchPage("c:6109")
+	check("creature page: titled with its name", loot.title, "Test Warlord")
+	check("creature page: level, rank, zone and the classic note", Plain(loot.rows[1].note):find("L63 Boss  Silithus Test", 1, true) ~= nil and Plain(loot.rows[1].note):find("Classic drop data", 1, true) ~= nil, true)
+	ItemCache[18704] = { name = "Test Mantle", quality = 4 }
+	loot = ns.SearchPage("c:6109")
+	local mantleRow = RowWith(loot, "Test Mantle")
+	check("creature page: the sure drop is x1.0, with its tooltip item", mantleRow ~= nil and Plain(mantleRow.right) == "x1.0" and mantleRow.item == 18704 and mantleRow.key == "i:18704", true)
+	check("creature page: quality colored name", mantleRow ~= nil and mantleRow.text:find("|cffa335ee", 1, true) == 1, true)
+	local tome = RowWith(loot, "Test Tome")
+	check("creature page: a percent drop, direct and pool chances added (5% direct)", tome ~= nil and (tonumber(Plain(tome.right):match("^([%d%.]+)%%$")) or 0) >= 5, true)
+	local nItems = 0
+	for _, r in ipairs(loot.rows) do
+		if r.item then
+			nItems = nItems + 1
+		end
+	end
+	check("creature page: capped at 60 items, with a note", nItems <= 60 and (nItems < 60 or RowWith(loot, "more items") ~= nil), true)
+	check("creature page: an unknown creature has no page", ns.SearchPage("c:99999999"), nil)
+
+	-- zones
+	check("search: a zone name finds the zone", Find(ns.Search({ "silithus" }), "z:1377") ~= nil, true)
+	local zpage = ns.SearchPage("z:1377")
+	check("zone page: titled with the zone", zpage.title, "Silithus Test")
+	check("zone page: a boss, opening its loot", RowWith(zpage, "Test Warlord") ~= nil and RowWith(zpage, "Test Warlord").key == "c:6109", true)
+	check("zone page: bosses have their own header", RowWith(zpage, "Bosses") ~= nil, true)
+
+	-- without QuestieDB
+	noQuestie()
+	ns.SearchReset()
+	ItemCache[2592] = { name = "Wool Cloth", quality = 1 }
+	local ok, nofound = pcall(ns.Search, { "wool" })
+	check("no QuestieDB: the search does not error", ok, true)
+	check("...an item is still found by the client's name", ok and Find(nofound, "i:2592") ~= nil, true)
+	check("...creatures cannot be found by name", #ns.Search({ "warlord" }), 0)
+	local plain = ns.SearchPage("i:2592")
+	check("...its page names creatures by number", RowWith(plain, "Creature 3") ~= nil, true)
+	check("...and says what is missing", RowWith(plain, "Install QuestieDB for creature names and zones.") ~= nil, true)
+	local plainLoot = ns.SearchPage("c:6109")
+	check("...a creature page still shows its loot, and says what is missing", RowWith(plainLoot, "Install QuestieDB") ~= nil and RowWith(plainLoot, "Test Mantle") ~= nil, true)
+	check("...no zone pages", ns.SearchPage("z:1377"), nil)
+	ItemCache = {}
+	LoadRequests = {}
+	ns.SearchReset()
+	check("no names at all: nothing found, no error", #ns.Search({ "wool" }), 0)
+	ns.SearchPage("c:6109")
+	check("...the names a page needs are asked of the server", next(ns.SearchWaiting()) ~= nil and #LoadRequests > 0, true)
+	ItemCache[2592] = { name = "Wool Cloth", quality = 1 }
+	check("...names the client lacked are found after a minute", #ns.Search({ "wool" }) == 0 and (function()
+		Clock = Clock + 61
+		return Find(ns.Search({ "wool" }), "i:2592") ~= nil
+	end)(), true)
+
+	-- the cost of the first search, and that the second is cheap
+	ns.SearchReset()
+	local t0 = os.clock()
+	ns.Search({ "zz" })
+	local firstCost = os.clock() - t0
+	t0 = os.clock()
+	ns.Search({ "zz" })
+	local secondCost = os.clock() - t0
+	check("a second search is cheaper than the first (index kept)", secondCost < firstCost, true)
+	realPrint(("      first search %.3fs, second %.3fs (fengari)"):format(firstCost, secondCost))
+
+	-- /fkv search, the hub, and Kill Value off
+	fresh()
+	ns.SearchReset()
+	fakeQuestie()
+	local asked
+	local realOpen = root.OpenSearch
+	root.OpenSearch = function(text)
+		asked = text
+	end
+	ns.Slash("search Wool Cloth")
+	root.OpenSearch = realOpen
+	check("/fkv search opens the search with its words", asked, "wool cloth")
+	check("/fkv help lists search", has(capture(function()
+		ns.Slash("help")
+	end), "/fkv search"), true)
+
+	root.OpenSearch("")
+	local hub = root.HubFrame()
+	local pane = hub.pane
+	pane.box.GetText = function(self)
+		return self.text
+	end
+	pane.SetText("wool cloth")
+	local row
+	for _, r in ipairs(pane.rows) do
+		if r:IsShown() and r.entry and r.entry.key == "i:2592" then
+			row = r
+		end
+	end
+	check("the hub lists Wool Cloth", row ~= nil, true)
+	if row then
+		row.scripts.OnClick(row, "LeftButton")
+	end
+	check("a click opens its page, with Back", pane.page ~= nil and pane.page.key == "i:2592" and pane.list.back:IsShown(), true)
+	root.SetEnabled(ns, false)
+	pane.SetText("wool cloth")
+	check("Kill Value off: nothing found, and the list says it is off", #pane.results == 0 and tostring(pane.list.empty.text):find("Kill Value is off", 1, true) ~= nil, true)
+	root.SetEnabled(ns, true)
+	pane.SetText("")
+	hub:Hide()
+	noQuestie()
+	ns.SearchReset()
+	fresh()
+end
+
 realPrint(("\n%d checks, %d failed"):format(count, failures))
 if failures > 0 then
 	error(failures .. " check(s) failed")

@@ -1,0 +1,716 @@
+-- Kill Value's drop search (owner 2026-12-07: AtlasLoot's use, "what drops where, what a boss drops",
+-- without its browser). Three kinds of result in the hub's search box (Core/Search.lua), or from
+-- /fkv search <text>:
+--   an item   -> the creatures that drop it, best chance first, then (QuestieDB) the objects and
+--                items that hold it and the vendors that sell it
+--   a creature -> its loot, best chance first (the boss view), with level, rank and zone
+--   a zone    -> its bosses, rare elites and rares (QuestieDB's zone for each), each opening its loot
+-- The numbers are Kill Value's baseline (Data.lua, classic 1.12 loot): Forever may differ, and the
+-- pages say so. Chances are per kill and count the average stack, as the tooltip's values do.
+--
+-- Names and places come from QuestieDB when it is installed (the way Skill-Up's Sellers.lua reads
+-- it). Without it items are found by the client's own names, creatures cannot be named, and the
+-- page says what is missing.
+--
+-- Indexes are built on the first search, never at load: one pass over the loot strings (compact
+-- numbers only), then names. A reference pool used by many creatures is a world drop: the page
+-- shows the best few and counts the rest.
+
+local _, root = ...
+local ns = root.Feature("killvalue")
+
+ns.searchWhat = "where items drop and what creatures drop (classic data)"
+
+local DIM, GOLD, WHITE = "|cff8c8c8c", "|cffffd100", "|cffffffff"
+local QUALITY = { [0] = "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000", "|cffe6cc80" }
+local RANK_NAME = { [1] = "Elite", [2] = "Rare Elite", [3] = "Boss", [4] = "Rare" }
+local RANK_COLOR = { [1] = "|cffffffff", [2] = "|cffc0c0ff", [3] = "|cffff6060", [4] = "|cff80c0ff" }
+local ZONE_RANKS = { 3, 2, 4 } -- the zone page's groups, in order
+local ZONE_HEAD = { [3] = "Bosses", [2] = "Rare elites", [4] = "Rares" }
+local ICON_CREATURE = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
+local ICON_ZONE = "Interface\\Icons\\INV_Misc_Map_01"
+local UNKNOWN_ICON = 134400
+local LIMIT = 200 -- results handed to the list
+local WORLD = 40 -- a pool of more creatures than this is a world drop
+local WORLD_SHOW = 5 -- creatures shown for the world pools
+local ROW_CAP = 40 -- creature rows on an item page
+local LOOT_CAP = 60 -- item rows on a creature page
+local ZONE_CAP = 80 -- creature rows on a zone page
+local VENDOR_CAP = 10
+local OTHER_CAP = 10
+local RETRY = 60 -- seconds before names the client lacked are asked for again
+local NEED_QUESTIE = "Install QuestieDB for creature names and zones."
+
+local function Secret(v)
+	return issecretvalue ~= nil and issecretvalue(v) and true or false
+end
+
+local function Num(v)
+	return type(v) == "number" and not Secret(v) and v == v and v or nil
+end
+
+local function Text(v)
+	return type(v) == "string" and not Secret(v) and v ~= "" and v or nil
+end
+
+local function Now()
+	return GetTime and GetTime() or 0
+end
+
+-- QuestieDB's entity globals, or nil when it is not installed (or is a version without them).
+local function Lib()
+	if type(LibQuestieDB) ~= "table" or type(ItemDB) ~= "table" or type(NpcDB) ~= "table" then
+		return nil
+	end
+	if type(ItemDB.name) ~= "function" or type(NpcDB.name) ~= "function" then
+		return nil
+	end
+	return LibQuestieDB
+end
+
+local function Read(fn, id)
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, v = pcall(fn, id)
+	return ok and v or nil
+end
+
+-- ------------------------------------------------------------------ the index
+
+local built
+local direct -- item -> { npc, qty, npc, qty, ... }
+local viaRef -- item -> { refId, qty, refId, qty, ... }
+local refUsers -- refId -> { npc, times, npc, times, ... }
+local level, rank = {}, {} -- npc -> level, rank (from the info segment)
+local items -- { item, ... } every item with a drop source
+local itemName, itemHay = {}, {}
+local creatures -- { npc, ... }
+local creatureName, creatureHay = {}, {}
+local zones, zoneName, zoneHay, zoneNpcs = {}, {}, {}, {} -- zones: { area, ... }
+local namesAt, unnamed = nil, 0
+local waiting = {} -- items asked of the server for their name
+
+local function Push(t, k, a, b)
+	local list = t[k]
+	if not list then
+		list = {}
+		t[k] = list
+	end
+	list[#list + 1] = a
+	list[#list + 1] = b
+end
+
+local function BuildIndex()
+	built = true
+	direct, viaRef, refUsers, items, creatures = {}, {}, {}, {}, {}
+	local D = ns.Data
+	if not D then
+		return
+	end
+	for refId, s in pairs(D.ref or {}) do
+		if type(s) == "string" then
+			for id, q in s:gmatch("(%d+):([%d%.e%-]+)") do
+				Push(viaRef, tonumber(id), refId, tonumber(q))
+			end
+		end
+	end
+	for npc, s in pairs(D.mob or {}) do
+		if type(s) == "string" then
+			local drops, refs = s:match("^[^|]*|([^|]*)|([^|]*)|")
+			for id, q in (drops or ""):gmatch("(%d+):([%d%.e%-]+)") do
+				Push(direct, tonumber(id), npc, tonumber(q))
+			end
+			for id, t in (refs or ""):gmatch("(%d+):([%d%.e%-]+)") do
+				Push(refUsers, tonumber(id), npc, tonumber(t))
+			end
+			local lvl, rk = s:match("|(%d+):(%d+):%d+$")
+			level[npc], rank[npc] = tonumber(lvl), tonumber(rk)
+			creatures[#creatures + 1] = npc
+		end
+	end
+	local seen = {}
+	for item in pairs(direct) do
+		seen[item] = true
+	end
+	for item, list in pairs(viaRef) do
+		for i = 1, #list, 2 do
+			if refUsers[list[i]] then
+				seen[item] = true
+				break
+			end
+		end
+	end
+	for item in pairs(seen) do
+		items[#items + 1] = item
+	end
+	table.sort(items)
+	table.sort(creatures)
+end
+
+local function ItemIcon(item)
+	local ok, file = pcall(function()
+		return C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item)
+	end)
+	if ok and file ~= nil and not Secret(file) and (type(file) == "number" or type(file) == "string") then
+		return file
+	end
+	return UNKNOWN_ICON
+end
+
+-- The name QuestieDB, else the client, gives an item (the client may not have loaded it).
+local function NameOf(item)
+	if Lib() then
+		local n = Text(Read(ItemDB.name, item))
+		if n then
+			return n
+		end
+	end
+	if C_Item and C_Item.GetItemNameByID then
+		return Text(Read(C_Item.GetItemNameByID, item))
+	end
+	return nil
+end
+
+-- As NameOf, and asks the server once for an item nobody names (the page redraws on arrival).
+local function ItemName(item)
+	local n = NameOf(item)
+	if n then
+		return n
+	end
+	if not waiting[item] and C_Item and C_Item.RequestLoadItemDataByID then
+		waiting[item] = true
+		pcall(C_Item.RequestLoadItemDataByID, item)
+	end
+	return nil
+end
+
+local function BuildZones()
+	zones, zoneName, zoneHay, zoneNpcs = {}, {}, {}, {}
+	local api = root.Map and root.Map.API()
+	if not (Lib() and api and type(api.GetAreaInfo) == "function" and type(NpcDB.zoneID) == "function") then
+		return
+	end
+	for _, npc in ipairs(creatures) do
+		local rk = rank[npc]
+		if rk == 2 or rk == 3 or rk == 4 then
+			local area = Num(Read(NpcDB.zoneID, npc))
+			if area and area > 0 then
+				if zoneName[area] == nil then
+					local n = Text(Read(api.GetAreaInfo, area))
+					zoneName[area] = n or false
+					if n then
+						zoneHay[area] = n:lower()
+						zones[#zones + 1] = area
+						zoneNpcs[area] = {}
+					end
+				end
+				if zoneName[area] then
+					local list = zoneNpcs[area]
+					list[#list + 1] = npc
+				end
+			end
+		end
+	end
+	table.sort(zones)
+end
+
+-- Names, once; the ones the client lacked are tried again after a minute.
+local function BuildNames()
+	local fresh = namesAt == nil
+	local lib = Lib() ~= nil
+	unnamed = 0
+	for _, item in ipairs(items) do
+		if not itemHay[item] then
+			local n = NameOf(item)
+			if n then
+				itemName[item], itemHay[item] = n, n:lower()
+			else
+				unnamed = unnamed + 1
+			end
+		end
+	end
+	if fresh and lib then
+		for _, npc in ipairs(creatures) do
+			local n = Text(Read(NpcDB.name, npc))
+			if n then
+				creatureName[npc], creatureHay[npc] = n, n:lower()
+			end
+		end
+		BuildZones()
+	end
+	namesAt = Now()
+end
+
+local function Ready()
+	if not built then
+		BuildIndex()
+	end
+	if namesAt == nil or (unnamed > 0 and Now() - namesAt >= RETRY) then
+		BuildNames()
+	end
+end
+
+-- ------------------------------------------------------------------ text
+
+local function Quality(item)
+	local meta = ns.Data and ns.Data.meta and Num(ns.Data.meta[item])
+	return meta and math.floor(meta / 16) or 1
+end
+
+local function Colored(item, name)
+	return (QUALITY[Quality(item)] or WHITE) .. name .. "|r"
+end
+
+-- A drop chance per kill: 5%, 0.25%, or x1.5 when it averages more than one.
+local function Chance(q)
+	if q >= 1 then
+		return ("x%.1f"):format(q)
+	end
+	local pct = q * 100
+	local t = pct >= 10 and ("%.0f"):format(pct) or pct >= 1 and ("%.1f"):format(pct):gsub("%.0$", "") or ("%.2f"):format(pct)
+	return t .. "%"
+end
+
+local function CreatureLabel(npc)
+	return creatureName[npc] or ("Creature " .. npc)
+end
+
+local function LevelText(npc)
+	local parts = {}
+	if level[npc] and level[npc] > 0 then
+		parts[#parts + 1] = "L" .. level[npc]
+	end
+	local rk = rank[npc]
+	if rk and RANK_NAME[rk] then
+		parts[#parts + 1] = (RANK_COLOR[rk] or WHITE) .. RANK_NAME[rk] .. "|r" .. DIM
+	end
+	return table.concat(parts, " ")
+end
+
+-- The zone name of an area id, from the client (cached).
+local areaNames = {}
+local function AreaName(area)
+	area = Num(area)
+	if not area or area <= 0 then
+		return nil
+	end
+	if areaNames[area] == nil then
+		local api = root.Map and root.Map.API()
+		areaNames[area] = api and type(api.GetAreaInfo) == "function" and Text(Read(api.GetAreaInfo, area)) or false
+	end
+	return areaNames[area] or nil
+end
+
+local function ZoneOf(npc)
+	if not Lib() then
+		return nil
+	end
+	return AreaName(Read(NpcDB.zoneID, npc))
+end
+
+-- ------------------------------------------------------------------ search
+
+local function Count(item)
+	local n = 0
+	local d = direct[item]
+	if d then
+		n = #d / 2
+	end
+	local r = viaRef[item]
+	for i = 1, r and #r or 0, 2 do
+		local u = refUsers[r[i]]
+		n = n + (u and #u / 2 or 0)
+	end
+	return n
+end
+
+local function ItemEntry(item)
+	local n = Count(item)
+	return {
+		key = "i:" .. item,
+		name = itemName[item],
+		text = Colored(item, itemName[item]),
+		right = DIM .. (n > WORLD and "world drop" or ("drops from %d"):format(n)) .. "|r",
+		item = item,
+		icon = ItemIcon(item),
+	}
+end
+
+local function CreatureEntry(npc)
+	local zone = ZoneOf(npc)
+	return {
+		key = "c:" .. npc,
+		name = creatureName[npc],
+		text = WHITE .. creatureName[npc] .. "|r",
+		right = DIM .. LevelText(npc) .. (zone and (" " .. zone) or "") .. "|r",
+		icon = ICON_CREATURE,
+	}
+end
+
+local function ZoneEntry(area)
+	local n = #zoneNpcs[area]
+	return {
+		key = "z:" .. area,
+		name = zoneName[area],
+		text = GOLD .. zoneName[area] .. "|r",
+		right = DIM .. n .. (n == 1 and " boss or rare" or " bosses and rares") .. "|r",
+		icon = ICON_ZONE,
+	}
+end
+
+-- F.Search: items, creatures and zones whose name holds all the words. Names that start with the
+-- query come first, then ones with a word starting with it, then the rest.
+function ns.Search(words)
+	if #words == 0 then
+		return {}
+	end
+	Ready()
+	local query = table.concat(words, " ")
+	local first = "%f[%w]" .. words[1]:gsub("%p", "%%%0")
+	local found = {}
+	local function Scan(list, hay, name, make, kind)
+		for _, id in ipairs(list) do
+			local h = hay[id]
+			if h then
+				local all = true
+				for _, w in ipairs(words) do
+					if not h:find(w, 1, true) then
+						all = false
+						break
+					end
+				end
+				if all then
+					local rk = 2
+					if h:sub(1, #query) == query then
+						rk = 0
+					elseif h:find(first) then
+						rk = 1
+					end
+					local e = make(id)
+					e.rank, e.kind, e.sort = rk, kind, name[id]
+					found[#found + 1] = e
+				end
+			end
+		end
+	end
+	Scan(zones, zoneHay, zoneName, ZoneEntry, 1)
+	Scan(creatures, creatureHay, creatureName, CreatureEntry, 2)
+	Scan(items, itemHay, itemName, ItemEntry, 3)
+	table.sort(found, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
+		end
+		if a.kind ~= b.kind then
+			return a.kind < b.kind
+		end
+		if a.sort ~= b.sort then
+			return a.sort < b.sort
+		end
+		return a.key < b.key
+	end)
+	for i = LIMIT + 1, #found do
+		found[i] = nil
+	end
+	return found
+end
+
+-- ------------------------------------------------------------------ pages
+
+local function SortedByQty(map)
+	local list = {}
+	for id, q in pairs(map) do
+		list[#list + 1] = { id = id, q = q }
+	end
+	table.sort(list, function(a, b)
+		if a.q ~= b.q then
+			return a.q > b.q
+		end
+		return a.id < b.id
+	end)
+	return list
+end
+
+local function CreatureRow(npc, q, indent)
+	local zone = ZoneOf(npc)
+	local lt = LevelText(npc)
+	return {
+		key = "c:" .. npc,
+		icon = ICON_CREATURE,
+		indent = indent,
+		text = WHITE .. CreatureLabel(npc) .. "|r" .. (zone and (DIM .. "  " .. zone .. "|r") or ""),
+		right = (lt ~= "" and (DIM .. lt .. "  |r") or "") .. GOLD .. Chance(q) .. "|r",
+	}
+end
+
+local function Missing(rows)
+	rows[#rows + 1] = { note = DIM .. NEED_QUESTIE .. "|r" }
+end
+
+local function ItemPage(item)
+	local rows = {}
+	local lib = Lib()
+	local indexed = direct[item] ~= nil or viaRef[item] ~= nil
+	local own, world = {}, {}
+	local worldPools = 0
+	for i = 1, direct[item] and #direct[item] or 0, 2 do
+		local npc = direct[item][i]
+		own[npc] = (own[npc] or 0) + direct[item][i + 1]
+	end
+	local r = viaRef[item]
+	for i = 1, r and #r or 0, 2 do
+		local users = refUsers[r[i]]
+		if users then
+			local target = (#users / 2 > WORLD) and world or own
+			if target == world then
+				worldPools = worldPools + 1
+			end
+			for j = 1, #users, 2 do
+				target[users[j]] = (target[users[j]] or 0) + users[j + 1] * r[i + 1]
+			end
+		end
+	end
+	local ownList = SortedByQty(own)
+	if #ownList > 0 then
+		rows[#rows + 1] = { header = "Drops from (classic drop data)" }
+		for i = 1, math.min(#ownList, ROW_CAP) do
+			rows[#rows + 1] = CreatureRow(ownList[i].id, ownList[i].q, true)
+		end
+		if #ownList > ROW_CAP then
+			rows[#rows + 1] = { note = DIM .. ("and %d more creatures with a lower chance"):format(#ownList - ROW_CAP) .. "|r" }
+		end
+	end
+	local worldList = SortedByQty(world)
+	if #worldList > 0 then
+		rows[#rows + 1] = { header = "World drop" }
+		rows[#rows + 1] = {
+			note = DIM .. ("%d creatures can drop it (best %d shown)"):format(#worldList, math.min(WORLD_SHOW, #worldList)) .. "|r",
+		}
+		for i = 1, math.min(#worldList, WORLD_SHOW) do
+			rows[#rows + 1] = CreatureRow(worldList[i].id, worldList[i].q, true)
+		end
+	end
+	if #ownList == 0 and #worldList == 0 and indexed then
+		rows[#rows + 1] = { note = DIM .. "No creature in the classic data drops it.|r" }
+	end
+	if lib then
+		local objs, held = Read(ItemDB.objectDrops, item), Read(ItemDB.itemDrops, item)
+		local shown = 0
+		local contained = {}
+		for _, id in ipairs(type(objs) == "table" and objs or {}) do
+			local n = type(ObjectDB) == "table" and Text(Read(ObjectDB.name, id))
+			if n then
+				contained[#contained + 1] = { text = WHITE .. n .. "|r", right = DIM .. "object|r" }
+			end
+		end
+		for _, id in ipairs(type(held) == "table" and held or {}) do
+			local n = Text(Read(ItemDB.name, id))
+			if n then
+				local c = { text = WHITE .. n .. "|r", right = DIM .. "item|r", item = id, icon = ItemIcon(id) }
+				if direct[id] or viaRef[id] then
+					c.key = "i:" .. id
+				end
+				contained[#contained + 1] = c
+			end
+		end
+		if #contained > 0 then
+			rows[#rows + 1] = { header = "Contained in" }
+			for _, c in ipairs(contained) do
+				if shown >= OTHER_CAP then
+					rows[#rows + 1] = { note = DIM .. ("and %d more"):format(#contained - OTHER_CAP) .. "|r" }
+					break
+				end
+				shown = shown + 1
+				c.indent = true
+				rows[#rows + 1] = c
+			end
+		end
+		local vendors = Read(ItemDB.vendors, item)
+		local sold = {}
+		for _, id in ipairs(type(vendors) == "table" and vendors or {}) do
+			local n = Text(Read(NpcDB.name, id))
+			if n then
+				local side = Read(NpcDB.friendlyToFaction, id)
+				local zone = AreaName(Read(NpcDB.zoneID, id))
+				sold[#sold + 1] = {
+					indent = true,
+					icon = ICON_CREATURE,
+					text = WHITE .. n .. "|r" .. (zone and (DIM .. "  " .. zone .. "|r") or ""),
+					right = DIM .. (side == "A" and "Alliance" or side == "H" and "Horde" or "both sides") .. "|r",
+				}
+			end
+		end
+		if #sold > 0 then
+			rows[#rows + 1] = { header = "Sold by" }
+			for i = 1, math.min(#sold, VENDOR_CAP) do
+				rows[#rows + 1] = sold[i]
+			end
+			if #sold > VENDOR_CAP then
+				rows[#rows + 1] = { note = DIM .. ("and %d more vendors"):format(#sold - VENDOR_CAP) .. "|r" }
+			end
+		end
+	else
+		Missing(rows)
+	end
+	if #rows == 0 then
+		rows[1] = { note = DIM .. "Nothing is known about where it comes from.|r" }
+	end
+	local name = ItemName(item)
+	return { title = name and Colored(item, name) or ("Item " .. item), icon = ItemIcon(item), item = item, rows = rows }
+end
+
+local function CreaturePage(npc)
+	local s = ns.Data and ns.Data.mob and ns.Data.mob[npc]
+	if type(s) ~= "string" then
+		return nil
+	end
+	local drops, refs = s:match("^[^|]*|([^|]*)|([^|]*)|")
+	local loot = {}
+	for id, q in (drops or ""):gmatch("(%d+):([%d%.e%-]+)") do
+		id = tonumber(id)
+		loot[id] = (loot[id] or 0) + tonumber(q)
+	end
+	for rid, times in (refs or ""):gmatch("(%d+):([%d%.e%-]+)") do
+		local pool = ns.Data.ref and ns.Data.ref[tonumber(rid)]
+		for id, q in (type(pool) == "string" and pool or ""):gmatch("(%d+):([%d%.e%-]+)") do
+			id = tonumber(id)
+			loot[id] = (loot[id] or 0) + tonumber(times) * tonumber(q)
+		end
+	end
+	local rows = {}
+	local zone = ZoneOf(npc)
+	local lt = LevelText(npc)
+	rows[1] = {
+		note = DIM .. (lt ~= "" and (lt .. "  ") or "") .. (zone or "") .. "|r" .. DIM .. "  Classic drop data: Forever may differ.|r",
+	}
+	if not Lib() then
+		Missing(rows)
+	end
+	local list = SortedByQty(loot)
+	if #list == 0 then
+		rows[#rows + 1] = { note = DIM .. "It drops no items in the classic data.|r" }
+	else
+		rows[#rows + 1] = { header = "Drops, per kill" }
+	end
+	for i = 1, math.min(#list, LOOT_CAP) do
+		local item, q = list[i].id, list[i].q
+		local name = ItemName(item)
+		rows[#rows + 1] = {
+			key = "i:" .. item,
+			item = item,
+			icon = ItemIcon(item),
+			indent = true,
+			text = name and Colored(item, name) or (DIM .. "Item " .. item .. "|r"),
+			right = GOLD .. Chance(q) .. "|r",
+		}
+	end
+	if #list > LOOT_CAP then
+		rows[#rows + 1] = { note = DIM .. ("and %d more items with a lower chance"):format(#list - LOOT_CAP) .. "|r" }
+	end
+	return { title = CreatureLabel(npc), icon = ICON_CREATURE, rows = rows }
+end
+
+local function ZonePage(area)
+	local npcs = zoneNpcs and zoneNpcs[area]
+	if not npcs then
+		return nil
+	end
+	local rows = { { note = DIM .. "Bosses, rare elites and rares QuestieDB places here. Classic data.|r" } }
+	local shown = 0
+	for _, rk in ipairs(ZONE_RANKS) do
+		local group = {}
+		for _, npc in ipairs(npcs) do
+			if rank[npc] == rk then
+				group[#group + 1] = npc
+			end
+		end
+		table.sort(group, function(a, b)
+			local la, lb = level[a] or 0, level[b] or 0
+			if la ~= lb then
+				return la > lb
+			end
+			return CreatureLabel(a) < CreatureLabel(b)
+		end)
+		if #group > 0 then
+			rows[#rows + 1] = { header = ZONE_HEAD[rk] }
+			for _, npc in ipairs(group) do
+				if shown >= ZONE_CAP then
+					break
+				end
+				shown = shown + 1
+				local lt = LevelText(npc)
+				rows[#rows + 1] = {
+					key = "c:" .. npc,
+					icon = ICON_CREATURE,
+					indent = true,
+					text = WHITE .. CreatureLabel(npc) .. "|r",
+					right = DIM .. lt .. "|r",
+				}
+			end
+		end
+	end
+	if shown >= ZONE_CAP then
+		rows[#rows + 1] = { note = DIM .. "More are here than fit; search a name to find the rest.|r" }
+	end
+	return { title = zoneName[area] or "Zone", icon = ICON_ZONE, rows = rows }
+end
+
+-- F.SearchPage: "i:<item>", "c:<creature>" or "z:<zone>".
+function ns.SearchPage(key)
+	Ready()
+	local kind, id = tostring(key):match("^(%a):(%d+)$")
+	id = tonumber(id)
+	if not id then
+		return nil
+	end
+	if kind == "i" then
+		if direct[id] or viaRef[id] or Lib() then
+			return ItemPage(id)
+		end
+	elseif kind == "c" then
+		return CreaturePage(id)
+	elseif kind == "z" then
+		return ZonePage(id)
+	end
+	return nil
+end
+
+-- An item the pages asked for has loaded: redraw once the burst is over.
+local refreshQueued = false
+function ns.SearchItemLoaded(item)
+	if Secret(item) or type(item) ~= "number" or not waiting[item] then
+		return
+	end
+	waiting[item] = nil
+	if refreshQueued then
+		return
+	end
+	refreshQueued = true
+	local function Run()
+		refreshQueued = false
+		if root.RefreshSearch then
+			root.Try(ns, "search", root.RefreshSearch)
+		end
+	end
+	local after = C_Timer and C_Timer.After
+	if after then
+		after(0.3, Run)
+	else
+		Run()
+	end
+end
+
+-- Test seams.
+function ns.SearchIndex()
+	Ready()
+	return { items = items, creatures = creatures, zones = zones, direct = direct, viaRef = viaRef, refUsers = refUsers }
+end
+function ns.SearchWaiting()
+	return waiting
+end
+function ns.SearchReset()
+	built, namesAt, unnamed = nil, nil, 0
+	itemName, itemHay, creatureName, creatureHay = {}, {}, {}, {}
+	zones, zoneName, zoneHay, zoneNpcs = {}, {}, {}, {}
+	areaNames, waiting = {}, {}
+end

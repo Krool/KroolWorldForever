@@ -30,6 +30,7 @@ Features\KillValue\Data.lua
 Features\KillValue\Nodes.lua
 Features\KillValue\Core.lua
 Features\KillValue\UI.lua
+Features\KillValue\Search.lua
 
 Features\Setups\Core.lua
 Features\Setups\UI.lua
