@@ -582,7 +582,14 @@ do
 	-- Off: no recipes, and the empty list says why.
 	root.SetEnabled(ns, false)
 	pane.SetText("inlaid")
-	Check(#pane.results == 0 and pane.list.empty.text:find("Reagent Uses is off", 1, true) ~= nil, "Reagent Uses off: nothing found, and the list says it is off")
+	-- (Kill Value's drop search may still find the same item by name: only Reagent Uses' own rows must go.)
+	local mine = 0
+	for _, e in ipairs(pane.results) do
+		if e.F == ns then
+			mine = mine + 1
+		end
+	end
+	Check(mine == 0 and (#pane.results > 0 or pane.list.empty.text:find("Reagent Uses is off", 1, true) ~= nil), "Reagent Uses off: none of its recipes found, and the list says it is off")
 	root.SetEnabled(ns, true)
 	pane.SetText("")
 	Check(hub.searching == false and hub.scroll:IsShown(), "an empty box brings the cards back")

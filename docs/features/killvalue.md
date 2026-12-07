@@ -202,6 +202,35 @@ None of these is wired in. The player's own loot and the factors above are the l
   2026-11-07 the saved data held 140 creatures learned this way, including ids the classic
   baseline does not have (260157).
 
+## Drop search
+
+`Features/KillValue/Search.lua` plugs the baseline loot tables into the hub's search box
+(`Core/Search.lua`), or `/fkv search <text>` (a standalone opens its own window). It is
+AtlasLoot's use (what drops where, what a boss drops) without its browser. Three kinds of result:
+
+* **An item** opens "Drops from": creatures by chance per kill (the average stack counted, as in
+  the tooltip), with level, rank (elite, rare elite, boss, rare) and zone. Items from a reference
+  pool count for every creature that references the pool; a pool used by more than 40 creatures
+  is a **world drop**, shown as the best five plus "N creatures can drop it". With QuestieDB the
+  page adds "Contained in" (objects and items) and "Sold by" (vendors, with their side).
+* **A creature** opens its loot, best chance first, quality-colored, with the item tooltip on
+  hover. The first line gives level, rank and zone.
+* **A zone or dungeon** opens its bosses, rare elites and rares (ranks 3, 2, 4), each opening its
+  loot. The zone is QuestieDB's most common zone for the creature, named by `C_Map.GetAreaInfo`;
+  a creature that spawns in several zones is listed in one only.
+
+Every page says "classic drop data": Forever may have changed loot, and creatures it added are
+not in it. Caps: 40 creatures per item page, 60 items per creature page, 80 per zone page, each
+with an "and N more" note.
+
+Names and zones come from QuestieDB when installed (guarded like Skill-Up's sellers). Without it,
+items are found by the names the client has loaded, creatures cannot be named (pages show
+"Creature 1234") and the pages say "Install QuestieDB for creature names and zones." Items the
+client has not loaded and QuestieDB is not there to name are not found until the client has them.
+
+The index is built on the first search, never at load: one pass over the loot strings into compact
+number lists, then names. Later searches only filter the name list.
+
 ## Prices
 
 Each item takes the best of:
@@ -231,6 +260,7 @@ undervalue items that still sell.
 | `/fkv` | breakdown for your target |
 | `/fkv id <npcId>` | breakdown for any creature id |
 | `/fkv node <name>` | breakdown for a herb, vein or fishing pool by name |
+| `/fkv search <text>` | drop search: where an item drops, what a creature drops, a zone's bosses |
 | `/fkv status` | baseline size, learned totals, Auctionator detection, gathering skills |
 | `/fkv config` | every setting with its value |
 | `/fkv options` | open the settings panel (also the addon compartment button) |
