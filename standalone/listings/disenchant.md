@@ -7,7 +7,7 @@
 
 ## Summary
 
-On weapon and armor tooltips, green and up: what the item disenchants into, and what that is worth at auction.
+On weapon and armor tooltips, green and up: what the item disenchants into, and with Auctionator what that is worth at auction.
 
 ## Description
 
@@ -16,6 +16,8 @@ On weapon and armor tooltips, green and up: what the item disenchants into, and 
 - Hold Shift for each material's chance and price.
 - Auctionator can show a Disenchant line of its own. When it does, this addon adds nothing. A setting shows both.
 - `/kwd` lists the disenchanting material prices and which ones are still missing. `/kwd seen` checks your own disenchants against the tables.
+
+**Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for what the materials are worth; without it, the tooltip names the materials and says it needs Auctionator for prices.
 
 Settings: Esc > Options > AddOns > KW Disenchant Value.
 

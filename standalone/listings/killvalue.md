@@ -2,12 +2,12 @@
 
 - **Folder:** KW_KillValue
 - **Main category:** Tooltip. **More:** Auction & Economy.
-- **Relations:** Auctionator, optional.
+- **Relations:** Auctionator, optional. QuestieDB, optional.
 - **Logo:** `standalone/logos/killvalue.png`
 
 ## Summary
 
-Shows the expected gold per kill on creature tooltips: coins, plus each drop's chance times its price, plus the skinning if you can skin it. Learns real drop rates from what you loot. Herbs, mining veins and fishing pools show their value too.
+Expected gold per kill on creature tooltips: coins, each drop's chance times its price, and skinning, learning real drop rates from your loot. Herbs, veins and fishing pools too. Search an item for what drops it, or a creature for its loot.
 
 ## Description
 
@@ -15,11 +15,14 @@ Hover a creature and its tooltip says what one kill is worth on average.
 
 - Coins, plus each drop's chance times its price, plus the skinning if you can skin it.
 - Prices come from Auctionator when you have it, else from vendor prices.
+- Drop search: `/fkv search linen` (or the bundle's /kw search box). An item shows the creatures that drop it, best chance first, and with QuestieDB the chests and containers that hold it and the vendors that sell it. A creature shows its loot, like a boss page. A zone or dungeon lists its bosses and rares. From classic drop data: Forever may differ.
 - It starts from Vanilla drop tables and learns this game's real drop rates from what you loot. Your loot also corrects shared drops (world greens, recipes, bags) for creatures you have never killed.
 - It learns what you skin too. A creature this game added, such as a Riverglades dragonkin, gets a skinning guess from creatures of its kind until you have skinned it.
 - Herbs, mining veins and fishing pools show what one is worth: everything it yields, every mine of a vein counted, and the Herbalism or Mining it needs when yours is too low. `/fkv node <name>` gives the breakdown.
 - `/fkv` gives the full breakdown for your target; `/fkv id <npcId>` for any creature.
 - Inside instances the game hides creature tooltip data from addons, so it shows nothing there.
+
+**Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices. [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) (optional) for creature names and zones in the search; without it, the search finds items only.
 
 Settings: Esc > Options > AddOns > KW Kill Value.
 

@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.39.0
+
+- **Skill-Up Odds: priced on what the grind's materials cost.** "Few listed" is gone: on a busy
+  server the trap is one cheap listing well under the usual price, not a thin market. Materials
+  are now priced for the crafts of your next 10 points. At the auction house, a new Check Prices
+  button under the Next Skill Point panel (or `/kwu check`) searches the panel's materials, one at a
+  time, and prices each at the cheapest listings that cover those crafts: one bar at 75s among
+  hundreds at 1g 10s barely moves the price of 40. Your own searches in the Buy tab count too, for
+  12 hours. Without a search, with Market Movers on, a price under three quarters of the usual one
+  is taken for bait: priced at the usual and marked "low listing". Fewer listed than the grind
+  needs is marked "not enough listed". Craft Profit on recipe tooltips prices 10 crafts' worth the
+  same way. Check Prices only searches; it never buys. The single KW Skill-Up Odds, which has no
+  Market Movers, no longer offers the Auction Prices setting it could not use.
+- **Kill Value: where items drop.** The search box (the hub's, or `/fkv search`) now finds items
+  and creatures from Kill Value's drop data. An item's page lists the creatures that drop it, best
+  chance first, with level, zone and elite, rare or boss, and with QuestieDB the chests and
+  containers that hold it and the vendors that sell it. A creature's page is its loot, best chance
+  first, like a boss page; a zone or dungeon lists its bosses, rare elites and rares. Classic drop
+  data: Forever may differ, and the pages say so. Without QuestieDB it finds items only, and says
+  what is missing.
+- **Least Valuable: Never Mark Crafting Materials works in the single addon.** KW Least Valuable
+  carries no Reagent Uses, so the option did nothing there. It now keeps every item the game calls
+  a crafting material; the bundle still keeps only what a recipe your character knows uses.
+- **The CurseForge pages say what each addon works with.** Each page with another addon behind a
+  feature names it, required or optional, and what you get without it. KW Kill Value now lists
+  QuestieDB as optional, for the drop search.
+
 ## 0.38.0
 
 - **Skill-Up Odds: few listed, and current or usual prices.** Costs still use today's lowest

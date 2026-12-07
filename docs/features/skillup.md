@@ -124,7 +124,7 @@ panel that ranks learned recipes by the gold a point costs on average.
   (`Database:GetMeanPrice`) is internal, not `API.v1`, and skips days (it reads a string-keyed
   table with a number), so it is not used. 0.38.0 answers this from Market Movers' record instead.
 
-## Current or usual prices, and few listed (0.38.0)
+## Current or usual prices (0.38.0), and the grind's worth (0.39.0)
 
 Owner, 2026-12-07, after the research in `docs/research/data-sources/price-robustness.md`: "we
 need to like heavily lean toward the current prices tho because if im gonna go build this thing
@@ -132,25 +132,54 @@ right now i care a lot about current prices. maybe its a toggle defaulted to cur
 protection or warning about low volume low price listings. the other side of the toggle would show
 the median and resort the items accordingly."
 
+Then, on 0.38.0's "few listed" mark (under 5 units): "its really not an issue of being too few
+listed, its like if the mithril bar is usually 1g10s or whatever, someone lists one for 75s trying
+to get other people to list that low but theres no volume to actually buy enough mithril for your
+craft grinding. the server is massive, the low volume as in theres not enough on the auction house
+at all is a pretty unlikely case for most resources." So 0.39.0 prices what buying the grind's
+materials costs, and "few listed" is gone.
+
+- **The grind:** `ns.BatchCrafts(o)`, the crafts the next `BATCH_POINTS` (10) points take with the
+  recipe at its odds (a craft a point on orange; 1 / chance after; fewer points when grey comes
+  first). `Evaluate` passes it to `CraftCost(id, unknown, sch, crafts)`, and each reagent is
+  priced for `qty x crafts` units (`rg.need`). Without odds (a recipe's tooltip, the cap)
+  `BATCH_CRAFTS` (10).
+- **The depth (`Depth.lua`):** the full list of listings for one item is in the client only after a
+  search for it. Every `COMMODITY_SEARCH_RESULTS_UPDATED`/`_ADDED` (the Buy tab, Auctionator, or
+  Check Prices) is kept in `ns.db.depth[faction][item] = { at, p = {prices}, q = {units}, full }`,
+  cheapest first, the player's own listings (`numOwnerItems`) left out, at most 60 prices from 1,000
+  rows, for `DEPTH_HOURS` (12; pruned at load). `ns.BuyCost(id, need)` averages the cheapest that
+  cover `need`; units past the list are priced at its dearest price, and `short` is set only
+  when the list was complete (`HasFullCommoditySearchResults`). One 75s bar among hundreds at
+  1g 10s barely moves the price of 40.
+- **Check Prices:** a button over the panel's footer while the auction house is open (`/kwu check`
+  too). It searches the ranked recipes' materials, best recipe first, not vendor-bought, not
+  searched in the last 10 minutes, at most 12: `SendSearchQuery(MakeItemKey(id), price ascending)`,
+  one at a time; the next goes when the results come, `AUCTION_HOUSE_THROTTLED_SYSTEM_READY` when
+  throttled, or after 4 seconds without an answer. The button counts ("Checking 3 of 12"); closing
+  the auction house stops it. It only searches: buying, bidding and posting are restricted calls and
+  never made.
+- **Without a search:** Auctionator's lowest listing, unless it is under `LOW` (0.75) x the usual
+  price from Market Movers' record: then it is taken for bait, priced at the usual, and marked
+  "low listing" (row tag, tooltip "Low listing: Mithril Bar 75s, usually 1g 10s", Craft Profit
+  "(low listing)"). The search, when it comes, settles it either way.
+- **Not enough listed:** fewer units than the grind needs, from a complete search or the record's
+  latest scan. Row tag, tooltip "Not enough listed: Mithril Bar 12 of 40 for 40 crafts", Craft
+  Profit "(not enough listed)". The row tag order: old prices, not enough listed, low listing.
+- **What the result sells for** is the item's lowest listing as it is (`AuctionOf(id)` with no
+  need): to sell, you list under the cheapest, bait or not.
 - **The record:** `root.PriceInfo(id)` (`Core/Prices.lua`) asks Market Movers
   (`MarketMovers/Core.lua` `ns.PriceInfo`): the units its latest full scan listed (nil once that scan
   is over `root.STALE_DAYS` old) and the usual price, the median daily average of up to 7 days
-  before it (Market Movers' own "usual"). nil where Market Movers does not run: the standalone KW
-  Skill-Up Odds has neither marks nor the usual price.
-- **Option `prices`** ("Auction Prices", a choice, default `now`): `ns.AuctionOf` gives Auctionator's
-  current price, or with `usual` the record's median when it has one (the current price stands in
-  before a day is behind it). Its age is the days since the record's scan, so an old record loses to
-  a vendor price like an old auction price. Reagents (`UnitCost`), the result's resale and the
-  recipe tooltip's Craft Profit all follow it, so the panel re-ranks. A check box under the panel
-  ("Usual prices", shown only where Market Movers exists) and `/kwu prices` switch it.
-- **Few listed:** in either mode, a reagent priced at auction whose latest scan listed fewer than
-  `ns.FEW` (5) units, or fewer than the craft needs, is kept in `craft.few` (with its usual price).
-  The row says "few listed" (after "old prices", which wins), the tooltip "Few listed: Mithril Bar
-  2 listed, usually 1g 10s", and Craft Profit "(few listed)". The cost itself stays current: the
-  owner wants today's price, with the warning beside it.
-- **Why not deeper:** the browse scan gives each item's lowest price and total units only, so "the
-  cheapest 15% of units" cannot be priced from it; see the research note for the per-item search
-  idea.
+  before it (Market Movers' own "usual").
+- **Option `prices`** ("Auction Prices", a choice, default `now`): `usual` takes the record's
+  median when it has one (the current price stands in before a day is behind it), and no depth or
+  bait check. Its age is the days since the record's scan, so an old record loses to a vendor price
+  like an old auction price. The "Usual prices" check box under the panel shows only while Market
+  Movers is on (`ns.HasUsual`); `/kwu prices` switches it, or says it needs Market Movers.
+- **The standalone** (KW Skill-Up Odds) has no Market Movers: OnLoad takes the `prices` option out of
+  `ns.options` before the settings panel is built, so there is no usual price and no bait check.
+  The depth and Check Prices work the same.
 
 ## A steady panel (0.13.0)
 

@@ -4,7 +4,7 @@ Owner, 2026-12-07: "can we build in some protection in our pricing to look at li
 lowest price but maybe like the avg of the lowest 100 or somethign to help against someone trying
 to manipulate the markets? im not sure the right number is a static one for all things."
 
-Research only; nothing here is built yet.
+Research first; what got built is under "Owner's call" below.
 
 ## What we read today
 
@@ -89,6 +89,13 @@ low-volume listings, and the median on the other side, re-sorting. No single rul
 feature. Built first in Skill-Up Odds (0.38.0, `docs/features/skillup.md`, "Current or usual
 prices"): option Auction Prices (Current / Usual), and "few listed" under 5 units or under what one
 craft needs. Other features keep the current price for now.
+
+**Owner, on 0.38.0 (same day):** the threat is not a thin market ("the server is massive"), it is
+one cheap listing under the usual price with no volume behind it. 0.39.0 builds proposal 2 for
+Skill-Up Odds: a search's listings price the grind's worth (the cheapest that cover the next 10
+points' crafts, `Features/SkillUp/Depth.lua`), Check Prices searches the panel's materials at the
+auction house, and without a search a price under 75% of the usual is taken for bait and priced at
+the usual. "Few listed" is gone.
 
 Not proposed: running our own `ReplicateItems` (a second whole-house scan beside Auctionator's,
 15-minute throttle) or reading Auctionator's internal history.

@@ -18,6 +18,9 @@ A copper coin on the bag slot worth the least, so you know what to sell or drop 
 - The card keeps off your open bags, and you can drag it.
 - The card has a Delete button for the item it shows. It deletes only when you click it, and it asks first. You can switch the question off (a rare or better item still asks), or the button itself. Nothing is ever deleted or used by itself.
 - Auction prices come from Auctionator. Without it, it goes by vendor prices and leaves greens unmarked.
+- Never Mark Crafting Materials (off by default) keeps the cloth, ore and herbs every item the game calls a crafting material. In the Krool World Forever bundle it keeps only what a recipe your character knows uses (from Reagent Uses).
+
+**Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices, and greens are left unmarked.
 
 `/kwl` lists the five least valuable slots. Settings: Esc > Options > AddOns > KW Least Valuable.
 

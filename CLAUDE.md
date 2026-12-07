@@ -61,7 +61,7 @@ before writing addon code.
   refresh after each scan from `root.OnAuctionPrices`. World positions, zone names and the game's
   map pin come from `root.Map` (`Core/Map.lua`: Boats And Zeppelins, Skill-Up's trainers).
   The hub's search box takes results from any feature that defines `F.Search`/`F.SearchPage`
-  (contract atop `Core/Search.lua`; Reagent Uses is the one so far). A resizable window calls
+  (contract atop `Core/Search.lua`; Reagent Uses and Kill Value's drop search so far). A resizable window calls
   `UI.Resizable(frame, key, minW, minH, onSize)`, which saves the size in `<db>.sizes`.
 - **Polish comes from the kit** (0.12.0): `UI.Window`/`UI.Polish` (open animation and sounds),
   `UI.Toast` for "done", `UI.Hover`/`UI.Selected`/`UI.Divider`/`UI.Empty`, `UI.FadeIn`/`Flash`/

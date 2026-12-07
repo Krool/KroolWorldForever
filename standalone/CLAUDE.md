@@ -13,7 +13,7 @@ hand-copied code.
   - `curseId` stays empty until the project exists.
   - `held: true`: on the owner's install only, left out of every release. See "Held features" in the repo CLAUDE.md. Nothing is held now.
   - Optional fields: `db` (default `<folder>DB`), `slash` (fallback words when the feature declares none, e.g. Quest Reward Value's `/kwq`) and `bindings` (secure button suffixes for Bindings.xml).
-- `published.json` is the upload ledger: key -> {hash, version}. `release.ps1` commits it after a `-Publish`.
+- `published.json` is the upload ledger: key -> {hash, version, relations}. `release.ps1` commits it after a `-Publish`. A change to an entry's `relations` alone uploads it too (they go up with the file, not in it); an entry recorded before 0.39.0 has no `relations` and counts as matching.
 - `listings/<key>.md`: the CurseForge name, categories, relations, summary and description. Each description ends with `[Donate](https://ko-fi.com/kroolworld)`: labeled Donate, never the platform name. Before that come the named link back to the bundle and the "Found a bug, or want something added?" paragraph, which names the addon's own slash word plus `errors` (`/kw errors` on the bundle).
 - `listings/bundle.md`: the bundle's own CurseForge page (project 1804317). Each feature name in its list links that feature's KW addon, and every KW description links back to the bundle. No CurseForge relations between the bundle and the KW addons (2026-11-15): every relation type (required, optional, embedded library, tool, incompatible) misdescribes "the same feature, packaged alone", and the CurseForge app installs required ones.
 - `logos/<key>.png`: 512px placeholder logos, the same style as Reagent Uses' logo. The owner may swap them.

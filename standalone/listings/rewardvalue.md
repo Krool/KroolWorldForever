@@ -18,6 +18,8 @@ Quest reward helper: when a quest offers a choice, a coin marks the reward worth
 - It never picks the reward for you.
 - Auction prices come from Auctionator. Without it, it goes by vendor prices.
 
+**Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices.
+
 Settings: Esc > Options > AddOns > KW Quest Reward Value.
 
 Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.

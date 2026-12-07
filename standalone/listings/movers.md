@@ -35,6 +35,8 @@ After Auctionator scans the auction house, see what is priced unusually: items t
   - the price history graph on or off.
 - It never buys, bids, posts or cancels anything.
 
+**Needs:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator): its full scans are what this reads. Without it the window says to install Auctionator and shows nothing else.
+
 `/kwm` opens the window, `/kwm bargains` and `/kwm bags` open those tabs, and `/kwm print` puts the top moves in chat. Settings: Esc > Options > AddOns > KW Market Movers.
 
 Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.

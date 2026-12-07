@@ -15,8 +15,10 @@ Rare spawn alert: a sound, a screen message and a chat line when a rare enemy is
 - Rares are noticed through enemy nameplates, which this game starts with off: `/kwr nameplates` turns them on. Without them, only a rare you mouse over or target is noticed.
 - A marker button and a key (Key Bindings > AddOns > KW Rare Alert) target the rare and mark it: a skull by default, or any of the eight markers. The game only lets you do that with your own click or key press.
 - The button goes away once the rare has your marker or dies. Right-click hides it; shift-right-click ignores that rare.
-- Values use Auctionator's prices when you have it, else vendor prices.
+- Values use Auctionator's prices when you have it, else vendor prices. They come from Kill Value's built-in classic drop tables; in the Krool World Forever bundle, with Kill Value on, they also count what you have looted.
 - `/kwr test` shows the button so you can place it (shift-drag) and try your key.
+
+**Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices.
 
 Settings: Esc > Options > AddOns > KW Rare Alert.
 

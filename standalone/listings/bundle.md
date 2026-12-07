@@ -16,7 +16,7 @@ Fifteen WoW Forever addons in one, each with an on/off switch: quest items to de
 Krool World Forever is fifteen small addons for WoW Forever in one. Hover an enemy for its gold per kill, a green for its disenchant value, a quest item for keep or delete, a campfire for its buffs. Each feature has its own on/off switch, and all are on by default. Type /kw for the overview: a search box at its top finds features, recipes and materials, and the window resizes from its corner.
 
 - [Quest Trash](https://www.curseforge.com/wow/addons/kw-quest-trash): shows which quest items you can delete, and tells you after a turn-in. /fqt sorts your bags and bank into Can Delete, No Quest Needs It, Keep and Still Checking. Needs QuestieDB: the CurseForge app installs it with Questie.
-- [Kill Value](https://www.curseforge.com/wow/addons/kw-kill-value): expected gold per kill on enemy tooltips, counting coin, drops and skinning. It learns real drop rates from what you loot. Herbs, mining veins and fishing pools show their value too.
+- [Kill Value](https://www.curseforge.com/wow/addons/kw-kill-value): expected gold per kill on enemy tooltips, counting coin, drops and skinning. It learns real drop rates from what you loot. Herbs, mining veins and fishing pools show their value too. The hub's search finds which creatures drop an item and what a boss drops.
 - [Setups](https://www.curseforge.com/wow/addons/kw-setups): copy action bars, keybindings, macros, Edit Mode layout, chat text size and per-character settings from one character to another, with Undo. A new character can start from a saved setup.
 - [Rare Alert](https://www.curseforge.com/wow/addons/kw-rare-alert): a sound, a screen message and a chat line when a rare enemy is near, with its value and best drops. A button or key targets and marks it. It sees rares through enemy nameplates, which Forever starts with off: /kwr nameplates turns them on.
 - [Disenchant Value](https://www.curseforge.com/wow/addons/kw-disenchant-value): what a green or better item disenchants into, and what that is worth.
@@ -33,7 +33,9 @@ Krool World Forever is fifteen small addons for WoW Forever in one. Hover an ene
 
 **Only want one or two?** Every feature above is also its own addon, named "KW" plus the feature: click a name to get just that one. Install the bundle or the single ones, not both. Next to the bundle, a single one switches itself off and says so in chat.
 
-Recommended: Auctionator. Disenchant Value needs it to price materials, and Market Movers needs its scans. Kill Value, Rare Alert, Least Valuable, Quest Reward Value and Skill-Up Odds work without it, but use vendor prices only.
+Recommended: [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Disenchant Value needs it to price materials, and Market Movers needs its scans. Kill Value, Rare Alert, Least Valuable, Quest Reward Value and Skill-Up Odds work without it, but use vendor prices only.
+
+Recommended: [QuestieDB](https://www.curseforge.com/wow/addons/questiedb). Quest Trash needs it. Skill-Up Odds names who sells a recipe with it, and Kill Value's drop search names creatures and zones. Everything else works without it.
 
 Nothing here deletes, sells, loots or picks anything by itself. Least Valuable's Bags Full card has a Delete button: it deletes the one item it shows when you click it, and asks first. Its Use button uses one potion or scroll it shows, on your click, out of combat. Setups changes your bars and bindings only when you apply a setup, never in combat, and keeps an undo point. Rare Alert and One-Button Fishing act only on your own key press or click.
 

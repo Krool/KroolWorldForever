@@ -22,7 +22,9 @@ Quest items pile up, and the game never says which ones you still need. KW Quest
 - `/fqt` opens a window that sorts your bags (and your bank while it is open) into Can Delete, No Quest Needs It, Keep and Still Checking.
 - It never deletes anything. You decide.
 
-Needs QuestieDB. The CurseForge app installs it with this addon and with Questie; installed by hand, it is its own download. Settings: Esc > Options > AddOns > KW Quest Trash.
+**Needs:** [QuestieDB](https://www.curseforge.com/wow/addons/questiedb). The CurseForge app installs it with this addon and with Questie; installed by hand, it is its own download. Without it the addon says so at login and marks nothing.
+
+Settings: Esc > Options > AddOns > KW Quest Trash.
 
 Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.
 
