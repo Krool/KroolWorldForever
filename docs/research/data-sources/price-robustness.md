@@ -83,5 +83,12 @@ Depth has to scale with supply.
 3. **Thin markets.** Under about 3 units listed, or under 3 days seen, the price is "thin": the
    tooltip says so, and value features keep it as the asking price, not a sale price.
 
+**Owner's call (2026-12-07):** lean heavily on current prices ("if im gonna go build this thing
+right now i care a lot about current prices"): a toggle defaulting to current, with a warning on
+low-volume listings, and the median on the other side, re-sorting. No single rule for every
+feature. Built first in Skill-Up Odds (0.38.0, `docs/features/skillup.md`, "Current or usual
+prices"): option Auction Prices (Current / Usual), and "few listed" under 5 units or under what one
+craft needs. Other features keep the current price for now.
+
 Not proposed: running our own `ReplicateItems` (a second whole-house scan beside Auctionator's,
 15-minute throttle) or reading Auctionator's internal history.

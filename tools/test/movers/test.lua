@@ -258,6 +258,21 @@ check("copper is marked as held: 16 in the bags", rep.tradeUp[1].bags, 16)
 check("linen's change is -20%", pct(rep.tradeDown[2].change), -20)
 local all = { Rows(rep.tradeUp), Rows(rep.tradeDown), Rows(rep.otherUp), Rows(rep.otherDown) }
 check("peacebloom's 4% is left out", has(all, tostring(PEACE)), false)
+
+-- What other features read (root.PriceInfo, 0.38.0): units in the latest scan, the usual price.
+do
+	local info = root.PriceInfo(COPPER)
+	check("price info: the latest scan's units", info and info.units, 90)
+	check("...the usual price: the day-1 average", info and info.usual, 1200)
+	check("...from one day", info and info.days, 1)
+	check("an item the scan did not list: no units, no usual", root.PriceInfo(SWORD) and (root.PriceInfo(SWORD).units or root.PriceInfo(SWORD).usual), nil)
+	local keep = Now
+	Now = Now + 4 * 86400
+	check("a scan over 3 days old: units unknown", root.PriceInfo(COPPER).units, nil)
+	check("...the usual price stays", root.PriceInfo(COPPER).usual, 1200)
+	Now = keep
+	check("not a number: nothing", root.PriceInfo("copper"), nil)
+end
 check("rough stone under 1s both days is left out", has(all, tostring(CHEAP)), false)
 check("a handful of essence is not a market move", has(all, tostring(RARE_MAT)), false)
 check("one recipe is not a market move", has(all, tostring(RECIPE)), false)

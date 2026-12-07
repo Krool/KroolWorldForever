@@ -120,8 +120,37 @@ panel that ranks learned recipes by the gold a point costs on average.
 - `root.OnAuctionPrices(fn)` registers once with `API.v1.RegisterForDBUpdate` (full and
   incremental scans) and fans out; Skill-Up Odds re-prices the open panel. `/kwu status` says
   whether the hook took.
-- Not done: Auctionator keeps only a daily minimum, so one cheap listing sets the price. Its mean
-  price (`Database:GetMeanPrice`) is internal, not `API.v1`, so it is not used.
+- Auctionator keeps only a daily minimum, so one cheap listing sets the price. Its mean price
+  (`Database:GetMeanPrice`) is internal, not `API.v1`, and skips days (it reads a string-keyed
+  table with a number), so it is not used. 0.38.0 answers this from Market Movers' record instead.
+
+## Current or usual prices, and few listed (0.38.0)
+
+Owner, 2026-12-07, after the research in `docs/research/data-sources/price-robustness.md`: "we
+need to like heavily lean toward the current prices tho because if im gonna go build this thing
+right now i care a lot about current prices. maybe its a toggle defaulted to current but with some
+protection or warning about low volume low price listings. the other side of the toggle would show
+the median and resort the items accordingly."
+
+- **The record:** `root.PriceInfo(id)` (`Core/Prices.lua`) asks Market Movers
+  (`MarketMovers/Core.lua` `ns.PriceInfo`): the units its latest full scan listed (nil once that scan
+  is over `root.STALE_DAYS` old) and the usual price, the median daily average of up to 7 days
+  before it (Market Movers' own "usual"). nil where Market Movers does not run: the standalone KW
+  Skill-Up Odds has neither marks nor the usual price.
+- **Option `prices`** ("Auction Prices", a choice, default `now`): `ns.AuctionOf` gives Auctionator's
+  current price, or with `usual` the record's median when it has one (the current price stands in
+  before a day is behind it). Its age is the days since the record's scan, so an old record loses to
+  a vendor price like an old auction price. Reagents (`UnitCost`), the result's resale and the
+  recipe tooltip's Craft Profit all follow it, so the panel re-ranks. A check box under the panel
+  ("Usual prices", shown only where Market Movers exists) and `/kwu prices` switch it.
+- **Few listed:** in either mode, a reagent priced at auction whose latest scan listed fewer than
+  `ns.FEW` (5) units, or fewer than the craft needs, is kept in `craft.few` (with its usual price).
+  The row says "few listed" (after "old prices", which wins), the tooltip "Few listed: Mithril Bar
+  2 listed, usually 1g 10s", and Craft Profit "(few listed)". The cost itself stays current: the
+  owner wants today's price, with the warning beside it.
+- **Why not deeper:** the browse scan gives each item's lowest price and total units only, so "the
+  cheapest 15% of units" cannot be priced from it; see the research note for the per-item search
+  idea.
 
 ## A steady panel (0.13.0)
 

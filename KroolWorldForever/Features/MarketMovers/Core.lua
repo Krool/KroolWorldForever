@@ -366,6 +366,29 @@ function ns.Usual(h, id, nowDay)
 	return Median(prices), Median(qtys), series
 end
 
+-- For other features (root.PriceInfo, 0.38.0): what the record says of one item on this faction's
+-- house. { at = the latest full scan's time, units = the units it listed (nil when that scan is over
+-- root.STALE_DAYS old or the item was not in it), usual = the median daily price of up to a week
+-- before that scan (nil with no earlier day), days = the days behind usual }. nil with no record.
+function ns.PriceInfo(id, now)
+	local ah = type(ns.db) == "table" and ns.db.ah
+	local h = type(ah) == "table" and ah[ns.Faction()]
+	if type(h) ~= "table" or type(h.days) ~= "table" or type(h.now) ~= "table" or type(h.now.at) ~= "number" then
+		return nil
+	end
+	if not ns.HasClock() then
+		return nil
+	end
+	local out = { at = h.now.at }
+	local cur = type(h.now.items) == "table" and h.now.items[id]
+	if type(cur) == "table" and type(cur.q) == "number" and (now or time()) - h.now.at <= root.STALE_DAYS * 86400 then
+		out.units = cur.q
+	end
+	local usual, _, series = ns.Usual(h, id, ns.Day(h.now.at))
+	out.usual, out.days = usual, series and #series or 0
+	return out
+end
+
 -- The lists for this faction's house. Returns a report:
 --   { state = "nodata" | "nobase" | "ok", at = time of the scan, days = most days behind a usual price,
 --     tradeUp, tradeDown, otherUp, otherDown, vendor, cheap, bags = { row, ... },

@@ -83,7 +83,8 @@ check("but not gear", db.resaleGear, false)
 check("measuring on by default", db.learn, true)
 check("recipes you do not know: off by default", db.unknown, false)
 check("craft profit on recipe tooltips: on by default", db.profit, true)
-check("stats are not an option", ns.options[9], nil)
+check("prices: current by default", db.prices, "now")
+check("stats are not an option", ns.options[10], nil)
 capture(function()
 	FireEvent("PLAYER_LOGIN")
 end)
@@ -468,6 +469,61 @@ check("an item the server does not know ends the wait", ns.waiting[VEST_ITEM], n
 check("without a refresh", #Timers, queued)
 ns.CraftCost(VEST)
 Items[VEST_ITEM] = cachedVest
+
+-- Auction prices (0.38.0, owner: "heavily lean toward the current prices ... with some protection
+-- or warning about low volume low price listings"). Market Movers' record stands in here (the
+-- movers suite tests the record itself).
+do
+	local M = root.features.movers
+	local realInfo = M.PriceInfo
+	local Info = {}
+	M.PriceInfo = function(id)
+		return Info[id]
+	end
+	Prices[BOLT], Ages[BOLT], db.vendor[BOLT] = 1000, 0, nil
+	check("prices: current by default", db.prices, "now")
+	Info[BOLT] = { at = Now, units = 40, usual = 1500, days = 5 }
+	local cc = ns.CraftCost(VEST)
+	check("current: the lowest listing now", cc.reagents[1].id == BOLT and cc.reagents[1].unit, 1000)
+	check("plenty listed: no mark", cc.few, nil)
+	Info[BOLT].units = 2
+	cc = ns.CraftCost(VEST)
+	check("two listed: marked few listed", cc.few and cc.few[1].id, BOLT)
+	check("...with its usual price", cc.few and cc.few[1].usualPrice, 1500)
+	check("...the cost stays current", cc.cost, 1010)
+	local fewO = ns.Evaluate(VEST, nil, nil, true)
+	local _, fewLines = ns.TipLines(fewO)
+	check("tooltip: names it, how many and its usual price", has(fewLines, "2 listed, usually"), true)
+	check("vendor-bought thread is never marked", #cc.few, 1)
+	Info[BOLT].units = 5
+	check("five listed: not marked", ns.CraftCost(VEST).few, nil)
+	local bigSch = { outputItemID = VEST_ITEM, reagentSlotSchematics = { { quantityRequired = 8, reagents = { { itemID = BOLT } } } } }
+	check("fewer listed than one craft needs: marked", ns.CraftCost(VEST, false, bigSch).few ~= nil, true)
+
+	root.SetOption(ns, "prices", "usual")
+	cc = ns.CraftCost(VEST)
+	check("usual: the median of the record", cc.reagents[1].unit, 1500)
+	check("...said so", cc.reagents[1].usual, true)
+	local _, usualLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+	check("tooltip: auction, usual", has(usualLines, "auction, usual"), true)
+	Info[BOLT] = { at = Now, units = 40, days = 0 }
+	check("no earlier day yet: the current price stands in", ns.CraftCost(VEST).reagents[1].unit, 1000)
+	Info[BOLT] = { at = Now - 5 * 86400, usual = 1500, days = 4 }
+	db.vendor[BOLT] = 1200
+	check("a record over 3 days old loses to a vendor price, like an old auction price", ns.CraftCost(VEST).reagents[1].unit, 1200)
+	db.vendor[BOLT] = nil
+	Info[BOLT] = nil
+	check("no record at all: current", ns.CraftCost(VEST).reagents[1].unit, 1000)
+	local out = capture(function()
+		ns.OnSlash("prices")
+	end)
+	check("/kwu prices switches back to current", db.prices == "now" and has(out, "current prices"), true)
+	M.PriceInfo = function()
+		error("record broke")
+	end
+	check("a record that errors: current, no error", ns.CraftCost(VEST).reagents[1].unit, 1000)
+	M.PriceInfo = realInfo
+end
 FireEvent("GET_ITEM_INFO_RECEIVED", Secret())
 check("a secret item id is ignored", ns.waiting[VEST_ITEM], true)
 FireEvent("GET_ITEM_INFO_RECEIVED", VEST_ITEM, true)
@@ -941,6 +997,18 @@ check("/kwu unknown turns it off", db.unknown, false)
 check("and says so", has(said, "recipes you know only"), true)
 ns.OnSlash("unknown")
 check("and on again", db.unknown, true)
+
+-- Usual prices under the panel (0.38.0): the bundle carries Market Movers, so it shows.
+check("the usual prices check box shows beside Market Movers", panel.pricesCheck and panel.pricesCheck:IsShown(), true)
+panel.pricesCheck:SetChecked(true)
+panel.pricesCheck:Click()
+check("ticking it ranks by usual prices", db.prices, "usual")
+RunTimers()
+check("and it stays ticked on the next fill", panel.pricesCheck.checked, true)
+panel.pricesCheck:SetChecked(false)
+panel.pricesCheck:Click()
+check("unticking it goes back to current", db.prices, "now")
+RunTimers()
 
 panel.unknownCheck:SetChecked(false)
 panel.unknownCheck:Click()

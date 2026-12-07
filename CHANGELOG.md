@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.0
+
+- **Skill-Up Odds: few listed, and current or usual prices.** Costs still use today's lowest
+  auction price, but a material with fewer than 5 listed, or fewer than one craft needs, is marked
+  "few listed" on its panel row, and the tooltip names it with its usual price: a cheap price a
+  couple of listings hold up may be gone after the first buy. A new Usual prices box under the
+  Next Skill Point panel (setting Auction Prices, or `/kwu prices`) ranks by each material's usual
+  price instead, the median of up to a week of scans, so one cheap or costly listing no longer
+  reorders the panel; Craft Profit on recipe tooltips follows it. Both read Market Movers' scan
+  record, so they need Market Movers on (in the bundle) and, for usual prices, a scan before today.
+
 ## 0.37.0
 
 - **Reagent Uses: search any recipe or material.** Type part of a name in the search box at the

@@ -74,11 +74,11 @@ function ns.RecipeProfit(item)
 	end
 	local r = { spell = spell, out = out, qty = (c.out == out and c.outQty) or 1, cost = c.cost, stale = c.stale, missing = c.missing }
 	local each
-	local ah = root.AuctionPrice(out)
+	local ah, age, _, usual = ns.AuctionOf(out) -- option prices: current or usual (0.38.0)
 	local vendor = SellPrice(out)
+	r.few = c.few
 	if ah and (not vendor or ah * (1 - ns.CUT) > vendor) then
-		each, r.source = ah * (1 - ns.CUT), "ah"
-		local age = root.AuctionAge(out)
+		each, r.source, r.usual = ah * (1 - ns.CUT), "ah", usual or nil
 		if root.AuctionStale(age) and (not r.stale or age > r.stale) then
 			r.stale = age
 		end
@@ -114,7 +114,8 @@ function ns.ProfitLines(tooltip, item)
 		return
 	end
 	local value = r.profit >= 0 and (GAIN .. "+|r" .. root.Money(r.profit)) or (LOSS .. "-|r" .. root.Money(-r.profit))
-	tooltip:AddDoubleLine(LABEL, value .. (r.stale and (" " .. OLD .. "(old prices)|r") or ""))
+	local note = r.stale and "(old prices)" or r.few and "(few listed)" or ns.db.prices == "usual" and "(usual prices)" or nil
+	tooltip:AddDoubleLine(LABEL, value .. (note and (" " .. (note == "(usual prices)" and GREY or OLD) .. note .. "|r") or ""))
 	local made = r.qty ~= 1 and (QtyText(r.qty) .. " made sell for ") or "Sells for "
 	tooltip:AddLine(
 		"  "

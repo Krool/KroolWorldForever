@@ -184,7 +184,9 @@ local SOURCE = { vendor = "vendor", ah = "auction" }
 
 -- "vendor", "auction", "auction, today", "auction, 5 days old".
 local function SourceText(rg)
-	if rg.source ~= "ah" or rg.age == nil then
+	if rg.source == "ah" and rg.usual then
+		return "auction, usual" -- option prices "usual": the median of up to a week (0.38.0)
+	elseif rg.source ~= "ah" or rg.age == nil then
 		return SOURCE[rg.source] or "?"
 	elseif rg.age == 0 then
 		return "auction, today"
@@ -197,7 +199,7 @@ end
 -- "auction, today" for what the result sells for; "vendor" otherwise.
 local function ResaleSource(c)
 	if c.resaleSource == "ah" then
-		return SourceText({ source = "ah", age = c.resaleAge })
+		return SourceText({ source = "ah", age = c.resaleAge, usual = c.resaleUsual })
 	end
 	return SOURCE[c.resaleSource] or "vendor"
 end
@@ -309,6 +311,18 @@ function ns.TipLines(o)
 			add("A craft costs " .. root.Money(c.cost) .. Grey(": " .. table.concat(parts, ", ")))
 			if c.stale then
 				add(("|cffff9955Auction prices up to %d days old.|r"):format(c.stale) .. Grey(" Scan the auction house for fresh ones."))
+			end
+			if c.few then
+				local parts = {}
+				for _, rg in ipairs(c.few) do
+					parts[#parts + 1] = ("%s %d listed%s"):format(
+						ns.ItemName(rg.id),
+						rg.few,
+						rg.usualPrice and (", usually " .. root.Money(rg.usualPrice)) or ""
+					)
+				end
+				add("|cffff9955Few listed:|r " .. table.concat(parts, "; "))
+				add(Grey("A price only a few listings hold up may be gone after the first buy."))
 			end
 			if c.resale and c.resale > 0 then
 				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. ResaleSource(c) .. ")"))
@@ -777,6 +791,9 @@ end
 
 local UNKNOWN_TIP = "Also ranks the recipes you could learn at your skill but have not: a grey icon, a blue name, "
 	.. "and where to learn it. What learning one costs is not counted."
+local PRICES_TIP = "Ranks by each material's usual price, the median of up to a week of Market Movers' daily "
+	.. "record, instead of today's lowest listing: one cheap or costly listing no longer reorders the list. Off: "
+	.. "current prices, with a material few are listed of marked few listed."
 
 -- Under the rows: Show recipes you don't know (option unknown).
 local function BuildFooter(f)
@@ -791,6 +808,22 @@ local function BuildFooter(f)
 	label:SetPoint("LEFT", cb, "RIGHT", 2, 1)
 	label:SetText("Show recipes you don't know")
 	f.unknownCheck, f.unknownLabel = cb, label
+
+	-- Usual prices (option prices, 0.38.0): only where Market Movers keeps the record it reads.
+	local pc = UI.Check(f, 22, function(_, on)
+		root.SetOption(ns, "prices", on and "usual" or "now")
+	end)
+	pc:SetPoint("BOTTOMRIGHT", -78, 6)
+	UI.Tip(pc, function()
+		return "Usual Prices", { PRICES_TIP }
+	end)
+	local plabel = UI.Text(f, "GameFontHighlightSmall")
+	plabel:SetPoint("LEFT", pc, "RIGHT", 2, 1)
+	plabel:SetText("Usual prices")
+	local has = type(root.features.movers) == "table"
+	pc:SetShown(has)
+	plabel:SetShown(has)
+	f.pricesCheck, f.pricesLabel = pc, plabel
 end
 
 local function BuildPanel()
@@ -964,6 +997,9 @@ local function FillPanel()
 	local flash = ns.flashRecipe
 	ns.flashRecipe = nil
 	panel.unknownCheck:SetChecked(ns.db.unknown and true or false)
+	if type(panel.pricesCheck) == "table" then
+		panel.pricesCheck:SetChecked(ns.db.prices == "usual")
+	end
 	for _, row in ipairs(panel.rows) do
 		row.o, row.teacher, row.where, row.used = nil, nil, nil, false
 		row.best:Hide()
@@ -1010,6 +1046,8 @@ local function FillPanel()
 		end
 		if o.craft and o.craft.stale then
 			bits[#bits + 1] = "|cffff9955old prices|r"
+		elseif o.craft and o.craft.few then
+			bits[#bits + 1] = "|cffff9955few listed|r"
 		end
 		local have = not o.unknown and C_TradeSkillUI and Num(Call(C_TradeSkillUI.GetCraftableCount, o.id))
 		if have and have > 0 then
@@ -1142,7 +1180,7 @@ ns.description = "In the crafting window: the chance each recipe gives a skill p
 	.. "could learn now as well, marked and with where to learn them: with QuestieDB installed, the vendors of your "
 	.. "side that sell the recipe, nearest first, and a click puts a map pin on one. At your skill cap the panel names the rank to "
 	.. "learn next and the nearest who teach it, with a map pin a click away. On a recipe's tooltip, Craft Profit "
-	.. "says what one craft earns: the crafted item's price less its materials."
+	.. "says what one craft earns: the crafted item's price less its materials. With Market Movers on, a material few are listed of is marked, and Auction Prices can rank by the usual price (the median of a week) instead of today's."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -1170,6 +1208,22 @@ ns.options = {
 		label = "Show Recipes You Don't Know",
 		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With QuestieDB installed, it names the vendors of your side that sell the recipe, nearest first, and leaves out a recipe only the other side's vendors sell; click one of these recipes for a map pin on the nearest. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
 		default = false,
+	},
+	{
+		key = "prices",
+		type = "choice",
+		label = "Auction Prices",
+		tooltip = "Current: the lowest price on the auction house now, what buying today costs. A material that "
+			.. "fewer than 5 are listed of (or fewer than one craft needs) is marked few listed, with its usual price. "
+			.. "Usual: the median of up to a week of daily prices from Market Movers' record, so one cheap or costly "
+			.. "listing does not reorder the panel. Both need Market Movers' record (the Krool World Forever bundle "
+			.. "with Market Movers on); Usual also needs a scan before today, and until then the current price stands "
+			.. "in. The check box under the panel switches this as well.",
+		default = "now",
+		choices = {
+			{ value = "now", label = "Current" },
+			{ value = "usual", label = "Usual (Median Of A Week)" },
+		},
 	},
 	{
 		key = "profit",
@@ -1287,9 +1341,15 @@ function ns.OnSlash(msg)
 	elseif msg == "unknown" then
 		root.SetOption(ns, "unknown", not ns.db.unknown)
 		ns:Print(ns.db.unknown and "the panel also ranks recipes you could learn now." or "the panel ranks the recipes you know only.")
+	elseif msg == "prices" or msg == "usual" then
+		root.SetOption(ns, "prices", ns.db.prices == "usual" and "now" or "usual")
+		ns:Print(
+			ns.db.prices == "usual" and "costs use usual prices (the median of up to a week)."
+				or "costs use current prices; a material few are listed of is marked."
+		)
 	elseif msg == "help" then
 		ns:Print(
-			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu options."
+			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu prices switches between current and usual prices; /kwu options."
 		)
 	else
 		PrintTable()

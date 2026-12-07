@@ -51,6 +51,20 @@ function root.AuctionAge(item)
 	return nil
 end
 
+-- What the auction house record says of an item beyond Auctionator's current price (0.38.0):
+-- { at, units = units listed in the latest full scan, usual = the median daily price of up to a
+-- week before it, days = the days behind usual }. Market Movers keeps that record (MarketMovers
+-- ns.PriceInfo), so this is nil where it does not run: a standalone without it, or no scan yet.
+function root.PriceInfo(id)
+	local M = root.features and root.features.movers
+	local fn = type(M) == "table" and M.PriceInfo
+	if type(fn) ~= "function" or type(id) ~= "number" then
+		return nil
+	end
+	local ok, info = pcall(fn, id)
+	return ok and type(info) == "table" and info or nil
+end
+
 -- An auction price older than this many days is called old: features mark it, and Skill-Up Odds
 -- lets a vendor price beat it. An unknown age is never old (an Auctionator without the age call).
 root.STALE_DAYS = 3

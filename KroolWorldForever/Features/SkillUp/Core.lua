@@ -663,24 +663,46 @@ function ns.Stale(age)
 	return root.AuctionStale(age)
 end
 
--- Copper for one of an item, where it came from ("vendor" or "ah") and, for an auction price, its
--- age in days: the cheaper of a vendor price seen at a merchant and Auctionator's price, except that
--- a stale auction price never beats a vendor price. nil when neither is known.
+-- Option prices (0.38.0, owner 2026-12-07: "we need to like heavily lean toward the current prices
+-- tho ... maybe its a toggle defaulted to current but with some protection or warning about low
+-- volume low price listings. the other side of the toggle would show the median and resort the
+-- items accordingly"). "now": Auctionator's current price, what buying today costs. "usual": the
+-- median daily price of Market Movers' record (root.PriceInfo), up to a week, so one cheap or
+-- costly listing does not reorder the panel; the current price stands in until the record has a
+-- day before today. Either way an auction price that fewer than FEW units (or fewer than one craft
+-- needs) hold up is marked "few listed".
+ns.FEW = 5
+
+-- An item's auction price under option prices: price, age in days, root.PriceInfo's record, and
+-- whether it is the usual price. nil price when there is none.
+function ns.AuctionOf(id)
+	local info = root.PriceInfo(id)
+	if ns.db.prices == "usual" and info and info.usual then
+		local age = type(info.at) == "number" and type(time) == "function" and math.floor((time() - info.at) / 86400)
+		return info.usual, age and math.max(age, 0) or nil, info, true
+	end
+	local a = root.AuctionPrice(id)
+	return a, a and root.AuctionAge(id), info, false
+end
+
+-- Copper for one of an item, where it came from ("vendor" or "ah"), for an auction price its age
+-- in days, the record (root.PriceInfo) and whether the usual price was taken: the cheaper of a
+-- vendor price seen at a merchant and the auction price, except that a stale auction price never
+-- beats a vendor price. nil when neither is known.
 function ns.UnitCost(itemID)
 	local v = ns.db.vendor and ns.db.vendor[itemID]
-	local a = root.AuctionPrice(itemID)
-	local age = a and root.AuctionAge(itemID)
+	local a, age, info, usual = ns.AuctionOf(itemID)
 	if v and a then
 		if v <= a or ns.Stale(age) then
 			return v, "vendor"
 		end
-		return a, "ah", age
+		return a, "ah", age, info, usual
 	end
 	if v then
 		return v, "vendor"
 	end
 	if a then
-		return a, "ah", age
+		return a, "ah", age, info, usual
 	end
 	return nil
 end
@@ -710,18 +732,27 @@ function ns.CraftCost(id, unknown, sch)
 	for _, slot in ipairs(type(sch.reagentSlotSchematics) == "table" and sch.reagentSlotSchematics or {}) do
 		local qty = Num(slot.quantityRequired)
 		if qty and qty > 0 and (basic == nil or slot.reagentType == nil or slot.reagentType == basic) then
-			local bestId, bestUnit, bestSrc, bestAge
+			local bestId, bestUnit, bestSrc, bestAge, bestInfo, bestUsual
 			for _, rg in ipairs(type(slot.reagents) == "table" and slot.reagents or {}) do
 				local rid = Num(rg.itemID)
 				if rid and rid > 0 then
-					local unit, src, age = ns.UnitCost(rid)
+					local unit, src, age, info, usual = ns.UnitCost(rid)
 					if not bestId or (unit and (not bestUnit or unit < bestUnit)) then
-						bestId, bestUnit, bestSrc, bestAge = rid, unit, src, age
+						bestId, bestUnit, bestSrc, bestAge, bestInfo, bestUsual = rid, unit, src, age, info, usual
 					end
 				end
 			end
 			if bestId then
-				res.reagents[#res.reagents + 1] = { id = bestId, qty = qty, unit = bestUnit, source = bestSrc, age = bestAge }
+				local rg = { id = bestId, qty = qty, unit = bestUnit, source = bestSrc, age = bestAge, usual = bestUsual }
+				res.reagents[#res.reagents + 1] = rg
+				-- Few listed: an auction price that a handful of units hold up, or fewer than this
+				-- craft needs, may be gone after the first purchase.
+				local units = bestSrc == "ah" and type(bestInfo) == "table" and Num(bestInfo.units)
+				if units and units < math.max(ns.FEW, qty) then
+					rg.few, rg.usualPrice = units, Num(bestInfo.usual)
+					res.few = res.few or {}
+					res.few[#res.few + 1] = rg
+				end
 				if ns.Stale(bestAge) and (not res.stale or bestAge > res.stale) then
 					res.stale = bestAge
 				end
@@ -749,8 +780,8 @@ function ns.CraftCost(id, unknown, sch)
 			end
 			local each, src = sell or 0, "vendor"
 			if ns.db.resaleAH and cached then
-				local ah = root.AuctionPrice(out)
-				local age = ah and root.AuctionAge(out)
+				local ah, age, _, usual = ns.AuctionOf(out)
+				res.resaleUsual = usual or nil
 				if ah and ns.Stale(age) then
 					ah = nil -- an old price is no promise the result still sells for it
 				end
