@@ -275,7 +275,7 @@ On by default: yes. Toggle: `/kwf skillup on|off`. Commands: `/kwu, /skillup`.
 |---|---|---|
 | Show Odds In The Recipe List | On | Puts the skill-up chance beside each recipe's arrow. Hover it for how it is worked out and what a point costs. |
 | Show The Next Skill Point Panel | On | Docks a panel beside the crafting window that ranks your learned recipes by the gold a skill point costs on average. At your skill cap it names the next rank and who teaches it, nearest first. |
-| Show Recipes You Don't Know | Off | Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With QuestieDB installed, it names the vendors of your side that sell the recipe, nearest first; click one of these recipes for a map pin on the nearest. What learning one costs is not counted. The check box under the panel turns this on and off as well. |
+| Show Recipes You Don't Know | Off | Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With QuestieDB installed, it names the vendors of your side that sell the recipe, nearest first, and leaves out a recipe only the other side's vendors sell; click one of these recipes for a map pin on the nearest. What learning one costs is not counted. The check box under the panel turns this on and off as well. |
 | Show Craft Profit On Recipe Tooltips | On | On a recipe's tooltip (Plans, Patterns, Formulas and the like), under its Vendor and Auction lines: what one craft earns. That is the crafted item's Auctionator price after the 5% cut, or its vendor price when that is more, less its materials at the cheaper of their auction and vendor prices. Gear counts at its auction price here, where one listing can set it. |
 | Subtract What The Result Sells For | On | Takes the crafted item's vendor price off the cost of a craft. |
 | Value The Result At Auction | On | Uses the crafted item's Auctionator price (after the 5% cut) when it beats the vendor price and is at most 3 days old, for results that stack, like potions and bars. A craft that sells for more than its reagents shows in green. Turn it off if you vendor what you craft. |
@@ -336,7 +336,7 @@ On by default: yes. Toggle: `/kwf fishing on|off`. Commands: `/kwfish`.
 
 ### Reagent Uses
 
-Hold a key over a crafting material and its tooltip lists every recipe that uses it, grouped by profession and colored by your skill, with who knows each one or where it is learned.
+Hold a key over a crafting material and its tooltip lists every recipe that uses it, grouped by profession and colored by your skill, with who knows each one or where it is learned. The hub's search box (or /ru search) finds any recipe or material: its reagents, who makes each one, and what uses it.
 
 On by default: yes. Toggle: `/kwf reagents on|off`. Commands: `/ru, /reagentuses`.
 
