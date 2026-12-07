@@ -197,6 +197,28 @@ function ns.HasSellers(spell)
 	return Lib() ~= nil and Num(spell) ~= nil and #Vendors(spell) > 0
 end
 
+-- Whether only the other side can buy the recipe (0.37.0, owner 2026-12-07: "its still showing
+-- raptor hide harness on my Night elf"): every vendor QuestieDB names is the other side's, and the
+-- data's letters know no other way to learn it (trainer, drop, fishing, quest). The Next Skill
+-- Point panel leaves such a recipe out. False without QuestieDB or the player's side, and for a
+-- recipe no vendor sells: nothing is hidden on a guess.
+function ns.OtherSideOnly(spell, src)
+	if tostring(src or ""):find("[TDFQ]") or not Lib() or not Num(spell) then
+		return false
+	end
+	local side = ns.PlayerSide and ns.PlayerSide()
+	local list = side and Vendors(spell) or {}
+	if #list == 0 then
+		return false
+	end
+	for _, v in ipairs(list) do
+		if not v.rec.side or v.rec.side == side then
+			return false
+		end
+	end
+	return true
+end
+
 -- Who sells the recipe: { mine = { seller, ... }, other = { seller, ... }, otherSide = "Horde" },
 -- each { npc, name, item, spot, place, yards }, the player's side's nearest first (those on
 -- another continent after them, by name); the other side's by name. nil without QuestieDB, or

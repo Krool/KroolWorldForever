@@ -1168,7 +1168,7 @@ ns.options = {
 		key = "unknown",
 		type = "toggle",
 		label = "Show Recipes You Don't Know",
-		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With QuestieDB installed, it names the vendors of your side that sell the recipe, nearest first; click one of these recipes for a map pin on the nearest. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
+		tooltip = "Adds the recipes you could learn at your skill but have not to the Next Skill Point panel, ranked by the same odds and costs, with a grey icon, a blue name and where to learn them. With QuestieDB installed, it names the vendors of your side that sell the recipe, nearest first, and leaves out a recipe only the other side's vendors sell; click one of these recipes for a map pin on the nearest. What learning one costs is not counted. The check box under the panel turns this on and off as well.",
 		default = false,
 	},
 	{

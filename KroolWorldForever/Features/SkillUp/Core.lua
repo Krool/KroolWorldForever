@@ -1066,7 +1066,8 @@ function ns.Rank(prof)
 				local info = T and Call(T.GetRecipeInfo, id)
 				if not (type(info) == "table" and info.learned) then
 					local o = ns.EvaluateUnknown(id, prof, true, info)
-					if o then
+					-- Sold only to the other side, and no other way to learn it: not offered (0.37.0).
+					if o and not (ns.OtherSideOnly and ns.OtherSideOnly(id, o.src)) then
 						list[#list + 1] = o
 					end
 				end

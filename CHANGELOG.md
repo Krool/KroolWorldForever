@@ -13,6 +13,11 @@
 - **The hub: search and resize.** The same box finds features by name: click one to open it, as
   its card does. Drag the hub's bottom-right corner to make it bigger or smaller; the cards widen
   with it, and it keeps the size. Right-click the corner to go back to the normal size.
+- **Skill-Up Odds: a recipe only the other side can buy is no longer suggested.** With Show
+  Recipes You Don't Know on and QuestieDB installed, the Next Skill Point panel leaves out a recipe
+  that only the other side's vendors sell, unless a trainer, a drop or a quest also teaches it. A
+  Night Elf leatherworker is no longer offered Raptor Hide Harness, whose pattern only Tunkk, a
+  Horde vendor, sells.
 
 ## 0.36.1
 

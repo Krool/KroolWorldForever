@@ -1313,6 +1313,28 @@ do
 	check("a click on the harness: no pin", Waypoint, nil)
 	check("...the toast says only Horde vendors sell it", ToastText():find("Only Horde vendors sell it: Tunkk, Arathi Highlands.", 1, true) ~= nil, true)
 
+	-- The panel (0.37.0, owner: "its still showing raptor hide harness on my Night elf"): a recipe
+	-- only the other side's vendors sell, with no other way to learn it, is not offered.
+	check("only Horde vendors sell the harness", ns.OtherSideOnly(HARNESS, "V"), true)
+	check("...but a recipe that also drops stays", ns.OtherSideOnly(HARNESS, "VD"), false)
+	check("the kit: your side sells it too", ns.OtherSideOnly(KIT, "R"), false)
+	check("a recipe no vendor sells is not hidden on a guess", ns.OtherSideOnly(1, "R"), false)
+	local oldLine, oldLw, oldUnknown = OpenLine, Skill[165], ns.db.unknown
+	OpenLine, Skill[165] = 165, 150
+	root.SetOption(ns, "unknown", true)
+	ns.ForgetProfession()
+	local inPanel, offered = Unknowns(ns.Rank())
+	check("a Night Elf leatherworker at 150 is not offered the harness", inPanel[HARNESS], nil)
+	check("...but other recipes to learn still are", offered > 0, true)
+	PlayerFaction = "Horde"
+	ns.ForgetProfession()
+	inPanel = Unknowns(ns.Rank())
+	check("a Horde leatherworker is", inPanel[HARNESS] ~= nil, true)
+	PlayerFaction = "Alliance"
+	OpenLine, Skill[165] = oldLine, oldLw
+	root.SetOption(ns, "unknown", oldUnknown)
+	ns.ForgetProfession()
+
 	-- A Horde character: the other way round.
 	PlayerFaction = "Horde"
 	buy = ns.WhereToBuy(KIT)

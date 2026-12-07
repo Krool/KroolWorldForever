@@ -299,7 +299,11 @@ where to learn it", then "same with forceful armor kit". `Sellers.lua`.
 - **Sides:** `friendlyToFaction` "A", "H", "AH" (both); nil (hostile to both) is left out. The
   player's side's vendors are listed nearest first (another continent's after, by name); when only
   the other side's sell it, the row reads "Horde vendor" and the tooltip "Only Horde vendors sell
-  it: Tunkk, Arathi Highlands."
+  it: Tunkk, Arathi Highlands." Since 0.37.0 (owner, 2026-12-07: "its still showing raptor hide
+  harness on my Night elf") such a recipe is left out of the panel (`ns.OtherSideOnly`) unless its
+  letters also hold a trainer, drop, fishing or quest; so the tag shows only on those. Nothing is
+  hidden without QuestieDB or for a recipe no vendor sells. A neutral auction house may still sell
+  the pattern; the panel does not count on it.
 - **The panel:** an unknown row's tag is "not known: vendor, <nearest's zone>". Its tooltip adds
   "Sold by:" and the nearest three (zone and distance), then "Click for a map pin on the nearest."
   A click pins the nearest and toasts "Map pin on Saenorion, Darnassus (40 yards): sells Pattern:
