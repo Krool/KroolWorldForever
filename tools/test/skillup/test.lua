@@ -79,7 +79,7 @@ check("list odds on by default", db.list, true)
 check("panel on by default", db.panel, true)
 check("resale on by default", db.resale, true)
 check("results valued at auction by default", db.resaleAH, true)
-check("but not gear", db.resaleGear, false)
+check("gear too, by default (0.42.3)", db.resaleGear, true)
 check("measuring on by default", db.learn, true)
 check("recipes you do not know: off by default", db.unknown, false)
 check("craft profit on recipe tooltips: on by default", db.profit, true)
@@ -444,18 +444,35 @@ check("a paying point ranks before a costly one", ns.Better(paid, { id = 1, perP
 local _, payLines = ns.TipLines(paid)
 check("tooltip: sold at auction, with the age", has(payLines, "auction, today"), true)
 check("tooltip: the point is a gain", has(payLines, "A point costs |cff33ff99+"), true)
--- A result that does not stack: one listing sets its price, so it counts only on request.
+-- A result that does not stack: one listing sets its price. Counted at auction by default (0.42.3),
+-- at no more than its usual price; with the option off it stays at the vendor's.
 Items[VEST_ITEM].stack = 1
 c = ns.CraftCost(VEST)
-check("gear stays at the vendor price", c.resale, 300)
-check("what the auction would bring is kept for the tooltip", c.unsold, 1900)
-local _, gearLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
-check("tooltip: says the auction price is not counted", has(gearLines, "Not counted: it does not stack"), true)
-root.SetOption(ns, "resaleGear", true)
-c = ns.CraftCost(VEST)
-check("gear at auction when asked", c.resale, 1900)
+check("gear at auction by default", c.resale, 1900)
 check("then nothing is left uncounted", c.unsold, nil)
+check("and it is marked gear", c.resaleGear, true)
+local _, gearLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+check("tooltip: warns that one listing can set a gear price", has(gearLines, "one listing can set this price"), true)
+do
+	local M = root.features.movers
+	local realInfo = M.PriceInfo
+	M.PriceInfo = function(id)
+		return id == VEST_ITEM and { at = Now, units = 3, usual = 1500, days = 5 } or nil
+	end
+	c = ns.CraftCost(VEST)
+	check("a gear listing above its usual price counts at the usual", c.resale, math.floor(1500 * 0.95 + 0.5) == 1425 and 1425 or 1500 * 0.95)
+	check("and says so", c.resaleCapped, true)
+	local _, capLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+	check("tooltip: counted at its usual price", has(capLines, "counted at its usual price"), true)
+	M.PriceInfo = realInfo
+end
 root.SetOption(ns, "resaleGear", false)
+c = ns.CraftCost(VEST)
+check("option off: gear stays at the vendor price", c.resale, 300)
+check("what the auction would bring is kept for the tooltip", c.unsold, 1900)
+local _, offLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
+check("tooltip: says the auction price is not counted", has(offLines, "Not counted: it does not stack"), true)
+root.SetOption(ns, "resaleGear", true)
 Items[VEST_ITEM].stack = nil
 -- A result the client has not cached: no stack size, so no auction price yet.
 local cachedVest = Items[VEST_ITEM]
@@ -926,7 +943,7 @@ check("tab shown beside the open panel", tab.shown, true)
 GameTooltip:SetOwner(tab)
 check("tab tooltip handled", tab:GetTooltipTextSetupFunction()(GameTooltip), true)
 check("tab tooltip says what a click does", has(GameTooltip.lines, "Click to hide"), true)
-check("and what a result counts for", has(GameTooltip.lines, "Results that stack count at their auction price"), true)
+check("and what a result counts for", has(GameTooltip.lines, "gear at no more than its usual price"), true)
 check("and how the odds are made", has(GameTooltip.lines, "tuned by 11 crafts on this account"), true)
 ProfessionsFrame.rightProfessionTabs[3].shown = true -- a profession learned
 ProfessionsFrame:RefreshRightTabs()

@@ -94,11 +94,15 @@ panel that ranks learned recipes by the gold a point costs on average.
 - **The one-time switch.** Defaults are written into the slice on first load, so a saved "off"
   cannot be told from the old default. `OnLoad` turns it on once and marks `db.auctionDefault = 1`
   (learned data, not an option); an "off" set after that stays.
-- **Only results that stack**, by `C_Item.GetItemInfo`'s stack size. Many sellers make the price of
-  a potion or a bar; one listing makes the price of a piece of armor, and Auctionator's API gives
-  the lowest listing only, with no count. A result that does not stack counts at auction only with
-  `resaleGear` (off by default); otherwise `CraftCost` keeps what the auction would bring in
-  `unsold` and the tooltip says it is not counted. This rule is a judgment, not a measurement.
+- **Gear, capped at its usual price.** Many sellers make the price of a potion or a bar (stack size
+  from `C_Item.GetItemInfo`); one listing can make the price of a piece of armor, and Auctionator's
+  API gives the lowest listing only, with no count. Until 0.42.3 a result that did not stack counted
+  at the vendor price unless `resaleGear` was on. The owner (2026-12-08): "just using vendor for
+  gear feels wrong", so `resaleGear` is on by default (turned on once with `db.gearDefault`, like
+  `auctionDefault`) and gear counts at its auction price after the cut, but never above Market
+  Movers' usual price for it (`resaleCapped`), so one high listing does not make a craft look
+  cheap. The tooltip says gear sells slower. With the option off, `CraftCost` keeps what the
+  auction would bring in `unsold` and the tooltip says it is not counted.
 - **A result not in the item cache** has no stack size. It counts for nothing, its id goes in
   `ns.waiting`, and `GET_ITEM_INFO_RECEIVED` for it re-prices the panel.
 - **Below zero.** A net below zero gives a gold a point below zero, shown green with a plus. A

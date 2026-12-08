@@ -771,8 +771,10 @@ end
 -- The result is worth its vendor price, or its auction price after the cut when that is more
 -- (option resaleAH, on by default since 0.28.0). An auction price counts only for a result that
 -- stacks (potions, bars, bolts): many sellers make that price. For one that does not (armor,
--- weapons, bags) a single listing sets it, so it counts only with option resaleGear; unsold holds
--- what it would have brought, for the tooltip. A result the client has not cached yet has no stack
+-- weapons, bags) a single listing sets it, so it counts at no more than the usual price when Market
+-- Movers knows one (resaleCapped), and only with option resaleGear (on by default since 0.42.3,
+-- owner: "just using vendor for gear feels wrong"); resaleGear marks such a result. With the option
+-- off, unsold holds what it would have brought, for the tooltip. A result the client has not cached yet has no stack
 -- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
 -- re-prices the panel. sch: a schematic to price instead of the client's (recipe profit's fallback).
 -- crafts: how many crafts the materials are bought for (ns.BatchCrafts; BATCH_CRAFTS by default).
@@ -853,12 +855,23 @@ function ns.CraftCost(id, unknown, sch, crafts)
 					ah = nil -- an old price is no promise the result still sells for it
 				end
 				local after = ah and ah * (1 - CUT)
+				local gear = not (stack and stack > 1)
+				if after and gear then
+					-- One listing sets a gear price: never count more than its usual price (Market
+					-- Movers' record), so one high listing does not make a craft look cheap.
+					local usual = q.info and Num(q.info.usual)
+					if usual and usual * (1 - CUT) < after then
+						after, res.resaleCapped = usual * (1 - CUT), true
+					end
+				end
 				if after and after > each then
-					if ns.db.resaleGear or (stack and stack > 1) then
-						each, src, res.resaleAge = after, "ah", age
+					if ns.db.resaleGear or not gear then
+						each, src, res.resaleAge, res.resaleGear = after, "ah", age, gear or nil
 					else
 						res.unsold = after * res.outQty
 					end
+				else
+					res.resaleCapped = nil
 				end
 			end
 			res.resale, res.resaleSource = each * res.outQty, each > 0 and src or nil

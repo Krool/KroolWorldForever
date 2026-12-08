@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.42.3
+
+- **Skill-Up Odds: crafted gear counts at its auction price.** Armor, weapons and bags you craft
+  were valued at the vendor price, since one listing can set the price of an item that does not
+  stack. Now they count at their auction price after the 5% cut, like potions and bars, but never
+  above the item's usual price when Market Movers knows it, so one high listing does not make a
+  craft look cheap. The tooltip notes that gear sells slower. Value Gear At Auction Too is now on
+  by default (turned on once); turn it off to count gear at the vendor price again.
+
 ## 0.42.2
 
 - **Search: a cleaner list.** The faded magnifying glass no longer sits behind the results once

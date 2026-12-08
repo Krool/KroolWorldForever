@@ -213,7 +213,7 @@ local function ResaleText()
 	end
 	if ns.db.resaleAH and root.HasAuctionator() then
 		if ns.db.resaleGear then
-			return "Results count at their auction price after the 5% cut, or the vendor's when that pays more."
+			return "Results count at their auction price after the 5% cut (gear at no more than its usual price), or the vendor's when that pays more."
 		end
 		return "Results that stack count at their auction price after the 5% cut, the rest at the vendor's. A craft that pays shows in green."
 	end
@@ -334,6 +334,10 @@ function ns.TipLines(o)
 			end
 			if c.resale and c.resale > 0 then
 				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. ResaleSource(c) .. ")"))
+				if c.resaleGear then
+					add(Grey(c.resaleCapped and "Gear: counted at its usual price, under today's listing. Gear sells slower than potions."
+						or "Gear: one listing can set this price, and gear sells slower than potions."))
+				end
 			end
 			if c.unsold then
 				add(Grey("At auction it lists for " .. root.Money(c.unsold) .. " after the cut. Not counted: it does not stack, so one listing sets that price."))
@@ -1349,8 +1353,8 @@ ns.options = {
 		key = "resaleGear",
 		type = "toggle",
 		label = "Value Gear At Auction Too",
-		tooltip = "Also uses the auction price for a result that does not stack, like armor, weapons and bags. One listing sets the price of such an item, so it may never sell for it.",
-		default = false,
+		tooltip = "Also uses the auction price for a result that does not stack, like armor, weapons and bags, at no more than its usual price when Market Movers knows it. One listing can set the price of such an item, and it sells slower: turn this off to count gear at the vendor price.",
+		default = true,
 	},
 	{
 		key = "learn",
@@ -1502,6 +1506,12 @@ function ns.OnLoad()
 	if ns.db.auctionDefault ~= 1 then
 		ns.db.auctionDefault = 1
 		root.SetOption(ns, "resaleAH", true)
+	end
+	-- Value Gear At Auction Too is on by default since 0.42.3 (owner: "just using vendor for gear
+	-- feels wrong"); the old default "off" is turned on once, and turning it off afterwards sticks.
+	if ns.db.gearDefault ~= 1 then
+		ns.db.gearDefault = 1
+		root.SetOption(ns, "resaleGear", true)
 	end
 	-- A scan that lands while the crafting window is open re-prices the panel at once.
 	ns.auctionHooked = root.OnAuctionPrices(function()
