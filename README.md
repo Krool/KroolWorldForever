@@ -283,7 +283,7 @@ On by default: yes. Toggle: `/kwf skillup on|off`. Commands: `/kwu, /skillup`.
 | Show Craft Profit On Recipe Tooltips | On | On a recipe's tooltip (Plans, Patterns, Formulas and the like), under its Vendor and Auction lines: what one craft earns. That is the crafted item's Auctionator price after the 5% cut, or its vendor price when that is more, less its materials at the cheaper of their auction and vendor prices. Gear counts at its auction price here, where one listing can set it. |
 | Subtract What The Result Sells For | On | Takes the crafted item's vendor price off the cost of a craft. |
 | Value The Result At Auction | On | Uses the crafted item's Auctionator price (after the 5% cut) when it beats the vendor price and is at most 3 days old, for results that stack, like potions and bars. A craft that sells for more than its reagents shows in green. Turn it off if you vendor what you craft. |
-| Value Gear At Auction Too | Off | Also uses the auction price for a result that does not stack, like armor, weapons and bags. One listing sets the price of such an item, so it may never sell for it. |
+| Value Gear At Auction Too | On | Also uses the auction price for a result that does not stack, like armor, weapons and bags, at no more than its usual price when Market Movers knows it. One listing can set the price of such an item, and it sells slower: turn this off to count gear at the vendor price. |
 | Measure Your Crafts | On | Records each craft's skill before and after, account-wide. Your yellow and green crafts tune the odds. |
 
 ### Sayge's Fortune
