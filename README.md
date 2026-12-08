@@ -200,7 +200,7 @@ On by default: yes. Toggle: `/kwf questtrash on|off`. Commands: `/fqt, /questtra
 
 ### Kill Value
 
-Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. Herbs, mining veins and fishing pools show what they yield the same way. The search box finds where an item drops and what a creature or boss drops (classic drop data).
+Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. Herbs, mining veins and fishing pools show what they yield the same way. The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen).
 
 On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue`.
 
@@ -300,7 +300,7 @@ On by default: yes. Toggle: `/kwf fortune on|off`. Commands: `/sayge, /kwsayge`.
 
 ### Least Valuable
 
-Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack at the best of its vendor price, auction price and, on a character with Enchanting, disenchant value. It never marks quest items, keys, ammunition, class reagents, profession tools, unopened containers, equipment-set gear, buff food, items worth nothing (the Hearthstone), or anything you /kwl ignore.
+Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack at the best of its vendor price, auction price and, on a character with Enchanting, disenchant value. An auction listing far under the usual price (with Market Movers' record) is taken for bait and valued at the usual price. It never marks quest items, keys, ammunition, class reagents, profession tools, unopened containers, equipment-set gear, buff food, items worth nothing (the Hearthstone), or anything you /kwl ignore.
 
 On by default: yes. Toggle: `/kwf leastvaluable on|off`. Commands: `/kwl, /leastvaluable`.
 

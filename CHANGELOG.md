@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.41.0
+
+- **Least Valuable: one cheap listing no longer makes an item look worthless.** With Market Movers'
+  record (the bundle), an auction listing under three quarters of an item's usual price is taken
+  for bait, as Skill-Up Odds has done since 0.39.0: the item is valued at its usual price, so it is
+  not marked least valuable for it, and its value reads "(low listing 75s, usually 1g 10s)" on the
+  tooltip, in /kwl and on the Bags Full card. The single KW Least Valuable addon has no Market
+  Movers record and is unchanged.
+- **Market Movers: few-listed bargains.** A bargain with fewer than 5 listed shows "1 listed" (or
+  2, 3, 4) in its Listed column, and its tooltip says a bargain that thin may be gone before you
+  buy a stack. The price shown is still the lowest listing.
+- **Kill Value: your own loot in the drop search.** The search now adds the drops you have looted
+  to the classic data, so creatures and items Forever added are found once you have looted them.
+  Rows from your loot say "seen by you: 3 of 40 kills", and an item's chance from a creature you
+  have killed is the same blended number its tooltip shows. Creature names the classic data and
+  QuestieDB lack come from the creature's tooltip, recorded from now on; until you see one again
+  it shows as "Creature <id>".
+
 ## 0.40.0
 
 - **Dungeon Entrances: a pin at every dungeon and raid door.** A new feature, and a new single
