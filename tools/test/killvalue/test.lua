@@ -1867,6 +1867,70 @@ do
 	check("zone page: a boss, opening its loot", RowWith(zpage, "Test Warlord") ~= nil and RowWith(zpage, "Test Warlord").key == "c:6109", true)
 	check("zone page: bosses have their own header", RowWith(zpage, "Bosses") ~= nil, true)
 
+	-- your own loot (Kill Value's learned data) beside the baseline
+	local clubBefore = {}
+	for _, r in ipairs(ns.SearchPage("i:887").rows) do
+		clubBefore[#clubBefore + 1] = Plain(r.text or r.note or r.header) .. "|" .. Plain(r.right)
+	end
+	check("learned: nothing learned, no row says 'seen by you'", RowWith(ns.SearchPage("i:887"), "seen by you"), nil)
+	check("learned: a boar of your own is not found yet", Find(ns.Search({ "boar" }), "c:777001"), nil)
+	ItemCache[777002] = { name = "Forever Tusk", quality = 2 }
+	ItemCache[777003] = { name = "Worm Gland", quality = 1 }
+	Units.mouseover = { name = "Glimmer Boar" }
+	FKV.NoteUnit(777001, "mouseover")
+	for i = 1, 4 do
+		FKV.RecordCorpse(777001, "Creature-0-0-0-0-777001-0000000" .. i, 0, i <= 3 and { [777002] = 1 } or {})
+	end
+	for i = 1, 2 do
+		FKV.RecordCorpse(3, "Creature-0-0-0-0-3-0000000" .. i, 0, { [777003] = 1 })
+	end
+	-- no SearchReset: the index notices that learned data moved
+	local tusk = Find(ns.Search({ "tusk" }), "i:777002")
+	check("learned: an item only your loot has shown is found", tusk ~= nil and Plain(tusk.right), "drops from 1")
+	local boar = Find(ns.Search({ "glimmer" }), "c:777001")
+	check("learned: a creature QuestieDB cannot name is found by the name its tooltip showed", boar ~= nil, true)
+	local tuskPage = ns.SearchPage("i:777002")
+	local boarRow = RowWith(tuskPage, "Glimmer Boar")
+	check("learned item page: the boar is listed with its counts", boarRow ~= nil and Plain(boarRow.text):find("seen by you: 3 of 4 kills", 1, true) ~= nil, true)
+	check("...at the tooltip's chance (3 of 4 kills, no baseline)", boarRow ~= nil and Plain(boarRow.right), "75%")
+	check("...under its own header", RowWith(tuskPage, "Seen in your loot") ~= nil, true)
+	local boarPage = ns.SearchPage("c:777001")
+	check("learned creature page: titled with the learned name", boarPage ~= nil and boarPage.title, "Glimmer Boar")
+	local tuskRow = RowWith(boarPage, "Forever Tusk")
+	check("...its item row has the counts and the mark", tuskRow ~= nil and Plain(tuskRow.text):find("seen by you: 3 of 4 kills (not in classic data)", 1, true) ~= nil, true)
+	check("...and the chance", tuskRow ~= nil and Plain(tuskRow.right), "75%")
+	check("...the note says it is not classic data", RowWith(boarPage, "Not in the classic data and your own loot") ~= nil, true)
+	local glandRow = RowWith(ns.SearchPage("c:3"), "Worm Gland")
+	check("learned item on a baseline creature appears on its page", glandRow ~= nil and Plain(glandRow.text):find("seen by you: 2 of 2 kills (not in classic data)", 1, true) ~= nil, true)
+	local clubRow = RowWith(ns.SearchPage("c:3"), "Test Club")
+	check("a baseline row of that creature shows what you saw (0 of 2) and the blend (below the classic 10%)", clubRow ~= nil and Plain(clubRow.text):find("seen by you: 0 of 2 kills", 1, true) ~= nil and Plain(clubRow.right):find("^8%.%d%%$") ~= nil, true)
+	check("...the same creature on the item's page, with the same chance", (function()
+		local r = RowWith(ns.SearchPage("i:887"), "Test Worm")
+		return r ~= nil and Plain(r.text):find("seen by you: 0 of 2 kills", 1, true) ~= nil and Plain(r.right):find("8%.%d%%") ~= nil
+	end)(), true)
+	local glandPage = ns.SearchPage("i:777003")
+	check("a baseline creature is listed for an item only your loot has shown", RowWith(glandPage, "Test Worm") ~= nil and RowWith(glandPage, "Seen in your loot") ~= nil, true)
+	local clubAfter = {}
+	for _, r in ipairs(ns.SearchPage("i:887").rows) do
+		clubAfter[#clubAfter + 1] = Plain(r.text or r.note or r.header) .. "|" .. Plain(r.right)
+	end
+	local others, afterSet = true, {}
+	for _, b in ipairs(clubAfter) do
+		afterSet[b] = true
+	end
+	for _, a in ipairs(clubBefore) do
+		if not a:find("^Test Worm") and not afterSet[a] then
+			others = false
+		end
+	end
+	check("baseline rows of creatures you have no kills of are unchanged", others, true)
+	check("a creature with no baseline and no name falls back to 'Creature <id>'", (function()
+		FKV.RecordCorpse(777009, "Creature-0-0-0-0-777009-00000001", 0, { [777002] = 1 })
+		return RowWith(ns.SearchPage("i:777002"), "Creature 777009") ~= nil
+	end)(), true)
+	FKV.AttachDB({})
+	check("learned: erased data leaves the search (the index notices)", Find(ns.Search({ "tusk" }), "i:777002"), nil)
+
 	-- without QuestieDB
 	noQuestie()
 	ns.SearchReset()

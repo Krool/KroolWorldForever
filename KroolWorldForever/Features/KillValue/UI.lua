@@ -415,7 +415,7 @@ local function Status()
 		npcs = npcs + 1
 		corpses = corpses + (rec.n or 0)
 	end
-	local hasAH = type(Auctionator) == "table" and type(Auctionator.API) == "table"
+	local hasAH = root.HasAuctionator()
 	Print(
 		("baseline: %s creatures, %s items. Source: %s"):format(
 			tostring(D.creatures or 0),
@@ -461,7 +461,7 @@ end
 ns.title = "Kill Value"
 ns.description = "Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. "
 	.. "Herbs, mining veins and fishing pools show what they yield the same way. "
-	.. "The search box finds where an item drops and what a creature or boss drops (classic drop data)."
+	.. "The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen)."
 ns.icon = "Interface\\Icons\\INV_Misc_Coin_02"
 ns.blurb = "Gold per kill, herb, vein and pool"
 
@@ -476,7 +476,7 @@ function ns.HubStatus()
 	if skin and skin > 0 then
 		parts[#parts + 1] = "Skinning " .. skin
 	end
-	if type(Auctionator) == "table" and FKV.cfg.ah then
+	if root.HasAuctionator() and FKV.cfg.ah then
 		parts[#parts + 1] = "AH prices"
 	end
 	return "|cffaaaaaa" .. table.concat(parts, "  ·  ") .. "|r"

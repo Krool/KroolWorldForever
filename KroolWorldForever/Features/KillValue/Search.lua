@@ -7,6 +7,9 @@
 --   a zone    -> its bosses, rare elites and rares (QuestieDB's zone for each), each opening its loot
 -- The numbers are Kill Value's baseline (Data.lua, classic 1.12 loot): Forever may differ, and the
 -- pages say so. Chances are per kill and count the average stack, as the tooltip's values do.
+-- The loot the player has seen (ns.db.learned, 0.40.1) is indexed beside it: a creature or item
+-- the baseline lacks is found, and a row you have kills for uses the tooltip's blend
+-- (FKV.DropEstimate) and says "seen by you". The learned part is rebuilt when FKV.learnedRev moves.
 --
 -- Names and places come from QuestieDB when it is installed (the way Skill-Up's Sellers.lua reads
 -- it). Without it items are found by the client's own names, creatures cannot be named, and the
@@ -19,7 +22,7 @@
 local _, root = ...
 local ns = root.Feature("killvalue")
 
-ns.searchWhat = "where items drop and what creatures drop (classic data)"
+ns.searchWhat = "where items drop and what creatures drop (classic data and your loot)"
 
 local DIM, GOLD, WHITE = "|cff8c8c8c", "|cffffd100", "|cffffffff"
 local QUALITY = { [0] = "|cff9d9d9d", "|cffffffff", "|cff1eff00", "|cff0070dd", "|cffa335ee", "|cffff8000", "|cffe6cc80" }
@@ -90,6 +93,10 @@ local creatureName, creatureHay = {}, {}
 local zones, zoneName, zoneHay, zoneNpcs = {}, {}, {}, {} -- zones: { area, ... }
 local namesAt, unnamed = nil, 0
 local waiting = {} -- items asked of the server for their name
+local baseItems, baseItemSet, baseCreatures, baseCreatureSet -- the baseline's lists, before learned ones
+local lrnItem, lrnNpc = {}, {} -- item -> { npc, ... } and npc -> learned record, from ns.db.learned
+local learnedAt, newLearned = nil, false -- FKV.learnedRev the learned index was built at
+local creatureTried, fromLearned = {}, {} -- creatures QuestieDB was asked for; names taken from the record
 
 local function Push(t, k, a, b)
 	local list = t[k]
@@ -143,6 +150,62 @@ local function BuildIndex()
 	end
 	for item in pairs(seen) do
 		items[#items + 1] = item
+	end
+	table.sort(items)
+	table.sort(creatures)
+end
+
+-- The player's own loot beside the baseline: every learned creature and item joins the lists the
+-- search scans. Cheap (one pass over ns.db.learned), so it reruns whenever FKV.learnedRev moved.
+local function MergeLearned()
+	local FKV = ns.FKV
+	learnedAt, newLearned = FKV and FKV.learnedRev, true
+	baseItems = baseItems or items
+	baseCreatures = baseCreatures or creatures
+	if not baseItemSet then
+		baseItemSet, baseCreatureSet = {}, {}
+		for _, id in ipairs(baseItems) do
+			baseItemSet[id] = true
+		end
+		for _, id in ipairs(baseCreatures) do
+			baseCreatureSet[id] = true
+		end
+	end
+	lrnItem, lrnNpc = {}, {}
+	local newItems, newCreatures = {}, {}
+	for npc, rec in pairs(ns.db and ns.db.learned or {}) do
+		if type(npc) == "number" and type(rec) == "table" and Num(rec.n) and rec.n > 0 and type(rec.items) == "table" then
+			lrnNpc[npc] = rec
+			if not baseCreatureSet[npc] then
+				newCreatures[#newCreatures + 1] = npc
+			end
+			for id, q in pairs(rec.items) do
+				if type(id) == "number" and Num(q) and q > 0 then
+					local list = lrnItem[id]
+					if not list then
+						list = {}
+						lrnItem[id] = list
+						if not baseItemSet[id] then
+							newItems[#newItems + 1] = id
+						end
+					end
+					list[#list + 1] = npc
+				end
+			end
+		end
+	end
+	items, creatures = {}, {}
+	for _, id in ipairs(baseItems) do
+		items[#items + 1] = id
+	end
+	for _, id in ipairs(newItems) do
+		items[#items + 1] = id
+	end
+	for _, id in ipairs(baseCreatures) do
+		creatures[#creatures + 1] = id
+	end
+	for _, id in ipairs(newCreatures) do
+		creatures[#creatures + 1] = id
 	end
 	table.sort(items)
 	table.sort(creatures)
@@ -230,23 +293,41 @@ local function BuildNames()
 			end
 		end
 	end
-	if fresh and lib then
+	if lib then
 		for _, npc in ipairs(creatures) do
-			local n = Text(Read(NpcDB.name, npc))
-			if n then
-				creatureName[npc], creatureHay[npc] = n, n:lower()
+			if not creatureTried[npc] then
+				creatureTried[npc] = true
+				local n = Text(Read(NpcDB.name, npc))
+				if n then
+					creatureName[npc], creatureHay[npc], fromLearned[npc] = n, n:lower(), nil
+				end
 			end
 		end
-		BuildZones()
+		if fresh then
+			BuildZones()
+		end
 	end
+	-- a creature QuestieDB cannot name (Forever added it) goes by the name its tooltip showed
+	for npc, rec in pairs(lrnNpc) do
+		local n = Text(rec.name)
+		if n and (creatureName[npc] == nil or fromLearned[npc]) then
+			creatureName[npc], creatureHay[npc], fromLearned[npc] = n, n:lower(), true
+		end
+	end
+	newLearned = false
 	namesAt = Now()
 end
 
 local function Ready()
 	if not built then
 		BuildIndex()
+		learnedAt = nil
 	end
-	if namesAt == nil or (unnamed > 0 and Now() - namesAt >= RETRY) then
+	local rev = ns.FKV and ns.FKV.learnedRev
+	if learnedAt == nil or learnedAt ~= rev then
+		MergeLearned()
+	end
+	if namesAt == nil or newLearned or (unnamed > 0 and Now() - namesAt >= RETRY) then
 		BuildNames()
 	end
 end
@@ -322,7 +403,35 @@ local function Count(item)
 		local u = refUsers[r[i]]
 		n = n + (u and #u / 2 or 0)
 	end
+	if n == 0 and lrnItem[item] then
+		n = #lrnItem[item] -- the baseline lacks it: the creatures you have seen drop it
+	end
 	return n
+end
+
+-- ------------------------------------------------------------------ your own drops
+
+-- What you have seen of `item` on creature `npc`, as the row says it, or nil without kills.
+local function SeenText(npc, item)
+	local rec = lrnNpc[npc]
+	if not rec then
+		return nil
+	end
+	local q = type(rec.items) == "table" and Num(rec.items[item]) or 0
+	return DIM .. ("  seen by you: %d %s %d kills"):format(q, q > rec.n and "in" or "of", rec.n) .. "|r"
+end
+
+-- The chance per kill the tooltip would use for `item` on `npc` (baseQ: the baseline's, with the
+-- learned factors; nil when the baseline lacks it). A creature you have no kills of keeps baseQ.
+local function Estimate(npc, item, baseQ)
+	if not lrnNpc[npc] then
+		return baseQ
+	end
+	local est, seenQ, n = ns.FKV.DropEstimate(npc, item, baseQ)
+	if est == nil and n > 0 then
+		est = seenQ / n -- too few kills to trust alone: still show what was seen
+	end
+	return est
 end
 
 local function ItemEntry(item)
@@ -431,14 +540,14 @@ local function SortedByQty(map)
 	return list
 end
 
-local function CreatureRow(npc, q, indent)
+local function CreatureRow(npc, q, indent, item)
 	local zone = ZoneOf(npc)
 	local lt = LevelText(npc)
 	return {
 		key = "c:" .. npc,
 		icon = ICON_CREATURE,
 		indent = indent,
-		text = WHITE .. CreatureLabel(npc) .. "|r" .. (zone and (DIM .. "  " .. zone .. "|r") or ""),
+		text = WHITE .. CreatureLabel(npc) .. "|r" .. (zone and (DIM .. "  " .. zone .. "|r") or "") .. (item and SeenText(npc, item) or ""),
 		right = (lt ~= "" and (DIM .. lt .. "  |r") or "") .. GOLD .. Chance(q) .. "|r",
 	}
 end
@@ -453,9 +562,10 @@ local function ItemPage(item)
 	local indexed = direct[item] ~= nil or viaRef[item] ~= nil
 	local own, world = {}, {}
 	local worldPools = 0
+	local FKV = ns.FKV
 	for i = 1, direct[item] and #direct[item] or 0, 2 do
 		local npc = direct[item][i]
-		own[npc] = (own[npc] or 0) + direct[item][i + 1]
+		own[npc] = (own[npc] or 0) + direct[item][i + 1] * FKV.ItemFactor(item)
 	end
 	local r = viaRef[item]
 	for i = 1, r and #r or 0, 2 do
@@ -465,16 +575,29 @@ local function ItemPage(item)
 			if target == world then
 				worldPools = worldPools + 1
 			end
+			local f = FKV.PoolFactor(r[i])
 			for j = 1, #users, 2 do
-				target[users[j]] = (target[users[j]] or 0) + users[j + 1] * r[i + 1]
+				target[users[j]] = (target[users[j]] or 0) + users[j + 1] * r[i + 1] * f
 			end
+		end
+	end
+	-- a creature you have kills of reads as the tooltip does; the ones only you have seen drop it follow
+	for _, map in ipairs({ own, world }) do
+		for npc, q in pairs(map) do
+			map[npc] = Estimate(npc, item, q)
+		end
+	end
+	local mine = {}
+	for _, npc in ipairs(lrnItem[item] or {}) do
+		if own[npc] == nil and world[npc] == nil then
+			mine[npc] = Estimate(npc, item, nil)
 		end
 	end
 	local ownList = SortedByQty(own)
 	if #ownList > 0 then
 		rows[#rows + 1] = { header = "Drops from (classic drop data)" }
 		for i = 1, math.min(#ownList, ROW_CAP) do
-			rows[#rows + 1] = CreatureRow(ownList[i].id, ownList[i].q, true)
+			rows[#rows + 1] = CreatureRow(ownList[i].id, ownList[i].q, true, item)
 		end
 		if #ownList > ROW_CAP then
 			rows[#rows + 1] = { note = DIM .. ("and %d more creatures with a lower chance"):format(#ownList - ROW_CAP) .. "|r" }
@@ -487,10 +610,20 @@ local function ItemPage(item)
 			note = DIM .. ("%d creatures can drop it (best %d shown)"):format(#worldList, math.min(WORLD_SHOW, #worldList)) .. "|r",
 		}
 		for i = 1, math.min(#worldList, WORLD_SHOW) do
-			rows[#rows + 1] = CreatureRow(worldList[i].id, worldList[i].q, true)
+			rows[#rows + 1] = CreatureRow(worldList[i].id, worldList[i].q, true, item)
 		end
 	end
-	if #ownList == 0 and #worldList == 0 and indexed then
+	local mineList = SortedByQty(mine)
+	if #mineList > 0 then
+		rows[#rows + 1] = { header = "Seen in your loot (not in the classic data)" }
+		for i = 1, math.min(#mineList, ROW_CAP) do
+			rows[#rows + 1] = CreatureRow(mineList[i].id, mineList[i].q, true, item)
+		end
+		if #mineList > ROW_CAP then
+			rows[#rows + 1] = { note = DIM .. ("and %d more creatures"):format(#mineList - ROW_CAP) .. "|r" }
+		end
+	end
+	if #ownList == 0 and #worldList == 0 and #mineList == 0 and indexed then
 		rows[#rows + 1] = { note = DIM .. "No creature in the classic data drops it.|r" }
 	end
 	if lib then
@@ -561,27 +694,44 @@ end
 
 local function CreaturePage(npc)
 	local s = ns.Data and ns.Data.mob and ns.Data.mob[npc]
-	if type(s) ~= "string" then
+	local learned = lrnNpc[npc]
+	if type(s) ~= "string" and not learned then
 		return nil
 	end
-	local drops, refs = s:match("^[^|]*|([^|]*)|([^|]*)|")
-	local loot = {}
-	for id, q in (drops or ""):gmatch("(%d+):([%d%.e%-]+)") do
-		id = tonumber(id)
-		loot[id] = (loot[id] or 0) + tonumber(q)
-	end
-	for rid, times in (refs or ""):gmatch("(%d+):([%d%.e%-]+)") do
-		local pool = ns.Data.ref and ns.Data.ref[tonumber(rid)]
-		for id, q in (type(pool) == "string" and pool or ""):gmatch("(%d+):([%d%.e%-]+)") do
+	local FKV = ns.FKV
+	local loot, fromBase = {}, {}
+	if type(s) == "string" then
+		local drops, refs = s:match("^[^|]*|([^|]*)|([^|]*)|")
+		for id, q in (drops or ""):gmatch("(%d+):([%d%.e%-]+)") do
 			id = tonumber(id)
-			loot[id] = (loot[id] or 0) + tonumber(times) * tonumber(q)
+			loot[id] = (loot[id] or 0) + tonumber(q) * FKV.ItemFactor(id)
+		end
+		for rid, times in (refs or ""):gmatch("(%d+):([%d%.e%-]+)") do
+			local pool = ns.Data.ref and ns.Data.ref[tonumber(rid)]
+			local f = FKV.PoolFactor(tonumber(rid))
+			for id, q in (type(pool) == "string" and pool or ""):gmatch("(%d+):([%d%.e%-]+)") do
+				id = tonumber(id)
+				loot[id] = (loot[id] or 0) + tonumber(times) * tonumber(q) * f
+			end
+		end
+	end
+	for id in pairs(loot) do
+		fromBase[id] = true
+		loot[id] = Estimate(npc, id, loot[id])
+	end
+	local mine = {} -- items only your loot has shown
+	for id, q in pairs(learned and learned.items or {}) do
+		if not fromBase[id] and type(id) == "number" and Num(q) and q > 0 then
+			loot[id] = Estimate(npc, id, nil)
+			mine[id] = true
 		end
 	end
 	local rows = {}
 	local zone = ZoneOf(npc)
 	local lt = LevelText(npc)
+	local what = type(s) == "string" and "  Classic drop data" or "  Not in the classic data"
 	rows[1] = {
-		note = DIM .. (lt ~= "" and (lt .. "  ") or "") .. (zone or "") .. "|r" .. DIM .. "  Classic drop data: Forever may differ.|r",
+		note = DIM .. (lt ~= "" and (lt .. "  ") or "") .. (zone or "") .. "|r" .. DIM .. what .. (learned and " and your own loot" or "") .. ": Forever may differ.|r",
 	}
 	if not Lib() then
 		Missing(rows)
@@ -600,7 +750,8 @@ local function CreaturePage(npc)
 			item = item,
 			icon = ItemIcon(item),
 			indent = true,
-			text = name and Colored(item, name) or (DIM .. "Item " .. item .. "|r"),
+			text = (name and Colored(item, name) or (DIM .. "Item " .. item .. "|r"))
+				.. (learned and (SeenText(npc, item) or "") .. (mine[item] and (DIM .. " (not in classic data)|r") or "") or ""),
 			right = GOLD .. Chance(q) .. "|r",
 		}
 	end
@@ -664,7 +815,7 @@ function ns.SearchPage(key)
 		return nil
 	end
 	if kind == "i" then
-		if direct[id] or viaRef[id] or Lib() then
+		if direct[id] or viaRef[id] or lrnItem[id] or Lib() then
 			return ItemPage(id)
 		end
 	elseif kind == "c" then
@@ -713,4 +864,7 @@ function ns.SearchReset()
 	itemName, itemHay, creatureName, creatureHay = {}, {}, {}, {}
 	zones, zoneName, zoneHay, zoneNpcs = {}, {}, {}, {}
 	areaNames, waiting = {}, {}
+	baseItems, baseItemSet, baseCreatures, baseCreatureSet = nil, nil, nil, nil
+	lrnItem, lrnNpc, learnedAt, newLearned = {}, {}, nil, false
+	creatureTried, fromLearned = {}, {}
 end

@@ -498,10 +498,14 @@ function FKV.AttachDB(db)
 	for _, g in ipairs(skinList) do
 		skinSet[g] = true
 	end
+	FKV.learnedRev = (FKV.learnedRev or 0) + 1 -- the drop search rebuilds its learned index
 	FKV.cleaned = CleanGatherLoot(db) -- creatures cleaned now (reported at login)
 	FKV.BuildCoinFactors(db)
 	FKV.BuildLootFactors(db)
 end
+
+local names = {} -- npc -> the name its tooltip showed this session (bounded like `seen`)
+local nameCount = 0
 
 local function Learned(npcId)
 	local rec = ns.db and ns.db.learned and ns.db.learned[npcId]
@@ -558,6 +562,8 @@ function FKV.RecordCorpse(npcId, guid, coin, items)
 		ns.db.learned[npcId] = rec
 		EvictNPCs(npcId)
 	end
+	rec.name = rec.name or names[npcId] -- for the drop search, when QuestieDB cannot name it
+	FKV.learnedRev = (FKV.learnedRev or 0) + 1
 	rec.n = rec.n + 1
 	rec.coin = rec.coin + (coin or 0)
 	for id, q in pairs(items or {}) do
@@ -586,6 +592,21 @@ end
 function FKV.NoteUnit(npcId, unit)
 	if not npcId or type(unit) ~= "string" then
 		return
+	end
+	local okN, name = pcall(UnitName, unit)
+	if okN and not Secret(name) and type(name) == "string" and name ~= "" and names[npcId] ~= name then
+		if names[npcId] == nil then
+			if nameCount >= SEEN_MAX then
+				names, nameCount = {}, 0
+			end
+			nameCount = nameCount + 1
+		end
+		names[npcId] = name
+		local rec = ns.db and ns.db.learned and ns.db.learned[npcId]
+		if type(rec) == "table" and rec.name ~= name then
+			rec.name = name
+			FKV.learnedRev = (FKV.learnedRev or 0) + 1
+		end
 	end
 	local okT, _, typeId = pcall(UnitCreatureType, unit)
 	local okF, _, familyId = pcall(UnitCreatureFamily, unit)
@@ -792,6 +813,20 @@ function FKV.Blend(observed, corpses, baseline)
 		return (observed or 0) / corpses, "learned"
 	end
 	return nil, nil
+end
+
+-- What the tooltip would count per kill of `itemId` from creature `npcId`: baseQ is the baseline
+-- quantity (nil when the baseline lacks the item). Returns the estimate (nil: too little seen),
+-- the item quantity you have seen and your corpse count. The drop search shows the same number.
+function FKV.DropEstimate(npcId, itemId, baseQ)
+	local L = Learned(npcId)
+	local n = L and L.n or 0
+	local itemBase = baseQ
+	if itemBase == nil and n < MIN_OBSERVED and GetMob(npcId) then
+		itemBase = 0 -- as Compute: a baseline of 0 for an item the baseline lacks, until trusted
+	end
+	local seenQ = L and type(L.items) == "table" and L.items[itemId] or 0
+	return (FKV.Blend(seenQ, n, itemBase)), seenQ, n
 end
 
 -- -------------------------------------------------------------------- prices
