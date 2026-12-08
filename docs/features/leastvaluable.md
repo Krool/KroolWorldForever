@@ -18,6 +18,12 @@ Least valuable in your bags                       30c
 - **Best price:** the highest of the vendor price, the item's own auction price (by link, so
   suffixes and item levels are told apart) and its disenchant value, with the 5% auction cut taken
   off the last two. This is Disenchant Value's `ns.Best`; it now also returns the copper.
+- **A lone low listing is not believed** (owner, 2026-12-08, as Skill-Up Odds 0.39.0): Auctionator's
+  price is its single lowest listing, and one bait listing could make a valuable item look like the
+  least valuable thing carried (the card has a Delete button). With Market Movers' record
+  (`root.PriceInfo`), a price under `root.LOW_LISTING` (0.75) x the usual price is valued at the
+  usual price instead, and the tooltip, `/kwl` and the Bags Full card add "(low listing 75s,
+  usually 1g 10s)". Without Market Movers (KW Least Valuable) nothing changes.
 - **Bound items** have no auction price.
 - **Disenchant value counts only when you can disenchant** (`C_SpellBook.ContainsAnyDisenchantSpell`),
   bound or not. Until 0.34.2 an unbound item's counted on every character; the owner (2026-12-05):

@@ -168,6 +168,47 @@ check("old price kept", e.stale, 5)
 check("old price dated", ns.Detail(e):find("seen 5 days ago", 1, true) ~= nil, true)
 Prices[CLOTH], Ages[CLOTH] = nil, nil
 
+-- A bait listing (0.41.0): one cheap listing under 0.75 x the usual price (Market Movers' record,
+-- root.PriceInfo) must not make the item the least valuable; it is valued at the usual price.
+do
+	local realInfo = root.PriceInfo
+	local Info = {}
+	root.PriceInfo = function(id)
+		return Info[id]
+	end
+	check("the threshold is shared", root.LOW_LISTING, 0.75)
+	-- CLOTH x2 (vendor 13c each), FANG x10 (vendor 3c each = 30c)
+	Prices[CLOTH] = 5 -- a bait listing: worth 4c net each at that price, 8c for two
+	check("no record: the lone low listing stands (vendor 26c beats it)", ns.SlotValue(0, 1).how, "vendor")
+	Prices[CLOTH] = 1
+	Info[CLOTH] = { usual = 200, units = 3 }
+	e = ns.SlotValue(0, 1)
+	check("bait: valued at the usual price", e.how, "auction")
+	check("...after the cut, both units", e.value, 380)
+	check("...the low listing is kept", e.low, 1)
+	check("...and the usual price", e.usual, 200)
+	check("...not marked least valuable", Mark(), "Broken Fang")
+	local detail = ns.Detail(e)
+	check("detail says low listing", detail:find("low listing", 1, true) ~= nil, true)
+	check("...with the listing and the usual price", detail:find(root.Money(1), 1, true) ~= nil and detail:find("usually " .. root.Money(200), 1, true) ~= nil, true)
+	Prices[CLOTH] = 150 -- exactly 0.75 x usual: a real price
+	e = ns.SlotValue(0, 1)
+	check("at 0.75 x usual the listing stands", e.low, nil)
+	check("...its own price after the cut", e.value, 285)
+	Prices[CLOTH] = 160
+	e = ns.SlotValue(0, 1)
+	check("over the threshold: its own price", e.value, 304)
+	check("...no low mark", e.low, nil)
+	Prices[CLOTH] = 1
+	Info[CLOTH] = { units = 3 } -- no usual price yet
+	e = ns.SlotValue(0, 1)
+	check("a record without a usual price changes nothing", e.how, "vendor")
+	check("...no low mark", e.low, nil)
+	root.PriceInfo = realInfo
+	check("without Market Movers: nothing changes", ns.SlotValue(0, 1).low, nil)
+	Prices[CLOTH] = nil
+end
+
 -- Greens: disenchant counts only when you can disenchant, bound or not (0.34.2).
 EmptyBags()
 MatPrices()

@@ -679,7 +679,7 @@ end
 --   search for it, shows whether more sell that low).
 -- - Fewer listed than the grind needs: marked "not enough listed".
 -- The grind: the crafts of the next BATCH_POINTS points at the odds (ns.BatchCrafts).
-ns.LOW = 0.75
+ns.LOW = root.LOW_LISTING -- Core/Prices.lua, shared with Least Valuable
 ns.BATCH_POINTS = 10
 ns.BATCH_CRAFTS = 10 -- crafts priced where there are no odds (a recipe's tooltip)
 

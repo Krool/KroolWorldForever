@@ -178,9 +178,13 @@ end
 -- -------------------------------------------------------------------- rows
 
 -- The last column: units listed (amber when stock is under half the usual), or units in the bags.
-local function LastText(r, tabKey)
+ns.FEW_LISTED = 5 -- a bargain with fewer than this many listed is marked "<q> listed"
+local function LastText(r, tabKey, listKey)
 	if tabKey == "bags" then
 		return ("%sx%d|r"):format(BLUE, r.bags or 0)
+	end
+	if (listKey == "vendor" or listKey == "cheap") and type(r.qty) == "number" and r.qty < ns.FEW_LISTED then
+		return ("|cffffaa33%d listed|r"):format(r.qty)
 	end
 	if r.usualQty and r.usualQty > 0 and r.qty < r.usualQty / 2 then
 		return ("|cffffaa33%d|r"):format(r.qty)
@@ -231,6 +235,12 @@ local function RowTip(self)
 		if r.days < 3 then
 			GameTooltip:AddLine("Only " .. r.days .. (r.days == 1 and " day" or " days") .. " of history: usual is a rough guide.", 0.6, 0.6, 0.6, true)
 		end
+	end
+	if (self.list == "vendor" or self.list == "cheap") and type(r.qty) == "number" and r.qty < ns.FEW_LISTED then
+		GameTooltip:AddLine(
+			("Only %d listed at this price. A bargain with so few listed may be one listing, gone before you buy a stack."):format(r.qty),
+			1, 0.67, 0.2, true
+		)
 	end
 	if r.vendor then
 		GameTooltip:AddDoubleLine("Vendor pays", root.Money(r.vendor), 1, 0.82, 0, 1, 1, 1)
@@ -312,7 +322,7 @@ local function FillRow(row, r, listKey, tabKey)
 		row.now:SetText(ns.Coin(r.now))
 		row.change:SetText(ns.ChangeText(r.change))
 	end
-	row.last:SetText(LastText(r, tabKey))
+	row.last:SetText(LastText(r, tabKey, listKey))
 	DrawTrend(row, r)
 	row:Show()
 end

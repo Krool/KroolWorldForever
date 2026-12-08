@@ -65,6 +65,11 @@ function root.PriceInfo(id)
 	return ok and type(info) == "table" and info or nil
 end
 
+-- Auctionator's lowest listing under this share of the usual price (PriceInfo) is taken for a lone
+-- low listing, possibly bait: Skill-Up Odds (0.39.0) and Least Valuable value the item at the usual
+-- price instead and say "low listing".
+root.LOW_LISTING = 0.75
+
 -- An auction price older than this many days is called old: features mark it, and Skill-Up Odds
 -- lets a vendor price beat it. An unknown age is never old (an Auctionator without the age call).
 root.STALE_DAYS = 3
