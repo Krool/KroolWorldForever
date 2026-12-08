@@ -219,8 +219,28 @@ AtlasLoot's use (what drops where, what a boss drops) without its browser. Three
   loot. The zone is QuestieDB's most common zone for the creature, named by `C_Map.GetAreaInfo`;
   a creature that spawns in several zones is listed in one only.
 
+**Your own loot is searched too** (0.40.1). `db.learned` is indexed beside the baseline, so a
+creature or item Forever added is found once you have looted it:
+
+* An item page adds "Seen in your loot (not in the classic data)": creatures that dropped it for
+  you and the baseline lacks. A creature page adds the learned items the baseline lacks, marked
+  "(not in classic data)".
+* A row for a creature you have kills of reads "seen by you: 3 of 40 kills" (item quantity, then
+  your looted corpses; "in" when the quantity exceeds the kills) and its chance is the tooltip's
+  number: `FKV.DropEstimate` (the baseline with the learned item and pool factors, blended by
+  `FKV.Blend`; with no baseline entry, observed per corpse from `MIN_OBSERVED` corpses, else the
+  raw seen / kills so the row still shows). A creature with no kills keeps the plain baseline.
+* **Names.** A learned creature is named by QuestieDB when it can, else by the name its tooltip
+  showed: `FKV.NoteUnit` keeps `UnitName` per creature for the session and `RecordCorpse` / `NoteUnit`
+  store it as `learned[npc].name` (records made before 0.40.1 get it the next time you hover or
+  loot that creature). With neither, the page says "Creature <id>". Item names come from the
+  client (`C_Item`, asked once; the page redraws on arrival).
+* The learned part of the index is rebuilt on the next search whenever `FKV.learnedRev` moved
+  (bumped by `RecordCorpse`, a new name and `AttachDB`): one pass over `db.learned`, no scan of
+  the baseline.
+
 Every page says "classic drop data": Forever may have changed loot, and creatures it added are
-not in it. Caps: 40 creatures per item page, 60 items per creature page, 80 per zone page, each
+in it only through what you have seen. Caps: 40 creatures per item page, 60 items per creature page, 80 per zone page, each
 with an "and N more" note.
 
 Names and zones come from QuestieDB when installed (guarded like Skill-Up's sellers). Without it,
