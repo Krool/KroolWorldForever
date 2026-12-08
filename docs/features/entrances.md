@@ -84,6 +84,16 @@ client.
   HandyNotes): dungeon and raid entrances, Forever's new ones included, on zone and continent maps
   and the minimap, with dungeon, raid, classic and new filters, level ranges and player counts.
   All Rights Reserved: its coordinates cannot be copied.
+- **OpenMap** (v0.8.17 in the owner's install, CurseForge 1735937, MIT; no HandyNotes): one stitched
+  world map. It already draws dungeon and raid entrances with level ranges (Data/Forever/Places.lua,
+  the same corpse points, plus seven of Forever's new dungeons placed by hand on their zone maps),
+  boats, zeppelins, flight masters, and townsfolk from Questie's NPC database (each kind a switch,
+  each shown only from its own zoom, so none at continent zoom; overlapping ones decluttered). One
+  icon size for all of it, and no minimap icons. It keeps Questie's icons on its map and honors
+  Questie's Hide Icons On Continents (Map/Extras.lua). Its API (API.lua, docs/api.md) gives an addon
+  that draws on the canvas the world-to-canvas position and the frame level to sit above its art;
+  this feature does not use it yet, so with OpenMap it draws a second entrance icon over OpenMap's
+  own, and only for the map under the view. Boats And Zeppelins does the same with its boats.
 - So the comment's whole ask (NPCs by type, a switch per map level including the minimap, size and
   opacity per type, no HandyNotes) is in none of them. QuestieDB's public API (`LibQuestieDB`,
   `Enum.npcFlags`, Forever NPC corrections) has the NPC data; Skill-Up Odds already reads its
