@@ -1,0 +1,365 @@
+-- Dungeon Entrances behavior checks. Runs after stubs.lua and the whole bundle.
+
+local failures, count = 0, 0
+local realPrint = print
+local function check(label, got, want)
+	count = count + 1
+	if got ~= want then
+		failures = failures + 1
+		realPrint("FAIL: " .. label .. " (got " .. tostring(got) .. ", want " .. tostring(want) .. ")")
+	else
+		realPrint("ok:   " .. label)
+	end
+end
+local function near(label, got, want)
+	check(label, type(got) == "number" and math.abs(got - want) < 0.01, true)
+end
+local function has(list, needle)
+	for _, l in ipairs(list) do
+		if tostring(l):find(needle, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+local function capture(fn)
+	local out = {}
+	print = function(...)
+		local t = {}
+		for i = 1, select("#", ...) do
+			t[#t + 1] = tostring((select(i, ...)))
+		end
+		out[#out + 1] = table.concat(t, " ")
+	end
+	local ok, err = pcall(fn)
+	print = realPrint
+	if not ok then
+		error(err)
+	end
+	return out
+end
+local function set(key, value)
+	capture(function()
+		RegisteredSettings["KroolWorldForever_entrances_" .. key]:SetValue(value)
+	end)
+end
+local function slash(msg)
+	return capture(function()
+		SlashCmdList.KROOLWORLDFOREVER_ENTRANCES(msg)
+	end)
+end
+
+local root = __ns
+local ns = root.features.entrances
+
+-- The pins the map shows now.
+local function Shown()
+	local out = {}
+	for _, pin in ipairs(ns.Pins()) do
+		if pin:IsShown() and rawget(pin, "entrance") then
+			out[#out + 1] = pin
+		end
+	end
+	return out
+end
+-- The shown pin that holds this instance, or nil.
+local function PinOf(name)
+	for _, pin in ipairs(Shown()) do
+		for _, m in ipairs(pin.entrance.members) do
+			if m.name == name then
+				return pin
+			end
+		end
+	end
+	return nil
+end
+local function Tip(pin)
+	GameTooltip:Reset()
+	GameTooltip.title = nil
+	pin.scripts.OnEnter(pin)
+	return GameTooltip
+end
+
+-- ---------------------------------------------------------------- lifecycle
+
+FireEvent("ADDON_LOADED", "KroolWorldForever")
+local db = KroolWorldForeverDB.features.entrances
+check("feature slice created", type(db), "table")
+check("on by default", db.enabled, true)
+check("dungeons on zone maps by default", db.dungeonZone, true)
+check("dungeons on continent maps by default", db.dungeonContinent, true)
+check("raids on zone maps by default", db.raidZone, true)
+check("raids on continent maps by default", db.raidContinent, true)
+check("dungeon icon size default", db.dungeonSize, 24)
+check("raid icon size default", db.raidSize, 24)
+check("dungeon opacity default", db.dungeonAlpha, 100)
+check("raid opacity default", db.raidAlpha, 100)
+capture(function()
+	FireEvent("PLAYER_LOGIN")
+end)
+check("enabled after login", ns.enabled, true)
+check("/kwe registered", SLASH_KROOLWORLDFOREVER_ENTRANCES1, "/kwe")
+check("hub icon", type(ns.icon), "string")
+check("hub blurb", type(ns.blurb), "string")
+local changed = WorldMapFrame.OnMapChanged
+ns.OnEnable()
+check("the map is hooked once only", WorldMapFrame.OnMapChanged, changed)
+check("no pins before the map opens", #Shown(), 0)
+
+-- ---------------------------------------------------------------- data
+
+check("data: build", type(ns.Data.build), "string")
+check("data: 23 instances", #ns.Data.instances, 23)
+local raids, doors, names = 0, 0, {}
+for _, inst in ipairs(ns.Data.instances) do
+	raids = raids + (inst.raid and 1 or 0)
+	local ok = type(inst.map) == "number" and (inst.continent == 0 or inst.continent == 1) and type(inst.x) == "number" and type(inst.y) == "number"
+	doors = doors + (ok and 1 or 0)
+	names[#names + 1] = inst.name
+end
+check("data: 4 raids", raids, 4)
+check("data: every instance has its door", doors, 23)
+check("data: the Deadmines", has(names, "Deadmines"), true)
+check("data: Molten Core", has(names, "Molten Core"), true)
+check("data: no Ahn'Qiraj, which Forever's finder does not list", has(names, "Ahn'Qiraj"), false)
+check("data: no unused map", has(names, "<unused>"), false)
+check("data: Forever's new dungeons are named as missing", has(ns.Data.missing, "City of Dalaran"), true)
+check("data: nine missing", #ns.Data.missing, 9)
+
+-- ---------------------------------------------------------------- entrances
+
+local list = ns.Entrances()
+check("20 entrances: Blackrock Mountain's four doors share one", #list, 20)
+check("built once", ns.Entrances(), list)
+local brm
+for _, e in ipairs(list) do
+	if #e.members > 1 then
+		brm = e
+	end
+end
+check("one shared entrance", brm ~= nil, true)
+check("Blackrock Mountain: four doors", #brm.members, 4)
+check("Blackrock Mountain: by name", brm.members[1].name .. "," .. brm.members[2].name .. "," .. brm.members[3].name .. "," .. brm.members[4].name, "Blackrock Depths,Blackrock Spire,Blackwing Lair,Molten Core")
+near("Blackrock Mountain: the pin in the middle of its doors (x)", brm.x, -7468.65)
+near("Blackrock Mountain: the pin in the middle of its doors (y)", brm.y, -1104.25)
+check("Blackrock Mountain's zone", ns.Zone(brm), "Searing Gorge")
+
+-- ---------------------------------------------------------------- zone maps
+
+OpenMap(1436)
+check("Westfall: the Deadmines", #Shown(), 1)
+local pin = Shown()[1]
+check("a dungeon's icon", pin.icon.atlas, "dungeon")
+check("the pin is on the map's canvas", pin.anchor, MapCanvas)
+check("the pin is anchored by its middle", pin.point, "CENTER")
+near("placed across: (2200 - 1681.2) / 1700 of 1000", pin.px, 305.18)
+near("placed down: (-10200 + 11207.8) / 1600 of 600", pin.py, -377.925)
+check("icon size from the option", pin.width, 24)
+check("solid by default", pin.alpha, 1)
+check("a click goes through to the map", pin.clicks, false)
+local tip = Tip(pin)
+check("tooltip: its name", tip.title, "Deadmines")
+check("tooltip: a dungeon", has(tip.lines, "Dungeon"), true)
+check("tooltip: its zone", has(tip.lines, "Westfall"), true)
+ZoomMap(2)
+check("zoomed in: the pin shrinks against the canvas", pin.scale, 0.5)
+near("zoomed in: its place is counted in its own scale", pin.px, 610.36)
+ZoomMap(1)
+
+OpenMap(1434)
+check("Stranglethorn: Zul'Gurub, and the Deadmines at the map's edge", #Shown(), 2)
+
+OpenMap(1427)
+check("Searing Gorge: Blackrock Mountain's one pin", #Shown(), 1)
+pin = Shown()[1]
+check("a pin with dungeons and raids looks like a dungeon", pin.icon.atlas, "dungeon")
+tip = Tip(pin)
+check("tooltip: a shared pin says what it holds", tip.title, "Dungeons and raids")
+check("tooltip: every door, by name", table.concat(tip.left, ","), "Blackrock Depths,Blackrock Spire,Blackwing Lair,Molten Core")
+check("tooltip: each one's kind", table.concat(tip.right, ","), "Dungeon,Dungeon,Raid,Raid")
+check("tooltip: the zone", has(tip.lines, "Searing Gorge"), true)
+OpenMap(1428)
+check("Burning Steppes: the same mountain", #Shown(), 1)
+
+OpenMap(1445)
+check("Dustwallow Marsh: Onyxia's Lair, and Razorfen Downs at the map's edge", #Shown(), 2)
+check("a raid's icon", PinOf("Onyxia's Lair").icon.atlas, "raid")
+check("tooltip: a raid", has(Tip(PinOf("Onyxia's Lair")).lines, "Raid"), true)
+
+OpenMap(1439)
+check("Darkshore has no door", #Shown(), 0)
+OpenMap(1600)
+check("a cave's map shows none", #Shown(), 0)
+
+-- ---------------------------------------------------------------- continent and world maps
+
+OpenMap(1415)
+check("Eastern Kingdoms: 11 entrances", #Shown(), 11)
+OpenMap(1414)
+check("Kalimdor: 9 entrances, none of the other continent's", #Shown(), 9)
+OpenMap(947)
+check("the world map: all 20", #Shown(), 20)
+
+-- ---------------------------------------------------------------- switches
+
+OpenMap(1427)
+set("raidZone", false)
+check("raids off on zone maps: saved", db.raidZone, false)
+check("raids off on zone maps: the shared pin stays for its dungeons", #Shown(), 1)
+tip = Tip(Shown()[1])
+check("raids off on zone maps: the tooltip names the dungeons only", tip.title, "Dungeons")
+check("raids off on zone maps: two lines", #tip.left, 2)
+OpenMap(1445)
+check("raids off on zone maps: Onyxia's Lair goes", PinOf("Onyxia's Lair"), nil)
+check("raids off on zone maps: the dungeon stays", #Shown(), 1)
+OpenMap(1414)
+check("raids off on zone maps: continents keep them", #Shown(), 9)
+set("raidZone", true)
+
+OpenMap(1427)
+set("dungeonZone", false)
+check("dungeons off on zone maps: the shared pin shows its raids", #Shown(), 1)
+check("dungeons off on zone maps: it looks like a raid", Shown()[1].icon.atlas, "raid")
+check("dungeons off on zone maps: the tooltip says raids", Tip(Shown()[1]).title, "Raids")
+OpenMap(1436)
+check("dungeons off on zone maps: Westfall shows none", #Shown(), 0)
+set("dungeonZone", true)
+check("dungeons back on: Westfall at once", #Shown(), 1)
+
+OpenMap(1415)
+set("dungeonContinent", false)
+check("dungeons off on continent maps: the Eastern Kingdoms' raids only (Zul'Gurub, Blackrock)", #Shown(), 2)
+OpenMap(1427)
+check("dungeons off on continent maps: zone maps keep them", Tip(Shown()[1]).title, "Dungeons and raids")
+OpenMap(947)
+set("raidContinent", false)
+check("both off on continent maps: the world map shows none", #Shown(), 0)
+set("dungeonContinent", true)
+set("raidContinent", true)
+check("both back on: the world map at once", #Shown(), 20)
+
+OpenMap(1445)
+set("raidSize", 30)
+set("raidAlpha", 50)
+check("raid icon size changes at once", PinOf("Onyxia's Lair").width, 30)
+check("raid opacity changes at once", PinOf("Onyxia's Lair").alpha, 0.5)
+check("the dungeon beside it keeps its own size", PinOf("Razorfen Downs").width, 24)
+OpenMap(1436)
+check("a dungeon keeps its own size", Shown()[1].width, 24)
+check("a dungeon keeps its own opacity", Shown()[1].alpha, 1)
+set("dungeonSize", 16)
+set("dungeonAlpha", 70)
+check("dungeon icon size changes at once", Shown()[1].width, 16)
+near("dungeon opacity changes at once", Shown()[1].alpha, 0.7)
+OpenMap(1427)
+check("a shared pin with a dungeon takes the dungeon's size", Shown()[1].width, 16)
+
+-- The client draws its own entrances on a map: ours stay off it.
+GameEntrances[1436] = { { areaPoiID = 1, name = "Deadmines" } }
+OpenMap(1436)
+check("the game's own entrances: none of ours on that map", #Shown(), 0)
+GameEntrances[1436] = nil
+OpenMap(1436)
+check("the game's own entrances gone: ours again", #Shown(), 1)
+CloseMap()
+check("the map closed: the pins go", #Shown(), 0)
+
+-- ---------------------------------------------------------------- commands
+
+PlayerMapID = 1436
+PlayerPos = { 0.4, 0.5 }
+local out = slash("")
+check("/kwe: the zone's doors", has(out, "Westfall: Deadmines"), true)
+check("hub: the zone's doors", ns.HubStatus(), "Here: Deadmines")
+
+PlayerMapID = 1439
+PlayerPos = { 0.5, 0.5 }
+out = slash("")
+check("/kwe in a zone with none says so", has(out, "No dungeon or raid door in Darkshore"), true)
+check("/kwe names the nearest on the continent", has(out, "Nearest: Blackfathom Deeps |cffaaaaaa(Dungeon)|r, Ashenvale |cffaaaaaa(2,111 yards)|r"), true)
+check("hub: how many", ns.HubStatus(), "23 dungeons and raids on the map")
+
+out = slash("all")
+check("/kwe all: the count", has(out, "19 dungeons and 4 raids (game data " .. ns.Data.build .. "):"), true)
+check("/kwe all: a raid's line", has(out, "Molten Core |cffaaaaaa(Raid)|r, Searing Gorge"), true)
+check("/kwe all: the ones with no door", has(out, "No door in the game's data yet, so no pin: Alcaz Prison"), true)
+
+out = slash("molten")
+check("/kwe <name>: where it is", has(out, "Molten Core |cffaaaaaa(Raid)|r, Searing Gorge"), true)
+out = slash("razorfen")
+check("/kwe <name>: every match, nearest first", out[1]:find("Razorfen Kraul", 1, true) ~= nil and out[2]:find("Razorfen Downs", 1, true) ~= nil, true)
+check("/kwe <name>: how to mark it", has(out, "/kwe go razorfen marks it on your map"), true)
+out = slash("xyzzy")
+check("/kwe <nothing>", has(out, "No dungeon or raid called \"xyzzy\""), true)
+out = slash("help")
+check("/kwe help names go", has(out, "/kwe go [name]"), true)
+
+Waypoint, Tracked = nil, false
+out = slash("go molten core")
+check("/kwe go <name>: marked", has(out, "Marked on your map: Molten Core"), true)
+check("/kwe go <name>: the game's pin on the raid's own door, in its zone", Waypoint and Waypoint.uiMapID, 1428)
+check("/kwe go <name>: followed", Tracked, true)
+Waypoint, Tracked = nil, false
+out = slash("go")
+check("/kwe go: the nearest", has(out, "Marked on your map: Blackfathom Deeps"), true)
+PlayerPos = nil -- a dungeon: the client will not say where the player is
+out = slash("go")
+check("place unknown: /kwe go says so", has(out, "Cannot tell where you are here."), true)
+out = slash("")
+check("place unknown: no nearest line", has(out, "Nearest:"), false)
+local saved = { C_Map.SetUserWaypoint, UiMapPoint }
+C_Map.SetUserWaypoint, UiMapPoint = nil, nil
+out = slash("go deadmines")
+check("a client without map pins: says so", has(out, "The map takes no pin there: Deadmines"), true)
+C_Map.SetUserWaypoint, UiMapPoint = saved[1], saved[2]
+
+-- The client's own names, in the player's language.
+ZoneTexts[36] = "Las Minas de la Muerte"
+OpenMap(1436)
+check("the client's name in the tooltip", Tip(Shown()[1]).title, "Las Minas de la Muerte")
+out = slash("minas")
+check("/kwe finds the client's name", has(out, "Las Minas de la Muerte"), true)
+out = slash("deadmines")
+check("/kwe finds the English name too", has(out, "Las Minas de la Muerte"), true)
+issecretvalue = function(v)
+	return v == "secret"
+end
+ZoneTexts[33] = "secret"
+check("a secret name: the English one", ns.Name(ns.Data.instances[1]), "Shadowfang Keep")
+issecretvalue = nil
+
+-- ---------------------------------------------------------------- off
+
+OpenMap(1436)
+check("on: pins shown", #Shown(), 1)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("entrances off")
+end)
+check("/kwf entrances off", ns.enabled, false)
+check("off: the pins go at once", #Shown(), 0)
+OpenMap(947)
+check("off: another map shows none", #Shown(), 0)
+ZoomMap(2)
+check("off: zooming shows none", #Shown(), 0)
+ZoomMap(1)
+out = slash("")
+check("off: /kwe says it is off", has(out, "is off"), true)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("entrances on")
+end)
+check("/kwf entrances on", ns.enabled, true)
+check("on again: the open map gets its pins", #Shown(), 20)
+
+local mine = 0
+for _, err in ipairs(KroolWorldForeverDB.errors or {}) do
+	if err.feature == "entrances" then
+		mine = mine + 1
+		realPrint("  caught: " .. tostring(err.where) .. ": " .. tostring(err.message))
+	end
+end
+check("no errors caught in Dungeon Entrances", mine, 0)
+
+realPrint(("%d checks, %d failed"):format(count, failures))
+if failures > 0 then
+	error(failures .. " check(s) failed")
+end

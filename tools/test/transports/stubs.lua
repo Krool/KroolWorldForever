@@ -69,9 +69,15 @@ end
 function WorldMapFrame:OnMapChanged() end
 function WorldMapFrame:OnCanvasScaleChanged() end
 function WorldMapFrame:OnCanvasSizeChanged() end
+-- Like the client, every hook on a script runs (Boats And Zeppelins and Dungeon Entrances both
+-- hook the map's OnShow and OnHide).
 MapHooks = {}
 function WorldMapFrame:HookScript(which, fn)
-	MapHooks[which] = fn
+	local before = MapHooks[which]
+	MapHooks[which] = before and function(...)
+		before(...)
+		fn(...)
+	end or fn
 end
 MapCanvas = canvas
 

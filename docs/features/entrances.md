@@ -1,0 +1,96 @@
+# Dungeon Entrances (feature)
+
+**0.40.0 (2026-12-07), as a bundle feature and as KW Dungeon Entrances.** From a player's comment on
+KW Boats And Zeppelins' page (antarek, 2026-12-07), who asked for NPC, travel, dungeon and raid
+icons with a switch per map and a size and opacity per kind. The owner uses Questie's Townsfolk
+icons for the NPCs and chose to build only what Questie does not do: dungeon and raid doors.
+
+**A pin on the world map at the door of every dungeon and raid.** Hover a pin for its name, whether
+it is a dungeon or a raid, and its zone.
+
+- **Settings, per kind:** Dungeons On Zone Maps, Dungeons On Continent Maps (the world map too),
+  the same two for raids, Dungeon Icon Size and Raid Icon Size (12 to 40, default 24), Dungeon Icon
+  Opacity and Raid Icon Opacity (20 to 100, default 100). A shared pin that holds a dungeon shown
+  on that map takes the dungeon's look; otherwise the raid's.
+- **Shared pins:** doors within 400 yards of each other on one continent, directly or through
+  another door, are one pin at their middle (`ns.GROUP`). Only Blackrock Mountain's four do (BRD,
+  BRS, MC, BWL; up to 460 yards apart, linked through Molten Core and Blackrock Spire).
+- **`/kwe`** names the doors on the zone map you are on, or the nearest on your continent;
+  `/kwe <name>` finds an instance by the client's name or the English one, nearest first;
+  `/kwe go [name]` puts the game's map pin on that instance's own door (not the shared pin's
+  middle), on its zone map, or the continent's; `/kwe all` lists every one and names the finder's
+  dungeons with no door.
+- Never on a dungeon's or a cave's map. Display only: a click goes through to the map.
+
+## Where the doors come from
+
+- **Forever's map shows none.** Blizzard's map draws entrances from the dungeon journal
+  (`DungeonEntranceDataProvider` in `Blizzard_SharedMapDataProviders`, added by the forever
+  branch's `Blizzard_WorldMap.lua`; it calls `C_EncounterJournal.GetDungeonEntrancesForMap`). Forever's
+  client has no `JournalInstance` table at 71309 (wago.tools: "Table not found"; retail has it), so
+  there is nothing for it to draw. Should the call ever answer for a map, the feature draws none of
+  its own there (`ns.GameShows`).
+- **The door is the Map table's corpse point** (`Corpse_0`, `Corpse_1` on `CorpseMapID`): where
+  the game puts a player's body when they die inside, outside the portal. Deadmines' is
+  -11207.8, 1681.2, at the portal under Moonbrook.
+- **Which instances:** those `LFGDungeons` (Forever's dungeon finder, TypeID 0) lists. The Map
+  table also holds test maps, an unused Scarlet Monastery, Season of Discovery's maps and both
+  Ahn'Qiraj instances and Naxxramas, which the finder does not list at 71309. When a build adds one
+  to the finder, regenerating picks it up.
+- **Missing:** the finder's nine new Forever dungeons have no corpse point: Alcaz Prison, Blackmaw
+  Hold, City of Dalaran, Excavation Site: Wetlands, Hall of Thanes, Krol'dok Stronghold, Ruins of
+  Lordaeron, The Drowned City, The Shaper's Terrace. They are in `Data.missing`, and `/kwe all`
+  names them. A door for one could be added by hand from a position read in the game, as Boats
+  And Zeppelins' Dalaran portal was.
+- `tools/entrances-data/gen-data.js <build>` writes `Data.lua`; `run.js` fails when its build
+  differs from the API allowlist's.
+
+## Names and icons
+
+- **Names:** `GetRealZoneText(<map id>)` names an instance in the player's language; the data's
+  English name stands in while it answers "". Not seen in the game yet.
+- **Icons:** `dungeon` and `raid` (UiTextureAtlasMember 6091 and 6092, sheet 647 at 71309), the
+  sheet of Boats And Zeppelins' boat, which is seen in the game. These two are not seen yet.
+
+## How the pins are drawn
+
+As Boats And Zeppelins': plain frames on the world map's canvas, placed the way Blizzard places its
+pins, hooks added once on `OnMapChanged`, `OnCanvasScaleChanged`, `OnCanvasSizeChanged`, `OnShow`
+and `OnHide`. Both features hook the same map; the test stub's `HookScript` now chains, like the
+client.
+
+## Not in it
+
+- **Minimap icons.** A lot of work for little, and the game hides the player's place inside
+  instances.
+- **NPC icons** (trainers, flight masters, innkeepers): Questie's Townsfolk icons do them.
+- **Level ranges:** Forever's `ContentTuning` rows carry no plain level columns at 71309.
+
+## Other addons (checked 2026-12-07)
+
+- **Questie** (12.18.0 in the owner's install): Townsfolk icons from its NPC data (class and
+  profession trainers, flight masters, innkeepers, bankers, auctioneers, mailboxes, repair, spirit
+  healers, meeting stones and more), each type on or off everywhere at once. One switch, Hide Icons
+  On Continents, takes every Questie icon off continent and world maps, quest icons included (its
+  copy of HereBeDragons-Pins checks `hideIconsOnContinents`). One Townsfolk size for the map and one
+  for the minimap; one fade setting. No dungeon entrances. The owner finds some of its continent
+  pins in the way (2026-12-07).
+- **HandyNotes: MapNotes Forever** (project 1788991, 29K downloads, 1.0.5 on 2026-12-01; needs
+  HandyNotes): instance entrances, portals, ships, zeppelins, exits; Zones, Minimap, Continent,
+  Azeroth and Capitals tabs, each icon on or off per tab. NPC services (bank, auctioneer,
+  innkeeper, barber, flight points, spirit healer) in capitals only; no class trainers. Size and
+  opacity per type: not on its page.
+- **HandyNotes: Forever Instances** (project 1705663, 393 downloads, 1.2.1 on 2026-09-27; needs
+  HandyNotes): dungeon and raid entrances, Forever's new ones included, on zone and continent maps
+  and the minimap, with dungeon, raid, classic and new filters, level ranges and player counts.
+  All Rights Reserved: its coordinates cannot be copied.
+- So the comment's whole ask (NPCs by type, a switch per map level including the minimap, size and
+  opacity per type, no HandyNotes) is in none of them. QuestieDB's public API (`LibQuestieDB`,
+  `Enum.npcFlags`, Forever NPC corrections) has the NPC data; Skill-Up Odds already reads its
+  vendors. The minimap is workable in Forever: Questie's copy of HereBeDragons-Pins uses
+  `C_Minimap.GetViewRadius`, and `GetPlayerFacing` is in the API list.
+
+## Still to check in the game
+
+That the icons draw, that the pins stand at the doors (Deadmines, Wailing Caverns, Blackrock
+Mountain), the client's instance names, and that a click on a pin still moves the map.

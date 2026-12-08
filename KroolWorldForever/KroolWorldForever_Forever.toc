@@ -77,6 +77,9 @@ Features\Transports\Transports.lua
 Features\FoodReminder\Data.lua
 Features\FoodReminder\FoodReminder.lua
 
+Features\Entrances\Data.lua
+Features\Entrances\Entrances.lua
+
 # Bindings.xml (Rare Alert's key) loads by itself; it is not listed here.
 # Hub, then Init last: every feature has declared itself before ADDON_LOADED.
 Core\Hub.lua

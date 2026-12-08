@@ -36,7 +36,7 @@ before writing addon code.
   `.build.info`), Interface still 16001.** The allowlist is built from wow-ui-source `forever` at
   71309 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
   days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses', Boats And
-  Zeppelins' and Food Reminder's `Data.lua`, Skill-Up's `Trainers.lua` and Quest Trash's `Locks.lua`
+  Zeppelins', Food Reminder's and Dungeon Entrances' `Data.lua`, Skill-Up's `Trainers.lua` and Quest Trash's `Locks.lua`
   are regenerated for the same build (commands in each generator's header);
   `tools/test/reagents/test.lua` pins the build too, and `tools/test/skillup/test.lua` pins the
   recipe count. Still no `WOW_PROJECT_FOREVER`.
@@ -172,8 +172,10 @@ before writing addon code.
   under one version. The same run builds every standalone from the tag
   (`dist\<Folder>-x.y.z.zip`, attached too); versions are lockstep.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
-  game only, through the dev junction to this tree. Nothing is held now (Market Movers and Boats
-  And Zeppelins were, until 0.21.0 and 0.22.0).
+  game only, through the dev junction to this tree. **Dungeon Entrances is held** (2026-12-07):
+  built and tested, waiting on the owner's call whether it ships alone or grows into a wider map
+  icons addon (docs/features/entrances.md). Market Movers and Boats And Zeppelins were held until
+  0.21.0 and 0.22.0.
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
     bundle zip, `build.js --release` skips the standalone, `publish.ps1` never uploads it, and
     `settings-doc.js` keeps it out of the README.
@@ -226,7 +228,9 @@ before writing addon code.
   both tables since 0.27.0); `tools/questtrash-data/gen-locks.js <build>` Quest Trash's
   `Locks.lua`, every item Forever's Lock table names (same build check; it shares killvalue-data's
   CSV cache); `tools/food-data/gen-data.js <build>` Food Reminder's food buffs and buff foods
-  (same build check and cache; docs/features/food.md); `tools/settings-doc.js` README
+  (same build check and cache; docs/features/food.md); `tools/entrances-data/gen-data.js <build>`
+  Dungeon Entrances' doors, from Forever's Map and LFGDungeons tables (same build check and cache;
+  docs/features/entrances.md); `tools/settings-doc.js` README
   settings tables; `tools/standalone/` the standalone generator and its tests.
 - Reagent Uses (feature `reagents`, 2026-11-14) came from the separate repo Krool/ReagentUses,
   now archived; it keeps per-character `ns.db.known` / `ns.db.skills` keyed by the roster key.

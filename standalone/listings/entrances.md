@@ -1,0 +1,33 @@
+# KW Dungeon Entrances
+
+- **Folder:** KW_DungeonEntrances
+- **CurseForge:** not created yet
+- **Main category:** Map & Minimap.
+- **Relations:** none.
+- **Logo:** `standalone/logos/entrances.png`
+- **Status:** first release with 0.40.0.
+- **Media:** none yet.
+
+## Summary
+
+A pin on the world map at the door of every dungeon and raid in WoW Forever, whose own map shows none. Dungeons and raids each get their own switches for zone and continent maps, an icon size and an opacity.
+
+## Description
+
+- Every dungeon and raid door gets a pin on the world map. Hover it for the dungeon's name, whether it is a dungeon or a raid, and the zone it is in.
+- Forever's own map shows no entrances. The doors come from the game's own data, for the 19 dungeons and 4 raids Forever's dungeon finder lists.
+- Doors close together share a pin: Blackrock Mountain's four are one, and its tooltip lists each.
+- Dungeons and raids each have their own settings: show on zone maps, show on continent maps (and the world map), icon size, and opacity. Raids on the continent map but not on zone maps, say, or dungeons faded to half.
+- `/kwe` names the dungeons and raids of the zone you are in, or the nearest door. `/kwe <name>` finds one. `/kwe go <name>` puts the game's map pin on its door. `/kwe all` lists every one.
+- Forever's new dungeons, such as the City of Dalaran and Blackmaw Hold, have no door in the game's data yet, so they have no pin. `/kwe all` names them.
+- Map pins only: no minimap icons.
+
+Settings: Esc > Options > AddOns > KW Dungeon Entrances.
+
+Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.
+
+**Found a bug, or want something added?** Comment on this page, or open an issue on [GitHub](https://github.com/Krool/KroolWorldForever/issues). For a bug, type `/kwe errors` in game and include what it prints.
+
+Open source (MIT): https://github.com/Krool/KroolWorldForever
+
+[Donate](https://ko-fi.com/kroolworld)

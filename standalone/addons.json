@@ -199,6 +199,20 @@
       "optionalDeps": [],
       "relations": [],
       "curseId": "1846236"
+    },
+    {
+      "key": "entrances",
+      "folder": "KW_DungeonEntrances",
+      "title": "KW Dungeon Entrances",
+      "notes": "A pin on the world map at the door of every dungeon and raid. Dungeons and raids each have their own switches for zone and continent maps, an icon size and an opacity.",
+      "iconTexture": "Interface\\Icons\\INV_Misc_Map_01",
+      "category": "Interface Enhancements",
+      "features": ["Entrances"],
+      "embedded": [],
+      "optionalDeps": [],
+      "relations": [],
+      "curseId": "",
+      "held": true
     }
   ]
 }

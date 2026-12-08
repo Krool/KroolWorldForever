@@ -11,7 +11,7 @@ hand-copied code.
   - `features` lists folders under `KroolWorldForever/Features`. `embedded` lists provider folders carried for their data only: Disenchant for Least Valuable and Quest Reward Value, Food Reminder for Least Valuable (its buff food list, 0.31.3), Kill Value for Rare Alert, Reagent Uses for Skill-Up Odds (which recipes can be learned, how and at what skill, 0.34.0).
   - `optionalDeps` go in the TOC. `relations` are CurseForge slugs and types.
   - `curseId` stays empty until the project exists.
-  - `held: true`: on the owner's install only, left out of every release. See "Held features" in the repo CLAUDE.md. Nothing is held now.
+  - `held: true`: on the owner's install only, left out of every release. See "Held features" in the repo CLAUDE.md. Held now: Dungeon Entrances (2026-12-07; its listing and logo are ready, no CurseForge project yet).
   - Optional fields: `db` (default `<folder>DB`), `slash` (fallback words when the feature declares none, e.g. Quest Reward Value's `/kwq`) and `bindings` (secure button suffixes for Bindings.xml).
 - `published.json` is the upload ledger: key -> {hash, version, relations}. `release.ps1` commits it after a `-Publish`. A change to an entry's `relations` alone uploads it too (they go up with the file, not in it); an entry recorded before 0.39.0 has no `relations` and counts as matching.
 - `listings/<key>.md`: the CurseForge name, categories, relations, summary and description. Each description ends with `[Donate](https://ko-fi.com/kroolworld)`: labeled Donate, never the platform name. Before that come the named link back to the bundle and the "Found a bug, or want something added?" paragraph, which names the addon's own slash word plus `errors` (`/kw errors` on the bundle).

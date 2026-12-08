@@ -47,6 +47,7 @@ root.ID = {
 		"KW_MarketMovers",
 		"KW_BoatsAndZeppelins",
 		"KW_FoodReminder",
+		"KW_DungeonEntrances",
 	},
 	standalone = false,
 	embedded = {},

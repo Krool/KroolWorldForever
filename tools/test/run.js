@@ -86,6 +86,16 @@ if (sources["Features/FoodReminder/Data.lua"] !== undefined) {
   }
   console.log(`data ok: Food Reminder buffs match build ${apiBuild}`);
 }
+// And Dungeon Entrances' doors: a new build can open a dungeon or give a new one its door.
+if (sources["Features/Entrances/Data.lua"] !== undefined) {
+  const entrancesBuild = (sources["Features/Entrances/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (entrancesBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/Entrances/Data.lua is build ${entrancesBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it: node tools/entrances-data/gen-data.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Dungeon Entrances doors match build ${apiBuild}`);
+}
 // And Skill-Up's trainers: a new build can move a rank to a book or a quest.
 if (sources["Features/SkillUp/Trainers.lua"] !== undefined) {
   const trainersBuild = (sources["Features/SkillUp/Trainers.lua"].match(/build = "([^"]+)"/) || [])[1];
