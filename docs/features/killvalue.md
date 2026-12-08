@@ -149,21 +149,38 @@ reads as loot, and is deduped away when the corpse was looted first.
 node line, because node loot is not learned. Node windows carry the GameObject's id, so learning
 them per object would work the way skins do now.
 
-### Outside Forever loot data (checked 2026-12-05)
+### Outside Forever loot data (checked 2026-12-05, again 2026-12-08)
 
 None of these is wired in. The player's own loot and the factors above are the live correction.
-- **Wowhead's Forever database** (`wowhead.com/forever`) has the most data: each NPC page lists
-  drops and a skinning tab, with counts out of kills, such as Cinderscale Whelp's 8,571 recorded
-  skins. Its pages answer 403 to scripts (Cloudflare), and its terms do not allow bulk collection.
-  Only a few pages were read, in the owner's browser.
-- **wow-everlake-world-data** (github.com/buildthehomelab, GPL-3.0) is a realm project's
-  TrinityCore SQL, made from Wowhead Forever counts, EG Link (CC BY 4.0), Icy Veins' Forever
-  database, QuestieDB, NorgannonDB and others. It holds Forever loot and skinning rows with
-  their sources. The files are updates on top of a TrinityCore Forever world dump, so using them
-  means building that world in MySQL. GPL-3.0 data in this MIT addon is the owner's call.
-- **Community trackers:** forever.lokiy.dev serves its data as `loot.json` (4,414 kills from 2
-  uploaders on 2026-12-05, fewer than the owner's own 6,368), foreverdroprate.com and
-  thewowdb.com. None states a license for its data.
+The 2026-12-08 check was for an AtlasLoot fork (`C:\Users\junk7\KroolWorld\AtlasLootForever`,
+GPLv2-only: it cannot take GPL-3.0 or CC BY-SA data); the licenses matter for this MIT addon too.
+
+**Usable (licenses checked on GitHub 2026-12-08):**
+- **EG Link output** (github.com/JIVESCORP/eg-link-output-wowf, **CC BY 4.0**, committed daily):
+  plain JSON per build. `loot.json` has about 2,500 creatures, 467 objects, 57 containers and 209
+  boss encounters from group loot rolls (every new dungeon), each drop with kills and a chance;
+  `vendors.json` has 587 vendors with honor, mark and reputation-standing costs. Small samples
+  (1 to 11 contributors a build; 3 to 10 kills a boss). Needs the credit line "Data from Efficient
+  Games, licensed under CC BY 4.0".
+- **AllTheThings' Forever database** (github.com/ATTWoWAddon/AllTheThings, `.contrib/.db/forever/`,
+  **MIT**): hand-made Lua for the new dungeons' boss loot, Tier 0.5 sets, PvP gear with honor
+  costs, reputation rewards, Forever recipes and world drops. No drop chances.
+- **Forever's client tables** (wago.tools): no loot and no dungeon journal (the Journal tables do
+  not exist for 71309). Useful: ItemSet (tier sets), DungeonEncounter and LFGDungeons (boss lists of
+  the new dungeons), ItemSparse's reputation and PvP rank requirements, ItemExtendedCost.
+
+**GPL-3.0 or CC BY-SA (fine for a GPLv3 project, not for MIT or GPLv2-only):** ForeverDB.net (most
+complete dungeon tables with chances; API paid), NorgannonDB (dungeon loot traced to Wowhead), Drop
+Tables and Everloot (CC BY-SA counts), QuestieDB (its LICENSE says "all rights reserved" when in
+doubt), and **cmangos classic-db itself (GPL-3.0)**, which Kill Value's, Disenchant Value's and
+Reagent Uses' generated data come from. Shipping data derived from it in this MIT addon is an open
+question for the owner (raised 2026-12-08).
+
+**Do not use:** Wowhead (`wowhead.com/forever`: most data, but 403 to scripts and its terms forbid
+bulk collection), Icy Veins, and the unlicensed trackers (forever.lokiy.dev, foreverdroprate.com,
+thewowdb.com, DatabaseForever). **wow-everlake-world-data** (GPL-3.0 label) is mostly Wowhead page
+crawls and Icy Veins under that label, applies only on top of a TrinityCore world in MySQL, and
+lists AtlasLoot Classic Forever among its own sources.
 - **QuestieDB's Forever drop tables** give Wowhead drop rates only for quest objective items.
 
 ### Caveats
