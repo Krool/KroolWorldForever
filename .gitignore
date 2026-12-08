@@ -9,6 +9,8 @@ build/
 **/Libs/
 tools/killvalue-data/sqlcache/
 tools/killvalue-data/cache/
+# Loot Browser: downloaded source data (ForeverDB, AllTheThings, EG Link), never committed
+tools/lootbrowser-data/cache/
 
 # Local agent and editor state
 .claude/
