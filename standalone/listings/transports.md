@@ -17,6 +17,7 @@ A pin on the world map at every boat dock and zeppelin tower in WoW Forever, say
 ## Description
 
 - Every boat dock and zeppelin tower gets a pin on the world map. Hover it for the town the boat or zeppelin goes to, how long a round trip takes, and how long it waits at the dock.
+- Click a pin to show where it goes: the map opens on that zone. A pin with two destinations shows each in turn. Right-click zooms out, as anywhere on the map.
 - The round trip is worked out from the route's length at the classic boats' speed, and given to the nearest minute. On the classic routes it matches the classic game's timings. On Forever's new routes it is an estimate.
 - A town that belongs to one side says (Horde) or (Alliance), in red when it is not yours.
 - The routes are read from the game's own data, so the new ones, such as Stormwind to Darkshore, are there with the classic ones.
@@ -26,8 +27,8 @@ A pin on the world map at every boat dock and zeppelin tower in WoW Forever, say
 - High Order Skyborne also get a pin at Dalaran's portal to Stormwind, on zone maps. Other characters do not see it.
 - `/kwb` lists the boats and zeppelins of the zone you are in, or names the nearest dock. `/kwb <place>` lists what goes to a place. `/kwb go` puts the game's map pin on the nearest dock. `/kwb all` lists every dock.
 - It shows every route in the game's data. It cannot tell when the next boat arrives, or whether a route is running yet.
-- Settings: show on continent maps, and the pin size.
-- With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, these pins step aside: OpenMap draws its own boats and zeppelins.
+- Settings: show on continent maps, the pin size, and show on OpenMap's map.
+- With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon, its map shows its own boats and zeppelins, and these pins step aside there. Prefer these? Turn on Show On OpenMap's Map (in these settings or OpenMap's menu) and turn off Boats and Zeppelins in OpenMap's menu: the pins then cover all of OpenMap's map, and a click glides it to the destination.
 
 Settings: Esc > Options > AddOns > KW Boats And Zeppelins.
 

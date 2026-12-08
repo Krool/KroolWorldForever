@@ -186,7 +186,7 @@ check("the pin is anchored by its middle", pin.point, "CENTER")
 near("placed across: (2600 - 942.2) / 2700 of 1000", pin.px, 614.0)
 near("placed down: (8300 - 6548.3) / 4000 of 600", pin.py, -262.755)
 check("pin size from the option", pin.width, 22)
-check("a click goes through to the map", pin.clicks, false)
+check("a click is the pin's", pin.clicks, true)
 check("no dock of the other continent, though the client places it in range", PinFor("Boat to Auberdine"), nil)
 
 ZoomMap(2)
@@ -203,6 +203,44 @@ check("tooltip: where it goes, the zone alone when it says the town", GameToolti
 check("tooltip: the round trip beside it (247 s)", GameTooltip.right[1], "about 4 min round trip")
 check("tooltip: where it is, town and zone", has(GameTooltip.lines, "Auberdine, Darkshore |cffaaaaaa(Alliance)|r"), true)
 check("tooltip: how long it waits", has(GameTooltip.lines, "Waits 1 minute at the dock"), true)
+check("tooltip: what a click does", has(GameTooltip.lines, "Click: show Stormwind"), true)
+check("tooltip: one place, no next stop", has(GameTooltip.lines, "then the next stop"), false)
+
+-- A click shows where the pin goes; a right-click zooms out; nothing in combat.
+InCombat = true
+pin.scripts.OnMouseUp(pin, "LeftButton")
+check("click in combat: the map stays", WorldMapFrame:GetMapID(), 1439)
+pin.scripts.OnMouseUp(pin, "RightButton")
+check("right-click in combat: the map stays", WorldMapFrame:GetMapID(), 1439)
+InCombat = false
+pin.scripts.OnMouseUp(pin, "RightButton")
+check("right-click: out to the continent, as the map's own", WorldMapFrame:GetMapID(), 1414)
+OpenMap(1439)
+pin = PinFor("Boat to Stormwind")
+pin.scripts.OnMouseUp(pin, "LeftButton")
+check("click: the world map opens where the boat goes", WorldMapFrame:GetMapID(), 1453)
+check("click: Stormwind's map shows its own dock", PinFor("Boat to Auberdine") ~= nil, true)
+OpenMap(1411)
+local tower = PinFor("Zeppelin to Grom'gol, Undercity")
+GameTooltip:Reset()
+tower.scripts.OnEnter(tower)
+check("two places: the tooltip names the first, then the next", has(GameTooltip.lines, "Click: show Grom'gol, then the next stop"), true)
+tower.scripts.OnMouseUp(tower, "LeftButton")
+check("two places: the first click shows Grom'gol's zone", WorldMapFrame:GetMapID(), 1434)
+OpenMap(1411)
+tower = PinFor("Zeppelin to Grom'gol, Undercity")
+tower.scripts.OnMouseUp(tower, "LeftButton")
+check("two places: the next click the Undercity's", WorldMapFrame:GetMapID(), 1420)
+OpenMap(1411)
+tower = PinFor("Zeppelin to Grom'gol, Undercity")
+tower.scripts.OnMouseUp(tower, "LeftButton")
+check("two places: then round again", WorldMapFrame:GetMapID(), 1434)
+OpenMap(1438)
+local portal = PinFor("Portal to Darnassus")
+check("Rut'theran's portal has a pin", portal ~= nil, true)
+portal.scripts.OnMouseUp(portal, "LeftButton")
+check("a portal's click shows the city it leads to", WorldMapFrame:GetMapID(), 1457)
+OpenMap(1439)
 
 OpenMap(1438)
 check("Teldrassil: Rut'theran's dock and the two ends of Darnassus' portal", #Shown(), 3)
@@ -603,25 +641,28 @@ OpenMapAPI = {
 	end,
 }
 -- (every feature of the bundle registers; OpenMap calls each, as CallbackHandler does)
-local function Mine()
-	local n, event = 0, nil
+local function Mine(event)
+	local n = 0
 	for _, w in ipairs(watched) do
-		if w.owner == ns then
-			n, event = n + 1, w.event
+		if w.owner == ns and w.event == event then
+			n = n + 1
 		end
 	end
-	return n, event
+	return n
 end
-local function Fire(on)
+local function Fire(on, event)
+	event = event or "OpenMap_StitchedChanged"
 	for _, w in ipairs(watched) do
-		w.fn("OpenMap_StitchedChanged", on)
+		if w.event == event then
+			w.fn(event, on)
+		end
 	end
 end
 FireEvent("ADDON_LOADED", "OpenMap")
-check("OpenMap: watched once it loads", (Mine()), 1)
-check("OpenMap: watches its stitched map", select(2, Mine()), "OpenMap_StitchedChanged")
+check("OpenMap: its stitched map watched once it loads", Mine("OpenMap_StitchedChanged"), 1)
+check("OpenMap: its view watched too", Mine("OpenMap_ViewChanged"), 1)
 FireEvent("ADDON_LOADED", "SomeOtherAddon")
-check("OpenMap: watched only once", (Mine()), 1)
+check("OpenMap: watched only once", Mine("OpenMap_StitchedChanged") + Mine("OpenMap_ViewChanged"), 2)
 stitched = true
 Fire(true)
 check("OpenMap on: the pins go at once", #Shown(), 0)
@@ -635,6 +676,159 @@ OpenMapAPI.Showing = function()
 end
 OpenMap(here)
 check("OpenMap's controller view: none", #Shown(), 0)
+
+-- Show On OpenMap's Map: the pins placed through OpenMap's API, over all of its map, with a switch
+-- for them in OpenMap's own menu. A made-up stitching: Kalimdor left of the Eastern Kingdoms,
+-- moved by `shift` as the view would move it; Zephras Isle not placed (as OpenMap's own data).
+local toggles, glides, refreshed, shift = {}, {}, 0, 0
+local listen = OpenMapAPI.RegisterCallback
+local function Canvas(continent, x, y)
+	if continent ~= 0 and continent ~= 1 then
+		return nil
+	end
+	return (continent == 1 and 0.1 or 0.6) + shift - y / 100000, 0.5 - x / 100000
+end
+OpenMapAPI = {
+	major = 1,
+	IsStitched = function()
+		return stitched
+	end,
+	Showing = function()
+		return stitched and "stitched" or false
+	end,
+	RegisterCallback = listen,
+	CanvasFromWorldPos = Canvas,
+	ArtTopLevel = function()
+		return 2400
+	end,
+	WorldFromMap = function(mapID, x, y)
+		if mapID == 2500 then
+			return nil
+		end
+		return mapID / 10000 + x / 100, y / 100
+	end,
+	ShowWorld = function(u, v, zoom)
+		glides[#glides + 1] = { u = u, v = v, zoom = zoom }
+		return true
+	end,
+	RegisterMenuToggle = function(owner, spec)
+		toggles[#toggles + 1] = { owner = owner, spec = spec }
+	end,
+	RefreshMenuToggles = function()
+		refreshed = refreshed + 1
+	end,
+}
+FireEvent("ADDON_LOADED", "OpenMap")
+local menu
+for _, t in ipairs(toggles) do
+	if t.spec.id == "transports" then
+		menu = t
+	end
+end
+check("OpenMap's menu: a switch for the pins", menu ~= nil, true)
+check("OpenMap's menu: under the addon's name", menu.owner, "KroolWorldForever")
+check("OpenMap's menu: named for the feature", menu.spec.label, "Boats And Zeppelins")
+check("OpenMap's menu: off at first", menu.spec.get(), false)
+check("OpenMap's menu: greyed while off", menu.spec.grey(), true)
+local toggleCount = #toggles
+FireEvent("ADDON_LOADED", "SomeOtherAddon")
+check("OpenMap's menu: the switch is added once", #toggles, toggleCount)
+
+stitched = true
+Fire(true)
+OpenMap(1414)
+check("OpenMap's map, the switch off: none (its own icons stand in)", #Shown(), 0)
+menu.spec.set(true)
+check("OpenMap's menu: the switch is the setting", db.openMap, true)
+check("OpenMap's menu: told the switch changed", refreshed > 0, true)
+check("OpenMap's menu: lit", menu.spec.grey(), false)
+local placeable, wideCount = 0, 0
+for _, dock in ipairs(ns.Docks()) do
+	if dock.continent == 0 or dock.continent == 1 then
+		placeable = placeable + 1
+		if not dock.hand then
+			wideCount = wideCount + 1
+		end
+	end
+end
+check("OpenMap's map on a continent: every dock of both continents at once", #Shown(), wideCount)
+check("both continents' docks: 20", wideCount, 20)
+local sw = PinFor("Boat to Stormwind")
+local cx, cy = Canvas(sw.dock.continent, sw.dock.x, sw.dock.y)
+near("OpenMap: placed where OpenMap says, across", sw.px, 1000 * cx)
+near("OpenMap: placed where OpenMap says, down", sw.py, -600 * cy)
+check("OpenMap: over its art", sw.level, 2401)
+OpenMap(1439)
+check("OpenMap's map on a zone: every dock, portals and tram stops too", #Shown(), placeable)
+capture(function()
+	RegisteredSettings["KroolWorldForever_transports_continent"]:SetValue(false)
+end)
+OpenMap(1414)
+check("OpenMap's map, continent maps off: none on a continent", #Shown(), 0)
+OpenMap(1439)
+check("OpenMap's map, continent maps off: a zone still shows them", #Shown(), placeable)
+capture(function()
+	RegisteredSettings["KroolWorldForever_transports_continent"]:SetValue(true)
+end)
+
+OpenMap(1414)
+local was = PinFor("Boat to Stormwind").px
+shift = 0.2
+Fire(nil, "OpenMap_ViewChanged")
+near("OpenMap's view moved: the pins follow", PinFor("Boat to Stormwind").px, was + 200)
+shift = 0
+Fire(nil, "OpenMap_ViewChanged")
+
+sw = PinFor("Boat to Stormwind")
+GameTooltip:Reset()
+GameTooltip.title = nil
+sw.scripts.OnMouseUp(sw, "LeftButton")
+check("OpenMap: a click glides its map", #glides, 1)
+check("OpenMap: to where the boat goes", glides[1].u >= 0.1453 and glides[1].u <= 0.1553, true)
+check("OpenMap: as close as its own docks' click", glides[1].zoom, 6)
+check("OpenMap: the world map is not switched", WorldMapFrame:GetMapID(), 1414)
+check("OpenMap: the pin stays, its tip up again", GameTooltip.title, "Boat")
+sw.scripts.OnMouseUp(sw, "RightButton")
+check("OpenMap: a right-click leaves its map alone", WorldMapFrame:GetMapID(), 1414)
+local isle
+for _, p in ipairs(Shown()) do
+	local place = ns.NextPlace(p.dock)
+	if place and place.continent == 2991 then
+		isle = p
+	end
+end
+check("OpenMap: a dock whose airship goes to Zephras Isle", isle ~= nil, true)
+isle.scripts.OnMouseUp(isle, "LeftButton")
+check("OpenMap cannot place Zephras Isle: the world map opens its zone", WorldMapFrame:GetMapID(), 2500)
+check("OpenMap cannot place Zephras Isle: no glide", #glides, 1)
+
+OpenMap(1414)
+OpenMapAPI.Showing = function()
+	return "pad"
+end
+OpenMap(1414)
+check("OpenMap's controller view, the switch on: none", #Shown(), 0)
+OpenMapAPI.Showing = function()
+	return stitched and "stitched" or false
+end
+local told = refreshed
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("transports off")
+end)
+check("feature off: OpenMap's menu told", refreshed > told, true)
+check("feature off: its switch greyed", menu.spec.grey(), true)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("transports on")
+end)
+OpenMap(1414)
+check("feature on: the pins back on OpenMap's map", #Shown(), wideCount)
+menu.spec.set(false)
+check("OpenMap's menu: off again", db.openMap, false)
+check("the switch off: the pins go from OpenMap's map", #Shown(), 0)
+stitched = false
+Fire(false)
+OpenMap(here)
+check("OpenMap's map gone: Blizzard's map has its pins", #Shown(), before)
 OpenMapAPI = {
 	IsStitched = function()
 		error("broken")

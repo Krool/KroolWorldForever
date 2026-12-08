@@ -23,13 +23,20 @@
 --
 -- The pins are plain frames of our own on the map's canvas, placed the way Blizzard places its
 -- pins (MapCanvasMixin:ApplyPinPosition). They are not taken from the map's pin pools, which
--- addon code taints. Display only: a click goes through to the map.
+-- addon code taints. A click on one shows where it goes (ns.Click); a right-click zooms out, as
+-- the map's own right-click does.
+--
+-- OpenMap (another addon) draws its own docks on its stitched map, so there the pins stand aside,
+-- unless the player turns on Show On OpenMap's Map (they turn off OpenMap's own Boats and
+-- Zeppelins): then they are placed through OpenMap's API, over all of its map.
 
 local _, root = ...
 local ns = root.Feature("transports")
 
 ns.DOCK = 100 -- yards: stops this close on one continent share a pin
 ns.AIR = 20 -- a stop this far above sea level is a zeppelin tower
+ns.GLIDE_ZOOM = 6 -- how close OpenMap's map comes in on a click's destination (its own docks use 6)
+ns.LEVEL = 2100 -- over the map's art and points of interest (Blizzard's pins start at 2000)
 
 -- All three are on the object icons sheet (UiTextureAtlasMember, sheet 647, build 1.60.1.70938),
 -- the sheet of `flightmaster`, which Forever's own transport rows use (TaxiNodes.MinimapAtlasMemberID
@@ -281,7 +288,7 @@ function ns.Docks()
 			d.mapID, d.top = p.map, top
 			d.town = TaxiTown(top, p.node) or p.town
 			if dest and type(dest.name) == "string" then
-				d.to[1] = { name = dest.name, town = TaxiTown(top, p.toNode) or p.toTown, side = p.side }
+				d.to[1] = { name = dest.name, town = TaxiTown(top, p.toNode) or p.toTown, side = p.side, mapID = p.to }
 			end
 			named = named and d.name ~= nil and #d.to > 0
 			docks[#docks + 1] = d
@@ -432,6 +439,57 @@ function ns.DocksOn(uiMapID)
 	return out
 end
 
+-- The docks on OpenMap's stitched map, whose view sits on uiMapID (the continent until zoomed in
+-- on a zone): every dock it can place, wherever it is, by the same rule as DocksOn (a continent or
+-- the world: by the option, and no portals or tram stops).
+function ns.DocksOnOpenMap(uiMapID)
+	local out = {}
+	local info = MapInfo(uiMapID)
+	local kind = info and info.mapType
+	local wide = kind == MapKind("Continent") or kind == MapKind("World")
+	if wide and not ns.db.continent then
+		return out
+	end
+	for _, dock in ipairs(ns.Docks()) do
+		if not (dock.hand and wide) then
+			local x, y = Maps.OpenMapCanvas(dock.continent, dock.x, dock.y)
+			if x then
+				out[#out + 1] = { dock = dock, x = x, y = y }
+			end
+		end
+	end
+	return out
+end
+
+-- Where a click goes: the places a dock leads to, one per click in turn (the Orgrimmar tower's
+-- zeppelins go to Grom'gol and to the Undercity). The next one, or nil.
+function ns.NextPlace(dock)
+	local n = #dock.to
+	if n == 0 then
+		return nil
+	end
+	local i = dock.nextTo or 1
+	return dock.to[i <= n and i or 1]
+end
+
+-- Shows a place: OpenMap's map glides to it, or the world map opens its zone. True when it did.
+function ns.GoTo(place)
+	local mapID = place.mapID
+	if type(mapID) ~= "number" then
+		return false
+	end
+	if Maps.OpenMapView() == "stitched" then
+		local x, y
+		if place.continent then
+			x, y = OnMap(place.continent, place.x, place.y, mapID)
+		end
+		if Maps.OpenMapGlide(mapID, x or 0.5, y or 0.5, ns.GLIDE_ZOOM) then
+			return true
+		end
+	end
+	return Maps.ShowMap(mapID) -- (OpenMap puts up a map it cannot stitch, Zephras Isle's, itself)
+end
+
 -- ---------------------------------------------------------------- pins
 
 local pins = {}
@@ -464,7 +522,43 @@ local function ShowTip(pin)
 	if wait then
 		GameTooltip:AddLine(wait, 0.67, 0.67, 0.67)
 	end
+	local upNext = ns.NextPlace(dock)
+	if upNext and type(upNext.mapID) == "number" then
+		GameTooltip:AddLine("Click: show " .. (ns.Short(upNext) or "?") .. (#dock.to > 1 and ", then the next stop" or ""), 0.4, 0.8, 1)
+	end
 	GameTooltip:Show()
+end
+
+-- A click on a pin shows the place it goes to (ns.NextPlace: the next one each click); a right-click
+-- zooms out, as the map's own right-click would have. Nothing in combat (Maps.ShowMap).
+function ns.Click(pin, button)
+	local dock = pin.dock
+	if not dock or (type(InCombatLockdown) == "function" and InCombatLockdown()) then
+		return
+	end
+	local map = Map()
+	if button == "RightButton" then
+		if map and not Maps.OpenMapShowing() and type(map.NavigateToParentMap) == "function" then
+			map:NavigateToParentMap()
+		end
+		return
+	end
+	local place = ns.NextPlace(dock)
+	if not place then
+		return
+	end
+	local went = ns.GoTo(place)
+	if went then
+		dock.nextTo = (dock.nextTo or 1) % #dock.to + 1
+	end
+	if type(GameTooltip) == "table" then
+		-- (on OpenMap's map the pin stays under the cursor: its tip names the next stop now)
+		if went and pin:IsShown() and pin.dock == dock and Maps.OpenMapView() == "stitched" then
+			ShowTip(pin)
+		else
+			GameTooltip:Hide()
+		end
+	end
 end
 
 local function NewPin(canvas)
@@ -472,7 +566,10 @@ local function NewPin(canvas)
 	pin.icon = pin:CreateTexture(nil, "OVERLAY")
 	pin.icon:SetAllPoints()
 	pin:EnableMouse(true)
-	pin:SetMouseClickEnabled(false) -- hover only: a click is the map's
+	pin:SetMouseClickEnabled(true) -- a click is the pin's (ns.Click), not the map's
+	pin:SetScript("OnMouseUp", function(self, button)
+		root.TryQuiet(ns, "click", ns.Click, self, button)
+	end)
 	pin:SetScript("OnEnter", function(self)
 		root.TryQuiet(ns, "tooltip", ShowTip, self)
 	end)
@@ -511,21 +608,28 @@ function ns.Refresh()
 	if not map then
 		return
 	end
-	-- (with OpenMap's map on, its own icons stand in: root.Map.OpenMapShowing)
-	if not ns.enabled or not map:IsShown() or root.Map.OpenMapShowing() then
+	-- On OpenMap's map its own icons stand in, unless the player chose ours there; its controller
+	-- view hides the canvas, so nothing there.
+	local view = Maps.OpenMapView()
+	local onOpenMap = view == "stitched" and ns.db.openMap == true
+	if not ns.enabled or not map:IsShown() or view == "pad" or (view and not onOpenMap) then
 		HideFrom(1)
 		return
 	end
 	local id = map:GetMapID()
-	local shown = type(id) == "number" and ns.DocksOn(id) or {}
+	local shown = {}
+	if type(id) == "number" then
+		shown = onOpenMap and ns.DocksOnOpenMap(id) or ns.DocksOn(id)
+	end
 	local canvas = map:GetCanvas()
 	local size = tonumber(ns.db.size) or 22
+	local level = onOpenMap and Maps.OpenMapLevel(ns.LEVEL) or ns.LEVEL
 	for i, at in ipairs(shown) do
 		local pin = pins[i] or NewPin(canvas)
 		pins[i] = pin
 		pin.dock, pin.x, pin.y = at.dock, at.x, at.y
 		pin:SetSize(size, size)
-		pin:SetFrameLevel(2100) -- over the map's art and points of interest (Blizzard's pins start at 2000)
+		pin:SetFrameLevel(level)
 		pin.icon:SetAtlas(ns.ATLAS[at.dock.kind] or at.dock.zeppelin and ns.ATLAS.zeppelin or ns.ATLAS.boat)
 		Place(map, pin)
 		pin:Show()
@@ -570,23 +674,46 @@ local function Hook()
 	map:HookScript("OnHide", refresh)
 end
 
--- OpenMap's map turning on or off: the pins go or come back. OpenMap can load after this addon, so
--- this is tried again at each ADDON_LOADED until it takes.
+-- OpenMap's map turning on or off: the pins go or come back; its view moving, with the pins on its
+-- map: they follow it. And a switch for them in OpenMap's own menu, beside its Boats and
+-- Zeppelins. OpenMap can load after this addon, so this is tried again at each ADDON_LOADED until
+-- it takes.
 local function Watch()
 	if not ns.openMap then
-		ns.openMap = root.Map.WatchOpenMap(ns, function()
+		ns.openMap = Maps.WatchOpenMap(ns, function()
 			root.TryQuiet(ns, "refresh", ns.Refresh)
+		end, function()
+			if ns.enabled and ns.db.openMap == true then
+				root.TryQuiet(ns, "refresh", ns.Refresh)
+			end
 		end)
+	end
+	if not ns.openMapToggle then
+		ns.openMapToggle = Maps.OpenMapToggle(root.ID.addon, {
+			id = "transports",
+			label = ns.title,
+			icon = ns.icon,
+			section = root.ID.title,
+			get = function()
+				return ns.db ~= nil and ns.db.openMap == true
+			end,
+			set = function(on)
+				root.SetOption(ns, "openMap", on and true or false)
+			end,
+			grey = function()
+				return not (ns.enabled and ns.db ~= nil and ns.db.openMap == true)
+			end,
+		})
 	end
 end
 
 -- ---------------------------------------------------------------- settings and commands
 
 ns.title = "Boats And Zeppelins"
-ns.description = "Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, how long a round trip takes and how long the boat waits at the dock. "
+ns.description = "Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, how long a round trip takes and how long the boat waits at the dock. Click it to show where it goes. "
 	.. "The routes come from the game's own data, so the new ones are there too. It cannot tell when the next one arrives. "
 	.. "Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. "
-	.. "With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own."
+	.. "On the OpenMap addon's map these pins step aside, as OpenMap draws its own, unless Show On OpenMap's Map is on."
 ns.icon = "Interface\\Icons\\INV_Misc_Spyglass_02"
 ns.blurb = "Map pins for every boat and zeppelin"
 ns.options = {
@@ -606,6 +733,14 @@ ns.options = {
 		min = 12,
 		max = 36,
 		step = 2,
+	},
+	{
+		key = "openMap",
+		type = "toggle",
+		label = "Show On OpenMap's Map",
+		tooltip = "With the OpenMap addon: shows these pins on its map too, all of it at once. Turn off Boats and Zeppelins in OpenMap's menu, or both show. "
+			.. "This switch is also in OpenMap's menu. Off: OpenMap's own icons stand in there.",
+		default = false,
 	},
 }
 ns.slash = { "/kwb", "/kwboats" }
@@ -775,8 +910,11 @@ function ns.HubStatus()
 	return ("%d docks on the map"):format((ns.Counts()))
 end
 
-function ns.OnOptionChanged()
+function ns.OnOptionChanged(key)
 	root.TryQuiet(ns, "refresh", ns.Refresh)
+	if key == "openMap" then
+		Maps.OpenMapRefreshMenu() -- (its button in OpenMap's menu shows the change)
+	end
 end
 
 -- The world map loads with the game, but not before every addon: wait for it when it is late.
@@ -789,8 +927,10 @@ function ns.OnEnable()
 	Hook()
 	Watch()
 	root.TryQuiet(ns, "refresh", ns.Refresh)
+	Maps.OpenMapRefreshMenu()
 end
 
 function ns.OnDisable()
 	HideFrom(1)
+	Maps.OpenMapRefreshMenu()
 end

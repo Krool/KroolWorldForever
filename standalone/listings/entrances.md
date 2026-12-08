@@ -1,7 +1,7 @@
 # KW Dungeon Entrances
 
 - **Folder:** KW_DungeonEntrances
-- **CurseForge:** not created yet
+- **CurseForge:** none: the owner chose not to create one (2026-12-08); this feature folds into the bundle's Map Icons (docs/features/mapicons.md)
 - **Main category:** Map & Minimap.
 - **Relations:** none.
 - **Logo:** `standalone/logos/entrances.png`

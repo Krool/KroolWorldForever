@@ -4,8 +4,10 @@
 KW Boats And Zeppelins' page (antarek, 2026-12-07), who asked for NPC, travel, dungeon and raid
 icons with a switch per map and a size and opacity per kind. The owner uses Questie's Townsfolk
 icons for the NPCs and chose to build only what Questie does not do: dungeon and raid doors. After
-the comparison below (OpenMap already draws most of the ask), the owner dropped a wider map icons
-addon and shipped this one alone (2026-12-08).
+the comparison below (OpenMap already draws most of the ask), the owner first dropped a wider map
+icons addon and shipped this one alone, then the same day chose to build it after all, in the
+bundle: this feature folds into Map Icons, and KW Dungeon Entrances gets no CurseForge page
+(docs/features/mapicons.md, 2026-12-08).
 
 **A pin on the world map at the door of every dungeon and raid.** Hover a pin for its name, whether
 it is a dungeon or a raid, and its zone.

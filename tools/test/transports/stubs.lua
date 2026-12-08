@@ -67,6 +67,17 @@ function WorldMapFrame:GetCanvasScale()
 	return CanvasScale
 end
 function WorldMapFrame:OnMapChanged() end
+-- Like the client's MapCanvasMixin: a new map, then OnMapChanged; a right-click's zoom out.
+function WorldMapFrame:SetMapID(id)
+	self.mapID = id
+	self:OnMapChanged()
+end
+function WorldMapFrame:NavigateToParentMap()
+	local m = Maps[rawget(self, "mapID")]
+	if m and m.parent then
+		self:SetMapID(m.parent)
+	end
+end
 function WorldMapFrame:OnCanvasScaleChanged() end
 function WorldMapFrame:OnCanvasSizeChanged() end
 -- Like the client, every hook on a script runs (Boats And Zeppelins and Dungeon Entrances both

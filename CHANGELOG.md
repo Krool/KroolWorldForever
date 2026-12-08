@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.42.0
+
+- **Boats And Zeppelins: click a pin to see where it goes.** A click on a dock opens the world map
+  on the zone its boat or zeppelin goes to. A dock with two destinations, like Orgrimmar's
+  zeppelin tower, shows each in turn, and its tooltip names the next. A portal's or the tram's pin
+  opens the city it leads to. A right-click on a pin zooms out, as it does anywhere on the map.
+  Clicks do nothing in combat.
+- **Boats And Zeppelins: on OpenMap's map, if you prefer these.** OpenMap draws its own boats and
+  zeppelins, so these pins still step aside on its map. The new setting Show On OpenMap's Map, also
+  a switch in OpenMap's own menu, puts them there instead, across the whole map at once, with every
+  stop and the round trips in the tooltip; a click glides OpenMap's map to the destination. Turn
+  off Boats and Zeppelins in OpenMap's menu so they don't show twice.
+
 ## 0.41.1
 
 - **Krool World Forever is now licensed GPL-3.0** (0.41.0 and earlier were MIT). Every zip, the

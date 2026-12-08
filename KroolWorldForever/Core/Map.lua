@@ -180,33 +180,134 @@ function M.Pin(continent, x, y, maps)
 	return false
 end
 
--- OpenMap (another addon) swaps the world map for one stitched map and draws its own dungeon
--- entrances, boats and zeppelins there. A pin on Blizzard's canvas would show only for the map
--- under its view, and over or under its own icons: map pins stand aside while it is on (true then).
--- Its controller view ("pad") hides Blizzard's canvas, so pins stand aside there too.
-function M.OpenMapShowing()
-	local api = OpenMapAPI
-	if type(api) ~= "table" then
+-- Opens the world map's own view on a map, as the player's click on a pin asks. Never in combat:
+-- the map's state set from addon code then taints (Questie found it), so the click does nothing.
+-- Returns true when the map moved.
+function M.ShowMap(uiMapID)
+	local map = WorldMapFrame
+	if type(uiMapID) ~= "number" or type(map) ~= "table" or type(map.SetMapID) ~= "function" then
 		return false
 	end
-	local ok, on = pcall(function()
-		if type(api.Showing) == "function" and api.Showing() == "pad" then
-			return true
-		end
-		return type(api.IsStitched) == "function" and api.IsStitched() == true
-	end)
-	return ok and on == true
+	if type(InCombatLockdown) == "function" and InCombatLockdown() then
+		return false
+	end
+	return (pcall(map.SetMapID, map, uiMapID))
 end
 
--- Calls fn when OpenMap's map turns on or off. owner: a table or string unique to the caller. OpenMap may
--- load after us: returns true once registered, false while there is nothing to register with yet.
-function M.WatchOpenMap(owner, fn)
+-- ---------------------------------------------------------------- OpenMap
+--
+-- OpenMap (another addon, CurseForge 1735937) swaps the world map for one stitched map and draws its
+-- own dungeon entrances, boats and zeppelins there. Only its public OpenMapAPI (major 1) is read.
+-- A pin placed the usual way shows only for the map under its view, so a feature either stands aside
+-- there or places its pins through OpenMap (M.OpenMapCanvas), over the whole stitched map.
+
+local function OpenMapAPI_()
 	local api = OpenMapAPI
-	if type(api) ~= "table" or type(api.RegisterCallback) ~= "function" then
+	if type(api) ~= "table" or (api.major ~= nil and api.major ~= 1) then
+		return nil
+	end
+	return api
+end
+
+-- Which of OpenMap's maps is up: "stitched", "pad" (its controller view, which hides Blizzard's
+-- canvas: nothing placed there shows) or false (Blizzard's own map, or no OpenMap).
+function M.OpenMapView()
+	local api = OpenMapAPI_()
+	if not api then
+		return false
+	end
+	local ok, view = pcall(function()
+		if type(api.Showing) == "function" and api.Showing() == "pad" then
+			return "pad"
+		end
+		return type(api.IsStitched) == "function" and api.IsStitched() == true and "stitched" or false
+	end)
+	return ok and view or false
+end
+
+-- True while one of OpenMap's maps is up: a feature that does not place its pins through OpenMap
+-- stands aside then.
+function M.OpenMapShowing()
+	return M.OpenMapView() ~= false
+end
+
+-- Where a world position falls on the canvas while OpenMap's map is up: x, y as a pin on the canvas
+-- takes them (0..1 across the map under the view, and past it), or nil (not stitched, an older
+-- OpenMap, or a place it cannot put on its map, such as Zephras Isle).
+function M.OpenMapCanvas(continent, x, y)
+	local api = OpenMapAPI_()
+	if not api or type(api.CanvasFromWorldPos) ~= "function" then
+		return nil
+	end
+	local ok, cx, cy = pcall(api.CanvasFromWorldPos, continent, x, y)
+	if not ok or not Num(cx) or not Num(cy) then
+		return nil
+	end
+	return cx, cy
+end
+
+-- The frame level a pin needs to show over OpenMap's art (at least `level`).
+function M.OpenMapLevel(level)
+	local api = OpenMapAPI_()
+	if api and type(api.ArtTopLevel) == "function" then
+		local ok, top = pcall(api.ArtTopLevel)
+		if ok and Num(top) and top >= level then
+			return top + 1
+		end
+	end
+	return level
+end
+
+-- Glides OpenMap's map to a point of a uiMap (x, y 0..1) at a zoom (1: the whole world fits).
+-- Returns true when it did; false where OpenMap cannot place that map.
+function M.OpenMapGlide(uiMapID, x, y, zoom)
+	local api = OpenMapAPI_()
+	if not api or type(api.WorldFromMap) ~= "function" or type(api.ShowWorld) ~= "function" then
+		return false
+	end
+	local ok, glided = pcall(function()
+		local u, v = api.WorldFromMap(uiMapID, x, y)
+		if not Num(u) or not Num(v) then
+			return false
+		end
+		return api.ShowWorld(u, v, zoom) == true
+	end)
+	return ok and glided == true
+end
+
+-- A switch in OpenMap's own menu (its "Other addons" section, or `spec.section`). owner: the addon's
+-- folder name. spec as OpenMapAPI.RegisterMenuToggle takes it. Returns true once registered.
+function M.OpenMapToggle(owner, spec)
+	local api = OpenMapAPI_()
+	if not api or type(api.RegisterMenuToggle) ~= "function" then
+		return false
+	end
+	return (pcall(api.RegisterMenuToggle, owner, spec))
+end
+
+-- Draws OpenMap's menu buttons again, after a switch changed outside its menu (our settings).
+function M.OpenMapRefreshMenu()
+	local api = OpenMapAPI_()
+	if api and type(api.RefreshMenuToggles) == "function" then
+		pcall(api.RefreshMenuToggles)
+	end
+end
+
+-- Calls fn when OpenMap's map turns on or off, and onView (optional) as its view moves (a few times a
+-- second at most). owner: a table or string unique to the caller. OpenMap may load after us: returns
+-- true once registered, false while there is nothing to register with yet.
+function M.WatchOpenMap(owner, fn, onView)
+	local api = OpenMapAPI_()
+	if not api or type(api.RegisterCallback) ~= "function" then
 		return false
 	end
 	local ok = pcall(api.RegisterCallback, owner, "OpenMap_StitchedChanged", function()
 		fn()
 	end)
+	if ok and onView then
+		pcall(api.RegisterCallback, owner, "OpenMap_ViewChanged", function()
+			onView()
+		end)
+	end
 	return ok
 end

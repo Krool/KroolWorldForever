@@ -185,13 +185,45 @@ addon code taints. The feature hooks `WorldMapFrame`'s `OnMapChanged`, `OnCanvas
 being looked at. What it answers for a map of another continent is not known, so the feature
 compares continents itself (`C_Map.GetWorldPosFromMapPos`) before asking.
 
-## With OpenMap (0.40.0)
+## A click shows where it goes (0.42.0)
 
-OpenMap (another addon, MIT) swaps the world map for one stitched map and draws its own boats,
-zeppelins and routes there. A pin on Blizzard's canvas showed only for the map under its view, over
-or under OpenMap's own icon, so while OpenMap's map shows the pins hide (`root.Map.OpenMapShowing`,
-shared with Dungeon Entrances; docs/features/entrances.md has the detail). The Deeprun Tram,
-Rut'theran and Dalaran portal pins hide with them. Not seen in the game yet.
+The owner asked for OpenMap's dock click (2026-12-08). A left click on a pin opens the world map
+on the zone of the place it goes to (`WorldMapFrame:SetMapID`, `root.Map.ShowMap`), a portal's or
+the tram's on the city it leads to. A dock with several places (Orgrimmar's tower: Grom'gol and
+the Undercity) shows the next one each click (`dock.nextTo`), and its tooltip names it ("Click:
+show Grom'gol, then the next stop"). The pin takes the click now, so a right-click on it calls the
+map's own `NavigateToParentMap`, as a right-click elsewhere would. Nothing in combat: map state set
+from addon code then taints (Questie's finding, docs/02-addon-platform.md). Not seen in the game
+yet.
+
+## With OpenMap (0.40.0, 0.42.0)
+
+OpenMap (another addon, CurseForge 1735937) swaps the world map for one stitched map and draws its
+own boat and zeppelin docks there: hover says "To <zone>" (the next stop only, by zone), a click
+glides to the other end at zoom 6, and dotted routes are a separate switch, off by default. Its
+data has the same docks (the same TaxiPathNode positions), including Southshore's, but no round
+trips. The owner prefers ours for listing every stop and the round trip (2026-12-08).
+
+- **Default: step aside.** While OpenMap's map shows, the pins hide (`root.Map.OpenMapView`), so a
+  player with OpenMap sees no doubles. Its controller view ("pad") hides Blizzard's canvas, so
+  nothing there either.
+- **Show On OpenMap's Map** (`db.openMap`, off by default; 0.42.0): the pins go on OpenMap's map,
+  placed with `OpenMapAPI.CanvasFromWorldPos` (API version 2), which gives a place on the canvas of
+  the map under the view, past its edges too, so every dock it can place shows at once, not only
+  the map underneath. Rule as on Blizzard's map: the map under the view (the continent until
+  zoomed in on a zone, OpenMap's own behavior) decides, so continent maps follow Show On Continent
+  Maps, and portals and tram stops show only once it is a zone. Frame level `ArtTopLevel() + 1`
+  when that is above 2100. Re-placed on `OnMapChanged`, `OnCanvasScaleChanged` and
+  `OpenMap_ViewChanged`. Zephras Isle's stops are not placed (OpenMap's map has no place for it).
+- **A switch in OpenMap's menu** (`RegisterMenuToggle`, owner `root.ID.addon`, id `transports`,
+  section the addon's title): the same setting, greyed while the feature is off. Changes from our
+  settings call `RefreshMenuToggles`. OpenMap's API cannot read or change its own Boats and
+  Zeppelins switches, so the player turns those off; the setting's tooltip says so.
+- **A click on OpenMap's map** glides it there (`WorldFromMap` then `ShowWorld`, zoom 6 like its
+  own); where it cannot place the map (Zephras Isle) the world map is set to it, which OpenMap
+  handles itself. A right-click does nothing there.
+
+None of this is seen in the game yet.
 
 ## Seen in the game (2026-11-18, the owner's screenshots)
 
@@ -204,6 +236,7 @@ Rut'theran and Dalaran portal pins hide with them. Not seen in the game yet.
   the stop near Dalaran and at Grom'gol in the game's own screenshot of the same map
   (`WoWScrnShot_111826_115743.jpg`, zoomed).
 
-Still to check: that a click on a pin still moves the map, which of the new routes the server
+Still to check: a click on a pin opens the destination's zone and a right-click zooms out
+(0.42.0), the pins on OpenMap's map with Show On OpenMap's Map on, which of the new routes the server
 runs (`/kwb all`), and the round trips (0.31.1): that the right column fits the tooltip, and one
 timed round trip on a classic route and one on a new route.
