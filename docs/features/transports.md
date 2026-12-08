@@ -190,11 +190,18 @@ compares continents itself (`C_Map.GetWorldPosFromMapPos`) before asking.
 The owner asked for OpenMap's dock click (2026-12-08). A left click on a pin opens the world map
 on the zone of the place it goes to (`WorldMapFrame:SetMapID`, `root.Map.ShowMap`), a portal's or
 the tram's on the city it leads to. A dock with several places (Orgrimmar's tower: Grom'gol and
-the Undercity) shows the next one each click (`dock.nextTo`), and its tooltip names it ("Click:
-show Grom'gol, then the next stop"). The pin takes the click now, so a right-click on it calls the
-map's own `NavigateToParentMap`, as a right-click elsewhere would. Nothing in combat: map state set
-from addon code then taints (Questie's finding, docs/02-addon-platform.md). Not seen in the game
-yet.
+the Undercity) shows the next one each click (`dock.nextTo`, `ns.NextPlace`), skipping a place
+with no map (one the client has not named), and starts again at the first each time the map
+closes (`ns.ResetClicks`), so a click days later is not a surprise. The tooltip's last line, grey
+like the other features' hints, names both: "Click: show Grom'gol.  Again: Undercity." The pin
+takes the click now, so a right-click on it calls the map's own `NavigateToParentMap`, as a
+right-click elsewhere would. Nothing in combat: map state set from addon code then taints
+(Questie's finding, docs/02-addon-platform.md), so in combat the hint is left off the tooltip
+too. Under the cursor a pin is lifted by a copy of its icon added over it at 0.35 (`pin.glow`), as
+OpenMap's icons are, since a click now does something. Not seen in the game yet.
+
+A pin takes the press too, so a drag that starts on a pin does not pan the map. Passing the press
+on would mean calling the map's scroll code from ours, which OpenMap also replaces: left as it is.
 
 ## With OpenMap (0.40.0, 0.42.0)
 
@@ -216,9 +223,17 @@ trips. The owner prefers ours for listing every stop and the round trip (2026-12
   when that is above 2100. Re-placed on `OnMapChanged`, `OnCanvasScaleChanged` and
   `OpenMap_ViewChanged`. Zephras Isle's stops are not placed (OpenMap's map has no place for it).
 - **A switch in OpenMap's menu** (`RegisterMenuToggle`, owner `root.ID.addon`, id `transports`,
-  section the addon's title): the same setting, greyed while the feature is off. Changes from our
-  settings call `RefreshMenuToggles`. OpenMap's API cannot read or change its own Boats and
-  Zeppelins switches, so the player turns those off; the setting's tooltip says so.
+  section the addon's title): the same setting, greyed while the feature is off; a right-click on
+  it opens our settings (`onRightClick`, OpenMap API 5; its tooltip reads "Right-click: open its
+  settings"). Changes from our settings call `RefreshMenuToggles`. OpenMap's API cannot read or
+  change its own Boats and Zeppelins switches, so the player turns those off. Its menu shows no
+  tooltip for another addon's switch, so turning the setting on prints the instruction in chat
+  (or, without OpenMap loaded, that nothing changes until it is).
+- **In a fight** OpenMap moves its art and icons onto a view of its own and makes Blizzard's canvas
+  see-through (its OwnView.lua: the game blocks it from moving the canvas in combat). Our pins are
+  on that canvas, so on OpenMap's map they do not show until the fight ends, and then follow the
+  map again. HereBeDragons' pins are the ones OpenMap carries onto its fight view: worth weighing
+  for Map Icons (docs/features/mapicons.md).
 - **A click on OpenMap's map** glides it there (`WorldFromMap` then `ShowWorld`, zoom 6 like its
   own); where it cannot place the map (Zephras Isle) the world map is set to it, which OpenMap
   handles itself. A right-click does nothing there.

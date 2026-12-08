@@ -462,14 +462,35 @@ function ns.DocksOnOpenMap(uiMapID)
 end
 
 -- Where a click goes: the places a dock leads to, one per click in turn (the Orgrimmar tower's
--- zeppelins go to Grom'gol and to the Undercity). The next one, or nil.
+-- zeppelins go to Grom'gol and to the Undercity), skipping a place with no map (one the client has
+-- not named, such as Zephras Isle may be). Returns the place, the one the click after goes to (nil
+-- when there is only one), and the place's index in dock.to; nil when no place can be shown.
+-- dock.nextTo goes back to the first as the map closes (ns.ResetClicks).
 function ns.NextPlace(dock)
-	local n = #dock.to
-	if n == 0 then
+	local can = {}
+	for i, place in ipairs(dock.to) do
+		if type(place.mapID) == "number" then
+			can[#can + 1] = i
+		end
+	end
+	if #can == 0 then
 		return nil
 	end
-	local i = dock.nextTo or 1
-	return dock.to[i <= n and i or 1]
+	local at = 1
+	for k, i in ipairs(can) do
+		if i >= (dock.nextTo or 1) then
+			at = k
+			break
+		end
+	end
+	local after = #can > 1 and dock.to[can[at % #can + 1]] or nil
+	return dock.to[can[at]], after, can[at]
+end
+
+function ns.ResetClicks()
+	for _, dock in ipairs(ns.docks or (ns.partial and ns.partial.docks) or {}) do
+		dock.nextTo = nil
+	end
 end
 
 -- Shows a place: OpenMap's map glides to it, or the world map opens its zone. True when it did.
@@ -522,9 +543,14 @@ local function ShowTip(pin)
 	if wait then
 		GameTooltip:AddLine(wait, 0.67, 0.67, 0.67)
 	end
-	local upNext = ns.NextPlace(dock)
-	if upNext and type(upNext.mapID) == "number" then
-		GameTooltip:AddLine("Click: show " .. (ns.Short(upNext) or "?") .. (#dock.to > 1 and ", then the next stop" or ""), 0.4, 0.8, 1)
+	-- (no hint in combat: a click does nothing then)
+	local place, after = ns.NextPlace(dock)
+	if place and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then
+		local hint = "Click: show " .. (ns.Short(place) or "?") .. "."
+		if after then
+			hint = hint .. "  Again: " .. (ns.Short(after) or "?") .. "."
+		end
+		GameTooltip:AddLine(hint, 0.7, 0.7, 0.7, true)
 	end
 	GameTooltip:Show()
 end
@@ -543,16 +569,16 @@ function ns.Click(pin, button)
 		end
 		return
 	end
-	local place = ns.NextPlace(dock)
+	local place, _, index = ns.NextPlace(dock)
 	if not place then
 		return
 	end
 	local went = ns.GoTo(place)
 	if went then
-		dock.nextTo = (dock.nextTo or 1) % #dock.to + 1
+		dock.nextTo = index + 1 -- (past the last, NextPlace starts again at the first)
 	end
 	if type(GameTooltip) == "table" then
-		-- (on OpenMap's map the pin stays under the cursor: its tip names the next stop now)
+		-- (on OpenMap's map the pin stays under the cursor: its tip names where the next click goes)
 		if went and pin:IsShown() and pin.dock == dock and Maps.OpenMapView() == "stitched" then
 			ShowTip(pin)
 		else
@@ -565,15 +591,24 @@ local function NewPin(canvas)
 	local pin = CreateFrame("Frame", nil, canvas)
 	pin.icon = pin:CreateTexture(nil, "OVERLAY")
 	pin.icon:SetAllPoints()
+	-- Under the cursor, a copy of the icon added over it lifts it (a click does something now), as
+	-- OpenMap's own icons are lifted: a little, not a flare.
+	pin.glow = pin:CreateTexture(nil, "OVERLAY", nil, 1)
+	pin.glow:SetAllPoints()
+	pin.glow:SetBlendMode("ADD")
+	pin.glow:SetAlpha(0.35)
+	pin.glow:Hide()
 	pin:EnableMouse(true)
 	pin:SetMouseClickEnabled(true) -- a click is the pin's (ns.Click), not the map's
 	pin:SetScript("OnMouseUp", function(self, button)
 		root.TryQuiet(ns, "click", ns.Click, self, button)
 	end)
 	pin:SetScript("OnEnter", function(self)
+		self.glow:Show()
 		root.TryQuiet(ns, "tooltip", ShowTip, self)
 	end)
-	pin:SetScript("OnLeave", function()
+	pin:SetScript("OnLeave", function(self)
+		self.glow:Hide()
 		if type(GameTooltip) == "table" then
 			GameTooltip:Hide()
 		end
@@ -598,6 +633,7 @@ end
 local function HideFrom(n)
 	for i = n, #pins do
 		pins[i].dock = nil
+		pins[i].glow:Hide()
 		pins[i]:Hide()
 	end
 end
@@ -630,7 +666,10 @@ function ns.Refresh()
 		pin.dock, pin.x, pin.y = at.dock, at.x, at.y
 		pin:SetSize(size, size)
 		pin:SetFrameLevel(level)
-		pin.icon:SetAtlas(ns.ATLAS[at.dock.kind] or at.dock.zeppelin and ns.ATLAS.zeppelin or ns.ATLAS.boat)
+		local atlas = ns.ATLAS[at.dock.kind] or at.dock.zeppelin and ns.ATLAS.zeppelin or ns.ATLAS.boat
+		pin.icon:SetAtlas(atlas)
+		pin.glow:SetAtlas(atlas)
+		pin.glow:SetShown(pin:IsMouseOver() == true) -- (a reused pin keeps no lift from its last dock)
 		Place(map, pin)
 		pin:Show()
 	end
@@ -671,7 +710,10 @@ local function Hook()
 	hooksecurefunc(map, "OnCanvasScaleChanged", replace)
 	hooksecurefunc(map, "OnCanvasSizeChanged", replace)
 	map:HookScript("OnShow", refresh)
-	map:HookScript("OnHide", refresh)
+	map:HookScript("OnHide", function()
+		ns.ResetClicks() -- (the next time the map opens, a click starts at each dock's first place)
+		refresh()
+	end)
 end
 
 -- OpenMap's map turning on or off: the pins go or come back; its view moving, with the pins on its
@@ -703,6 +745,11 @@ local function Watch()
 			grey = function()
 				return not (ns.enabled and ns.db ~= nil and ns.db.openMap == true)
 			end,
+			-- (OpenMap API version 5 and later: a right-click on its button)
+			onRightClick = function()
+				root.OpenSettings(ns)
+			end,
+			rightClickTip = "open its settings", -- (OpenMap shows "Right-click: open its settings")
 		})
 	end
 end
@@ -910,10 +957,18 @@ function ns.HubStatus()
 	return ("%d docks on the map"):format((ns.Counts()))
 end
 
-function ns.OnOptionChanged(key)
+function ns.OnOptionChanged(key, value)
 	root.TryQuiet(ns, "refresh", ns.Refresh)
 	if key == "openMap" then
 		Maps.OpenMapRefreshMenu() -- (its button in OpenMap's menu shows the change)
+		-- OpenMap's menu shows no tooltip for our switch: what to do next is said here, once per turn-on.
+		if value == true then
+			if type(OpenMapAPI) == "table" then
+				ns:Print("Pins on OpenMap's map now. Turn off Boats and Zeppelins in OpenMap's menu, or both show.")
+			else
+				ns:Print("Show On OpenMap's Map is on, but the OpenMap addon is not loaded: nothing changes until it is.")
+			end
+		end
 	end
 end
 

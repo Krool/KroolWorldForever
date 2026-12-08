@@ -38,7 +38,11 @@ well with Questie, OpenMap and other popular addons.
   Continents is all or nothing (quest icons too), which is what Map Icons' per-kind columns fix.
 - **OpenMap:** its API places pins over its whole map (`CanvasFromWorldPos`), puts our switches in
   its menu (`RegisterMenuToggle`) and glides its map (`ShowWorld`). It cannot read or change
-  OpenMap's own switches, so the player turns off OpenMap's matching kinds.
+  OpenMap's own switches, so the player turns off OpenMap's matching kinds. In a fight it hides
+  Blizzard's canvas under a view of its own and carries only HereBeDragons' pins onto it, so pins
+  placed the way Boats And Zeppelins' are vanish on its map until the fight ends (0.42.1). Weigh
+  HereBeDragons-Pins (which Questie embeds, and which the minimap needs anyway) for Map Icons:
+  check its license before embedding it.
 - **HandyNotes: MapNotes Forever** draws the same kinds: say so on the page, nothing more.
 
 ## How the bundle and the standalone share the boats

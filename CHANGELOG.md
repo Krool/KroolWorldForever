@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.42.1
+
+- **Boats And Zeppelins: clearer clicks.** A pin under the cursor now lights up a little, since a
+  click does something. Its tooltip names where a click goes, and for two destinations both:
+  "Click: show Grom'gol.  Again: Undercity." The hint is grey like the other click hints and is
+  left off in combat, when a click does nothing. Each time you close the map, clicks start again
+  at a dock's first destination. A destination the game has not named yet is skipped instead of
+  stopping the clicks.
+- **Boats And Zeppelins: OpenMap.** Turning on Show On OpenMap's Map now says in chat to turn off
+  OpenMap's own Boats and Zeppelins (or that OpenMap is not loaded). A right-click on its switch in
+  OpenMap's menu opens these settings. During a fight OpenMap hides the game's map under its own,
+  so these pins don't show on its map until the fight ends.
+
 ## 0.42.0
 
 - **Boats And Zeppelins: click a pin to see where it goes.** A click on a dock opens the world map

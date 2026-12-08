@@ -5,7 +5,8 @@
 - **Relations:** none to the KW addons. CurseForge's relation types (required, optional, embedded
   library, tool, incompatible) all misdescribe "the same feature, packaged alone", so the links live
   in the descriptions instead. Each feature name below links its KW addon, and every KW
-  addon's description links back here.
+  addon's description links back here. Dungeon Entrances is the exception: no KW page (owner,
+  2026-12-08; it folds into the bundle's Map Icons, docs/features/mapicons.md).
 
 ## Summary
 
@@ -28,11 +29,11 @@ Krool World Forever is sixteen small addons for WoW Forever in one. Hover an ene
 - [One-Button Fishing](https://www.curseforge.com/wow/addons/kw-one-button-fishing): one key casts and reels in (bind it under Key Bindings > AddOns > Krool World). With a fishing pole equipped, a double right-click does the same, and so can Space: it fishes only while the pole is equipped and still jumps otherwise.
 - [Reagent Uses](https://www.curseforge.com/wow/addons/reagent-uses): hold Ctrl (or the key you choose) over a crafting material to see every recipe that uses it, colored by your skill, with where it is learned and which of your characters know it. The hub's search finds any recipe or material in every profession: its reagents, who makes each one, and what uses it.
 - [Market Movers](https://www.curseforge.com/wow/addons/kw-market-movers): after Auctionator scans the auction house, what rose or fell against its usual price, bargains under the vendor price, and how the items in your bags stand, plus a price history graph for the item you look at. /kwm
-- [Boats And Zeppelins](https://www.curseforge.com/wow/addons/kw-boats-and-zeppelins): a pin on the world map at every boat dock and zeppelin tower, saying which town it goes to, whose town that is, how long a round trip takes and how long the boat waits. The routes come from the game's own data, so Forever's new boats are there too. The Deeprun Tram and Darnassus' portal have pins as well. /kwb
+- [Boats And Zeppelins](https://www.curseforge.com/wow/addons/kw-boats-and-zeppelins): a pin on the world map at every boat dock and zeppelin tower, saying which town it goes to, whose town that is, how long a round trip takes and how long the boat waits. Click a pin to open the map where it goes. The routes come from the game's own data, so Forever's new boats are there too. The Deeprun Tram and Darnassus' portal have pins as well. /kwb
 - [Food Reminder](https://www.curseforge.com/wow/addons/kw-food-reminder): after a kill that gives you experience, a gentle card when you have no food buff, naming the best buff food in your bags. At most once every 15 minutes, and you set how often. /kwfood
-- [Dungeon Entrances](https://www.curseforge.com/wow/addons/kw-dungeon-entrances): a pin on the world map at the door of every dungeon and raid, which Forever's own map does not show, with switches for zone and continent maps, an icon size and an opacity for each. /kwe
+- **Dungeon Entrances** (in this bundle only): a pin on the world map at the door of every dungeon and raid, which Forever's own map does not show, with switches for zone and continent maps, an icon size and an opacity for each. /kwe
 
-**Only want one or two?** Every feature above is also its own addon, named "KW" plus the feature: click a name to get just that one. Install the bundle or the single ones, not both. Next to the bundle, a single one switches itself off and says so in chat.
+**Only want one or two?** Every linked feature above is also its own addon, named "KW" plus the feature: click a name to get just that one. Install the bundle or the single ones, not both. Next to the bundle, a single one switches itself off and says so in chat.
 
 Recommended: [Auctionator](https://www.curseforge.com/wow/addons/auctionator). Disenchant Value needs it to price materials, and Market Movers needs its scans. Kill Value, Rare Alert, Least Valuable, Quest Reward Value and Skill-Up Odds work without it, but use vendor prices only.
 
