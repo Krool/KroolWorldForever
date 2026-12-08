@@ -231,7 +231,9 @@ before writing addon code.
   CSV cache); `tools/food-data/gen-data.js <build>` Food Reminder's food buffs and buff foods
   (same build check and cache; docs/features/food.md); `tools/entrances-data/gen-data.js <build>`
   Dungeon Entrances' doors, from Forever's Map and LFGDungeons tables (same build check and cache;
-  docs/features/entrances.md); `tools/settings-doc.js` README
+  docs/features/entrances.md); `tools/lootbrowser-data/gen-data.js <build>` Loot Browser's
+  instances, bosses, rares, trash and chances (Dungeon Entrances' list plus classic-db; regenerate
+  after Entrances; same build check; docs/features/lootbrowser.md); `tools/settings-doc.js` README
   settings tables; `tools/standalone/` the standalone generator and its tests.
 - Reagent Uses (feature `reagents`, 2026-11-14) came from the separate repo Krool/ReagentUses,
   now archived; it keeps per-character `ns.db.known` / `ns.db.skills` keyed by the roster key.

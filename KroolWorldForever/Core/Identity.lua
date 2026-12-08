@@ -48,6 +48,7 @@ root.ID = {
 		"KW_BoatsAndZeppelins",
 		"KW_FoodReminder",
 		"KW_DungeonEntrances",
+		"KW_LootBrowser",
 	},
 	standalone = false,
 	embedded = {},

@@ -212,6 +212,20 @@
       "optionalDeps": [],
       "relations": [],
       "curseId": ""
+    },
+    {
+      "key": "lootbrowser",
+      "folder": "KW_LootBrowser",
+      "title": "KW Loot Browser",
+      "held": true,
+      "notes": "Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops with the chance per kill. Search any item, boss or dungeon by name.",
+      "iconTexture": "Interface\\Icons\\INV_Misc_Bag_10",
+      "category": "Interface Enhancements",
+      "features": ["LootBrowser"],
+      "embedded": [],
+      "optionalDeps": [],
+      "relations": [],
+      "curseId": ""
     }
   ]
 }

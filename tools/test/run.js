@@ -96,6 +96,16 @@ if (sources["Features/Entrances/Data.lua"] !== undefined) {
   }
   console.log(`data ok: Dungeon Entrances doors match build ${apiBuild}`);
 }
+// And Loot Browser's instances and item names, read from Dungeon Entrances' list and the build's items.
+if (sources["Features/LootBrowser/Data.lua"] !== undefined) {
+  const lootBuild = (sources["Features/LootBrowser/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (lootBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/LootBrowser/Data.lua is build ${lootBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate Dungeon Entrances' data first, then: node tools/lootbrowser-data/gen-data.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Loot Browser instances match build ${apiBuild}`);
+}
 // And Skill-Up's trainers: a new build can move a rank to a book or a quest.
 if (sources["Features/SkillUp/Trainers.lua"] !== undefined) {
   const trainersBuild = (sources["Features/SkillUp/Trainers.lua"].match(/build = "([^"]+)"/) || [])[1];
