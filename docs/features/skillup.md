@@ -377,6 +377,65 @@ where to learn it", then "same with forceful armor kit". `Sellers.lua`.
   Trash's do, that `GetAreaInfo` and the map names agree for every zone, and Forever's map tree
   under 947.
 
+## Recipes only a few trainers teach (0.42.4)
+
+Owner, 2026-12-08: "where is dragonscale gauntlets learned? i dont see where its from", then "addon
+isnt clear". The tooltip said "Learn it from a trainer, from skill 200", which reads as any
+Leatherworking trainer. Only Peter Galen (Azshara, Alliance) and Thorkaf Dragoneye (Badlands, Horde)
+teach it, and only to Dragonscale Leatherworkers, a specialization their own quest grants at level 40
+and Leatherworking 225.
+
+- **Data** (`Trainers.lua`, from `gen-trainers.js`): `taught[recipe] = { npc, ..., spec = }` for every
+  recipe whose source in ReagentUses' Data.lua is `T` alone and that 6 or fewer trainers teach (209
+  at build 71309, 29 with a specialization). `specs[spell] = { name, who =, line =, { npc, level,
+  skill, quest title }, ... }`. Every NPC named is in `npcs`, which also gained `title` (the
+  subtitle: "Master Dragonscale Leatherworker"). A recipe not in `taught` is taught by every trainer
+  of its rank and keeps "a trainer".
+- **Who teaches it:** npc_trainer and npc_trainer_template list the teach spell (10620), which
+  learns the recipe (10619) through its learn effect (effect 36 in classic-db's spell_template, as
+  reagents-data does). Profession trainers only (trainer type 2), standing somewhere, not hostile to
+  both sides. Forever's own added teachers (`forever-teachers.json`) teach ranks only, so a recipe
+  Forever also lets someone else teach would be named by the classic-db's trainers alone.
+- **The specialization is derived, not named.** A spec is a trade skill spell (effect 47) that a quest
+  rewards (rewspell or rewspellcast), at rank 5 or later of a trade skill's spell chain (the chain
+  rules out Poisons, Cooking and First Aid), and in Forever's SpellName. Its own NPCs give that
+  quest, carry it as `creature_template.trainerspell` (Armorsmith 9788, Weaponsmith 9787), or share
+  a subtitle with one that does (Vazario Linkgrease, Master Goblin Engineer, beside Nixx
+  Sprocketspring, who gives the quest). A recipe needs a spec when every teacher is that spec's
+  own. Found: Armorsmith, Weaponsmith, Dragonscale, Elemental and Tribal Leatherworking, Gnomish and
+  Goblin Engineer. Not found: Master Swordsmith, Hammersmith, Axesmith (no quest or trainer spell
+  in the dump) and Master Shadoweave Tailor (not a spec in vanilla data), so those recipes show their
+  teachers without a specialization line. The classic-db holds no recipe-to-spec link; this is the
+  rule's reading of it, checked by `Trainers.lua`'s data sentinel in the suite.
+- **Tooltip** (`ns.WhereTaught`, `ns.TeacherLines`, `ns.LearnLine`; NextRank.lua and UI.lua):
+  "Only Dragonscale Leatherworkers can learn it, from skill 225." The skill is the later of the
+  recipe's learn skill and the quest's (Gauntlets: 200 and 225), while the character lacks the
+  spec. Then, when they lack it, "Needs Dragonscale Leatherworking first: a quest from Peter Galen,
+  Azshara at level 40 and Leatherworking 225." (the quest's own level and skill; givers of the
+  player's side, nearest, two at most), and "Taught by:" with the nearest three
+  ("Peter Galen, Master Dragonscale Leatherworker, Azshara (1,240 yards)"), "and N more", and "Click
+  for a map pin on the nearest." A recipe with teachers but no spec reads "Only some trainers teach
+  it, from skill N". When only the other side's trainers teach it: "Only Horde trainers teach it:
+  ...". The player's spec comes from `C_SpellBook.IsSpellKnown`; if the client will not say, the
+  answer is unknown and nothing is hidden.
+- **Panel and click:** a row's tag reads "needs Dragonscale Leatherworking", "trainer, Azshara" or
+  "Horde trainer". A click pins the nearest teacher (if no vendor sells it), toast "Map pin on
+  Peter Galen, ...: teaches ...". The ranking of recipes you could learn now leaves out a recipe
+  that needs a specialization you lack, or that only the other side's trainers teach
+  (`ns.CannotLearn`), as it does for vendors' (`ns.OtherSideOnly`).
+- **What learning it costs** (owner: "on these unknown things like tough scorpoid breastplate that is
+  a buyable recipe i wish it showed the recipe cost when hovered"): the tooltip line "Learning it costs
+  40s at a vendor, 1g 20s at auction, not counted in a point's cost." (`ns.CostText`; no line when
+  nothing is known; it replaced "Not counted: what learning it costs."). `Trainers.lua` `costs.buy[recipe]`
+  is Forever's ItemSparse BuyPrice of the item that teaches it (the lowest; the client has no buy
+  price outside a merchant window), shown where the source has V or QuestieDB names a seller;
+  `costs.fee[recipe]` is the lowest classic-db `spellcost` among the trainers (classic's fee, Forever may
+  differ), shown where the source has T. The auction price is Auctionator's for the cheapest teaching
+  item (`root.AuctionPrice`, marked "(old)" past `root.AuctionStale`). Tough Scorpid Breastplate's
+  pattern, 8395, is 40s.
+- **Unseen in game:** that `C_SpellBook.IsSpellKnown(10656)` answers for a specialization in Forever,
+  and whether Forever lets other trainers teach these recipes.
+
 ## Where to learn the next rank (0.30.0)
 
 **Owner's request, 2026-12-02:** at the cap the panel said only "train the next rank"; "i would
@@ -459,7 +518,9 @@ node tools/skillup-data/gen-skillup.js sla.csv <build>
 
 The trainers: `node tools/skillup-data/gen-trainers.js <build>` (it shares killvalue-data's CSV
 cache and classic-db dump, and adds `forever-teachers.json`). A teacher Forever adds later goes in
-that file by hand: its "about" says how the 2026-12-02 entries were made.
+that file by hand: its "about" says how the 2026-12-02 entries were made. The same run writes the
+few-teachers tables (`taught`, `specs`); it reads which recipes are trainer-only from
+ReagentUses/Data.lua, so regenerate that first.
 
 `tools/test/run.js` fails while `Data.lua`'s or `Trainers.lua`'s build differs from the API allowlist's
 (`tools/forever-api/forever-api.json`), so rebuilding the allowlist for a new client forces this

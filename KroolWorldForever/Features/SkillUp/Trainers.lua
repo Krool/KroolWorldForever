@@ -7,8 +7,19 @@
 --   (item), Q gives the quest that teaches it (its English title). level: the character level
 --   the trainer, book or quest asks for (classic-db's, or the book's own).
 -- npcs[id] = { English name, { continent, x, y, town }, ... , side = "A" or "H" when only that
---   side may use them }. x, y are world coordinates; town is the flight master's within 250
+--   side may use them, title = their subtitle ("Master Dragonscale Leatherworker") }. x, y are world coordinates; town is the flight master's within 250
 --   yards, in English. inside: the dungeon they stand in (English); x, y are then its entrance.
+-- taught[recipe spell] = { npc, npc, ..., spec = specialization spell when only its holders may learn it }:
+--   a recipe only trainers teach (source T in ReagentUses/Data.lua) and at most 6 of them do (the
+--   Artisan and Master trainers', the specialization masters'); every npc is in npcs. A recipe not
+--   listed is taught by every trainer of its rank. spec: every teacher is that specialization's own
+--   (it gives its quest, has it as trainerspell, or shares a title with one that does).
+-- specs[spell] = { English name, who = the noun ("Dragonscale Leatherworker"), line = profession, { npc,
+--   level, skill, English quest title }, ... }: a specialization (a trade skill spell at rank 5 or later
+--   of a profession's spell chain, which a quest rewards) and the quests that grant it: the giver, the
+--   character level and the profession skill the quest asks.
+-- costs.buy[recipe] = the vendor price in copper of the recipe item that teaches it (the lowest);
+--   costs.fee[recipe] = the lowest fee a trainer asks for it, in copper (classic-db's spellcost).
 
 local _, root = ...
 local ns = root.Feature("skillup")
@@ -465,182 +476,258 @@ ns.Trainers = {
 		},
 	},
 	npcs = {
-		[812] = { "Alma Jainrose", { 0, -9237.8, -2041.6 }, side = "A" },
-		[908] = { "Flora Silverwind", { 0, -14481.1, 451.7, "Booty Bay" } },
-		[1218] = { "Herbalist Pomeroy", { 0, -9060, 148.6 }, side = "A" },
-		[1292] = { "Maris Granger", { 0, -8716.4, 469.4, "Stormwind" }, side = "A" },
-		[1317] = { "Lucan Cordell", { 0, -8858.3, 803.7 }, side = "A" },
-		[1346] = { "Georgio Bolero", { 0, -8938.1, 800.7 }, side = "A" },
-		[1355] = { "Cook Ghilm", { 0, -5666.2, -1565.4 }, side = "A" },
-		[1382] = { "Mudduk", { 0, -12358.8, 220.8, "Grom'gol" }, side = "H" },
-		[1383] = { "Snarl", { 1, 2055.8, -4797.1 }, side = "H" },
-		[1385] = { "Brawn", { 0, -12398.2, 195.2, "Grom'gol" }, side = "H" },
-		[1386] = { "Rogvar", { 0, -10474.8, -3336, "Stonard" }, side = "H" },
-		[1430] = { "Tomas", { 0, -9467, -4.5 }, side = "A" },
-		[1458] = { "Telurinon Moonshadow", { 0, -3687.1, -720, "Menethil Harbor" }, side = "A" },
-		[1473] = { "Kali Healtouch", { 0, -5380.5, -2999.8, "Thelsamar" }, side = "A" },
-		[1651] = { "Lee Brown", { 0, -9382.1, -117 }, side = "A" },
-		[1680] = { "Matthew Hooper", { 0, -9315.4, -2156.7, "Lakeshire" }, side = "A" },
-		[1681] = { "Brock Stoneseeker", { 0, -5366.9, -3014.9, "Thelsamar" }, side = "A" },
-		[1683] = { "Warg Deepwater", { 0, -5217.7, -3112.4 }, side = "A" },
-		[1699] = { "Gremlock Pilsnor", { 0, -5594.5, -545.8 }, side = "A" },
-		[1700] = { "Paxton Ganter", { 0, -5197.7, 54.8 }, side = "A" },
-		[1701] = { "Dank Drizzlecut", { 0, -5697.9, -1612.2 }, side = "A" },
-		[2114] = { "Faruza", { 0, 2267.3, 331.6 }, side = "H" },
-		[2326] = { "Thamner Pol", { 0, -5604.5, -521.4 }, side = "A" },
-		[2327] = { "Shaina Fuller", { 0, -8513.3, 802.1 }, side = "A" },
-		[2329] = { "Michelle Belle", { 0, -9456.8, 29.4 }, side = "A" },
-		[2367] = { "Donald Rabonne", { 0, -902.1, -558.3, "Southshore" }, side = "A" },
-		[2390] = { "Aranae Venomblood", { 0, -16.4, -908.1, "Tarren Mill" }, side = "H" },
-		[2391] = { "Serge Hinott", { 0, -9.3, -905.5, "Tarren Mill" }, side = "H" },
-		[2399] = { "Daryl Stack", { 0, -43.4, -973.3, "Tarren Mill" }, side = "H" },
-		[2626] = { "Old Man Heming", { 0, -14451.3, 471.2, "Booty Bay" } },
-		[2627] = { "Grarnik Goodstitch", { 0, -14437.8, 384.8, "Booty Bay" } },
-		[2798] = { "Pand Stonebinder", { 1, -997.3, 206.7 }, side = "H" },
-		[2805] = { "Deneb Walker", { 0, -1545.4, -1837.4 }, side = "A" },
-		[2834] = { "Myizz Luckycatch", { 0, -14449.2, 468.4, "Booty Bay" } },
-		[2836] = { "Brikk Keencraft", { 0, -14383, 370.8, "Booty Bay" } },
-		[2856] = { "Angrun", { 0, -12335.5, 163.2, "Grom'gol" }, side = "H" },
-		[2998] = { "Karn Stonehoof", { 1, -1233.3, 105.6, "Thunder Bluff" }, side = "H" },
-		[3001] = { "Brek Stonehoof", { 1, -1252.9, 158, "Thunder Bluff" }, side = "H" },
-		[3004] = { "Tepa", { 1, -1165.6, 51.9, "Thunder Bluff" }, side = "H" },
-		[3007] = { "Una", { 1, -1146.2, 83.5, "Thunder Bluff" }, side = "H" },
-		[3011] = { "Teg Dawnstrider", { 1, -1110.9, 47.9, "Thunder Bluff" }, side = "H" },
-		[3013] = { "Komin Winterhoof", { 1, -1131.2, -4.7, "Thunder Bluff" }, side = "H" },
-		[3026] = { "Aska Mistrunner", { 1, -1219.6, -12.7, "Thunder Bluff" }, side = "H" },
-		[3028] = { "Kah Mistrunner", { 1, -1172.8, -69.2, "Thunder Bluff" }, side = "H" },
-		[3067] = { "Pyall Silentstride", { 1, -2263.3, -284.9 }, side = "H" },
-		[3087] = { "Crystal Boughman", { 0, -9204.4, -2065.4 }, side = "A" },
-		[3136] = { "Clarise Gnarltree", { 0, -10590.5, -1164.8, "Darkshire" }, side = "A" },
-		[3137] = { "Matt Johnson", { 0, -10609.8, -1166, "Darkshire" }, side = "A" },
-		[3175] = { "Krunn", { 1, 367.2, -4702.1 }, side = "H" },
-		[3179] = { "Harold Riggs", { 0, -3762.8, -723.9, "Menethil Harbor" }, side = "A" },
-		[3181] = { "Fremal Doohickey", { 0, -3840.2, -837.3, "Menethil Harbor" }, side = "A" },
-		[3185] = { "Mishiki", { 1, -838.4, -4894 }, side = "H" },
-		[3332] = { "Lumak", { 1, 2000.6, -4659.7 }, side = "H" },
-		[3345] = { "Godan", { 1, 1912.2, -4436.6 }, side = "H" },
-		[3347] = { "Yelmak", { 1, 1964.9, -4477.8 }, side = "H" },
-		[3355] = { "Saru Steelfury", { 1, 2059, -4835.6 }, side = "H" },
-		[3357] = { "Makaru", { 1, 2029.9, -4706.2 }, side = "H" },
-		[3363] = { "Magar", { 1, 1806.9, -4573.3 }, side = "H" },
-		[3365] = { "Karolek", { 1, 1860.9, -4561.5 }, side = "H" },
-		[3373] = { "Arnok", { 1, 1482.7, -4159.9, "Orgrimmar" }, side = "H" },
-		[3399] = { "Zamja", { 1, 1769.2, -4485.6, "Orgrimmar" }, side = "H" },
-		[3404] = { "Jandi", { 1, 1904.8, -4460.7 }, side = "H" },
-		[3412] = { "Nogg", { 1, 2036.2, -4746.5 }, side = "H" },
-		[3478] = { "Traugh", { 1, -340.7, -2575.1, "Crossroads" }, side = "H" },
-		[3555] = { "Johan Focht", { 0, 534, 1627, "The Sepulcher" }, side = "H" },
-		[3604] = { "Malorne Bladeleaf", { 1, 9773.2, 875.6 }, side = "A" },
-		[3607] = { "Androl Oakhand", { 1, 8657.6, 969.6, "Rut'theran Village" }, side = "A" },
-		[3703] = { "Krulmoo Fullmoon", { 1, -2404.4, -1921.1, "Camp Taurajo" }, side = "H" },
-		[3704] = { "Mahani", { 1, -2400.3, -1929.8, "Camp Taurajo" }, side = "H" },
-		[3955] = { "Shandrina", { 1, 2094.2, -1153.4 }, side = "A" },
-		[3964] = { "Kylanna", { 1, 2093.3, -1232.4 }, side = "A" },
-		[3965] = { "Cylania Rootstalker", { 1, 2090.9, -1222.9 }, side = "A" },
-		[3967] = { "Aayndia Floralwind", { 1, 2670.3, -374.7, "Astranaar" }, side = "A" },
-		[4156] = { "Astaia", { 1, 9838.5, 2431.6 }, side = "A" },
-		[4159] = { "Me'lynn", { 1, 10080.4, 2267.3 }, side = "A" },
-		[4160] = { "Ainethil", { 1, 10068.8, 2357.6 }, side = "A" },
-		[4204] = { "Firodren Mooncaller", { 1, 9758.2, 2430.9 }, side = "A" },
-		[4210] = { "Alegorn", { 1, 10088.4, 2419.5 }, side = "A" },
-		[4211] = { "Dannelor", { 1, 10152.1, 2391.1 }, side = "A" },
-		[4212] = { "Telonis", { 1, 10086.3, 2256.5 }, side = "A" },
-		[4213] = { "Taladan", { 1, 10145.7, 2320.3 }, side = "A" },
-		[4254] = { "Geofram Bouldertoe", { 0, -4708, -1108.9, "Ironforge" }, side = "A" },
-		[4258] = { "Bengus Deepforge", { 0, -4788, -1129, "Ironforge" }, side = "A" },
-		[4552] = { "Eunice Burch", { 0, 1590.5, 277, "Undercity" }, side = "H" },
-		[4573] = { "Armand Cromwell", { 0, 1677.8, 99, "Undercity" }, side = "H" },
-		[4576] = { "Josef Gregorian", { 0, 1681.5, 194.4, "Undercity" }, side = "H" },
-		[4588] = { "Arthur Moore", { 0, 1510.4, 199.9, "Undercity" }, side = "H" },
-		[4591] = { "Mary Edras", { 0, 1525, 171.4, "Undercity" }, side = "H" },
-		[4596] = { "James Van Brunt", { 0, 1681.9, 285.5, "Undercity" }, side = "H" },
-		[4598] = { "Brom Killian", { 0, 1638.2, 335.6, "Undercity" }, side = "H" },
-		[4609] = { "Doctor Marsh", { 0, 1400.7, 384.6, "Undercity" }, side = "H" },
-		[4611] = { "Doctor Herbert Halsey", { 0, 1408.5, 414.9, "Undercity" }, side = "H" },
-		[4614] = { "Martha Alliestar", { 0, 1560.8, 355.1, "Undercity" }, side = "H" },
-		[4616] = { "Lavinia Crowe", { 0, 1482.4, 273.9, "Undercity" }, side = "H" },
-		[4898] = { "Brant Jasperbloom", { 1, -3697, -4335.3, "Theramore" }, side = "A" },
-		[4900] = { "Alchemist Narett", { 1, -3700.8, -4331.7, "Theramore" }, side = "A" },
-		[5127] = { "Fimble Finespindle", { 0, -4746.9, -1031.7, "Ironforge" }, side = "A" },
-		[5137] = { "Reyna Stonebranch", { 0, -4881.2, -1155.5, "Ironforge" }, side = "A" },
-		[5150] = { "Nissa Firestone", { 0, -4876.6, -1149.1, "Ironforge" }, side = "A" },
-		[5153] = { "Jormund Stonebrow", { 0, -4724.1, -1054.7, "Ironforge" }, side = "A" },
-		[5157] = { "Gimble Thistlefuzz", { 0, -4809, -1186.1, "Ironforge" }, side = "A" },
-		[5159] = { "Daryl Riknussun", { 0, -4761.5, -1188.6, "Ironforge" }, side = "A" },
-		[5161] = { "Grimnur Stonebrand", { 0, -4605.7, -1093.6, "Ironforge" }, side = "A" },
-		[5174] = { "Springspindle Fizzlegear", { 0, -4799, -1254.8, "Ironforge" }, side = "A" },
-		[5177] = { "Tally Berryfizz", { 0, -4863, -1240.3, "Ironforge" }, side = "A" },
-		[5392] = { "Yarr Hammerstone", { 0, -5528.9, -660.7 }, side = "A" },
-		[5482] = { "Stephen Ryback", { 0, -8610.9, 364.6, "Stormwind" }, side = "A" },
-		[5493] = { "Arnold Leland", { 0, -8802.6, 767.5 }, side = "A" },
-		[5499] = { "Lilyssia Nightbreeze", { 0, -8993, 755.8 }, side = "A" },
-		[5502] = { "Shylamiir", { 0, -8721, 1175.5 }, side = "A" },
-		[5511] = { "Therum Deepforge", { 0, -8424.5, 616.9 }, side = "A" },
-		[5513] = { "Gelman Stonehand", { 0, -8434, 693.4 }, side = "A" },
-		[5518] = { "Lilliam Sparkspindle", { 0, -8347, 644.1 }, side = "A" },
-		[5564] = { "Simon Tanner", { 0, -8725.5, 477.4, "Stormwind" }, side = "A" },
-		[5566] = { "Tannysa", { 0, -8970, 779.6 }, side = "A" },
-		[5567] = { "Sellandus", { 0, -8958.8, 816.4 }, side = "A" },
-		[5690] = { "Clyde Kellen", { 0, 2301.5, -1.9 }, side = "H" },
-		[5759] = { "Nurse Neela", { 0, 2246.1, 239.8 }, side = "H" },
-		[5938] = { "Uthan Stillwater", { 1, -2350.5, -238.7 }, side = "H" },
-		[5939] = { "Vira Younghoof", { 1, -2357, -356.6 }, side = "H" },
-		[5941] = { "Lau'Tiki", { 1, -1067.9, -4778.1 }, side = "H" },
-		[5943] = { "Rawrk", { 1, 330.4, -4826.9 }, side = "H" },
-		[6094] = { "Byancie", { 1, 9902.9, 999.6 }, side = "A" },
-		[6286] = { "Zarrin", { 1, 9751, 906.2 }, side = "A" },
-		[6287] = { "Radnaal Maneweaver", { 1, 10135.7, 1671.5 }, side = "A" },
-		[6288] = { "Jayla", { 1, 2086.5, -1182.1 }, side = "A" },
-		[6289] = { "Rand Rhobart", { 0, 2029.1, 69.7 }, side = "H" },
-		[6290] = { "Yonn Deepcut", { 1, -2251.8, -288.5 }, side = "H" },
-		[6291] = { "Balthus Stoneflayer", { 0, -4740.7, -1028.8, "Ironforge" }, side = "A" },
-		[6292] = { "Eladriel", { 1, 10081.2, 2259.6 }, side = "A" },
-		[6295] = { "Wilma Ranthal", { 0, -9607.3, -3499.3 }, side = "A" },
-		[6297] = { "Kurdram Stonehammer", { 1, 6542.6, 436.4, "Auberdine" }, side = "A" },
-		[6306] = { "Helene Peltskinner", { 0, -9380.2, -69.5 }, side = "A" },
-		[6387] = { "Dranh", { 1, -2380.1, -1944.5, "Camp Taurajo" }, side = "H" },
-		[7087] = { "Killian Hagey", { 0, 1499.2, 200.1, "Undercity" }, side = "H" },
-		[7088] = { "Thuwd", { 1, 1849, -4569.2 }, side = "H" },
-		[7089] = { "Mooranta", { 1, -1150.3, 52.8, "Thunder Bluff" }, side = "H" },
-		[7866] = { "Peter Galen", { 1, 3129.7, -5183 }, side = "A" },
-		[7867] = { "Thorkaf Dragoneye", { 0, -6841.5, -3638.9 }, side = "H" },
-		[7868] = { "Sarah Tanner", { 0, -7230.1, -1741.1 }, side = "A" },
-		[7869] = { "Brumn Winterhoof", { 0, -1215.5, -1884.3 }, side = "H" },
-		[7870] = { "Caryssia Moonhunter", { 1, -4523.5, -772.9, "Thalanaar" }, side = "A" },
-		[7946] = { "Brannock", { 1, -4294.4, 3200, "Feathermoon" }, side = "A" },
-		[7948] = { "Kylanna Windwhisper", { 1, -4395.1, 3174.2, "Feathermoon" }, side = "A" },
-		[7949] = { "Xylinnia Starshine", { 1, -4417, 3249, "Feathermoon" }, side = "A" },
-		[8125] = { "Dirge Quikcleave", { 1, -7168.3, -3850.3, "Gadgetzan" } },
-		[8128] = { "Pikkle", { 1, -7167.7, -3743.1, "Gadgetzan" } },
-		[8144] = { "Kulleg Stonehorn", { 1, -4360.9, 266.1, "Camp Mojache" }, side = "H" },
-		[8146] = { "Ruw", { 1, -4374.4, 161.1, "Camp Mojache" }, side = "H" },
-		[8153] = { "Narv Hidecrafter", { 1, -1236.9, 1749.6 }, side = "H" },
-		[8306] = { "Duhng", { 1, -534.6, -2979.6 }, side = "H" },
-		[8736] = { "Buzzek Bracketswing", { 1, -7150.3, -3830.2, "Gadgetzan" } },
-		[10276] = { "Rotgath Stonebeard", { 0, -4793.8, -1127.5, "Ironforge" }, side = "A" },
-		[11017] = { "Roxxik", { 1, 2038.4, -4749 }, side = "H" },
-		[11029] = { "Trixie Quikswitch", { 0, -4795.6, -1247.1, "Ironforge" }, side = "A" },
-		[11031] = { "Franklin Lloyd", { 0, 1404.1, 142.9, "Undercity" }, side = "H" },
-		[11042] = { "Sylvanna Forestmoon", { 1, 10067.3, 2341.6 }, side = "A" },
-		[11049] = { "Rhiannon Davis", { 0, 1682.3, 201.3, "Undercity" }, side = "H" },
-		[11052] = { "Timothy Worthington", { 1, -3846.7, -4449.2, "Theramore" }, side = "A" },
-		[11072] = { "Kitta Firewind", { 0, -9576.3, -718.1 }, side = "A" },
-		[11073] = { "Annora", { 0, -6060.2, -2955, inside = "Uldaman" } },
-		[11074] = { "Hgarth", { 1, 1054.6, 844.3, "Sun Rock Retreat" }, side = "H" },
-		[11081] = { "Faldron", { 1, 10084.3, 2252.8 }, side = "A" },
-		[11084] = { "Tarn", { 1, -1146.5, 74.9, "Thunder Bluff" }, side = "H" },
-		[11097] = { "Drakk Stonehand", { 0, 350.4, -2090.4, "Aerie Peak" }, side = "A" },
-		[11098] = { "Hahrana Ironhide", { 1, -4364.5, 273.5, "Camp Mojache" }, side = "H" },
-		[12025] = { "Malvor", { 1, 7768.6, -2429.7, "Nighthaven" } },
-		[12030] = { "Malux", { 1, -1638, 3188.7, "Shadowprey Village" }, side = "H" },
-		[12032] = { "Lui'Mala", { 1, -1719, 3212.9, "Shadowprey Village" }, side = "H" },
-		[12033] = { "Wulan", { 1, -1635.9, 3056.9, "Shadowprey Village" }, side = "H" },
+		[223] = { "Dan Golthas", { 0, 1504, 192.7, "Undercity" }, side = "H", title = "Journeyman Leatherworker" },
+		[514] = { "Smith Argus", { 0, -9456.6, 87.9 }, side = "A", title = "Journeyman Blacksmith" },
+		[812] = { "Alma Jainrose", { 0, -9237.8, -2041.6 }, side = "A", title = "Herbalism Trainer" },
+		[908] = { "Flora Silverwind", { 0, -14481.1, 451.7, "Booty Bay" }, title = "Superior Herbalist" },
+		[957] = { "Dane Lindgren", { 0, -8424.7, 608.8 }, side = "A", title = "Journeyman Blacksmith" },
+		[1103] = { "Eldrin", { 0, -9537.2, -1214 }, side = "A", title = "Journeyman Tailor" },
+		[1215] = { "Alchemist Mallory", { 0, -9056, 152.6 }, side = "A", title = "Journeyman Alchemist" },
+		[1218] = { "Herbalist Pomeroy", { 0, -9060, 148.6 }, side = "A", title = "Herbalism Trainer" },
+		[1241] = { "Tognus Flintfire", { 0, -5582.4, -431 }, side = "A", title = "Journeyman Blacksmith" },
+		[1246] = { "Vosur Brakthel", { 0, -4863, -1238, "Ironforge" }, side = "A", title = "Journeyman Alchemist" },
+		[1292] = { "Maris Granger", { 0, -8716.4, 469.4, "Stormwind" }, side = "A", title = "Skinning Trainer" },
+		[1300] = { "Lawrence Schneider", { 0, -8939.5, 793.7 }, side = "A", title = "Journeyman Tailor" },
+		[1317] = { "Lucan Cordell", { 0, -8858.3, 803.7 }, side = "A", title = "Expert Enchanter" },
+		[1346] = { "Georgio Bolero", { 0, -8938.1, 800.7 }, side = "A", title = "Artisan Tailor" },
+		[1355] = { "Cook Ghilm", { 0, -5666.2, -1565.4 }, side = "A", title = "Cooking Trainer" },
+		[1382] = { "Mudduk", { 0, -12358.8, 220.8, "Grom'gol" }, side = "H", title = "Superior Cook" },
+		[1383] = { "Snarl", { 1, 2055.8, -4797.1 }, side = "H", title = "Expert Blacksmith" },
+		[1385] = { "Brawn", { 0, -12398.2, 195.2, "Grom'gol" }, side = "H", title = "Expert Leatherworker" },
+		[1386] = { "Rogvar", { 0, -10474.8, -3336, "Stonard" }, side = "H", title = "Master Alchemist" },
+		[1430] = { "Tomas", { 0, -9467, -4.5 }, side = "A", title = "Cook" },
+		[1458] = { "Telurinon Moonshadow", { 0, -3687.1, -720, "Menethil Harbor" }, side = "A", title = "Herbalism Trainer" },
+		[1466] = { "Gretta Finespindle", { 0, -4742.7, -1020.4, "Ironforge" }, side = "A", title = "Journeyman Leatherworker" },
+		[1470] = { "Ghak Healtouch", { 0, -5395.9, -3016.2, "Thelsamar" }, side = "A", title = "Journeyman Alchemist" },
+		[1473] = { "Kali Healtouch", { 0, -5380.5, -2999.8, "Thelsamar" }, side = "A", title = "Herbalist" },
+		[1632] = { "Adele Fielder", { 0, -9375.7, -74.5 }, side = "A", title = "Journeyman Leatherworker" },
+		[1651] = { "Lee Brown", { 0, -9382.1, -117 }, side = "A", title = "Fisherman" },
+		[1676] = { "Finbus Geargrind", { 0, -10595.5, -1256, "Darkshire" }, side = "A", title = "Expert Engineer" },
+		[1680] = { "Matthew Hooper", { 0, -9315.4, -2156.7, "Lakeshire" }, side = "A", title = "Fishing Trainer" },
+		[1681] = { "Brock Stoneseeker", { 0, -5366.9, -3014.9, "Thelsamar" }, side = "A", title = "Mining Trainer" },
+		[1683] = { "Warg Deepwater", { 0, -5217.7, -3112.4 }, side = "A", title = "Fisherman" },
+		[1699] = { "Gremlock Pilsnor", { 0, -5594.5, -545.8 }, side = "A", title = "Cooking Trainer" },
+		[1700] = { "Paxton Ganter", { 0, -5197.7, 54.8 }, side = "A", title = "Fisherman" },
+		[1701] = { "Dank Drizzlecut", { 0, -5697.9, -1612.2 }, side = "A", title = "Mining Trainer" },
+		[1702] = { "Bronk Guzzlegear", { 0, -5531.2, -669.1 }, side = "A", title = "Journeyman Engineer" },
+		[1703] = { "Uthrar Threx", { 0, -4716.2, -1060, "Ironforge" }, side = "A", title = "Journeyman Tailor" },
+		[2114] = { "Faruza", { 0, 2267.3, 331.6 }, side = "H", title = "Apprentice Herbalist" },
+		[2132] = { "Carolai Anise", { 0, 2265.2, 347.6 }, side = "H", title = "Journeyman Alchemist" },
+		[2326] = { "Thamner Pol", { 0, -5604.5, -521.4 }, side = "A", title = "Physician" },
+		[2327] = { "Shaina Fuller", { 0, -8513.3, 802.1 }, side = "A", title = "First Aid Trainer" },
+		[2329] = { "Michelle Belle", { 0, -9456.8, 29.4 }, side = "A", title = "Physician" },
+		[2367] = { "Donald Rabonne", { 0, -902.1, -558.3, "Southshore" }, side = "A", title = "Fisherman" },
+		[2390] = { "Aranae Venomblood", { 0, -16.4, -908.1, "Tarren Mill" }, side = "H", title = "Herbalist" },
+		[2391] = { "Serge Hinott", { 0, -9.3, -905.5, "Tarren Mill" }, side = "H", title = "Expert Alchemist" },
+		[2399] = { "Daryl Stack", { 0, -43.4, -973.3, "Tarren Mill" }, side = "H", title = "Master Tailor" },
+		[2626] = { "Old Man Heming", { 0, -14451.3, 471.2, "Booty Bay" }, title = "Fisherman" },
+		[2627] = { "Grarnik Goodstitch", { 0, -14437.8, 384.8, "Booty Bay" }, title = "Expert Tailor" },
+		[2798] = { "Pand Stonebinder", { 1, -997.3, 206.7 }, side = "H", title = "First Aid Trainer" },
+		[2805] = { "Deneb Walker", { 0, -1545.4, -1837.4 }, side = "A", title = "Scrolls & Potions" },
+		[2834] = { "Myizz Luckycatch", { 0, -14449.2, 468.4, "Booty Bay" }, title = "Superior Fisherman" },
+		[2836] = { "Brikk Keencraft", { 0, -14383, 370.8, "Booty Bay" }, title = "Master Blacksmith" },
+		[2837] = { "Jaxin Chong", { 0, -14486.7, 431.5, "Booty Bay" }, title = "Expert Alchemist" },
+		[2855] = { "Snang", { 1, 1813.3, -4563.3 }, side = "H", title = "Journeyman Tailor" },
+		[2856] = { "Angrun", { 0, -12335.5, 163.2, "Grom'gol" }, side = "H", title = "Superior Herbalist" },
+		[2857] = { "Thund", { 1, 2048, -4746 }, side = "H", title = "Journeyman Engineer" },
+		[2998] = { "Karn Stonehoof", { 1, -1233.3, 105.6, "Thunder Bluff" }, side = "H", title = "Expert Blacksmith" },
+		[3001] = { "Brek Stonehoof", { 1, -1252.9, 158, "Thunder Bluff" }, side = "H", title = "Mining Trainer" },
+		[3004] = { "Tepa", { 1, -1165.6, 51.9, "Thunder Bluff" }, side = "H", title = "Expert Tailor" },
+		[3007] = { "Una", { 1, -1146.2, 83.5, "Thunder Bluff" }, side = "H", title = "Artisan Leatherworker" },
+		[3008] = { "Mak", { 1, -1152.3, 77.7, "Thunder Bluff" }, side = "H", title = "Journeyman Leatherworker" },
+		[3011] = { "Teg Dawnstrider", { 1, -1110.9, 47.9, "Thunder Bluff" }, side = "H", title = "Expert Enchanter" },
+		[3013] = { "Komin Winterhoof", { 1, -1131.2, -4.7, "Thunder Bluff" }, side = "H", title = "Herbalism Trainer" },
+		[3026] = { "Aska Mistrunner", { 1, -1219.6, -12.7, "Thunder Bluff" }, side = "H", title = "Cooking Trainer" },
+		[3028] = { "Kah Mistrunner", { 1, -1172.8, -69.2, "Thunder Bluff" }, side = "H", title = "Fishing Trainer" },
+		[3067] = { "Pyall Silentstride", { 1, -2263.3, -284.9 }, side = "H", title = "Cook" },
+		[3069] = { "Chaw Stronghide", { 1, -2254.6, -286.5 }, side = "H", title = "Journeyman Leatherworker" },
+		[3087] = { "Crystal Boughman", { 0, -9204.4, -2065.4 }, side = "A", title = "Cooking Trainer" },
+		[3136] = { "Clarise Gnarltree", { 0, -10590.5, -1164.8, "Darkshire" }, side = "A", title = "Expert Blacksmith" },
+		[3137] = { "Matt Johnson", { 0, -10609.8, -1166, "Darkshire" }, side = "A", title = "Mining Trainer" },
+		[3174] = { "Dwukk", { 1, 373.1, -4713.6 }, side = "H", title = "Journeyman Blacksmith" },
+		[3175] = { "Krunn", { 1, 367.2, -4702.1 }, side = "H", title = "Miner" },
+		[3179] = { "Harold Riggs", { 0, -3762.8, -723.9, "Menethil Harbor" }, side = "A", title = "Fishing Trainer" },
+		[3181] = { "Fremal Doohickey", { 0, -3840.2, -837.3, "Menethil Harbor" }, side = "A", title = "First Aid Trainer" },
+		[3184] = { "Miao'zan", { 1, -798.3, -4892.3 }, side = "H", title = "Journeyman Alchemist" },
+		[3185] = { "Mishiki", { 1, -838.4, -4894 }, side = "H", title = "Herbalist" },
+		[3290] = { "Deek Fizzlebizz", { 0, -4734.8, -3260.2 }, side = "A", title = "Journeyman Engineer" },
+		[3332] = { "Lumak", { 1, 2000.6, -4659.7 }, side = "H", title = "Fishing Trainer" },
+		[3345] = { "Godan", { 1, 1912.2, -4436.6 }, side = "H", title = "Expert Enchanter" },
+		[3347] = { "Yelmak", { 1, 1964.9, -4477.8 }, side = "H", title = "Expert Alchemist" },
+		[3355] = { "Saru Steelfury", { 1, 2059, -4835.6 }, side = "H", title = "Artisan Blacksmith" },
+		[3357] = { "Makaru", { 1, 2029.9, -4706.2 }, side = "H", title = "Mining Trainer" },
+		[3363] = { "Magar", { 1, 1806.9, -4573.3 }, side = "H", title = "Expert Tailor" },
+		[3365] = { "Karolek", { 1, 1860.9, -4561.5 }, side = "H", title = "Expert Leatherworker" },
+		[3373] = { "Arnok", { 1, 1482.7, -4159.9, "Orgrimmar" }, side = "H", title = "First Aid Trainer" },
+		[3399] = { "Zamja", { 1, 1769.2, -4485.6, "Orgrimmar" }, side = "H", title = "Cooking Trainer" },
+		[3404] = { "Jandi", { 1, 1904.8, -4460.7 }, side = "H", title = "Herbalism Trainer" },
+		[3412] = { "Nogg", { 1, 2036.2, -4746.5 }, side = "H", title = "Expert Engineer" },
+		[3478] = { "Traugh", { 1, -340.7, -2575.1, "Crossroads" }, side = "H", title = "Expert Blacksmith" },
+		[3484] = { "Kil'hala", { 1, -529.4, -2667.1, "Crossroads" }, side = "H", title = "Journeyman Tailor" },
+		[3494] = { "Tinkerwiz", { 1, -840.9, -3727.2, "Ratchet" }, title = "Journeyman Engineer" },
+		[3523] = { "Bowen Brisboise", { 0, 2165, 656.9 }, side = "H", title = "Journeyman Tailor" },
+		[3549] = { "Shelene Rhobart", { 0, 2026.3, 76.8 }, side = "H", title = "Journeyman Leatherworker" },
+		[3555] = { "Johan Focht", { 0, 534, 1627, "The Sepulcher" }, side = "H", title = "Miner" },
+		[3557] = { "Guillaume Sorouy", { 0, 516.3, 1635.7, "The Sepulcher" }, side = "H", title = "Journeyman Blacksmith" },
+		[3603] = { "Cyndra Kindwhisper", { 1, 9767.8, 879.8 }, side = "A", title = "Journeyman Alchemist" },
+		[3604] = { "Malorne Bladeleaf", { 1, 9773.2, 875.6 }, side = "A", title = "Herbalist" },
+		[3605] = { "Nadyia Maneweaver", { 1, 10153.3, 1682.3 }, side = "A", title = "Journeyman Leatherworker" },
+		[3606] = { "Alanna Raveneye", { 1, 10671.9, 1945.5 }, side = "A", title = "Journeyman Enchanter" },
+		[3607] = { "Androl Oakhand", { 1, 8657.6, 969.6, "Rut'theran Village" }, side = "A", title = "Fisherman" },
+		[3703] = { "Krulmoo Fullmoon", { 1, -2404.4, -1921.1, "Camp Taurajo" }, side = "H", title = "Expert Leatherworker" },
+		[3704] = { "Mahani", { 1, -2400.3, -1929.8, "Camp Taurajo" }, side = "H", title = "Expert Tailor" },
+		[3955] = { "Shandrina", { 1, 2094.2, -1153.4 }, side = "A", title = "Trade Goods" },
+		[3964] = { "Kylanna", { 1, 2093.3, -1232.4 }, side = "A", title = "Expert Alchemist" },
+		[3965] = { "Cylania Rootstalker", { 1, 2090.9, -1222.9 }, side = "A", title = "Herbalist" },
+		[3967] = { "Aayndia Floralwind", { 1, 2670.3, -374.7, "Astranaar" }, side = "A", title = "Expert Leatherworker" },
+		[4156] = { "Astaia", { 1, 9838.5, 2431.6 }, side = "A", title = "Fishing Trainer" },
+		[4159] = { "Me'lynn", { 1, 10080.4, 2267.3 }, side = "A", title = "Expert Tailor" },
+		[4160] = { "Ainethil", { 1, 10068.8, 2357.6 }, side = "A", title = "Artisan Alchemist" },
+		[4193] = { "Grondal Moonbreeze", { 1, 6563.5, 436.9 }, side = "A", title = "Journeyman Tailor" },
+		[4204] = { "Firodren Mooncaller", { 1, 9758.2, 2430.9 }, side = "A", title = "Herbalism Trainer" },
+		[4210] = { "Alegorn", { 1, 10088.4, 2419.5 }, side = "A", title = "Cooking Trainer" },
+		[4211] = { "Dannelor", { 1, 10152.1, 2391.1 }, side = "A", title = "First Aid Trainer" },
+		[4212] = { "Telonis", { 1, 10086.3, 2256.5 }, side = "A", title = "Artisan Leatherworker" },
+		[4213] = { "Taladan", { 1, 10145.7, 2320.3 }, side = "A", title = "Expert Enchanter" },
+		[4254] = { "Geofram Bouldertoe", { 0, -4708, -1108.9, "Ironforge" }, side = "A", title = "Mining Trainer" },
+		[4258] = { "Bengus Deepforge", { 0, -4788, -1129, "Ironforge" }, side = "A", title = "Artisan Blacksmith" },
+		[4552] = { "Eunice Burch", { 0, 1590.5, 277, "Undercity" }, side = "H", title = "Cooking Trainer" },
+		[4573] = { "Armand Cromwell", { 0, 1677.8, 99, "Undercity" }, side = "H", title = "Fishing Trainer" },
+		[4576] = { "Josef Gregorian", { 0, 1681.5, 194.4, "Undercity" }, side = "H", title = "Artisan Tailor" },
+		[4578] = { "Josephine Lister", { 0, 1736.6, 41.9 }, side = "H", title = "Master Shadoweave Tailor" },
+		[4586] = { "Graham Van Talen", { 0, 1409.8, 150.4, "Undercity" }, side = "H", title = "Journeyman Engineer" },
+		[4588] = { "Arthur Moore", { 0, 1510.4, 199.9, "Undercity" }, side = "H", title = "Expert Leatherworker" },
+		[4591] = { "Mary Edras", { 0, 1525, 171.4, "Undercity" }, side = "H", title = "First Aid Trainer" },
+		[4596] = { "James Van Brunt", { 0, 1681.9, 285.5, "Undercity" }, side = "H", title = "Expert Blacksmith" },
+		[4598] = { "Brom Killian", { 0, 1638.2, 335.6, "Undercity" }, side = "H", title = "Mining Trainer" },
+		[4605] = { "Basil Frye", { 0, 1691.7, 295.9, "Undercity" }, side = "H", title = "Journeyman Blacksmith" },
+		[4609] = { "Doctor Marsh", { 0, 1400.7, 384.6, "Undercity" }, side = "H", title = "Expert Alchemist" },
+		[4611] = { "Doctor Herbert Halsey", { 0, 1408.5, 414.9, "Undercity" }, side = "H", title = "Artisan Alchemist" },
+		[4614] = { "Martha Alliestar", { 0, 1560.8, 355.1, "Undercity" }, side = "H", title = "Herbalism Trainer" },
+		[4616] = { "Lavinia Crowe", { 0, 1482.4, 273.9, "Undercity" }, side = "H", title = "Expert Enchanter" },
+		[4898] = { "Brant Jasperbloom", { 1, -3697, -4335.3, "Theramore" }, side = "A", title = "Herbalist" },
+		[4900] = { "Alchemist Narett", { 1, -3700.8, -4331.7, "Theramore" }, side = "A", title = "Expert Alchemist" },
+		[5127] = { "Fimble Finespindle", { 0, -4746.9, -1031.7, "Ironforge" }, side = "A", title = "Expert Leatherworker" },
+		[5137] = { "Reyna Stonebranch", { 0, -4881.2, -1155.5, "Ironforge" }, side = "A", title = "Herbalism Trainer" },
+		[5150] = { "Nissa Firestone", { 0, -4876.6, -1149.1, "Ironforge" }, side = "A", title = "First Aid Trainer" },
+		[5153] = { "Jormund Stonebrow", { 0, -4724.1, -1054.7, "Ironforge" }, side = "A", title = "Expert Tailor" },
+		[5157] = { "Gimble Thistlefuzz", { 0, -4809, -1186.1, "Ironforge" }, side = "A", title = "Expert Enchanter" },
+		[5159] = { "Daryl Riknussun", { 0, -4761.5, -1188.6, "Ironforge" }, side = "A", title = "Cooking Trainer" },
+		[5161] = { "Grimnur Stonebrand", { 0, -4605.7, -1093.6, "Ironforge" }, side = "A", title = "Fishing Trainer" },
+		[5164] = { "Grumnus Steelshaper", { 0, -4795.1, -1108.6, "Ironforge" }, side = "A", title = "Armor Crafter" },
+		[5174] = { "Springspindle Fizzlegear", { 0, -4799, -1254.8, "Ironforge" }, side = "A", title = "Artisan Engineer" },
+		[5177] = { "Tally Berryfizz", { 0, -4863, -1240.3, "Ironforge" }, side = "A", title = "Expert Alchemist" },
+		[5392] = { "Yarr Hammerstone", { 0, -5528.9, -660.7 }, side = "A", title = "Mining Trainer" },
+		[5482] = { "Stephen Ryback", { 0, -8610.9, 364.6, "Stormwind" }, side = "A", title = "Cooking Trainer" },
+		[5493] = { "Arnold Leland", { 0, -8802.6, 767.5 }, side = "A", title = "Fishing Trainer" },
+		[5499] = { "Lilyssia Nightbreeze", { 0, -8993, 755.8 }, side = "A", title = "Expert Alchemist" },
+		[5500] = { "Tel'Athir", { 0, -8987.9, 759.2 }, side = "A", title = "Journeyman Alchemist" },
+		[5502] = { "Shylamiir", { 0, -8721, 1175.5 }, side = "A", title = "Herbalism Trainer" },
+		[5511] = { "Therum Deepforge", { 0, -8424.5, 616.9 }, side = "A", title = "Expert Blacksmith" },
+		[5513] = { "Gelman Stonehand", { 0, -8434, 693.4 }, side = "A", title = "Mining Trainer" },
+		[5518] = { "Lilliam Sparkspindle", { 0, -8347, 644.1 }, side = "A", title = "Expert Engineer" },
+		[5564] = { "Simon Tanner", { 0, -8725.5, 477.4, "Stormwind" }, side = "A", title = "Expert Leatherworker" },
+		[5566] = { "Tannysa", { 0, -8970, 779.6 }, side = "A", title = "Herbalism Trainer" },
+		[5567] = { "Sellandus", { 0, -8958.8, 816.4 }, side = "A", title = "Expert Tailor" },
+		[5690] = { "Clyde Kellen", { 0, 2301.5, -1.9 }, side = "H", title = "Fisherman" },
+		[5695] = { "Vance Undergloom", { 0, 2284.2, 242.1 }, side = "H", title = "Journeyman Enchanter" },
+		[5759] = { "Nurse Neela", { 0, 2246.1, 239.8 }, side = "H", title = "First Aid Trainer" },
+		[5784] = { "Waldor", { 1, -809.6, -2035.4 }, title = "Journeyman Leatherworker" },
+		[5811] = { "Kamari", { 1, 1855.3, -4568.1 }, side = "H", title = "Journeyman Leatherworker" },
+		[5938] = { "Uthan Stillwater", { 1, -2350.5, -238.7 }, side = "H", title = "Fisherman" },
+		[5939] = { "Vira Younghoof", { 1, -2357, -356.6 }, side = "H", title = "First Aid Trainer" },
+		[5941] = { "Lau'Tiki", { 1, -1067.9, -4778.1 }, side = "H", title = "Fisherman" },
+		[5943] = { "Rawrk", { 1, 330.4, -4826.9 }, side = "H", title = "First Aid Trainer" },
+		[6094] = { "Byancie", { 1, 9902.9, 999.6 }, side = "A", title = "First Aid Trainer" },
+		[6286] = { "Zarrin", { 1, 9751, 906.2 }, side = "A", title = "Cook" },
+		[6287] = { "Radnaal Maneweaver", { 1, 10135.7, 1671.5 }, side = "A", title = "Skinner" },
+		[6288] = { "Jayla", { 1, 2086.5, -1182.1 }, side = "A", title = "Skinner" },
+		[6289] = { "Rand Rhobart", { 0, 2029.1, 69.7 }, side = "H", title = "Skinner" },
+		[6290] = { "Yonn Deepcut", { 1, -2251.8, -288.5 }, side = "H", title = "Skinner" },
+		[6291] = { "Balthus Stoneflayer", { 0, -4740.7, -1028.8, "Ironforge" }, side = "A", title = "Skinning Trainer" },
+		[6292] = { "Eladriel", { 1, 10081.2, 2259.6 }, side = "A", title = "Skinning Trainer" },
+		[6295] = { "Wilma Ranthal", { 0, -9607.3, -3499.3 }, side = "A", title = "Skinning Trainer" },
+		[6297] = { "Kurdram Stonehammer", { 1, 6542.6, 436.4, "Auberdine" }, side = "A", title = "Mining Trainer" },
+		[6299] = { "Delfrum Flintbeard", { 1, 6545.9, 440.1, "Auberdine" }, side = "A", title = "Journeyman Blacksmith" },
+		[6306] = { "Helene Peltskinner", { 0, -9380.2, -69.5 }, side = "A", title = "Skinner" },
+		[6387] = { "Dranh", { 1, -2380.1, -1944.5, "Camp Taurajo" }, side = "H", title = "Skinner" },
+		[7087] = { "Killian Hagey", { 0, 1499.2, 200.1, "Undercity" }, side = "H", title = "Skinning Trainer" },
+		[7088] = { "Thuwd", { 1, 1849, -4569.2 }, side = "H", title = "Skinning Trainer" },
+		[7089] = { "Mooranta", { 1, -1150.3, 52.8, "Thunder Bluff" }, side = "H", title = "Skinning Trainer" },
+		[7230] = { "Shayis Steelfury", { 1, 2054.6, -4806 }, side = "H", title = "Armor Crafter" },
+		[7231] = { "Kelgruk Bloodaxe", { 1, 2105.3, -4830 }, side = "H", title = "Weapon Crafter" },
+		[7232] = { "Borgus Steelhand", { 0, -8392.7, 690.8 }, side = "A", title = "Weapon Crafter" },
+		[7406] = { "Oglethorpe Obnoticus", { 0, -14417, 411.3, "Booty Bay" }, title = "Master Gnome Engineer" },
+		[7866] = { "Peter Galen", { 1, 3129.7, -5183 }, side = "A", title = "Master Dragonscale Leatherworker" },
+		[7867] = { "Thorkaf Dragoneye", { 0, -6841.5, -3638.9 }, side = "H", title = "Master Dragonscale Leatherworker" },
+		[7868] = { "Sarah Tanner", { 0, -7230.1, -1741.1 }, side = "A", title = "Master Elemental Leatherworker" },
+		[7869] = { "Brumn Winterhoof", { 0, -1215.5, -1884.3 }, side = "H", title = "Master Elemental Leatherworker" },
+		[7870] = { "Caryssia Moonhunter", { 1, -4523.5, -772.9, "Thalanaar" }, side = "A", title = "Tribal Leatherworking Trainer" },
+		[7871] = { "Se'Jib", { 0, -12619, -111.2 }, side = "H", title = "Master Tribal Leatherworker" },
+		[7944] = { "Tinkmaster Overspark", { 0, -4834.8, -1263.4, "Ironforge" }, side = "A", title = "Master Gnome Engineer" },
+		[7946] = { "Brannock", { 1, -4294.4, 3200, "Feathermoon" }, side = "A", title = "Fisherman" },
+		[7948] = { "Kylanna Windwhisper", { 1, -4395.1, 3174.2, "Feathermoon" }, side = "A", title = "Master Alchemist" },
+		[7949] = { "Xylinnia Starshine", { 1, -4417, 3249, "Feathermoon" }, side = "A", title = "Expert Enchanter" },
+		[8125] = { "Dirge Quikcleave", { 1, -7168.3, -3850.3, "Gadgetzan" }, title = "Butcher" },
+		[8126] = { "Nixx Sprocketspring", { 1, -7132, -3839.7, "Gadgetzan" }, title = "Master Goblin Engineer" },
+		[8128] = { "Pikkle", { 1, -7167.7, -3743.1, "Gadgetzan" }, title = "Miner" },
+		[8144] = { "Kulleg Stonehorn", { 1, -4360.9, 266.1, "Camp Mojache" }, side = "H", title = "Skinning Trainer" },
+		[8146] = { "Ruw", { 1, -4374.4, 161.1, "Camp Mojache" }, side = "H", title = "Herbalism Trainer" },
+		[8153] = { "Narv Hidecrafter", { 1, -1236.9, 1749.6 }, side = "H", title = "Expert Leathercrafter" },
+		[8306] = { "Duhng", { 1, -534.6, -2979.6 }, side = "H", title = "Cook" },
+		[8736] = { "Buzzek Bracketswing", { 1, -7150.3, -3830.2, "Gadgetzan" }, title = "Master Engineer" },
+		[8738] = { "Vazario Linkgrease", { 1, -837, -3729.9, "Ratchet" }, title = "Master Goblin Engineer" },
+		[9584] = { "Jalane Ayrole", { 0, -8976, 1021.8 }, side = "A", title = "Master Shadoweave Tailor" },
+		[10266] = { "Ug'thok", { 1, 2052.2, -4813.5 }, side = "H", title = "Journeyman Blacksmith" },
+		[10276] = { "Rotgath Stonebeard", { 0, -4793.8, -1127.5, "Ironforge" }, side = "A", title = "Expert Blacksmith" },
+		[10277] = { "Groum Stonebeard", { 0, -4790.5, -1126.8, "Ironforge" }, side = "A", title = "Journeyman Blacksmith" },
+		[10278] = { "Thrag Stonehoof", { 1, -1244.2, 105.1, "Thunder Bluff" }, side = "H", title = "Journeyman Blacksmith" },
+		[10993] = { "Twizwick Sprocketgrind", { 1, -1348.7, -1130 }, title = "Journeyman Engineer" },
+		[11017] = { "Roxxik", { 1, 2038.4, -4749 }, side = "H", title = "Artisan Engineer" },
+		[11025] = { "Mukdrak", { 1, 370.2, -4721.6 }, side = "H", title = "Journeyman Engineer" },
+		[11026] = { "Sprite Jumpsprocket", { 0, -8349.9, 647.6 }, side = "A", title = "Journeyman Engineer" },
+		[11028] = { "Jemma Quikswitch", { 0, -4802.5, -1248.5, "Ironforge" }, side = "A", title = "Journeyman Engineer" },
+		[11029] = { "Trixie Quikswitch", { 0, -4795.6, -1247.1, "Ironforge" }, side = "A", title = "Expert Engineer" },
+		[11031] = { "Franklin Lloyd", { 0, 1404.1, 142.9, "Undercity" }, side = "H", title = "Expert Engineer" },
+		[11037] = { "Jenna Lemkenilli", { 1, 6537.8, 432.8, "Auberdine" }, side = "A", title = "Journeyman Engineer" },
+		[11041] = { "Milla Fairancora", { 1, 10078, 2352.2 }, side = "A", title = "Journeyman Alchemist" },
+		[11042] = { "Sylvanna Forestmoon", { 1, 10067.3, 2341.6 }, side = "A", title = "Expert Alchemist" },
+		[11044] = { "Doctor Martin Felben", { 0, 1403.7, 426.1, "Undercity" }, side = "H", title = "Journeyman Alchemist Trainer" },
+		[11046] = { "Whuut", { 1, 1966.2, -4463.1 }, side = "H", title = "Journeyman Alchemist" },
+		[11047] = { "Kray", { 1, -1089.6, 29.4, "Thunder Bluff" }, side = "H", title = "Journeyman Alchemist" },
+		[11048] = { "Victor Ward", { 0, 1687, 200.9, "Undercity" }, side = "H", title = "Journeyman Tailor" },
+		[11049] = { "Rhiannon Davis", { 0, 1682.3, 201.3, "Undercity" }, side = "H", title = "Expert Tailor" },
+		[11050] = { "Trianna", { 1, 10088.6, 2265.8 }, side = "A", title = "Journeyman Tailor" },
+		[11051] = { "Vhan", { 1, -1158.6, 54.7, "Thunder Bluff" }, side = "H", title = "Journeyman Tailor" },
+		[11052] = { "Timothy Worthington", { 1, -3846.7, -4449.2, "Theramore" }, side = "A", title = "Master Tailor" },
+		[11065] = { "Thonys Pillarstone", { 0, -4808.6, -1190.1, "Ironforge" }, side = "A", title = "Journeyman Enchanter" },
+		[11066] = { "Jhag", { 1, 1913.3, -4430.5 }, side = "H", title = "Journeyman Enchanter" },
+		[11067] = { "Malcomb Wynn", { 0, 1491.7, 273.2, "Undercity" }, side = "H", title = "Journeyman Enchanter" },
+		[11068] = { "Betty Quin", { 0, -8849.9, 801.5 }, side = "A", title = "Journeyman Enchanter" },
+		[11070] = { "Lalina Summermoon", { 1, 10148.4, 2316.2 }, side = "A", title = "Journeyman Enchanter" },
+		[11071] = { "Mot Dawnstrider", { 1, -1117.9, 51, "Thunder Bluff" }, side = "H", title = "Journeyman Enchanter" },
+		[11072] = { "Kitta Firewind", { 0, -9576.3, -718.1 }, side = "A", title = "Artisan Enchanter" },
+		[11073] = { "Annora", { 0, -6060.2, -2955, inside = "Uldaman" }, title = "Master Enchanter" },
+		[11074] = { "Hgarth", { 1, 1054.6, 844.3, "Sun Rock Retreat" }, side = "H", title = "Artisan Enchanter" },
+		[11081] = { "Faldron", { 1, 10084.3, 2252.8 }, side = "A", title = "Expert Leatherworker" },
+		[11083] = { "Darianna", { 1, 10091, 2256.4 }, side = "A", title = "Journeyman Leatherworker" },
+		[11084] = { "Tarn", { 1, -1146.5, 74.9, "Thunder Bluff" }, side = "H", title = "Expert Leatherworker" },
+		[11096] = { "Randal Worth", { 0, -8723.9, 469.4, "Stormwind" }, side = "A", title = "Journeyman Leatherworker" },
+		[11097] = { "Drakk Stonehand", { 0, 350.4, -2090.4, "Aerie Peak" }, side = "A", title = "Master Leatherworking Trainer" },
+		[11098] = { "Hahrana Ironhide", { 1, -4364.5, 273.5, "Camp Mojache" }, side = "H", title = "Master Leatherworker" },
+		[11146] = { "Ironus Coldsteel", { 0, -4799, -1111.5, "Ironforge" }, side = "A", title = "Special Weapon Crafter" },
+		[11177] = { "Okothos Ironrager", { 1, 2048.8, -4799.9 }, side = "H", title = "Armorsmith" },
+		[11178] = { "Borgosh Corebender", { 1, 2051.8, -4794.4 }, side = "H", title = "Weaponsmith" },
+		[12025] = { "Malvor", { 1, 7768.6, -2429.7, "Nighthaven" }, title = "Herbalist" },
+		[12030] = { "Malux", { 1, -1638, 3188.7, "Shadowprey Village" }, side = "H", title = "Skinning Trainer" },
+		[12032] = { "Lui'Mala", { 1, -1719, 3212.9, "Shadowprey Village" }, side = "H", title = "Fisherman" },
+		[12033] = { "Wulan", { 1, -1635.9, 3056.9, "Shadowprey Village" }, side = "H", title = "Cooking Supplies" },
 		[12919] = { "Nat Pagle", { 1, -4135.3, -4052 } },
-		[12920] = { "Doctor Gregory Victor", { 0, -1018.8, -3509.5, "Hammerfall" }, side = "H" },
-		[12939] = { "Doctor Gustaf VanHowzen", { 1, -3747.3, -4532.2, "Theramore" }, side = "A" },
-		[12961] = { "Kil'Hiwana", { 1, 3379.2, 1075.5, "Zoram'gar Outpost" }, side = "H" },
-		[13476] = { "Balai Lok'Wein", { 1, -3095.8, -2890.5, "Brackenwall Village" }, side = "H" },
-		[14740] = { "Katoom the Angler", { 0, -626.1, -4667.7, "Revantusk Village" }, side = "H" },
+		[12920] = { "Doctor Gregory Victor", { 0, -1018.8, -3509.5, "Hammerfall" }, side = "H", title = "Trauma Surgeon" },
+		[12939] = { "Doctor Gustaf VanHowzen", { 1, -3747.3, -4532.2, "Theramore" }, side = "A", title = "Trauma Surgeon" },
+		[12961] = { "Kil'Hiwana", { 1, 3379.2, 1075.5, "Zoram'gar Outpost" }, side = "H", title = "Fisherman" },
+		[13476] = { "Balai Lok'Wein", { 1, -3095.8, -2890.5, "Brackenwall Village" }, side = "H", title = "Potions, Scrolls and Reagents" },
+		[14740] = { "Katoom the Angler", { 0, -626.1, -4667.7, "Revantusk Village" }, side = "H", title = "Fishing Trainer & Supplies" },
 		[28694] = { "Alard Schmied", { 0, 317.5, 231.2 }, side = "A" },
 		[246795] = { "Linzy Blackbolt", { 0, 334.8, 264.5 }, side = "A" },
 		[249235] = { "Kaylaena Springwhisper", { 1, 4888.1, -3010.1 } },
@@ -675,5 +762,581 @@ ns.Trainers = {
 		[275321] = { "Edward Egan", { 0, 320.5, 267 }, side = "A" },
 		[275322] = { "Patricia Egan", { 0, 335, 264.2 }, side = "A" },
 		[276067] = { "Angus Hammerhand", { 0, 2460.2, 2077.2 }, side = "H" },
+	},
+	taught = {
+		[3448] = { 1386, 4160, 4611, 7948 }, -- Lesser Invisibility Potion
+		[3452] = { 1386, 4160, 4611, 7948 }, -- Mana Potion
+		[3501] = { 2836, 3355, 4258 }, -- Green Iron Bracers
+		[3502] = { 2836, 3355, 4258 }, -- Green Iron Helm
+		[3506] = { 2836, 3355, 4258 }, -- Green Iron Leggings
+		[3508] = { 2836, 3355, 4258 }, -- Green Iron Hauberk
+		[3760] = { 3007, 4212 }, -- Hillman's Cloak
+		[3764] = { 3007, 4212 }, -- Hillman's Leather Gloves
+		[3766] = { 3007, 4212 }, -- Dark Leather Belt
+		[3768] = { 3007, 4212 }, -- Hillman's Shoulders
+		[3770] = { 3007, 4212 }, -- Toughened Leather Gloves
+		[3774] = { 3007, 4212 }, -- Green Leather Belt
+		[3776] = { 3007, 4212 }, -- Green Leather Bracers
+		[3780] = { 3007, 4212 }, -- Heavy Armor Kit
+		[3818] = { 3007, 4212 }, -- Cured Heavy Hide
+		[3861] = { 1346, 2399, 4576, 11052 }, -- Long Silken Cloak
+		[3865] = { 1346, 2399, 4576, 11052 }, -- Bolt of Mageweave
+		[3871] = { 1346, 2399, 4576, 11052 }, -- Formal White Shirt
+		[3958] = { 5174, 8736, 11017 }, -- Iron Strut
+		[3961] = { 5174, 8736, 11017 }, -- Gyrochronatom
+		[3962] = { 5174, 8736, 11017 }, -- Iron Grenade
+		[3963] = { 5174, 8736, 11017 }, -- Compact Harvest Reaper Kit
+		[3965] = { 5174, 8736, 11017 }, -- Advanced Target Dummy
+		[3967] = { 5174, 8736, 11017 }, -- Big Iron Bomb
+		[6661] = { 3007, 4212 }, -- Barbaric Harness
+		[7147] = { 3007, 4212 }, -- Guardian Pants
+		[7151] = { 3007, 4212 }, -- Barbaric Shoulders
+		[7156] = { 3007, 4212 }, -- Guardian Gloves
+		[7223] = { 2836, 3355, 4258 }, -- Golden Scale Bracers
+		[8483] = { 1346, 2399, 4576, 11052 }, -- White Swashbuckler's Shirt
+		[8489] = { 1346, 2399, 4576, 11052 }, -- Red Swashbuckler's Shirt
+		[8762] = { 1346, 2399, 4576, 11052 }, -- Silk Headband
+		[8764] = { 1346, 2399, 4576, 11052 }, -- Earthen Vest
+		[8766] = { 1346, 2399, 4576, 11052 }, -- Azure Silk Belt
+		[8770] = { 1346, 2399, 4576, 11052 }, -- Robe of Power
+		[8772] = { 1346, 2399, 4576, 11052 }, -- Crimson Silk Belt
+		[8774] = { 1346, 2399, 4576, 11052 }, -- Green Silken Shoulders
+		[8791] = { 1346, 2399, 4576, 11052 }, -- Crimson Silk Vest
+		[8799] = { 1346, 2399, 4576, 11052 }, -- Crimson Silk Pantaloons
+		[8804] = { 1346, 2399, 4576, 11052 }, -- Crimson Silk Gloves
+		[9145] = { 3007, 4212 }, -- Fletcher's Gloves
+		[9193] = { 3007, 4212 }, -- Heavy Quiver
+		[9194] = { 3007, 4212 }, -- Heavy Leather Ammo Pouch
+		[9196] = { 3007, 4212 }, -- Dusky Leather Armor
+		[9198] = { 3007, 4212 }, -- Frost Leather Cloak
+		[9201] = { 3007, 4212 }, -- Dusky Bracers
+		[9206] = { 3007, 4212 }, -- Dusky Belt
+		[9916] = { 2836, 3355, 4258 }, -- Steel Breastplate
+		[9918] = { 2836, 3355, 4258 }, -- Solid Sharpening Stone
+		[9920] = { 2836, 3355, 4258 }, -- Solid Grinding Stone
+		[9921] = { 2836, 3355, 4258 }, -- Solid Weightstone
+		[9926] = { 2836, 3355, 4258 }, -- Heavy Mithril Shoulder
+		[9928] = { 2836, 3355, 4258 }, -- Heavy Mithril Gauntlet
+		[9931] = { 2836, 3355, 4258 }, -- Mithril Plate Pants
+		[9935] = { 2836, 3355, 4258 }, -- Steel Plate Helm
+		[9954] = { 5164, 7230, 11177, spec = 9788 }, -- Truesilver Gauntlets
+		[9959] = { 2836, 3355, 4258 }, -- Heavy Mithril Breastplate
+		[9961] = { 2836 }, -- Mithril Coif
+		[9968] = { 2836 }, -- Heavy Mithril Boots
+		[9974] = { 5164, 7230, 11177, spec = 9788 }, -- Truesilver Breastplate
+		[9993] = { 2836, 3355, 4258 }, -- Heavy Mithril Axe
+		[10001] = { 2836, 3355, 4258 }, -- Big Black Mace
+		[10003] = { 7231, 7232, 11146, 11178, spec = 9787 }, -- The Shatterer
+		[10007] = { 7231, 7232, 11146, 11178, spec = 9787 }, -- Phantom Blade
+		[10011] = { 7231, 7232, 11146, 11178, spec = 9787 }, -- Blight
+		[10015] = { 7231, 7232, 11146, 11178, spec = 9787 }, -- Truesilver Champion
+		[10482] = { 3007, 4212 }, -- Cured Thick Hide
+		[10487] = { 3007, 4212 }, -- Thick Armor Kit
+		[10499] = { 11097, 11098 }, -- Nightscape Tunic
+		[10507] = { 11097, 11098 }, -- Nightscape Headband
+		[10511] = { 7870, 11097, 11098 }, -- Turtle Scale Breastplate
+		[10518] = { 7870, 11097, 11098 }, -- Turtle Scale Bracers
+		[10548] = { 7870, 11097, 11098 }, -- Nightscape Pants
+		[10552] = { 7870, 11097, 11098 }, -- Turtle Scale Helm
+		[10556] = { 7870, 11097, 11098 }, -- Turtle Scale Leggings
+		[10558] = { 7870, 11097, 11098 }, -- Nightscape Boots
+		[10619] = { 7866, 7867, spec = 10656 }, -- Dragonscale Gauntlets
+		[10621] = { 7870, 7871, spec = 10660 }, -- Wolfshead Helm
+		[10630] = { 7868, 7869, spec = 10658 }, -- Gauntlets of the Sea
+		[10632] = { 7868, 7869, spec = 10658 }, -- Helm of Fire
+		[10647] = { 7870, 7871, 11097, 11098 }, -- Feathered Breastplate
+		[10650] = { 7866, 7867, spec = 10656 }, -- Dragonscale Breastplate
+		[10841] = { 12920, 12939 }, -- Heavy Mageweave Bandage
+		[11448] = { 1386, 7948 }, -- Greater Mana Potion
+		[11449] = { 1386, 4160, 4611, 7948 }, -- Elixir of Agility
+		[11450] = { 1386, 4160, 4611, 7948 }, -- Elixir of Defense
+		[11451] = { 1386, 7948 }, -- Oil of Immolation
+		[11460] = { 1386, 7948 }, -- Draught of Detect Undead
+		[11461] = { 1386, 7948 }, -- Arcane Elixir
+		[11465] = { 1386, 7948 }, -- Elixir of Greater Intellect
+		[11467] = { 1386, 7948 }, -- Elixir of Greater Agility
+		[11478] = { 1386, 7948 }, -- Draught of Detect Demon
+		[12048] = { 1346, 2399, 4576, 11052 }, -- Black Mageweave Vest
+		[12049] = { 1346, 2399, 4576, 11052 }, -- Black Mageweave Leggings
+		[12050] = { 1346, 2399, 4576, 11052 }, -- Black Mageweave Robe
+		[12052] = { 4578, 9584 }, -- Shadoweave Pants
+		[12053] = { 1346, 2399, 4576, 11052 }, -- Black Mageweave Gloves
+		[12055] = { 4578, 9584 }, -- Shadoweave Robe
+		[12061] = { 1346, 2399, 4576, 11052 }, -- Orange Mageweave Shirt
+		[12065] = { 1346, 2399, 4576, 11052 }, -- Mageweave Bag
+		[12067] = { 1346, 2399, 4576, 11052 }, -- Dreamweave Gloves
+		[12069] = { 1346, 2399, 4576, 11052 }, -- Cindercloth Robe
+		[12070] = { 1346, 2399, 4576, 11052 }, -- Dreamweave Vest
+		[12071] = { 4578, 9584 }, -- Shadoweave Gloves
+		[12072] = { 2399, 11052 }, -- Black Mageweave Headband
+		[12073] = { 2399, 11052 }, -- Black Mageweave Boots
+		[12074] = { 2399, 11052 }, -- Black Mageweave Shoulders
+		[12076] = { 4578, 9584 }, -- Shadoweave Shoulders
+		[12077] = { 2399, 11052 }, -- Simple Black Dress
+		[12079] = { 2399, 11052 }, -- Red Mageweave Bag
+		[12082] = { 4578, 9584 }, -- Shadoweave Boots
+		[12088] = { 2399, 11052 }, -- Cindercloth Boots
+		[12092] = { 2399, 11052 }, -- Dreamweave Circlet
+		[12585] = { 5174, 8736, 11017 }, -- Solid Blasting Powder
+		[12586] = { 5174, 8736, 11017 }, -- Solid Dynamite
+		[12589] = { 5174, 8736, 11017 }, -- Mithril Tube
+		[12590] = { 5174, 8736, 11017 }, -- Gyromatic Micro-Adjustor
+		[12591] = { 5174, 8736, 11017 }, -- Unstable Trigger
+		[12594] = { 5174, 8736, 11017 }, -- Fire Goggles
+		[12595] = { 5174, 8736, 11017 }, -- Mithril Blunderbuss
+		[12596] = { 5174, 8736, 11017 }, -- Hi-Impact Mithril Slugs
+		[12599] = { 5174, 8736, 11017 }, -- Mithril Casing
+		[12603] = { 5174, 8736, 11017 }, -- Mithril Frag Bomb
+		[12609] = { 1386, 4160, 4611, 7948 }, -- Catseye Draught
+		[12618] = { 8736 }, -- Rose Colored Goggles
+		[12619] = { 8736 }, -- Hi-Explosive Bomb
+		[12621] = { 8736 }, -- Mithril Gyro-Shot
+		[12622] = { 8736 }, -- Green Lens
+		[12715] = { 8126, 8738, spec = 20222 }, -- Goblin Rocket Fuel Recipe
+		[12718] = { 8126, 8738, spec = 20222 }, -- Goblin Construction Helmet
+		[12754] = { 8126, 8738, spec = 20222 }, -- The Big One
+		[12755] = { 8126, 8738, spec = 20222 }, -- Goblin Bomb Dispenser
+		[12758] = { 8126, 8738, spec = 20222 }, -- Goblin Rocket Helmet
+		[12759] = { 7406, 7944, spec = 20219 }, -- Gnomish Death Ray
+		[12760] = { 8126, 8738, spec = 20222 }, -- Goblin Sapper Charge
+		[12895] = { 7406, 7944, 8738 }, -- Inlaid Mithril Cylinder Plans
+		[12897] = { 7406, 7944, spec = 20219 }, -- Gnomish Goggles
+		[12899] = { 7406, 7944, spec = 20219 }, -- Gnomish Shrink Ray
+		[12902] = { 7406, 7944, spec = 20219 }, -- Gnomish Net-o-Matic Projector
+		[12903] = { 7406, 7944, spec = 20219 }, -- Gnomish Harm Prevention Belt
+		[12905] = { 7406, 7944, spec = 20219 }, -- Gnomish Rocket Boots
+		[12906] = { 7406, 7944, spec = 20219 }, -- Gnomish Battle Chicken
+		[12907] = { 7406, 7944, spec = 20219 }, -- Gnomish Mind Control Cap
+		[12908] = { 8126, 8738, spec = 20222 }, -- Goblin Dragon Gun
+		[13240] = { 8126, 8738, spec = 20222 }, -- The Mortar: Reloaded
+		[13622] = { 1317, 11072, 11074 }, -- Enchant Bracer - Lesser Intellect
+		[13631] = { 11072, 11073, 11074 }, -- Enchant Shield - Lesser Stamina
+		[13635] = { 11072, 11073, 11074 }, -- Enchant Cloak - Defense
+		[13637] = { 11072, 11073, 11074 }, -- Enchant Boots - Lesser Agility
+		[13640] = { 11072, 11073, 11074 }, -- Enchant Chest - Greater Stamina
+		[13642] = { 11072, 11073, 11074 }, -- Enchant Bracer - Spirit
+		[13644] = { 11072, 11073, 11074 }, -- Enchant Boots - Lesser Stamina
+		[13648] = { 11072, 11073, 11074 }, -- Enchant Bracer - Stamina
+		[13657] = { 11072, 11073, 11074 }, -- Enchant Cloak - Fire Resistance
+		[13659] = { 11072, 11073, 11074 }, -- Enchant Shield - Spirit
+		[13661] = { 11072, 11073, 11074 }, -- Enchant Bracer - Strength
+		[13663] = { 11072, 11073, 11074 }, -- Enchant Chest - Greater Intellect
+		[13693] = { 11072, 11073, 11074 }, -- Enchant Weapon - Striking
+		[13695] = { 11072, 11073, 11074 }, -- Enchant 2H Weapon - Impact
+		[13700] = { 11072, 11073, 11074 }, -- Enchant Chest - Lesser Stats
+		[13702] = { 11072, 11073, 11074 }, -- Runed Truesilver Rod
+		[13746] = { 11072, 11073, 11074 }, -- Enchant Cloak - Greater Defense
+		[13794] = { 11072, 11073, 11074 }, -- Enchant Cloak - Resistance
+		[13815] = { 11072, 11073, 11074 }, -- Enchant Gloves - Agility
+		[13822] = { 11072, 11073, 11074 }, -- Enchant Bracer - Intellect
+		[13836] = { 11072, 11073, 11074 }, -- Enchant Boots - Stamina
+		[13858] = { 11072, 11073, 11074 }, -- Enchant Chest - Superior Stamina
+		[13887] = { 11072, 11073, 11074 }, -- Enchant Gloves - Strength
+		[13890] = { 11072, 11073, 11074 }, -- Enchant Boots - Minor Speed
+		[13905] = { 11073 }, -- Enchant Shield - Greater Spirit
+		[13917] = { 11073 }, -- Enchant Chest - Superior Intellect
+		[13935] = { 11073 }, -- Enchant Boots - Agility
+		[13937] = { 11073 }, -- Enchant 2H Weapon - Greater Impact
+		[13939] = { 11073 }, -- Enchant Bracer - Greater Strength
+		[13941] = { 11073 }, -- Enchant Chest - Stats
+		[13943] = { 11073 }, -- Enchant Weapon - Greater Striking
+		[13948] = { 11073 }, -- Enchant Gloves - Minor Haste
+		[14380] = { 2836, 3355, 4258 }, -- Truesilver Rod
+		[14809] = { 11072, 11073, 11074 }, -- Lesser Mystic Wand
+		[14810] = { 11072, 11073, 11074 }, -- Greater Mystic Wand
+		[14930] = { 7870, 11097, 11098 }, -- Quickdraw Quiver
+		[14932] = { 7870, 11097, 11098 }, -- Thick Leather Ammo Pouch
+		[15255] = { 5174, 8736, 11017 }, -- Mechanical Repair Kit
+		[15833] = { 1386, 7948 }, -- Dreamless Sleep Potion
+		[15972] = { 2836, 3355, 4258 }, -- Glinting Steel Dagger
+		[16639] = { 2836 }, -- Dense Grinding Stone
+		[16640] = { 2836 }, -- Dense Weightstone
+		[16641] = { 2836 }, -- Dense Sharpening Stone
+		[17180] = { 11073 }, -- Enchanted Thorium
+		[17181] = { 11073 }, -- Enchanted Leather
+		[17551] = { 1386, 7948 }, -- Stonescale Oil
+		[18401] = { 2399, 11052 }, -- Bolt of Runecloth
+		[18402] = { 2399, 11052 }, -- Runecloth Belt
+		[18629] = { 12920, 12939 }, -- Runecloth Bandage
+		[18630] = { 12920, 12939 }, -- Heavy Runecloth Bandage
+		[19047] = { 7870, 11097, 11098 }, -- Cured Rugged Hide
+		[19058] = { 7870, 11097, 11098 }, -- Rugged Armor Kit
+		[19567] = { 8736 }, -- Salt Shaker
+		[19668] = { 2836, 3355, 4258 }, -- Truesilver Skeleton Key
+		[19669] = { 2836 }, -- Arcanite Skeleton Key
+		[19788] = { 8736 }, -- Dense Blasting Powder
+		[20201] = { 2836 }, -- Arcanite Rod
+		[20649] = { 3007, 4212 }, -- Heavy Leather
+		[20650] = { 3007, 4212 }, -- Thick Leather
+		[22331] = { 11097, 11098 }, -- Rugged Leather
+		[22808] = { 1386, 7948 }, -- Draught of Greater Water Breathing
+		[23070] = { 8736 }, -- Dense Dynamite
+		[24654] = { 7866, 7867, spec = 10656 }, -- Blue Dragonscale Leggings
+		[24655] = { 7866, 7867, spec = 10656 }, -- Green Dragonscale Gauntlets
+	},
+	specs = {
+		[9787] = { "Weaponsmith", who = "Weaponsmith", line = 164,
+			{ 11146, 40, 200, "The Way of the Weaponsmith" },
+			{ 11178, 40, 200, "The Way of the Weaponsmith" },
+		},
+		[9788] = { "Armorsmith", who = "Armorsmith", line = 164,
+			{ 5164, 40, 200, "The Art of the Armorsmith" },
+			{ 11177, 40, 200, "The Art of the Armorsmith" },
+		},
+		[10656] = { "Dragonscale Leatherworking", who = "Dragonscale Leatherworker", line = 165,
+			{ 7866, 40, 225, "Dragonscale Leatherworking" },
+			{ 7867, 40, 225, "Dragonscale Leatherworking" },
+		},
+		[10658] = { "Elemental Leatherworking", who = "Elemental Leatherworker", line = 165,
+			{ 7868, 40, 225, "Elemental Leatherworking" },
+			{ 7869, 40, 225, "Elemental Leatherworking" },
+		},
+		[10660] = { "Tribal Leatherworking", who = "Tribal Leatherworker", line = 165,
+			{ 7870, 40, 225, "Tribal Leatherworking" },
+			{ 7871, 40, 225, "Tribal Leatherworking" },
+		},
+		[20219] = { "Gnomish Engineer", who = "Gnomish Engineer", line = 202,
+			{ 7406, 30, 200, "Show Your Work" },
+			{ 7944, 30, 200, "Show Your Work" },
+		},
+		[20222] = { "Goblin Engineer", who = "Goblin Engineer", line = 202,
+			{ 8126, 30, 200, "Show Your Work" },
+		},
+	},
+	costs = {
+		buy = {
+			[2158] = 100, [2163] = 650, [2164] = 500, [2169] = 1400, [2333] = 1000, [2334] = 100,
+			[2335] = 160, [2389] = 120, [2403] = 400, [2542] = 400, [2543] = 200, [2545] = 400,
+			[2547] = 800, [2548] = 400, [2549] = 1600, [2667] = 600, [2673] = 1200, [2795] = 240,
+			[3172] = 1000, [3174] = 1000, [3175] = 1000, [3188] = 1800, [3230] = 100, [3295] = 1500,
+			[3297] = 2000, [3321] = 100, [3325] = 200, [3330] = 1200, [3334] = 2000, [3336] = 2000,
+			[3370] = 400, [3371] = 400, [3372] = 1600, [3373] = 1600, [3376] = 1600, [3377] = 1600,
+			[3397] = 1600, [3398] = 1800, [3399] = 2000, [3400] = 2200, [3449] = 1500, [3450] = 2000,
+			[3451] = 2200, [3453] = 2200, [3454] = 2500, [3492] = 3000, [3493] = 4000, [3494] = 3000,
+			[3495] = 3800, [3496] = 4400, [3497] = 5000, [3498] = 4400, [3500] = 5000, [3503] = 4400,
+			[3504] = 3000, [3505] = 3400, [3507] = 3200, [3511] = 4400, [3513] = 4400, [3515] = 5000,
+			[3758] = 800, [3762] = 650, [3765] = 1600, [3767] = 1600, [3769] = 2100, [3771] = 2000,
+			[3772] = 2000, [3773] = 2000, [3775] = 650, [3777] = 2800, [3778] = 3000, [3779] = 3500,
+			[3844] = 400, [3847] = 400, [3849] = 600, [3851] = 700, [3854] = 1000, [3856] = 800,
+			[3857] = 1000, [3858] = 900, [3860] = 1100, [3862] = 1500, [3863] = 1200, [3864] = 1500,
+			[3868] = 700, [3869] = 800, [3870] = 1100, [3872] = 1400, [3873] = 1500, [3928] = 650,
+			[3933] = 800, [3939] = 1000, [3940] = 1000, [3944] = 1100, [3952] = 1500, [3954] = 1500,
+			[3957] = 1800, [3959] = 1800, [3960] = 1850, [3966] = 2200, [3968] = 2400, [3969] = 10000,
+			[3971] = 2400, [3972] = 2700, [3979] = 2000, [4094] = 1000, [4096] = 2500, [4097] = 2500,
+			[4508] = 1000, [4942] = 2200, [5244] = 200, [6412] = 40, [6413] = 140, [6414] = 240,
+			[6415] = 400, [6416] = 440, [6417] = 800, [6418] = 400, [6419] = 1200, [6501] = 800,
+			[6518] = 1800, [6617] = 100, [6618] = 2000, [6624] = 1800, [6686] = 200, [6688] = 500,
+			[6692] = 1000, [6693] = 1100, [6695] = 1400, [6702] = 550, [6703] = 600, [6704] = 650,
+			[6705] = 2800, [7133] = 1500, [7149] = 650, [7153] = 1400, [7213] = 5000, [7221] = 1800,
+			[7222] = 2600, [7224] = 3800, [7255] = 800, [7256] = 900, [7257] = 1500, [7258] = 2000,
+			[7259] = 2000, [7443] = 300, [7629] = 200, [7630] = 200, [7633] = 300, [7639] = 400,
+			[7643] = 800, [7751] = 40, [7752] = 40, [7753] = 400, [7754] = 400, [7755] = 1200,
+			[7766] = 400, [7771] = 400, [7776] = 400, [7782] = 400, [7786] = 500, [7793] = 500,
+			[7827] = 400, [7828] = 2200, [7859] = 1000, [7863] = 1000, [7867] = 1000, [7892] = 600,
+			[7893] = 600, [7929] = 2200, [7935] = 900, [7953] = 550, [7954] = 1500, [7955] = 2000,
+			[8238] = 460, [8240] = 600, [8243] = 2000, [8322] = 550, [8339] = 800, [8367] = 600,
+			[8607] = 250, [8780] = 1000, [8782] = 1000, [8784] = 1000, [8786] = 1500, [8789] = 1200,
+			[8793] = 1400, [8795] = 1400, [8797] = 1500, [8802] = 5000, [8895] = 1200, [9064] = 500,
+			[9070] = 650, [9072] = 1600, [9146] = 1800, [9147] = 2000, [9148] = 2100, [9149] = 2200,
+			[9195] = 2500, [9197] = 2000, [9202] = 2800, [9207] = 3500, [9208] = 3500, [9269] = 1200,
+			[9273] = 2000, [9513] = 200, [9811] = 3000, [9813] = 3000, [9814] = 3400, [9818] = 4400,
+			[9820] = 4400, [9933] = 6000, [9937] = 6000, [9939] = 8000, [9945] = 8000, [9950] = 8000,
+			[9952] = 8000, [9957] = 500, [9964] = 10000, [9966] = 10000, [9970] = 10000, [9995] = 8000,
+			[9997] = 8000, [10005] = 10000, [10009] = 10000, [10013] = 10000, [10490] = 3500, [10509] = 3500,
+			[10516] = 4000, [10520] = 4000, [10525] = 4000, [10531] = 4000, [10533] = 4000, [10542] = 4500,
+			[10550] = 5000, [10554] = 5000, [10560] = 5000, [10562] = 5000, [10564] = 5000, [10568] = 5500,
+			[10570] = 5500, [10840] = 5000, [11453] = 5000, [11454] = 2000, [11456] = 2000, [11458] = 8000,
+			[11459] = 8000, [11464] = 8000, [11466] = 8000, [11468] = 10000, [11472] = 9000, [11473] = 9000,
+			[11476] = 10000, [11477] = 10000, [11479] = 8000, [11480] = 8000, [11643] = 5000, [12047] = 800,
+			[12056] = 5000, [12059] = 5000, [12060] = 5000, [12062] = 6875, [12063] = 6875, [12064] = 3000,
+			[12066] = 6000, [12068] = 7500, [12075] = 4000, [12078] = 7000, [12080] = 4000, [12081] = 7000,
+			[12083] = 9375, [12084] = 7000, [12085] = 4500, [12086] = 7000, [12087] = 10000, [12089] = 4500,
+			[12090] = 10625, [12091] = 10000, [12093] = 5000, [12259] = 3000, [12587] = 2000, [12597] = 3000,
+			[12607] = 3300, [12614] = 3300, [12615] = 3500, [12616] = 3500, [12617] = 3600, [12620] = 3800,
+			[12624] = 4000, [13380] = 800, [13419] = 800, [13464] = 800, [13522] = 2000, [13536] = 2500,
+			[13612] = 3000, [13617] = 3000, [13620] = 3000, [13646] = 3000, [13653] = 3000, [13655] = 3000,
+			[13687] = 4000, [13689] = 4000, [13698] = 4000, [13817] = 4400, [13841] = 4400, [13846] = 4400,
+			[13868] = 5000, [13882] = 5000, [13898] = 12000, [13915] = 5400, [13931] = 5800, [13933] = 5800,
+			[13945] = 6200, [13947] = 6200, [15292] = 12000, [15293] = 12000, [15294] = 12000, [15295] = 12000,
+			[15296] = 12000, [15596] = 12000, [15628] = 2700, [15633] = 2700, [15853] = 1600, [15855] = 5000,
+			[15856] = 5000, [15861] = 3000, [15863] = 5000, [15865] = 3000, [15906] = 7000, [15910] = 7000,
+			[15915] = 12000, [15933] = 12000, [15935] = 25, [15973] = 3800, [16642] = 12000, [16643] = 12000,
+			[16644] = 12000, [16645] = 12000, [16646] = 12000, [16647] = 12000, [16648] = 14000, [16649] = 12000,
+			[16650] = 16000, [16651] = 16000, [16652] = 20000, [16653] = 20000, [16654] = 20000, [16655] = 20000,
+			[16656] = 22000, [16657] = 25000, [16658] = 25000, [16659] = 25000, [16660] = 22000, [16661] = 40000,
+			[16662] = 30000, [16663] = 30000, [16664] = 30000, [16665] = 30000, [16667] = 20000, [16724] = 40000,
+			[16725] = 40000, [16726] = 40000, [16728] = 60000, [16729] = 60000, [16730] = 40000, [16731] = 60000,
+			[16732] = 60000, [16741] = 80000, [16742] = 60000, [16744] = 60000, [16745] = 60000, [16746] = 80000,
+			[16969] = 16000, [16970] = 16000, [16971] = 20000, [16973] = 20000, [16978] = 20000, [16983] = 20000,
+			[16984] = 22000, [16985] = 22000, [16988] = 80000, [16990] = 80000, [16991] = 80000, [16992] = 80000,
+			[16993] = 80000, [16994] = 80000, [16995] = 80000, [17187] = 50000, [17552] = 12000, [17553] = 12000,
+			[17554] = 13000, [17555] = 14000, [17557] = 15000, [17559] = 15000, [17560] = 15000, [17561] = 15000,
+			[17562] = 15000, [17563] = 15000, [17564] = 15000, [17565] = 15000, [17566] = 15000, [17570] = 16000,
+			[17571] = 16000, [17572] = 20000, [17573] = 20000, [17574] = 24000, [17575] = 24000, [17576] = 24000,
+			[17577] = 24000, [17578] = 24000, [17579] = 24000, [17580] = 30000, [17632] = 40000, [17634] = 40000,
+			[17635] = 40000, [17636] = 40000, [17637] = 40000, [17638] = 40000, [18238] = 16000, [18239] = 16000,
+			[18240] = 16000, [18241] = 16000, [18242] = 16000, [18243] = 20000, [18244] = 20000, [18245] = 20000,
+			[18246] = 20000, [18247] = 20000, [18403] = 12000, [18404] = 12000, [18405] = 12000, [18406] = 12000,
+			[18407] = 12000, [18408] = 12000, [18409] = 12000, [18410] = 12000, [18411] = 12000, [18412] = 14000,
+			[18413] = 14000, [18414] = 14000, [18415] = 14000, [18416] = 16000, [18417] = 16000, [18418] = 16000,
+			[18419] = 16000, [18420] = 16000, [18421] = 16000, [18422] = 40000, [18423] = 20000, [18424] = 20000,
+			[18434] = 20000, [18436] = 20000, [18437] = 20000, [18438] = 20000, [18439] = 22000, [18440] = 22000,
+			[18441] = 22000, [18442] = 22000, [18444] = 25000, [18445] = 30000, [18446] = 30000, [18447] = 30000,
+			[18448] = 40000, [18449] = 40000, [18450] = 40000, [18451] = 40000, [18452] = 60000, [18453] = 60000,
+			[18454] = 60000, [18455] = 60000, [18456] = 60000, [18457] = 60000, [18458] = 60000, [18560] = 20000,
+			[19048] = 12000, [19049] = 12000, [19050] = 12000, [19051] = 12000, [19052] = 12000, [19053] = 12000,
+			[19054] = 12000, [19055] = 14000, [19059] = 14000, [19060] = 14000, [19061] = 14000, [19062] = 14000,
+			[19063] = 16000, [19064] = 16000, [19065] = 16000, [19066] = 16000, [19067] = 16000, [19068] = 16000,
+			[19070] = 20000, [19071] = 20000, [19072] = 20000, [19073] = 20000, [19074] = 20000, [19075] = 20000,
+			[19076] = 20000, [19077] = 20000, [19078] = 20000, [19079] = 20000, [19080] = 20000, [19081] = 22000,
+			[19082] = 22000, [19083] = 22000, [19084] = 22000, [19085] = 22000, [19086] = 22000, [19087] = 25000,
+			[19088] = 25000, [19089] = 25000, [19090] = 25000, [19091] = 30000, [19092] = 30000, [19094] = 30000,
+			[19095] = 30000, [19097] = 30000, [19098] = 40000, [19100] = 40000, [19101] = 40000, [19102] = 40000,
+			[19103] = 60000, [19104] = 60000, [19107] = 60000, [19790] = 12000, [19791] = 12000, [19792] = 12000,
+			[19793] = 16000, [19794] = 16000, [19795] = 16000, [19796] = 16000, [19799] = 20000, [19800] = 20000,
+			[19814] = 16000, [19815] = 20000, [19819] = 20000, [19825] = 20000, [19830] = 24000, [19831] = 24000,
+			[19833] = 24000, [20008] = 12000, [20009] = 14000, [20010] = 24000, [20011] = 30000, [20012] = 14000,
+			[20013] = 24000, [20014] = 12000, [20015] = 20000, [20016] = 20000, [20017] = 12000, [20020] = 12000,
+			[20023] = 24000, [20024] = 16000, [20025] = 30000, [20026] = 16000, [20028] = 22000, [20029] = 20000,
+			[20030] = 24000, [20031] = 30000, [20032] = 30000, [20033] = 24000, [20034] = 30000, [20035] = 30000,
+			[20036] = 30000, [20051] = 22000, [20626] = 3000, [20848] = 180000, [20849] = 80000, [20853] = 150000,
+			[20854] = 160000, [20855] = 160000, [20872] = 90000, [20873] = 200000, [20874] = 70000, [20876] = 180000,
+			[20890] = 220000, [20897] = 220000, [20916] = 2200, [21143] = 25, [21144] = 240, [21161] = 80000,
+			[21913] = 3800, [21923] = 2000, [21931] = 3000, [21940] = 2400, [21943] = 2800, [21945] = 1500,
+			[22480] = 12000, [22704] = 100000, [22711] = 3500, [22727] = 200000, [22732] = 200000, [22749] = 30000,
+			[22750] = 30000, [22757] = 100000, [22759] = 120000, [22761] = 20000, [22793] = 120000, [22795] = 120000,
+			[22797] = 120000, [22866] = 120000, [22867] = 40000, [22868] = 40000, [22869] = 40000, [22870] = 40000,
+			[22902] = 40000, [22921] = 60000, [22922] = 60000, [22923] = 60000, [22926] = 160000, [22927] = 160000,
+			[22928] = 160000, [23066] = 1800, [23067] = 1800, [23068] = 1800, [23069] = 5000, [23071] = 12000,
+			[23077] = 12000, [23078] = 16000, [23079] = 16000, [23080] = 16000, [23081] = 20000, [23082] = 24000,
+			[23096] = 16000, [23129] = 12000, [23190] = 2000, [23399] = 2000, [23507] = 5000, [23628] = 22000,
+			[23629] = 40000, [23632] = 22000, [23633] = 40000, [23636] = 60000, [23637] = 80000, [23638] = 70000,
+			[23639] = 70000, [23650] = 120000, [23652] = 120000, [23653] = 120000, [23662] = 22000, [23663] = 40000,
+			[23664] = 22000, [23665] = 40000, [23666] = 60000, [23667] = 90000, [23703] = 22000, [23704] = 40000,
+			[23705] = 22000, [23706] = 40000, [23707] = 60000, [23708] = 90000, [23709] = 90000, [23710] = 90000,
+			[23787] = 100000, [23799] = 30000, [23800] = 30000, [23801] = 30000, [23802] = 60000, [23803] = 80000,
+			[23804] = 100000, [24091] = 50000, [24092] = 50000, [24093] = 50000, [24121] = 50000, [24122] = 50000,
+			[24123] = 50000, [24124] = 50000, [24125] = 50000, [24136] = 50000, [24137] = 50000, [24138] = 50000,
+			[24139] = 50000, [24140] = 50000, [24141] = 50000, [24356] = 120000, [24357] = 50000, [24365] = 50000,
+			[24366] = 50000, [24367] = 50000, [24368] = 50000, [24399] = 80000, [24418] = 2000, [24901] = 40000,
+			[24902] = 40000, [24903] = 40000, [24912] = 60000, [24913] = 60000, [24914] = 60000, [24940] = 1400,
+			[25072] = 100000, [25073] = 100000, [25074] = 100000, [25078] = 100000, [25079] = 100000, [25080] = 100000,
+			[25081] = 100000, [25082] = 100000, [25083] = 100000, [25084] = 100000, [25086] = 100000, [25124] = 500,
+			[25125] = 3000, [25126] = 4000, [25127] = 10000, [25128] = 20000, [25129] = 40000, [25130] = 40000,
+			[25146] = 120000, [25347] = 400000, [25659] = 5000, [25704] = 500, [25954] = 5000, [26085] = 12000,
+			[26087] = 80000, [26277] = 10000, [26279] = 60000, [26403] = 5000, [26407] = 5000, [26416] = 700,
+			[26417] = 700, [26418] = 700, [26420] = 1100, [26421] = 1100, [26422] = 1100, [26423] = 3500,
+			[26424] = 3500, [26425] = 3500, [26426] = 16000, [26427] = 16000, [26428] = 16000, [26442] = 3500,
+			[26443] = 16000, [27586] = 50000, [27587] = 80000, [27589] = 50000, [27590] = 80000, [27658] = 6000,
+			[27659] = 20000, [27660] = 50000, [27724] = 20000, [27725] = 50000, [27829] = 60000, [27830] = 80000,
+			[27832] = 80000, [27837] = 25000, [28210] = 90000, [28242] = 150000, [28243] = 150000, [28244] = 150000,
+			[28327] = 8000, [28480] = 50000, [28481] = 50000, [28482] = 50000, [44950] = 5000, [44953] = 5000,
+			[44958] = 5000, [424641] = 12000, [428424] = 75000, [435841] = 700, [435848] = 700, [470349] = 110000,
+			[1213622] = 7500, [1213626] = 7500, [1219577] = 5000, [1219578] = 5000, [1219579] = 7500, [1219580] = 7500,
+			[1219581] = 5000, [1219587] = 7500, [1220623] = 5000, [1220624] = 7500, [1231583] = 1000, [1244421] = 10000,
+			[1244434] = 1600, [1244435] = 5500, [1244436] = 80000, [1248458] = 10000, [1248459] = 10000, [1248460] = 10000,
+			[1248461] = 10000, [1248497] = 10000, [1248498] = 10000, [1248500] = 10000, [1248505] = 10000, [1248509] = 10000,
+			[1248510] = 10000, [1248511] = 10000, [1248515] = 10000, [1248528] = 10000, [1248599] = 10000, [1248607] = 7500,
+			[1248636] = 7500, [1248640] = 7500, [1248645] = 7500, [1248650] = 6875, [1248661] = 7500, [1248665] = 7500,
+			[1248668] = 10000, [1248703] = 3500, [1248739] = 3500, [1248745] = 3500, [1248748] = 3500, [1248752] = 3250,
+			[1248754] = 3250, [1248755] = 3250, [1248757] = 3500, [1248760] = 3500, [1248805] = 3500, [1248974] = 5250,
+			[1249006] = 5250, [1249015] = 5250, [1249019] = 5250, [1249057] = 5250, [1249058] = 5250, [1249059] = 5250,
+			[1249060] = 5250, [1249061] = 5500, [1249064] = 5500, [1249069] = 5500, [1249070] = 5500, [1249071] = 5500,
+			[1249107] = 10000, [1249112] = 10000, [1249114] = 10000, [1249128] = 7500, [1249152] = 7500, [1249154] = 7500,
+			[1249957] = 7500, [1249958] = 7500, [1249959] = 7500, [1249960] = 7500, [1249961] = 7500, [1249962] = 7500,
+			[1249963] = 625, [1249964] = 2500, [1249965] = 3125, [1249966] = 4500, [1249967] = 5000, [1249968] = 6250,
+			[1250142] = 20000, [1250148] = 100000, [1250777] = 6875, [1250778] = 6250, [1250780] = 2375, [1250782] = 4875,
+			[1250784] = 5000, [1250785] = 7125, [1250786] = 7000, [1250787] = 6875, [1250789] = 1875, [1250790] = 4375,
+			[1250791] = 3000, [1250792] = 7125, [1250794] = 1625, [1250796] = 4125, [1250797] = 6875, [1250799] = 6875,
+			[1250800] = 7500, [1250801] = 2375, [1251729] = 500, [1251731] = 3375, [1251734] = 7125, [1251737] = 3500,
+			[1251740] = 7250, [1251743] = 3250, [1251744] = 10000, [1251747] = 7000, [1251748] = 6875, [1251749] = 6625,
+			[1251751] = 6125, [1251752] = 7000, [1251753] = 10000, [1252229] = 100, [1252230] = 100, [1252231] = 100,
+			[1252232] = 1500, [1252233] = 1500, [1252234] = 1500, [1252235] = 2250, [1252236] = 2500, [1252237] = 750,
+			[1252238] = 750, [1252239] = 750, [1252240] = 750, [1252241] = 750, [1252242] = 1500, [1252243] = 1500,
+			[1252244] = 1500, [1252245] = 1500, [1252246] = 1500, [1252247] = 2500, [1252248] = 2500, [1252249] = 2500,
+			[1252250] = 2500, [1252251] = 2500, [1252252] = 2125, [1252253] = 2125, [1252254] = 2125, [1252255] = 2125,
+			[1252256] = 2125, [1252257] = 2000, [1252258] = 2000, [1252259] = 2000, [1252260] = 2000, [1252261] = 2000,
+			[1252262] = 1125, [1252263] = 1125, [1252264] = 1125, [1252265] = 1125, [1252266] = 1125, [1252267] = 2750,
+			[1252268] = 2750, [1252269] = 2750, [1252270] = 2750, [1252271] = 2750, [1252272] = 3125, [1252273] = 3125,
+			[1252274] = 3125, [1252275] = 3125, [1252276] = 3125, [1252277] = 2375, [1252278] = 2375, [1252279] = 2375,
+			[1252280] = 2375, [1252281] = 2375, [1252282] = 4000, [1252283] = 4250, [1252284] = 4500, [1252285] = 4750,
+			[1252286] = 6250, [1252287] = 6250, [1252288] = 6250, [1252289] = 10000, [1252290] = 10000, [1252291] = 10000,
+			[1252292] = 12500, [1252293] = 12500, [1252294] = 12500, [1252295] = 10000, [1252296] = 10000, [1252297] = 10000,
+			[1252298] = 10000, [1252299] = 10000, [1252300] = 20000, [1252301] = 20000, [1252302] = 20000, [1252303] = 20000,
+			[1252304] = 20000, [1252305] = 4250, [1252306] = 4250, [1252307] = 4250, [1252308] = 4250, [1252309] = 4250,
+			[1252310] = 6000, [1252311] = 6000, [1252312] = 6000, [1252313] = 6000, [1252314] = 6000, [1252315] = 4375,
+			[1252316] = 4375, [1252317] = 4375, [1252318] = 4375, [1252319] = 4375, [1252320] = 6250, [1252321] = 6250,
+			[1252322] = 6250, [1252323] = 6250, [1252324] = 6250, [1252325] = 5250, [1252326] = 5250, [1252327] = 5250,
+			[1252328] = 5250, [1252329] = 5250, [1252330] = 5625, [1252331] = 5625, [1252332] = 5625, [1252333] = 5625,
+			[1252334] = 5625, [1252335] = 15000, [1252336] = 15000, [1252337] = 20000, [1252338] = 20000, [1252339] = 20000,
+			[1252340] = 20000, [1252341] = 20000, [1252342] = 25000, [1252343] = 25000, [1252344] = 7500, [1252345] = 7500,
+			[1252346] = 7500, [1252347] = 25000, [1252348] = 25000, [1252349] = 25000, [1252350] = 25000, [1252351] = 1500,
+			[1252352] = 2000, [1252353] = 3750, [1252354] = 5500, [1252355] = 6000, [1252356] = 6250, [1252357] = 7500,
+			[1252358] = 10000, [1252359] = 10000, [1252360] = 12500, [1252361] = 12500, [1252362] = 6250, [1252363] = 6250,
+			[1252364] = 25000, [1252365] = 100000, [1252366] = 100000, [1252367] = 100000, [1252368] = 7500, [1252566] = 460,
+			[1254965] = 5500, [1254966] = 5875, [1254967] = 30000, [1254968] = 30000, [1254969] = 30000, [1254970] = 30000,
+			[1254971] = 30000, [1254972] = 30000, [1254973] = 25000, [1254974] = 100000, [1254975] = 20000, [1254976] = 20000,
+			[1254977] = 20000, [1254978] = 20000, [1254979] = 20000, [1254980] = 20000, [1254981] = 20000, [1254982] = 6250,
+			[1254983] = 6250, [1254984] = 6250, [1254985] = 6250, [1254986] = 16000, [1254987] = 16000, [1254988] = 16000,
+			[1254989] = 16000, [1254990] = 16000, [1254991] = 16000, [1254992] = 12000, [1254993] = 12000, [1254994] = 5875,
+			[1254995] = 5875, [1254996] = 5875, [1254997] = 5875, [1254998] = 12000, [1254999] = 12000, [1255000] = 5625,
+			[1255001] = 5625, [1255002] = 5625, [1255003] = 5625, [1255004] = 5250, [1255005] = 5250, [1255006] = 5250,
+			[1255007] = 5250, [1255008] = 4500, [1255009] = 4500, [1255010] = 4500, [1255011] = 4500, [1255012] = 30000,
+			[1255013] = 30000, [1255014] = 30000, [1255015] = 30000, [1255016] = 30000, [1255017] = 30000, [1255018] = 30000,
+			[1255019] = 30000, [1255020] = 30000, [1255021] = 25000, [1255022] = 25000, [1255023] = 25000, [1255024] = 22000,
+			[1255025] = 22000, [1255026] = 20000, [1255027] = 20000, [1255028] = 20000, [1255029] = 20000, [1255030] = 100000,
+			[1255031] = 6250, [1255032] = 6250, [1255033] = 6250, [1255034] = 6250, [1255035] = 6250, [1255036] = 16000,
+			[1255037] = 16000, [1255038] = 16000, [1255039] = 16000, [1255040] = 16000, [1255041] = 12000, [1255042] = 12000,
+			[1255043] = 5875, [1255044] = 5875, [1255045] = 5875, [1255046] = 5875, [1255047] = 5875, [1255048] = 12000,
+			[1255049] = 12000, [1255050] = 5625, [1255051] = 5625, [1255052] = 5625, [1255053] = 5625, [1255054] = 5625,
+			[1255055] = 5250, [1255056] = 5250, [1255057] = 5250, [1255058] = 5250, [1255059] = 5250, [1255060] = 4500,
+			[1255061] = 4500, [1255062] = 4500, [1255063] = 4500, [1255064] = 4500, [1255065] = 4375, [1255066] = 4375,
+			[1255067] = 4375, [1255068] = 4375, [1255069] = 4375, [1255070] = 4375, [1255071] = 4375, [1255073] = 4625,
+			[1255074] = 3500, [1255075] = 2000, [1255076] = 2000, [1255077] = 2000, [1255078] = 2000, [1255079] = 2000,
+			[1255080] = 2000, [1255081] = 2000, [1255082] = 3125, [1255083] = 3125, [1255084] = 3125, [1255085] = 3125,
+			[1255086] = 3125, [1255087] = 3125, [1255088] = 2000, [1255089] = 2000, [1255090] = 2000, [1255091] = 2000,
+			[1255092] = 2000, [1255093] = 2000, [1255095] = 2000, [1255096] = 2000, [1255097] = 2750, [1255098] = 2750,
+			[1255099] = 2750, [1255100] = 2750, [1255101] = 2750, [1255102] = 2750, [1255103] = 2000, [1255104] = 2500,
+			[1255105] = 2500, [1255106] = 2500, [1255107] = 2500, [1255108] = 2500, [1255109] = 2500, [1255110] = 1600,
+			[1255111] = 1600, [1255112] = 1600, [1255113] = 1600, [1255114] = 1600, [1255115] = 1600, [1255116] = 2125,
+			[1255117] = 2125, [1255118] = 2125, [1255119] = 2125, [1255120] = 2125, [1255121] = 2125, [1255123] = 500,
+			[1255124] = 500, [1255125] = 1875, [1255126] = 1875, [1255127] = 1875, [1255128] = 1875, [1255129] = 1875,
+			[1255130] = 1875, [1255131] = 1400, [1255132] = 1400, [1255133] = 1400, [1255134] = 1400, [1255135] = 1400,
+			[1255136] = 1400, [1255137] = 1500, [1255138] = 1500, [1255139] = 1500, [1255140] = 1500, [1255141] = 1500,
+			[1255142] = 1500, [1255143] = 500, [1255144] = 500, [1255145] = 500, [1255146] = 500, [1257013] = 150,
+			[1257017] = 250, [1257368] = 250, [1257369] = 250, [1257370] = 1500, [1257371] = 1500, [1257372] = 1500,
+			[1257373] = 1500, [1257374] = 1500, [1257375] = 1500, [1257376] = 500, [1257377] = 500, [1257378] = 500,
+			[1257379] = 500, [1257380] = 500, [1257381] = 500, [1257382] = 1875, [1257383] = 1875, [1257384] = 1875,
+			[1257385] = 1875, [1257386] = 1875, [1257387] = 1875, [1257388] = 2125, [1257389] = 2125, [1257390] = 2125,
+			[1257391] = 2125, [1257392] = 2125, [1257393] = 2125, [1257394] = 875, [1257395] = 875, [1257396] = 875,
+			[1257397] = 875, [1257398] = 875, [1257399] = 875, [1257400] = 2500, [1257401] = 2500, [1257402] = 2500,
+			[1257403] = 2500, [1257404] = 2500, [1257405] = 2500, [1257406] = 2750, [1257407] = 2750, [1257408] = 2750,
+			[1257409] = 2750, [1257410] = 2750, [1257411] = 2750, [1257412] = 1000, [1257413] = 1250, [1257414] = 1250,
+			[1257415] = 1250, [1257416] = 1250, [1257417] = 1250, [1257418] = 1250, [1257419] = 3125, [1257420] = 3125,
+			[1257421] = 3125, [1257422] = 3125, [1257423] = 3125, [1257424] = 3125, [1257425] = 1375, [1257426] = 1375,
+			[1257427] = 1375, [1257428] = 1375, [1257429] = 1375, [1257430] = 1375, [1257431] = 1375, [1257432] = 1475,
+			[1257433] = 1575, [1257434] = 1775, [1257435] = 1875, [1257436] = 1875, [1257437] = 4125, [1257438] = 4125,
+			[1257439] = 4125, [1257440] = 4125, [1257441] = 4125, [1257442] = 1875, [1257443] = 4750, [1257444] = 7500,
+			[1257445] = 7500, [1257446] = 7500, [1257447] = 7500, [1257448] = 7500, [1257449] = 7500, [1257450] = 4875,
+			[1257451] = 4875, [1257452] = 4875, [1257453] = 4875, [1257454] = 4875, [1257455] = 4875, [1257456] = 5125,
+			[1257457] = 5125, [1257458] = 5125, [1257459] = 5125, [1257460] = 5125, [1257461] = 5125, [1257462] = 15000,
+			[1257463] = 15000, [1257464] = 15000, [1257465] = 5375, [1257466] = 5375, [1257467] = 5375, [1257468] = 5375,
+			[1257469] = 5375, [1257470] = 5375, [1257471] = 5375, [1257472] = 17500, [1257473] = 20000, [1257474] = 20000,
+			[1257475] = 20000, [1257476] = 20000, [1257477] = 20000, [1257478] = 20000, [1257479] = 5875, [1257480] = 5875,
+			[1257481] = 5875, [1257482] = 5875, [1257483] = 5875, [1257484] = 5875, [1257485] = 25000, [1257486] = 31250,
+			[1257487] = 100000, [1257488] = 31250, [1257489] = 31250, [1257490] = 37500, [1257491] = 37500, [1257493] = 37500,
+			[1257494] = 37500, [1257495] = 37500, [1259341] = 6400, [1259343] = 1700, [1259344] = 6000, [1259345] = 100000,
+			[1259348] = 5000, [1259349] = 90000, [1262975] = 1500, [1262978] = 1500, [1262980] = 1500, [1262982] = 48000,
+			[1262985] = 1500, [1262990] = 1500, [1262996] = 1500, [1262998] = 480000, [1263001] = 480000, [1263005] = 1500,
+			[1263031] = 1500, [1263032] = 1500, [1263034] = 1500, [1263041] = 1500, [1263056] = 1500, [1263067] = 480000,
+			[1263070] = 480000, [1263071] = 480000, [1263073] = 480000, [1263078] = 480000, [1263079] = 480000, [1263080] = 480000,
+			[1263082] = 480000, [1263083] = 480000, [1266893] = 625, [1266905] = 625, [1266906] = 1375, [1266907] = 2500,
+			[1266908] = 3250, [1266909] = 3625, [1266910] = 1875, [1266911] = 2250, [1266912] = 4375, [1266913] = 2500,
+			[1266914] = 4750, [1266915] = 3000, [1266916] = 3375, [1266917] = 4000, [1266918] = 4000, [1266919] = 5625,
+			[1266920] = 5625, [1266921] = 4750, [1266922] = 4750, [1266923] = 6250, [1266924] = 6250, [1266925] = 6875,
+			[1266926] = 20000, [1266927] = 20000, [1266928] = 25000, [1266929] = 25000, [1266930] = 30000, [1266931] = 30000,
+			[1266932] = 30000, [1266933] = 30000, [1266934] = 30000, [1266935] = 7500, [1266936] = 100000, [1266937] = 7500,
+			[1266938] = 7500, [1266939] = 7500, [1266940] = 7500, [1266941] = 30000, [1266942] = 30000, [1266943] = 30000,
+			[1270633] = 200, [1270635] = 200, [1283400] = 1500, [1286792] = 3000, [1286796] = 3000, [1291341] = 120000,
+			[1293559] = 200000, [1293560] = 200000, [1293561] = 200000, [1293562] = 200000, [1293849] = 200000, [1293850] = 200000,
+			[1294014] = 5000, [1294054] = 5000, [1294289] = 5000, [1295805] = 2000, [1295834] = 2000, [1297120] = 75000,
+			[1297121] = 75000, [1297122] = 75000, [1297123] = 75000, [1297124] = 75000, [1297125] = 75000, [1297126] = 75000,
+			[1297127] = 75000, [1297128] = 75000, [1297129] = 75000, [1297130] = 75000, [1297131] = 75000, [1297132] = 75000,
+			[1297133] = 75000, [1297134] = 75000, [1297135] = 75000, [1297136] = 75000, [1297137] = 75000, [1297138] = 75000,
+			[1297139] = 75000, [1297140] = 75000, [1297141] = 75000, [1297142] = 75000, [1297143] = 75000, [1301421] = 1250,
+			[1301422] = 950, [1301423] = 1100, [1301424] = 950, [1301425] = 1250, [1301426] = 1100, [1301427] = 1250,
+			[1301428] = 950, [1301429] = 1100, [1301430] = 950, [1301431] = 1250, [1301432] = 1100, [1301433] = 1250,
+			[1301434] = 950, [1301435] = 1100, [1301436] = 950, [1301437] = 1250, [1301438] = 1100, [1301439] = 1250,
+			[1301440] = 950, [1301441] = 1100, [1301442] = 950, [1301443] = 1250, [1301444] = 1100, [1301445] = 1250,
+			[1301446] = 950, [1301447] = 1100, [1301448] = 950, [1301449] = 1250, [1301450] = 1100, [1301451] = 1250,
+			[1301452] = 950, [1301453] = 1100, [1301454] = 950, [1301455] = 1250, [1301456] = 1100, [1301457] = 1250,
+			[1301458] = 950, [1301459] = 1100, [1301460] = 950, [1301461] = 1250, [1301462] = 1100, [1301463] = 1250,
+			[1301464] = 950, [1301465] = 1100, [1301466] = 950, [1301468] = 1250, [1301469] = 1100, [1301526] = 100000,
+			[1301527] = 100000, [1301528] = 100000, [1301529] = 100000, [1301530] = 100000, [1301531] = 100000, [1301532] = 100000,
+			[1301533] = 100000, [1301534] = 100000, [1301535] = 100000, [1301536] = 100000, [1301537] = 100000, [1301538] = 100000,
+			[1301539] = 100000, [1301540] = 100000, [1301541] = 100000, [1302161] = 1200, [1302598] = 600, [1302604] = 150,
+			[1306520] = 500000, [1306521] = 500000, [1306522] = 500000, [1306523] = 500000, [1306524] = 500000, [1306525] = 500000,
+			[1306526] = 500000, [1306527] = 500000, [1306528] = 500000, [1306529] = 500000, [1306530] = 500000, [1306531] = 500000,
+			[1306532] = 500000, [1306533] = 500000, [1306534] = 500000, [1306535] = 500000, [1306536] = 500000, [1306537] = 500000,
+			[1306538] = 500000, [1306539] = 500000, [1306540] = 500000, [1306541] = 500000, [1306542] = 500000, [1306543] = 500000,
+			[1306544] = 500000, [1306545] = 500000, [1306546] = 500000, [1306547] = 500000, [1308178] = 4375, [1308179] = 4375,
+			[1308180] = 4375, [1308182] = 5000, [1308183] = 5000, [1308184] = 5000, [1308185] = 5000, [1308186] = 5000,
+			[1317270] = 12000, [1317279] = 50000, [1317958] = 5000, [1317959] = 5000, [1317960] = 5000, [1317961] = 5000,
+			[1317962] = 5000, [1317963] = 5000, [1317964] = 5000, [1319154] = 700, [1319155] = 700, [1319156] = 700,
+			[1319157] = 1100, [1319158] = 1100, [1319159] = 1100, [1319160] = 700, [1319161] = 700, [1319162] = 700,
+			[1319163] = 1100, [1319164] = 1100, [1319165] = 1100, [1328948] = 6200,
+		},
+		fee = {
+			[2153] = 50, [2159] = 550, [2160] = 100, [2161] = 100, [2162] = 100, [2165] = 650,
+			[2166] = 1400, [2167] = 650, [2168] = 1000, [2331] = 100, [2332] = 135, [2334] = 225,
+			[2385] = 45, [2386] = 180, [2392] = 45, [2393] = 22, [2394] = 45, [2395] = 270,
+			[2396] = 180, [2397] = 180, [2399] = 270, [2401] = 270, [2402] = 225, [2406] = 180,
+			[2539] = 50, [2541] = 100, [2544] = 200, [2546] = 150, [2658] = 180, [2659] = 200,
+			[2661] = 90, [2662] = 50, [2664] = 450, [2665] = 90, [2666] = 180, [2668] = 270,
+			[2670] = 450, [2672] = 450, [2674] = 900, [2675] = 900, [2737] = 45, [2738] = 45,
+			[2739] = 45, [2740] = 180, [2741] = 180, [2742] = 180, [2964] = 90, [3116] = 90,
+			[3117] = 900, [3170] = 50, [3171] = 450, [3173] = 1350, [3176] = 1350, [3177] = 1800,
+			[3276] = 100, [3277] = 250, [3278] = 1000, [3292] = 450, [3293] = 225, [3294] = 450,
+			[3296] = 900, [3304] = 50, [3307] = 450, [3308] = 2250, [3319] = 45, [3320] = 90,
+			[3323] = 90, [3324] = 180, [3326] = 225, [3328] = 1000, [3331] = 450, [3333] = 900,
+			[3337] = 900, [3448] = 4500, [3451] = 2880, [3452] = 4500, [3491] = 600, [3501] = 900,
+			[3502] = 1125, [3506] = 900, [3508] = 6750, [3569] = 2250, [3753] = 75, [3755] = 90,
+			[3756] = 150, [3757] = 180, [3759] = 500, [3760] = 2000, [3761] = 550, [3763] = 500,
+			[3764] = 1800, [3766] = 1500, [3768] = 1200, [3770] = 1500, [3774] = 2500, [3776] = 2800,
+			[3780] = 2000, [3813] = 720, [3816] = 50, [3817] = 650, [3818] = 1800, [3839] = 450,
+			[3840] = 90, [3841] = 180, [3842] = 270, [3843] = 360, [3845] = 270, [3848] = 450,
+			[3850] = 450, [3852] = 675, [3855] = 675, [3859] = 675, [3861] = 900, [3865] = 900,
+			[3866] = 225, [3871] = 450, [3914] = 45, [3915] = 25, [3922] = 115, [3923] = 130,
+			[3924] = 150, [3925] = 150, [3926] = 225, [3929] = 250, [3930] = 250, [3931] = 250,
+			[3932] = 270, [3934] = 360, [3936] = 378, [3937] = 405, [3938] = 405, [3941] = 450,
+			[3942] = 450, [3945] = 450, [3946] = 450, [3947] = 270, [3949] = 495, [3950] = 540,
+			[3953] = 540, [3955] = 675, [3956] = 675, [3958] = 720, [3961] = 810, [3962] = 900,
+			[3963] = 900, [3965] = 1080, [3967] = 1260, [3973] = 270, [3977] = 200, [3978] = 427,
+			[4094] = 500, [6458] = 360, [6499] = 100, [6500] = 300, [6517] = 720, [6521] = 360,
+			[6661] = 2800, [6690] = 900, [7135] = 1000, [7147] = 2500, [7151] = 2500, [7156] = 2800,
+			[7179] = 405, [7223] = 900, [7408] = 270, [7420] = 50, [7426] = 100, [7428] = 100,
+			[7430] = 150, [7454] = 100, [7457] = 250, [7623] = 45, [7624] = 45, [7745] = 450,
+			[7748] = 250, [7771] = 200, [7779] = 360, [7788] = 450, [7795] = 900, [7817] = 180,
+			[7818] = 90, [7836] = 225, [7837] = 900, [7841] = 900, [7845] = 2700, [7857] = 900,
+			[7861] = 1125, [7863] = 1260, [7928] = 5000, [7934] = 250, [8334] = 270, [8465] = 45,
+			[8467] = 225, [8483] = 450, [8489] = 675, [8758] = 540, [8760] = 540, [8762] = 675,
+			[8764] = 810, [8766] = 900, [8768] = 225, [8770] = 900, [8772] = 900, [8774] = 900,
+			[8776] = 45, [8791] = 2250, [8799] = 2700, [8804] = 4500, [8880] = 90, [8895] = 2200,
+			[9060] = 100, [9062] = 100, [9065] = 450, [9068] = 600, [9074] = 1400, [9145] = 1500,
+			[9193] = 2000, [9194] = 2000, [9196] = 2500, [9198] = 2800, [9201] = 2800, [9206] = 2800,
+			[9271] = 450, [9916] = 2250, [9918] = 2250, [9920] = 2250, [9921] = 2250, [9926] = 4500,
+			[9928] = 4500, [9931] = 4500, [9935] = 4500, [9954] = 10000, [9959] = 15000, [9961] = 15000,
+			[9968] = 20000, [9974] = 10000, [9983] = 90, [9985] = 225, [9986] = 450, [9987] = 450,
+			[9993] = 9000, [10001] = 15000, [10003] = 15000, [10007] = 15000, [10011] = 10000, [10015] = 10000,
+			[10097] = 4500, [10098] = 9000, [10482] = 2800, [10487] = 3500, [10499] = 3500, [10507] = 3500,
+			[10511] = 4000, [10518] = 4000, [10548] = 4600, [10552] = 4300, [10556] = 4600, [10558] = 4600,
+			[10619] = 4000, [10621] = 4000, [10630] = 4300, [10632] = 5500, [10647] = 5500, [10650] = 12000,
+			[10841] = 100000, [11448] = 8100, [11449] = 5850, [11450] = 6750, [11451] = 7200, [11460] = 4500,
+			[11461] = 9000, [11465] = 18000, [11467] = 18000, [11478] = 12600, [12044] = 30, [12045] = 45,
+			[12046] = 270, [12048] = 3600, [12049] = 3600, [12050] = 3600, [12052] = 4500, [12053] = 4500,
+			[12055] = 4950, [12061] = 2250, [12065] = 4500, [12067] = 4500, [12069] = 4500, [12070] = 4500,
+			[12071] = 5400, [12072] = 6000, [12073] = 5400, [12074] = 2400, [12076] = 5850, [12077] = 4500,
+			[12079] = 5850, [12082] = 6300, [12088] = 6750, [12092] = 6750, [12584] = 900, [12585] = 900,
+			[12586] = 900, [12589] = 1170, [12590] = 900, [12591] = 1350, [12594] = 1440, [12595] = 1440,
+			[12596] = 1530, [12599] = 1620, [12603] = 1620, [12609] = 7200, [12618] = 1980, [12619] = 2160,
+			[12621] = 2800, [12622] = 2800, [12715] = 1000, [12717] = 1500, [12718] = 1500, [12754] = 2600,
+			[12755] = 2400, [12758] = 3000, [12759] = 2800, [12760] = 1500, [12895] = 1350, [12897] = 1500,
+			[12899] = 1500, [12902] = 1800, [12903] = 2000, [12905] = 2200, [12906] = 2400, [12907] = 2600,
+			[12908] = 2800, [13240] = 1500, [13378] = 540, [13421] = 720, [13485] = 1350, [13501] = 1350,
+			[13503] = 1800, [13529] = 2160, [13538] = 2250, [13607] = 2160, [13622] = 2250, [13626] = 2250,
+			[13628] = 2250, [13631] = 2600, [13635] = 2600, [13637] = 2800, [13640] = 2800, [13642] = 2520,
+			[13644] = 2800, [13648] = 2520, [13657] = 2700, [13659] = 2880, [13661] = 3240, [13663] = 3420,
+			[13693] = 3600, [13695] = 3600, [13700] = 3600, [13702] = 3600, [13746] = 3780, [13794] = 3780,
+			[13815] = 3960, [13822] = 3960, [13836] = 4140, [13858] = 4320, [13887] = 4500, [13890] = 4500,
+			[13905] = 5400, [13917] = 5400, [13935] = 5800, [13937] = 6200, [13939] = 6200, [13941] = 6200,
+			[13943] = 6200, [13948] = 6500, [14293] = 50, [14379] = 225, [14380] = 2250, [14807] = 200,
+			[14809] = 2600, [14810] = 2700, [14930] = 4000, [14932] = 4000, [15255] = 1350, [15833] = 9000,
+			[15972] = 6750, [16153] = 18000, [16639] = 10000, [16640] = 10000, [16641] = 10000, [17180] = 10000,
+			[17181] = 10000, [17551] = 13500, [18401] = 10000, [18402] = 10000, [18629] = 125000, [18630] = 150000,
+			[19047] = 4300, [19058] = 4300, [19567] = 4000, [19666] = 600, [19667] = 225, [19668] = 2250,
+			[19669] = 10000, [19788] = 4000, [19790] = 9000, [19791] = 4500, [20201] = 10000, [20648] = 500,
+			[20649] = 1800, [20650] = 2800, [21175] = 4000, [22331] = 4300, [22808] = 9000, [23070] = 5000,
+			[24654] = 50000, [24655] = 30000,
+		},
 	},
 }

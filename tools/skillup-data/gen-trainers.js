@@ -156,9 +156,11 @@ const npcs = new Map(); // entry -> { name, faction, trainerType, trainerTemplat
   for (const r of db.rows("creature_template")) {
     npcs.set(+r[c.entry], {
       name: r[c.name],
+      subname: r[c.subname],
       faction: +r[c.faction],
       trainerType: +r[c.trainertype],
       trainerTemplate: +r[c.trainertemplateid],
+      trainerSpell: +r[c.trainerspell],
       vendorTemplate: +r[c.vendortemplateid],
     });
   }
@@ -270,6 +272,29 @@ function add(spell, src) {
 const ranks = new Map(); // line -> step -> { name, level, at: [source] }
 const usedNpcs = new Map(); // entry -> { name, side, spots }
 const dropped = { noSpawn: 0, hostile: 0 };
+// Adds an NPC to npcs when it stands somewhere and is not hostile to both sides; false otherwise.
+function useNpc(id) {
+  const n = npcs.get(id);
+  const where = spawns.get(id);
+  if (!n || !where) {
+    dropped.noSpawn++;
+    return false;
+  }
+  const side = sideOf(n.faction);
+  if (side === "none") {
+    dropped.hostile++;
+    return false;
+  }
+  if (!usedNpcs.has(id)) {
+    usedNpcs.set(id, {
+      name: n.name,
+      title: n.subname && n.subname !== "NULL" ? n.subname : undefined,
+      side,
+      spots: where.map((p) => ({ ...p, town: p.inside ? undefined : townAt(p.c, p.x, p.y) })),
+    });
+  }
+  return true;
+}
 for (const [spell, list] of sources) {
   const { line, step } = rankOf.get(spell);
   if (step < 2) continue; // Apprentice comes with the profession: the window is open by then
@@ -279,29 +304,148 @@ for (const [spell, list] of sources) {
   const rank = byStep.get(step);
   rank.spell = Math.min(rank.spell, spell);
   for (const s of list) {
-    const n = npcs.get(s.npc);
-    const where = spawns.get(s.npc);
-    if (!n || !where) {
-      dropped.noSpawn++;
-      continue;
-    }
-    const side = sideOf(n.faction);
-    if (side === "none") {
-      dropped.hostile++;
-      continue;
-    }
+    if (!useNpc(s.npc)) continue;
     const key = s.kind + s.npc;
     const known = rank.at.get(key);
     if (!known || s.level < known.level) rank.at.set(key, s);
-    if (!usedNpcs.has(s.npc)) {
-      usedNpcs.set(s.npc, {
-        name: n.name,
-        side,
-        spots: where.map((p) => ({ ...p, town: p.inside ? undefined : townAt(p.c, p.x, p.y) })),
-      });
+  }
+}
+
+// ------------------------------------------------------------------ recipes few trainers teach
+
+// A recipe only trainers teach (source "T" alone in ReagentUses/Data.lua) and at most MAX_TEACHERS
+// of them teach: the tooltip can then name them instead of "a trainer". Most such recipes are the
+// Artisan and Master trainers' and the specialization masters'.
+const MAX_TEACHERS = 6;
+const recipeIds = new Set(); // every recipe
+const trainerOnly = new Set(); // source T alone
+const hasTrainer = new Set(); // source includes T
+const recipeItemOf = new Map(); // recipe item -> recipe (ReagentUses' teaches)
+{
+  const data = fs.readFileSync(path.join(__dirname, "..", "..", "KroolWorldForever", "Features", "ReagentUses", "Data.lua"), "utf8");
+  const block = data.slice(data.indexOf("\trecipes = {"), data.indexOf("\tuses = {"));
+  for (const m of block.matchAll(/\[(\d+)\] = \{ \d+, \d+, \d+, \d+, "([A-Z]*)", \d+ \}/g)) {
+    recipeIds.add(+m[1]);
+    if (m[2] === "T") trainerOnly.add(+m[1]);
+    if (m[2].includes("T")) hasTrainer.add(+m[1]);
+  }
+  if (trainerOnly.size < 100) throw new Error("ReagentUses/Data.lua: found only " + trainerOnly.size + " trainer-only recipes");
+  const teaches = data.slice(data.indexOf("\tteaches = {"));
+  for (const m of teaches.matchAll(/\[(\d+)\] = (\d+),/g)) recipeItemOf.set(+m[1], +m[2]);
+}
+
+// A trainer's spell teaches a recipe through its learn effect (effect 36), as reagents-data does.
+const teachOf = new Map(); // teach spell -> recipe
+const effectOf = new Map(); // spell -> { name, effect1 }
+{
+  const c = cols("spell_template");
+  for (const r of db.rows("spell_template")) {
+    const id = +r[c.id];
+    effectOf.set(id, { name: r[c.spellname], effect1: +r[c.effect1] });
+    for (const n of [1, 2, 3]) {
+      if (+r[c["effect" + n]] === 36 && recipeIds.has(+r[c["effecttriggerspell" + n]])) teachOf.set(id, +r[c["effecttriggerspell" + n]]);
     }
   }
 }
+
+// Specializations (Dragonscale Leatherworking, Armorsmith, Gnomish Engineer...): a trade skill spell
+// (effect 47) that a quest rewards or a trainer's trainerspell names, and that sits in the spell
+// chain at rank 5 or later of a trade skill's first spell. Poisons, Cooking and First Aid fail that.
+// The NPCs that give such a quest, or carry the trainerspell, are the specialization's own, and so is
+// anyone with the same subname (Vazario Linkgrease, Master Goblin Engineer, beside Nixx Sprocketspring,
+// who gives the quest).
+const chain = new Map();
+{
+  const c = cols("spell_chain");
+  for (const r of db.rows("spell_chain")) chain.set(+r[c.spell_id], { first: +r[c.first_spell], rank: +r[c.rank] });
+}
+const isSpec = (s) => {
+  const ch = chain.get(s);
+  const first = ch && effectOf.get(ch.first);
+  return effectOf.has(s) && effectOf.get(s).effect1 === 47 && spellName.has(s) && ch && ch.rank >= 5 && first && first.effect1 === 47;
+};
+const specNpcs = new Map(); // spec spell -> Set of NPCs
+const specLines = new Map(); // spec spell -> profession skill line, from the quest
+const specQuests = new Map(); // spec spell -> [{ npc, level, skill, title }]
+{
+  const mark = (spec, npc) => {
+    if (!specNpcs.has(spec)) specNpcs.set(spec, new Set());
+    specNpcs.get(spec).add(npc);
+  };
+  for (const [entry, n] of npcs) if (n.trainerSpell && isSpec(n.trainerSpell)) mark(n.trainerSpell, entry);
+  const c = cols("quest_template");
+  const quests = new Map();
+  for (const r of db.rows("quest_template")) {
+    for (const s of [+r[c.rewspell], +r[c.rewspellcast]]) {
+      if (isSpec(s)) quests.set(+r[c.entry], { spec: s, line: +r[c.requiredskill], title: r[c.title], level: +r[c.minlevel], skill: +r[c.requiredskillvalue] });
+    }
+  }
+  const q = cols("creature_questrelation");
+  for (const r of db.rows("creature_questrelation")) {
+    const quest = quests.get(+r[q.quest]);
+    if (!quest) continue;
+    mark(quest.spec, +r[q.id]);
+    if (!specQuests.has(quest.spec)) specQuests.set(quest.spec, []);
+    specQuests.get(quest.spec).push({ npc: +r[q.id], level: quest.level, skill: quest.skill, title: quest.title });
+    specLines.set(quest.spec, quest.line);
+  }
+}
+
+for (const own of specNpcs.values()) {
+  const titles = new Set([...own].map((id) => npcs.get(id) && npcs.get(id).subname).filter((t) => t && t !== "NULL"));
+  for (const [id, n] of npcs) if (n.trainerType === 2 && titles.has(n.subname)) own.add(id);
+}
+
+// recipe -> Set of teaching NPCs (profession trainers that stand somewhere and serve a side).
+const teachers = new Map();
+const fees = new Map(); // recipe -> the lowest fee a trainer asks (copper)
+{
+  const byTemplate = new Map();
+  for (const [entry, n] of npcs) {
+    if (n.trainerTemplate) {
+      if (!byTemplate.has(n.trainerTemplate)) byTemplate.set(n.trainerTemplate, []);
+      byTemplate.get(n.trainerTemplate).push(entry);
+    }
+  }
+  for (const t of ["npc_trainer", "npc_trainer_template"]) {
+    const c = cols(t);
+    for (const r of db.rows(t)) {
+      const spell = +r[c.spell];
+      const recipe = recipeIds.has(spell) ? spell : teachOf.get(spell);
+      if (!recipe) continue;
+      for (const npc of t === "npc_trainer" ? [+r[c.entry]] : byTemplate.get(+r[c.entry]) || []) {
+        if (!npcs.get(npc) || npcs.get(npc).trainerType !== 2) continue;
+        const cost = +r[c.spellcost];
+        if (hasTrainer.has(recipe) && cost > 0 && (!fees.has(recipe) || cost < fees.get(recipe))) fees.set(recipe, cost);
+        if (!teachers.has(recipe)) teachers.set(recipe, new Set());
+        teachers.get(recipe).add(npc);
+      }
+    }
+  }
+}
+const taught = new Map(); // recipe -> { npcs: [id], spec }
+const usedSpecs = new Set();
+for (const [recipe, set] of [...teachers].sort((a, b) => a[0] - b[0])) {
+  if (!trainerOnly.has(recipe)) continue;
+  const list = [...set].filter(useNpc).sort((a, b) => a - b);
+  if (list.length === 0 || list.length > MAX_TEACHERS) continue;
+  // Needs a specialization when every one of its teachers belongs to that one.
+  const specs = [...specNpcs].filter(([, own]) => list.every((n) => own.has(n))).map(([s]) => s);
+  if (specs.length > 1) throw new Error(`recipe ${recipe}: teachers fit several specializations ${specs}`);
+  taught.set(recipe, { npcs: list, spec: specs[0] });
+  if (specs[0]) usedSpecs.add(specs[0]);
+}
+for (const spec of usedSpecs) for (const q of specQuests.get(spec) || []) useNpc(q.npc);
+
+// What learning costs (0.42.4): a trainer's fee (classic-db's spellcost, the lowest any trainer asks)
+// and the vendor price of the recipe item that teaches it (Forever's ItemSparse BuyPrice; the client
+// has no buy price API outside a merchant window). One number per recipe.
+const buys = new Map(); // recipe -> copper
+for (const [item, recipe] of recipeItemOf) {
+  const price = sparse.has(item) ? +sparse.get(item).BuyPrice : 0;
+  if (price > 0 && (!buys.has(recipe) || price < buys.get(recipe))) buys.set(recipe, price);
+}
+if (!buys.has(10525) || !fees.has(10619)) throw new Error("recipe prices: Tough Scorpid Breastplate or Dragonscale Gauntlets missing");
 
 // Forever's own teachers (forever-teachers.json). Each asks the level that rank's trainers most
 // often ask in the classic-db. A teacher may stand off the two continents (Zephras Isle, 2991).
@@ -348,8 +492,19 @@ out += "--   step 2 Journeyman, 3 Expert, 4 Artisan. kind: T trains it, V sells 
 out += "--   (item), Q gives the quest that teaches it (its English title). level: the character level\n";
 out += "--   the trainer, book or quest asks for (classic-db's, or the book's own).\n";
 out += "-- npcs[id] = { English name, { continent, x, y, town }, ... , side = \"A\" or \"H\" when only that\n";
-out += "--   side may use them }. x, y are world coordinates; town is the flight master's within " + TOWN + "\n";
-out += "--   yards, in English. inside: the dungeon they stand in (English); x, y are then its entrance.\n\n";
+out += "--   side may use them, title = their subtitle (\"Master Dragonscale Leatherworker\") }. x, y are world coordinates; town is the flight master's within " + TOWN + "\n";
+out += "--   yards, in English. inside: the dungeon they stand in (English); x, y are then its entrance.\n";
+out += "-- taught[recipe spell] = { npc, npc, ..., spec = specialization spell when only its holders may learn it }:\n";
+out += "--   a recipe only trainers teach (source T in ReagentUses/Data.lua) and at most " + MAX_TEACHERS + " of them do (the\n";
+out += "--   Artisan and Master trainers', the specialization masters'); every npc is in npcs. A recipe not\n";
+out += "--   listed is taught by every trainer of its rank. spec: every teacher is that specialization's own\n";
+out += "--   (it gives its quest, has it as trainerspell, or shares a title with one that does).\n";
+out += "-- specs[spell] = { English name, who = the noun (\"Dragonscale Leatherworker\"), line = profession, { npc,\n";
+out += "--   level, skill, English quest title }, ... }: a specialization (a trade skill spell at rank 5 or later\n";
+out += "--   of a profession's spell chain, which a quest rewards) and the quests that grant it: the giver, the\n";
+out += "--   character level and the profession skill the quest asks.\n";
+out += "-- costs.buy[recipe] = the vendor price in copper of the recipe item that teaches it (the lowest);\n";
+out += "--   costs.fee[recipe] = the lowest fee a trainer asks for it, in copper (classic-db's spellcost).\n\n";
 out += "local _, root = ...\n";
 out += 'local ns = root.Feature("skillup")\n\n';
 out += "ns.Trainers = {\n";
@@ -383,13 +538,37 @@ for (const id of [...usedNpcs.keys()].sort((a, b) => a - b)) {
       return `{ ${p.c}, ${p.x}, ${p.y}${at} }`;
     })
     .join(", ");
-  out += `\t\t[${id}] = { ${lua(n.name)}, ${spots}${n.side ? `, side = "${n.side}"` : ""} },\n`;
+  out += `\t\t[${id}] = { ${lua(n.name)}, ${spots}${n.side ? `, side = "${n.side}"` : ""}${n.title ? `, title = ${lua(n.title)}` : ""} },\n`;
+}
+out += "\t},\n";
+out += "\ttaught = {\n";
+for (const [recipe, t] of taught) {
+	out += `\t\t[${recipe}] = { ${t.npcs.join(", ")}${t.spec ? `, spec = ${t.spec}` : ""} }, -- ${spellName.get(recipe) || effectOf.get(recipe).name}\n`;
+}
+out += "\t},\n";
+out += "\tspecs = {\n";
+for (const spec of [...usedSpecs].sort((a, b) => a - b)) {
+  const name = spellName.get(spec);
+  const quests = (specQuests.get(spec) || []).filter((q) => usedNpcs.has(q.npc)).sort((a, b) => a.npc - b.npc);
+  out += `\t\t[${spec}] = { ${lua(name)}, who = ${lua(name.replace(/working$/, "worker"))}, line = ${specLines.get(spec)},\n`;
+  for (const q of quests) out += `\t\t\t{ ${q.npc}, ${q.level}, ${q.skill}, ${lua(q.title)} },\n`;
+  out += "\t\t},\n";
+}
+out += "\t},\n";
+out += "\tcosts = {\n";
+for (const [name, map] of [["buy", buys], ["fee", fees]]) {
+  out += `\t\t${name} = {\n`;
+  const ids = [...map.keys()].sort((a, b) => a - b);
+  for (let i = 0; i < ids.length; i += 6) out += "\t\t\t" + ids.slice(i, i + 6).map((id) => `[${id}] = ${map.get(id)},`).join(" ") + "\n";
+  out += "\t\t},\n";
 }
 out += "\t},\n";
 out += "}\n";
 fs.writeFileSync(OUT, out);
 console.log(
   `wrote ${path.relative(process.cwd(), OUT)}: ${count} sources, ${usedNpcs.size} NPCs, ` +
+    `${buys.size} recipe item prices, ${fees.size} trainer fees; ${taught.size} recipes with named teachers (${[...taught.values()].filter((t) => t.spec).length} with a specialization: ` +
+    `${[...usedSpecs].map((s) => spellName.get(s)).join(", ")}), ` +
     `${rankOf.size} rank spells, ${books.size} books; dropped ${dropped.noSpawn} with no spawn, ${dropped.hostile} hostile to both`
 );
 if (process.argv.includes("--print")) {

@@ -67,6 +67,18 @@ end
 -- "not known: vendor, Darnassus" for a panel row: the nearest vendor's zone when QuestieDB names
 -- one of the player's side, "Horde vendor" when only the other side's sell it, else the letters.
 function ns.UnknownTag(o)
+	-- A recipe few trainers teach (0.42.4): the specialization it needs, or the nearest teacher's place.
+	local taught = ns.WhereTaught(o.id)
+	if taught then
+		local spec, first = taught.spec, taught.mine[1]
+		if spec and spec.known == false then
+			return Blue("not known") .. Grey(": needs " .. spec.name)
+		elseif first then
+			return Blue("not known") .. Grey(": trainer" .. (first.place and (", " .. first.place) or ""))
+		elseif taught.otherSide then
+			return Blue("not known") .. Grey(": " .. taught.otherSide .. " trainer")
+		end
+	end
 	local buy = ns.WhereToBuy(o.id)
 	local first = buy and buy.mine[1]
 	if first then
@@ -120,15 +132,77 @@ end
 function ns.LearnLine(o)
 	local how = HowList(Src(o), HOW_LONG)
 	local text = Blue("You do not know this recipe.") .. " "
-	if #how > 0 then
+	local learn = o.learn
+	local taught = ns.WhereTaught(o.id)
+	if taught and taught.spec then
+		-- The specialization's quest asks more than the recipe does (Dragonscale Gauntlets: 200, the
+		-- quest 225), and the quest comes first: that is the skill to reach.
+		text = text .. ("Only %ss can learn it"):format(taught.spec.who)
+		local spec = taught.spec
+		if spec.known == false and spec.skill and spec.skill > learn then
+			learn = spec.skill
+		end
+	elseif taught then
+		text = text .. "Only some trainers teach it"
+	elseif #how > 0 then
 		text = text .. "Learn it from " .. table.concat(how, " or ")
 	else
 		text = text .. "Where it is learned is not in the data"
 	end
-	if o.learnGuessed then
+	if o.learnGuessed and learn == o.learn then
 		return text .. (". The data has no skill for it, so it shows from its yellow skill (%d)."):format(o.learn)
 	end
-	return text .. (", from skill %d."):format(o.learn)
+	return text .. (", from skill %d."):format(learn)
+end
+
+-- "Peter Galen, Azshara or Thorkaf Dragoneye, Badlands": up to two quest givers.
+local function GiverText(quests)
+	local names = {}
+	for i = 1, math.min(2, #quests) do
+		local where = ns.WhereText(quests[i])
+		names[i] = where and (quests[i].name .. ", " .. where) or quests[i].name
+	end
+	return table.concat(names, " or ")
+end
+
+-- Who teaches a recipe few trainers teach, for the tooltip (0.42.4): what specialization it needs
+-- and how to get it, then the nearest three teachers of the player's side, or the other side's when
+-- only they teach it. Empty for any other recipe.
+function ns.TeacherLines(o)
+	local out = {}
+	local t = ns.WhereTaught(o.id)
+	if not t then
+		return out
+	end
+	local spec = t.spec
+	if spec and spec.known == false then
+		local prof = ns.OpenProfession and ns.OpenProfession()
+		local skill = (prof and prof.line == spec.line and prof.name or "skill") .. " " .. tostring(spec.skill or "?")
+		local from = #spec.quests > 0 and ("a quest from " .. GiverText(spec.quests)) or "a quest"
+		out[#out + 1] = ("|cffff9955Needs %s first:|r %s at level %s and %s."):format(spec.name, from, tostring(spec.level or "?"), skill)
+	elseif spec and spec.known then
+		out[#out + 1] = Grey(("You know %s."):format(spec.name))
+	end
+	if #t.mine > 0 then
+		out[#out + 1] = "Taught by:"
+		for i = 1, math.min(3, #t.mine) do
+			out[#out + 1] = "  " .. ns.TeacherText(t.mine[i])
+		end
+		if #t.mine > 3 then
+			out[#out + 1] = Grey(("  and %d more"):format(#t.mine - 3))
+		end
+		out[#out + 1] = Grey("Click for a map pin on the nearest.")
+	elseif #t.other > 0 then
+		local names = {}
+		for i = 1, math.min(2, #t.other) do
+			names[i] = ns.TeacherText(t.other[i])
+		end
+		if #t.other > 2 then
+			names[#names + 1] = ("%d more"):format(#t.other - 2)
+		end
+		out[#out + 1] = ("|cffff9955Only %s trainers teach it:|r %s."):format(t.otherSide, table.concat(names, "; "))
+	end
+	return out
 end
 
 -- -------------------------------------------------------------------- text
@@ -220,6 +294,37 @@ local function ResaleText()
 	return "Results count at their vendor price."
 end
 
+-- What learning an unknown recipe costs (0.42.4, owner: "on these unknown things like tough scorpoid
+-- breastplate that is a buyable recipe i wish it showed the recipe cost when hovered"): "40s at a
+-- vendor, 1g 20s at auction", or nil when nothing is known. The vendor's price is the recipe item's
+-- BuyPrice and the trainer's the fee (Trainers.lua `costs`), each only where the data (or, for a
+-- vendor, QuestieDB) says that is how it is learned; the auction price is Auctionator's, for the cheapest item that teaches it,
+-- marked old like the other auction prices.
+function ns.CostText(o)
+	local parts = {}
+	local C = ns.Trainers and ns.Trainers.costs
+	local src = Src(o)
+	local buy = C and C.buy and C.buy[o.id]
+	if buy and (src:find("V", 1, true) or ns.HasSellers(o.id)) then
+		parts[#parts + 1] = root.Money(buy) .. " at a vendor"
+	end
+	local fee = C and C.fee and C.fee[o.id]
+	if fee and src:find("T", 1, true) then
+		parts[#parts + 1] = root.Money(fee) .. " at a trainer"
+	end
+	local best, bestItem
+	for _, item in ipairs(ns.RecipeItemsOf(o.id) or {}) do
+		local price = root.AuctionPrice(item)
+		if price and (not best or price < best) then
+			best, bestItem = price, item
+		end
+	end
+	if best then
+		parts[#parts + 1] = root.Money(best) .. " at auction" .. (root.AuctionStale(root.AuctionAge(bestItem)) and " (old)" or "")
+	end
+	return #parts > 0 and table.concat(parts, ", ") or nil
+end
+
 -- Tooltip title and lines for one evaluated recipe.
 function ns.TipLines(o)
 	local lines = {}
@@ -241,6 +346,9 @@ function ns.TipLines(o)
 		title = title .. " " .. Blue("(not known)")
 		add(ns.LearnLine(o))
 		for _, line in ipairs(ns.SellerLines(o)) do
+			add(line)
+		end
+		for _, line in ipairs(ns.TeacherLines(o)) do
 			add(line)
 		end
 	end
@@ -353,7 +461,10 @@ function ns.TipLines(o)
 		end
 	end
 	if o.unknown then
-		add(Grey("Not counted: what learning it costs."))
+		local cost = ns.CostText(o)
+		if cost then
+			add("Learning it costs " .. cost .. Grey(", not counted in a point's cost."))
+		end
 	end
 	return title, lines
 end
@@ -621,6 +732,17 @@ end
 -- "Learn it from a recipe a vendor sells." for a recipe the list cannot show; "Only Horde vendors
 -- sell it: Tunkk, Arathi Highlands." when QuestieDB names only the other side's.
 function ns.LearnShort(o)
+	local taught = ns.WhereTaught(o.id)
+	if taught then
+		local spec, first = taught.spec, taught.mine[1]
+		if spec and spec.known == false then
+			return ("Only %ss can learn it: get %s first (level %s)."):format(spec.who, spec.name, tostring(spec.level or "?"))
+		elseif first then
+			return "Learn it from a trainer: " .. ns.TeacherText(first) .. "."
+		elseif taught.other[1] then
+			return ("Only %s trainers teach it: %s."):format(taught.otherSide, ns.TeacherText(taught.other[1]))
+		end
+	end
 	local buy = ns.WhereToBuy(o.id)
 	if buy and #buy.mine == 0 and buy.other[1] then
 		return ("Only %s vendors sell it: %s."):format(buy.otherSide, ns.SellerText(buy.other[1]))
@@ -673,6 +795,12 @@ function ns.ShowRecipe(o)
 		if s and ns.PinSeller(s) then
 			LogClick(o.id, "pinned")
 			UI.Toast(panel, ("Map pin on %s: sells %s."):format(ns.SellerText(s), ns.BookName(s.item) or "its recipe"), "ok")
+			return false
+		end
+		local teacher = not s and ns.PinNearestTeacher(o.id)
+		if teacher then
+			LogClick(o.id, "pinned")
+			UI.Toast(panel, ("Map pin on %s: teaches %s."):format(ns.TeacherText(teacher), o.name or "it"), "ok")
 			return false
 		end
 		LogClick(o.id, "unknown")

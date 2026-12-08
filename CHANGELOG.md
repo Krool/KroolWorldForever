@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.42.4
+
+- **Skill-Up Odds: unknown recipes name who teaches them.** "Learn it from a trainer" read as any
+  trainer of the profession, but about 200 recipes (the Artisan and Master trainers' and the
+  specialization masters') are taught by six or fewer. The tooltip now says "Taught by:" with the
+  nearest three, their title and place (Peter Galen, Master Dragonscale Leatherworker, Azshara), and
+  a click puts the map pin on the nearest. A recipe that needs a specialization says so (Dragonscale
+  Gauntlets: only Dragonscale Leatherworkers can learn it), says whether you have it, and if not
+  names the quest, its level and its skill, so the skill shown is the one that quest asks (225), not
+  the recipe's own (200). When only the other side's trainers teach a recipe, it says so. The Next
+  Skill Point panel no longer lists a recipe that needs a specialization you lack, or that only the
+  other side's trainers teach.
+- **Skill-Up Odds: what learning a recipe costs.** An unknown recipe's tooltip now says "Learning it
+  costs 40s at a vendor, 1g 20s at auction": the pattern's vendor price, the trainer's fee, and the
+  auction price when Auctionator has one (marked old when stale). It is still not counted in a point's
+  cost. Nothing is shown where none of these is known.
+
 ## 0.42.3
 
 - **Skill-Up Odds: crafted gear counts at its auction price.** Armor, weapons and bags you craft

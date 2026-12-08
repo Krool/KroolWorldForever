@@ -655,6 +655,17 @@ end
 function UnitLevel()
 	return PlayerLevel
 end
+-- Spells the player knows (a specialization, for Trainers.lua's `specs`); SpellKnownBroken makes the
+-- client say nothing.
+SpellKnown, SpellKnownBroken = {}, false
+C_SpellBook = {
+	IsSpellKnown = function(id)
+		if SpellKnownBroken then
+			error("no spellbook")
+		end
+		return SpellKnown[id] == true
+	end,
+}
 SpellNames = { [3913] = "Expert Tailoring", [19903] = "Expert First Aid" }
 C_Spell = {
 	GetSpellName = function(id)

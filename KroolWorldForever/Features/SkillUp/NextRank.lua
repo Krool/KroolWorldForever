@@ -319,3 +319,159 @@ end
 function ns.PinTeacher(s)
 	return s and s.spot and Map.Pin(s.spot[1], s.spot[2], s.spot[3]) or false
 end
+
+-- ------------------------------------------------------------------ recipes few trainers teach
+
+-- 0.42.4 (owner, 2026-12-08: "where is dragonscale gauntlets learned? i dont see where its from"):
+-- "Learn it from a trainer" read as any trainer of the profession, but only two teach Dragonscale
+-- Gauntlets, and only to Dragonscale Leatherworkers. Trainers.lua's `taught` names the teachers of a
+-- recipe only trainers teach and 6 or fewer do; `specs` the specialization some need and the quest
+-- that grants it. Everything else stays "a trainer".
+
+-- Whether the player knows a spell: true, false, or nil when the client will not say.
+local function KnowsSpell(spell)
+	local fn = C_SpellBook and C_SpellBook.IsSpellKnown
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, known = pcall(fn, spell)
+	if not ok or Secret(known) or type(known) ~= "boolean" then
+		return nil
+	end
+	return known
+end
+
+-- One NPC of Trainers.npcs placed against the player: { npc, name, title, side, spot, spotIndex,
+-- yards } at its nearest spawn on the player's continent, else its first. nil for an unknown NPC.
+local function Placed(id, continent, px, py)
+	local npc = ns.Trainers.npcs[id]
+	if type(npc) ~= "table" then
+		return nil
+	end
+	local best, bestYards, bestI
+	for i, spot in ipairs(npc) do
+		if type(spot) == "table" then
+			local yards
+			if continent and spot[1] == continent then
+				yards = math.sqrt((spot[2] - px) ^ 2 + (spot[3] - py) ^ 2)
+			end
+			if not best or (yards and (not bestYards or yards < bestYards)) then
+				best, bestYards, bestI = spot, yards, i
+			end
+		end
+	end
+	if not best then
+		return nil
+	end
+	return { npc = id, name = npc[1], title = npc.title, side = npc.side, spot = best, spotIndex = bestI, yards = bestYards }
+end
+
+-- Nearest first (those with no distance after, by name).
+local function Nearer(a, b)
+	if (a.yards ~= nil) ~= (b.yards ~= nil) then
+		return a.yards ~= nil
+	end
+	if a.yards and a.yards ~= b.yards then
+		return a.yards < b.yards
+	end
+	return a.name < b.name
+end
+
+-- Who teaches a recipe only a few trainers teach, or nil for any other recipe:
+-- { mine = { teacher, ... }, other = { teacher, ... }, otherSide = "Horde", spec = { id, name, who,
+--   line, known (true, false or nil), level, skill, quests = { giver, ... } } or nil }.
+-- Each teacher is Placed's, with `place` filled in. mine are the player's side's (or either's), nearest
+-- first; other the other side's. A specialization's quest givers are ordered the same way, the
+-- player's side's first (level and skill: the lowest those ask).
+function ns.WhereTaught(recipe)
+	local T = ns.Trainers
+	local rec = T and T.taught and T.taught[recipe]
+	if type(rec) ~= "table" then
+		return nil
+	end
+	local side = Side()
+	local continent, px, py = Map.PlayerSpot()
+	local out = { mine = {}, other = {} }
+	for _, id in ipairs(rec) do
+		local s = Placed(id, continent, px, py)
+		if s then
+			s.place = Place(s.npc, s.spotIndex, s.spot)
+			if not s.side or not side or s.side == side then
+				table.insert(out.mine, s)
+			else
+				table.insert(out.other, s)
+				out.otherSide = s.side == "A" and "Alliance" or "Horde"
+			end
+		end
+	end
+	table.sort(out.mine, Nearer)
+	table.sort(out.other, Nearer)
+	local spec = rec.spec and T.specs and T.specs[rec.spec]
+	if type(spec) == "table" then
+		local quests, mine = {}, {}
+		for i = 2, #spec do -- spec[1] is its name
+			local q = spec[i]
+			local s = Placed(q[1], continent, px, py)
+			if s then
+				s.place = Place(s.npc, s.spotIndex, s.spot)
+				s.level, s.skill = q[2], q[3]
+				table.insert(quests, s)
+				if not s.side or not side or s.side == side then
+					table.insert(mine, s)
+				end
+			end
+		end
+		quests = #mine > 0 and mine or quests
+		table.sort(quests, Nearer)
+		local level, skill
+		for _, q in ipairs(quests) do
+			level = level and math.min(level, q.level) or q.level
+			skill = skill and math.min(skill, q.skill) or q.skill
+		end
+		out.spec = {
+			id = rec.spec,
+			name = spec[1],
+			who = spec.who or spec[1],
+			line = spec.line,
+			known = KnowsSpell(rec.spec),
+			level = level,
+			skill = skill,
+			quests = quests,
+		}
+	end
+	return out
+end
+
+-- Whether the player cannot learn the recipe now, or at all: it needs a specialization they lack, or
+-- only the other side's trainers teach it. False for every other recipe, and when the client does
+-- not say whether they know the specialization: nothing is hidden on a guess.
+function ns.CannotLearn(recipe)
+	local t = ns.WhereTaught(recipe)
+	if not t then
+		return false
+	end
+	if t.spec and t.spec.known == false then
+		return true
+	end
+	return #t.mine == 0 and #t.other > 0
+end
+
+-- "Peter Galen, Master Dragonscale Leatherworker, Azshara (1,240 yards)".
+function ns.TeacherText(s)
+	local text = s.name
+	if s.title then
+		text = text .. ", " .. s.title
+	end
+	local where = ns.WhereText(s)
+	return where and (text .. ", " .. where) or text
+end
+
+-- Puts the game's map pin on the nearest teacher of the player's side. Returns the teacher or nil.
+function ns.PinNearestTeacher(recipe)
+	local t = ns.WhereTaught(recipe)
+	local s = t and t.mine[1]
+	if s and ns.PinTeacher(s) then
+		return s
+	end
+	return nil
+end

@@ -1178,7 +1178,9 @@ function ns.Rank(prof)
 				if not (type(info) == "table" and info.learned) then
 					local o = ns.EvaluateUnknown(id, prof, true, info)
 					-- Sold only to the other side, and no other way to learn it: not offered (0.37.0).
-					if o and not (ns.OtherSideOnly and ns.OtherSideOnly(id, o.src)) then
+					-- Or one that needs a specialization you lack, or only the other side's trainers teach
+					-- (0.42.4).
+					if o and not (ns.OtherSideOnly and ns.OtherSideOnly(id, o.src)) and not ns.CannotLearn(id) then
 						list[#list + 1] = o
 					end
 				end

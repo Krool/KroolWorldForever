@@ -70,6 +70,11 @@ local function RecipeItems(spell)
 	return itemsOf[spell]
 end
 
+-- The items that teach a recipe (Plans, Patterns, Formulas), sorted, or nil.
+function ns.RecipeItemsOf(spell)
+	return RecipeItems(spell)
+end
+
 -- ------------------------------------------------------------------ zones
 
 -- [zone name] = its Zone map, from the world map down. Built once.

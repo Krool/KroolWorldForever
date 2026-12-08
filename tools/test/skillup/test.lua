@@ -1042,7 +1042,7 @@ local _, pantsLines = ns.TipLines(pants)
 check("tooltip: not known", has(pantsLines, "You do not know this recipe."), true)
 check("tooltip: how and from what skill", has(pantsLines, "Learn it from a trainer, from skill 25."), true)
 check("tooltip: where the reagents came from", has(pantsLines, "so these come from the recipe data"), true)
-check("tooltip: learning costs not counted", has(pantsLines, "Not counted: what learning it costs."), true)
+check("tooltip: a trainer's fee, not counted in a point", has(pantsLines, "45c|r at a trainer") and has(pantsLines, ", not counted in a point's cost."), true)
 local _, shirtLines = ns.TipLines(unk[SHIRT])
 check("tooltip: a stand-in skill says so", has(shirtLines, "shows from its yellow skill (35)"), true)
 
@@ -1314,9 +1314,9 @@ PlayerFaction = "Alliance"
 -- A trainer window teaches the addon: Lawrence Schneider offers Expert Tailoring in Forever's guide,
 -- which the classic-db does not credit him with.
 PlayerMapID, PlayerPos = 1453, { 0.5, 0.5 }
-Trainer = { guid = "Creature-0-3626-0-12-1300-E4C382583F", name = "Lawrence Schneider", faction = "Alliance", tradeskill = true, step = { "Expert Tailoring", "", 20 } }
+Trainer = { guid = "Creature-0-3626-0-12-9300-E4C382583F", name = "Lawrence Schneider", faction = "Alliance", tradeskill = true, step = { "Expert Tailoring", "", 20 } }
 FireEvent("TRAINER_SHOW")
-local taught = ns.db.taught and ns.db.taught[1300]
+local taught = ns.db.taught and ns.db.taught[9300] -- a made-up id: 1300 teaches recipes in the data now
 check("a trainer window's rank is kept", taught and taught.ranks[197] and taught.ranks[197][3], 20)
 check("with their name and side", taught and (taught.name .. "," .. taught.side), "Lawrence Schneider,A")
 rows = Teachers()
@@ -1568,6 +1568,169 @@ do
 	PlayerMapID, PlayerPos = 1439, nil
 end
 
+-- ---------------------------------------------------------------- recipes few trainers teach (0.42.4)
+
+-- Owner, 2026-12-08: "where is dragonscale gauntlets learned? i dont see where its from". "A trainer"
+-- read as any Leatherworking trainer; only two teach it, and only to Dragonscale Leatherworkers.
+do
+	local GAUNTLETS, PANTS = 10619, 2153 -- Dragonscale Gauntlets; Handstitched Leather Pants (any trainer)
+	local DRAGONSCALE = 10656
+	local taught, specs = Tr.taught[GAUNTLETS], Tr.specs[DRAGONSCALE]
+	check("data: Gauntlets are taught by Peter Galen and Thorkaf Dragoneye", taught and taught[1] == 7866 and taught[2] == 7867 and #taught, 2)
+	check("data: ...to Dragonscale Leatherworkers", taught.spec, DRAGONSCALE)
+	check("data: ...whose quest asks level 40 and skill 225, from the same two", specs[2][1] == 7866 and specs[3][1] == 7867 and specs[2][2] .. "/" .. specs[2][3], "40/225")
+	check("data: the specialization's name and noun", specs.who, "Dragonscale Leatherworker")
+	check("data: its NPCs are in the table, with a title", Tr.npcs[7866].title, "Master Dragonscale Leatherworker")
+	check("data: a recipe any trainer teaches is not listed", Tr.taught[PANTS], nil)
+	check("data: Gnomish and Goblin Engineer, the smiths and the other leatherworkers are found", Tr.specs[20219] ~= nil and Tr.specs[20222] ~= nil and Tr.specs[9787] ~= nil and Tr.specs[9788] ~= nil and Tr.specs[10658] ~= nil and Tr.specs[10660] ~= nil, true)
+	for recipe, rec in pairs(Tr.taught) do
+		for _, npc in ipairs(rec) do
+			if Tr.npcs[npc] == nil then
+				check("data: teacher " .. npc .. " of " .. recipe .. " has a position", false, true)
+			end
+		end
+		if rec.spec and Tr.specs[rec.spec] == nil then
+			check("data: specialization " .. rec.spec .. " is described", false, true)
+		end
+	end
+
+	local oldLine, oldSkill, oldName, oldChild = OpenLine, Skill[165], ProfName[165], ChildOf[165]
+	OpenLine, Skill[165], ProfName[165], ChildOf[165] = 165, 230, "Leatherworking", 2945
+	ns.ForgetProfession()
+	ns.ForgetPlaces()
+	PlayerFaction = "Alliance"
+	PlayerMapID, PlayerPos = 1453, { 0.5, 0.5 }
+	local gauntlets = { id = GAUNTLETS, name = "Dragonscale Gauntlets", unknown = true, src = "T", learn = 200 }
+	local pants = { id = PANTS, name = "Handstitched Leather Pants", unknown = true, src = "T", learn = 15 }
+	local function Joined(lines)
+		return table.concat(lines, "\n")
+	end
+
+	-- Without the specialization.
+	SpellKnown[DRAGONSCALE] = nil
+	local t = ns.WhereTaught(GAUNTLETS)
+	check("the Alliance's teacher: Peter Galen", t.mine[1].name, "Peter Galen")
+	check("...the Horde's apart", t.other[1].name == "Thorkaf Dragoneye" and t.otherSide, "Horde")
+	check("...the specialization is not known", t.spec.known, false)
+	local line = ns.LearnLine(gauntlets)
+	check("the learn line: Dragonscale only", line:find("Only Dragonscale Leatherworkers can learn it", 1, true) ~= nil, true)
+	check("...from the quest's skill (225), not the recipe's 200", line:find("from skill 225.", 1, true) ~= nil, true)
+	check("...no longer 'a trainer'", line:find("a trainer", 1, true), nil)
+	local lines = Joined(ns.TeacherLines(gauntlets))
+	check("the specialization and how to get it", lines:find("Needs Dragonscale Leatherworking first:|r a quest from Peter Galen", 1, true) ~= nil, true)
+	check("...with the quest's level and skill from the data", lines:find("at level 40 and Leatherworking 225.", 1, true) ~= nil, true)
+	check("taught by: the nearest of your side", lines:find("Taught by:\n  Peter Galen, Master Dragonscale Leatherworker", 1, true) ~= nil, true)
+	check("...a click for the pin", lines:find("Click for a map pin on the nearest.", 1, true) ~= nil, true)
+	check("...not the Horde's Thorkaf", lines:find("Thorkaf", 1, true), nil)
+	check("the row tag: needs the specialization", ns.UnknownTag(gauntlets):find("needs Dragonscale Leatherworking", 1, true) ~= nil, true)
+	check("the short form", ns.LearnShort(gauntlets):find("Only Dragonscale Leatherworkers can learn it: get Dragonscale Leatherworking first (level 40).", 1, true) ~= nil, true)
+	check("the panel leaves it out", ns.CannotLearn(GAUNTLETS), true)
+	root.SetOption(ns, "unknown", true)
+	local inPanel, offered = Unknowns(ns.Rank())
+	check("...of the recipes to learn now", inPanel[GAUNTLETS], nil)
+	check("...but not the other recipes to learn", offered > 0, true)
+	local oTip = ns.EvaluateUnknown(GAUNTLETS, ns.OpenProfession(), false, nil)
+	local _, tip = ns.TipLines(oTip)
+	check("the tooltip carries it all", Joined(tip):find("Only Dragonscale Leatherworkers can learn it, from skill 225.", 1, true) ~= nil and Joined(tip):find("Taught by:", 1, true) ~= nil, true)
+
+	-- A click: the pin on the nearest teacher (Azshara, on the other continent from Stormwind).
+	Waypoint = nil
+	check("a click: not a recipe to select", ns.ShowRecipe(gauntlets), false)
+	check("...the map pin is set", Waypoint ~= nil, true)
+	local toast = root.UI.ToastOf(panel)
+	check("...the toast names the teacher", toast and tostring(toast.text.text):find("Map pin on Peter Galen, Master Dragonscale Leatherworker", 1, true) ~= nil, true)
+	Waypoint = nil
+
+	-- With it.
+	SpellKnown[DRAGONSCALE] = true
+	line = ns.LearnLine(gauntlets)
+	check("known: still Dragonscale only, from the recipe's skill", line:find("Only Dragonscale Leatherworkers can learn it, from skill 200.", 1, true) ~= nil, true)
+	lines = Joined(ns.TeacherLines(gauntlets))
+	check("known: no quest to get", lines:find("Needs", 1, true), nil)
+	check("known: it says so and names the teacher", lines:find("You know Dragonscale Leatherworking.", 1, true) ~= nil and lines:find("Taught by:", 1, true) ~= nil, true)
+	check("known: the row tag is the trainer", ns.UnknownTag(gauntlets):find(": trainer", 1, true) ~= nil, true)
+	check("known: the short form names him", ns.LearnShort(gauntlets):find("Learn it from a trainer: Peter Galen", 1, true) ~= nil, true)
+	check("known: the panel offers it", ns.CannotLearn(GAUNTLETS), false)
+	ns.ForgetProfession()
+	inPanel = Unknowns(ns.Rank())
+	check("...in the list", inPanel[GAUNTLETS] ~= nil, true)
+
+	-- A client that will not say: nothing is hidden on a guess.
+	SpellKnownBroken = true
+	check("no spellbook: not known either way", ns.WhereTaught(GAUNTLETS).spec.known, nil)
+	check("...so the panel keeps it", ns.CannotLearn(GAUNTLETS), false)
+	SpellKnownBroken = false
+	SpellKnown[DRAGONSCALE] = nil
+
+	-- The Horde's: Thorkaf is theirs.
+	PlayerFaction = "Horde"
+	t = ns.WhereTaught(GAUNTLETS)
+	check("Horde: Thorkaf teaches it", t.mine[1].name == "Thorkaf Dragoneye" and t.other[1].name, "Peter Galen")
+	PlayerFaction = "Alliance"
+
+	-- Only the other side's trainers teach it: said so, and left out of the panel.
+	local real = Tr.taught[GAUNTLETS]
+	Tr.taught[GAUNTLETS] = { 7867 }
+	ns.ForgetProfession()
+	check("other side only: no teacher of yours", #ns.WhereTaught(GAUNTLETS).mine, 0)
+	lines = Joined(ns.TeacherLines(gauntlets))
+	check("...the tooltip says only Horde trainers teach it", lines:find("Only Horde trainers teach it:|r Thorkaf Dragoneye, Master Dragonscale Leatherworker", 1, true) ~= nil, true)
+	check("...the short form too", ns.LearnShort(gauntlets):find("Only Horde trainers teach it: Thorkaf Dragoneye", 1, true) ~= nil, true)
+	check("...the row tag", ns.UnknownTag(gauntlets):find(": Horde trainer", 1, true) ~= nil, true)
+	check("...the learn line is not a specialization's", ns.LearnLine(gauntlets):find("Only some trainers teach it, from skill 200.", 1, true) ~= nil, true)
+	check("...the panel leaves it out", ns.CannotLearn(GAUNTLETS), true)
+	inPanel = Unknowns(ns.Rank())
+	check("...of the recipes to learn now", inPanel[GAUNTLETS], nil)
+	PlayerFaction = "Horde"
+	ns.ForgetProfession()
+	inPanel = Unknowns(ns.Rank())
+	check("...but a Horde character is offered it", inPanel[GAUNTLETS] ~= nil, true)
+	PlayerFaction = "Alliance"
+	Tr.taught[GAUNTLETS] = real
+	ns.ForgetProfession()
+
+	-- A recipe any trainer teaches reads as before.
+	check("common recipe: no teachers named", ns.WhereTaught(PANTS), nil)
+	check("...'a trainer' still", ns.LearnLine(pants):find("Learn it from a trainer, from skill 15.", 1, true) ~= nil, true)
+	check("...no extra lines", #ns.TeacherLines(pants), 0)
+	check("...the row tag keeps 'trainer'", ns.UnknownTag(pants):find(": trainer", 1, true) ~= nil, true)
+	check("...and the panel keeps it", ns.CannotLearn(PANTS), false)
+
+	-- A specialization the player lacks and whose skill is below the recipe's: the recipe's wins.
+	Tr.specs[DRAGONSCALE][2][3] = 150
+	check("a quest that asks less than the recipe: the recipe's skill", ns.LearnLine(gauntlets):find("from skill 200.", 1, true) ~= nil, true)
+	Tr.specs[DRAGONSCALE][2][3] = 225
+
+	-- What learning costs (owner: "on these unknown things like tough scorpoid breastplate that is a
+	-- buyable recipe i wish it showed the recipe cost when hovered").
+	local SCORPID, SCORPID_ITEM = 10525, 8395 -- Tough Scorpid Breastplate; its pattern
+	check("data: the pattern's vendor price is 40s", Tr.costs.buy[SCORPID], 4000)
+	check("data: Dragonscale Gauntlets' trainer fee is 40s", Tr.costs.fee[GAUNTLETS], 4000)
+	check("data: the pattern teaches the breastplate", root.features.reagents.Data.teaches[SCORPID_ITEM], SCORPID)
+	local scorpid = { id = SCORPID, name = "Tough Scorpid Breastplate", unknown = true, src = "V", learn = 195 }
+	local savedAuctionator = Auctionator
+	AuctionatorOn(false)
+	check("a vendor's recipe: the price, at a vendor", ns.CostText(scorpid), root.Money(4000) .. " at a vendor")
+	check("a trainer's recipe: the fee", ns.CostText(gauntlets), root.Money(4000) .. " at a trainer")
+	check("nothing known: no text", ns.CostText({ id = 1, unknown = true, src = "D" }), nil)
+	local _, tipLines = ns.TipLines({ id = 1, unknown = true, src = "D", learn = 10, r = { y = 20, g = 40, line = 197 }, skill = 5, band = "yellow", name = "x" })
+	check("...and no line", Joined(tipLines):find("Learning it costs", 1, true), nil)
+	check("a drop recipe's vendor price is not claimed", ns.CostText({ id = SCORPID, unknown = true, src = "D" }), nil)
+	AuctionatorOn(true)
+	Prices[SCORPID_ITEM], Ages[SCORPID_ITEM] = 12000, 1
+	check("with Auctionator: the auction price too", ns.CostText(scorpid), root.Money(4000) .. " at a vendor, " .. root.Money(12000) .. " at auction")
+	check("a drop recipe shows only its auction price", ns.CostText({ id = SCORPID, unknown = true, src = "D" }), root.Money(12000) .. " at auction")
+	Ages[SCORPID_ITEM] = 5
+	check("...an old one is marked", ns.CostText({ id = SCORPID, unknown = true, src = "D" }), root.Money(12000) .. " at auction (old)")
+	Prices[SCORPID_ITEM], Ages[SCORPID_ITEM] = nil, nil
+	Auctionator = savedAuctionator
+
+	OpenLine, Skill[165], ProfName[165], ChildOf[165] = oldLine, oldSkill, oldName, oldChild
+	PlayerMapID, PlayerPos = 1439, nil
+	ns.ForgetProfession()
+	ns.ForgetPlaces()
+end
+
 -- ---------------------------------------------------------------- slash and hub
 
 out = capture(function()
@@ -1603,9 +1766,9 @@ check("off: no odds in the list", vestRow.kwfOdds.shown, false)
 ProfessionsFrame:Show()
 FireEvent("TRADE_SKILL_SHOW")
 check("off: no panel", panel.shown, false)
-Trainer = { guid = "Creature-0-3626-0-12-1300-E4C382583F", name = "Lawrence Schneider", faction = "Alliance", tradeskill = true, step = { "Expert Tailoring", "", 20 } }
+Trainer = { guid = "Creature-0-3626-0-12-9300-E4C382583F", name = "Lawrence Schneider", faction = "Alliance", tradeskill = true, step = { "Expert Tailoring", "", 20 } }
 FireEvent("TRAINER_SHOW")
-check("off: trainer windows teach nothing", ns.db.taught == nil or ns.db.taught[1300] == nil, true)
+check("off: trainer windows teach nothing", ns.db.taught == nil or ns.db.taught[9300] == nil, true)
 Trainer = nil
 out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_SKILLUP("")
