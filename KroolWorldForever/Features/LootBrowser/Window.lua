@@ -183,8 +183,21 @@ local function ItemTip(row)
 	GameTooltip:SetItemByID(row.itemID)
 	if e and e.from then
 		GameTooltip:AddLine(" ")
-		local ch = ns.Chance(e.pct)
-		GameTooltip:AddLine(e.from.trash and ("Trash here: best %s"):format(ch) or ("%s: %s per kill"):format(e.from.name, ch), 1, 0.82, 0)
+		local ch = e.drop and e.drop.unknown and "?" or ns.Chance(e.pct)
+		if e.from.zone then
+			GameTooltip:AddLine(("Zone Drops: %s"):format(ch), 1, 0.82, 0)
+			GameTooltip:AddLine("Any creature here can drop these.", 0.7, 0.7, 0.7, true)
+		elseif e.from.trash then
+			GameTooltip:AddLine(("Trash here: best %s"):format(ch), 1, 0.82, 0)
+		else
+			GameTooltip:AddLine(("%s: %s per kill"):format(e.from.name, ch), 1, 0.82, 0)
+		end
+		if e.from.note then
+			GameTooltip:AddLine(e.from.note, 0.7, 0.7, 0.7, true)
+		end
+		for _, l in ipairs(e.drop and ns.FlagLines(e.drop) or {}) do
+			GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
+		end
 	end
 	if e and e.owned then
 		GameTooltip:AddLine("You have this.", 0.2, 1, 0.6)
@@ -209,16 +222,19 @@ local function ItemClick(row)
 	end
 end
 
--- One item row. from = { name, trash } is the source the chance belongs to; sub the dim slot column.
-local function ItemRow(id, pct, from, sub)
+-- One item row. drop is the loot entry (ns.Loot); from = { name, trash, zone, note } is the source the
+-- chance belongs to; sub the dim slot column.
+local function ItemRow(drop, from, sub)
+	local id, pct = drop.id, drop.pct
 	local owned = ns.Owned(id)
 	return {
 		icon = ns.ItemIconFile(id),
 		text = ns.Colored(id),
 		sub = sub or ns.Slot(id),
-		right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. ns.GoldChance(pct),
+		right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. ns.ChanceText(drop),
 		item = id,
 		pct = pct,
+		drop = drop,
 		from = from,
 		owned = owned,
 		onEnter = ItemTip,
@@ -230,9 +246,9 @@ end
 
 local function Selected()
 	local inst = ns.Instance(ns.db.map) or ns.Instances()[1]
-	local n = ns.SourceIndex(inst, ns.db.npc, ns.db.name)
+	local n = ns.SourceIndex(inst, ns.db.src, ns.db.npc, ns.db.name)
 	local src = inst and inst.list and inst.list[n]
-	if src and src.kind == "trash" and ns.db.trash == false then
+	if src and ns.IsPool(src) and ns.db.trash == false then
 		n = 1
 		src = inst.list[1]
 	end
@@ -336,8 +352,8 @@ function ns.RefreshWindow()
 		frame.mid.title:SetText("Bosses matching \"" .. query .. "\"")
 		for _, it in ipairs(items) do
 			local s = it.inst.list[it.n]
-			local from = { name = s.name, trash = s.kind == "trash" }
-			local e = ItemRow(it.id, it.pct, from, (s.kind == "trash" and "Trash" or s.name) .. ", " .. it.inst.name)
+			local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note }
+			local e = ItemRow(it.e, from, (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name)
 			e.onClick = function(row)
 				if Modified() then
 					ItemClick(row)
@@ -357,8 +373,9 @@ function ns.RefreshWindow()
 			else
 				local count = #ns.WindowLoot(s.src)
 				local isTrash = s.src.kind == "trash"
+				local isZone = s.src.kind == "zone"
 				mid[#mid + 1] = {
-					text = isTrash and "Trash Drops" or (s.no and (s.no .. ". " .. s.src.name) or s.src.name),
+					text = isTrash and "Trash Drops" or isZone and "Zone Drops" or (s.no and (s.no .. ". " .. s.src.name) or s.src.name),
 					right = DIM .. (count == 1 and "1 item" or (count .. " items")) .. "|r",
 					selected = s.n == n,
 					onClick = function()
@@ -367,9 +384,14 @@ function ns.RefreshWindow()
 					onEnter = function()
 						GameTooltip:SetText(ns.SourceName(inst, s.src), 1, 0.82, 0)
 						GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
-						if s.src.kind == "rare" then
+						if s.src.note then
+								GameTooltip:AddLine(s.src.note, 0.7, 0.7, 0.7, true)
+							end
+							if s.src.kind == "rare" then
 							GameTooltip:AddLine("Rare spawn: not there every run.", 0.7, 0.7, 0.7, true)
-						elseif isTrash then
+						elseif isZone then
+								GameTooltip:AddLine("Any creature here can drop these.", 0.7, 0.7, 0.7, true)
+							elseif isTrash then
 							GameTooltip:AddLine("What the other creatures here drop that nothing outside the dungeons and raids does, at the best chance of any one of them.", 0.7, 0.7, 0.7, true)
 						end
 					end,
@@ -380,16 +402,16 @@ function ns.RefreshWindow()
 
 		-- Right: the boss's own drops (best quality, then likeliest), then its rare extras.
 		if src then
-			trashSel = src.kind == "trash"
-			local from = { name = src.name, trash = trashSel }
+			trashSel = ns.IsPool(src)
+			local from = { name = src.name, trash = src.kind == "trash", zone = src.kind == "zone", note = src.note }
 			local own, extra = ns.Split(ns.WindowLoot(src))
 			for _, e in ipairs(own) do
-				right[#right + 1] = ItemRow(e.id, e.pct, from)
+				right[#right + 1] = ItemRow(e, from)
 			end
 			if #extra > 0 then
 				right[#right + 1] = { head = ns.EXTRAS }
 				for _, e in ipairs(extra) do
-					right[#right + 1] = ItemRow(e.id, e.pct, from)
+					right[#right + 1] = ItemRow(e, from)
 				end
 			end
 			frame.right.title:SetText(ns.SourceName(inst, src))
@@ -492,6 +514,13 @@ local function Build()
 	end)
 	frame.gear:SetPoint("BOTTOMRIGHT", -26, 6)
 	frame.note:SetPoint("RIGHT", frame.gear, "LEFT", -8, 0)
+	-- The sources and their credits, as a tooltip on the note.
+	frame.noteTip = CreateFrame("Frame", nil, frame)
+	frame.noteTip:SetAllPoints(frame.note)
+	frame.noteTip:EnableMouse(true)
+	UI.Tip(frame.noteTip, function()
+		return "Sources", ns.CREDITS
+	end)
 	UI.Tip(frame.gear, function()
 		return "Settings", { "Loot Browser's settings." }
 	end)

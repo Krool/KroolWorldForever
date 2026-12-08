@@ -535,4 +535,15 @@ Skill-Up's trainers and recipe sellers, Reagent Uses' trainer levels and recipe 
 Trash's repeatable quest list. Recipe, material and map data come from WoW: Forever's own client
 tables ([wago.tools](https://wago.tools)). Quest data is read at runtime from [QuestieDB](https://github.com/Questie/QuestieDB), which is not bundled.
 
+Loot Browser's data also comes from:
+
+- Data from [ForeverDB.net](https://foreverdb.net) (GPL-3.0 with an attribution term): the drops its
+  players recorded in WoW: Forever and their measured chances.
+- Data from [Efficient Games](https://efficient.games) (EG Link), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: joined with other sources
+  (boss names for the dungeons Forever added).
+- AllTheThings (MIT License): the dungeons and items
+  Forever added. Copyright (c) 2026 AllTheThings WoW Addon; its full MIT notice is in the header of
+  `KroolWorldForever/Features/LootBrowser/Data.lua`.
+
 [Donate](https://ko-fi.com/kroolworld)

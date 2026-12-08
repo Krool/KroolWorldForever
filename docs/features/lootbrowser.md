@@ -8,38 +8,83 @@ install only until the hold is lifted.
 ## What it shows
 
 - **Window** (`/kwloot`, `/lootbrowser`, the hub card): dungeons then raids by level on the left;
-  the chosen one's bosses in encounter order, then its rares, then its trash in the middle; the
-  chosen list's drops on the right, best quality first, then likeliest, with the chance per kill.
-  Hover an item for its tooltip; shift-click links it and ctrl-click tries it on, through the
-  game's `HandleModifiedItemClick`. The last choice is kept in `ns.db.map` / `ns.db.src`. The 9
-  dungeons Forever added are listed under "Added By Forever", greyed, with no loot yet.
-- **Hub search**: an item, a boss or a dungeon by name. Pages: `i:<item>` (who drops it, with
-  chance and instance), `b:<map>:<n>` (a boss's drops), `m:<map>` (an instance's lists).
+  the chosen one's bosses in encounter order (under their wing where the data has wings), then its
+  rares, then its trash and Zone Drops in the middle; the chosen list's drops on the right, best
+  quality first, then likeliest, with the chance per kill. Hover an item for its tooltip;
+  shift-click links it and ctrl-click tries it on, through the game's `HandleModifiedItemClick`.
+  The last choice is kept as `ns.db.map` / `ns.db.src` (the entry's stable id; older saves kept
+  `npc` / `name`, still read as a fallback). The 9 dungeons Forever added have their own lists now;
+  `Data.newer` (greyed, no loot) stays for a future build and is empty.
+- **Marks**: a green star beside a chance measured in Forever ("Measured in Forever: N kills.");
+  "Seen dropping in Forever." (the chance is Classic's); a dim "?" with "No drop rate yet."; "Added in
+  Forever." for an item Forever put on a classic boss. A boss's `note` shows in its tooltip ("One of
+  these each run." on Ring of Law's six and Edge of Madness's four).
+- **Options**: Show Trash Drops (also Zone Drops), Hide Rare Extras, Show Both Factions' Items (off:
+  the other faction's version of an item is hidden, `UnitFactionGroup("player")`), Show World Drops
+  (off).
+- **Hub search**: an item, a boss or a dungeon by name. Pages: `i:<item>`, `b:<map>:<id>` (id: a
+  creature id, `go<entry>` for a chest, `trash`, `zone`; stable across builds), `m:<map>`.
+- The footer says "Forever-measured chances where there are enough kills, else Classic data."; its
+  tooltip lists the sources' credits.
 
 ## Data (`tools/lootbrowser-data/gen-data.js <build>`)
 
-- Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), same build. 23 for 71309.
-- Bosses: classic-db `instance_dungeon_encounters` (order) and `instance_encounters` (the creature
-  each encounter credits). Encounters that credit nothing with loot have stand-ins: Ring of Law's
-  six challengers, Edge of Madness's four, Chest of The Seven, Cache of the Firelord.
-- Rares and extra bosses: creatures spawned in the map with rank 2, 3 or 4 that have loot.
+The generator reads text only (`luatext.js` parses ATT's Lua as data, nothing is executed) and throws
+on a shape it does not know. Downloads go by hand into `tools/lootbrowser-data/cache/` (git-ignored):
+ForeverDB's `ForeverDB/Data/Loot.lua` and `ForeverDB_Helper/Data/Dungeons.lua`, EG Link's
+`data/wowf/<build>/encounters.json`, ATT's `.contrib/.db/forever/dungeons & raids`. Where from
+(2026-12-08): `foreverdb/ForeverDB.zip` from https://foreverdb.net/api/dl/companion (8.7 MB, extracted
+beside it); `eglink/` from github.com/JIVESCORP/eg-link-output-wowf; `att/` the files under
+`.contrib/.db/forever/` of github.com/ATTWoWAddon/AllTheThings (12.8 MB). Forever's Item,
+ItemSparse and LFGDungeons CSVs come from wago.tools into killvalue-data's cache (quoted newlines
+handled).
+
+- Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons
+  (levels from ForeverDB, else ATT). 32 for 71309 (23 before).
+- Classic bosses: classic-db `instance_dungeon_encounters` (order) and `instance_encounters`, named by
+  the creature (not the encounter). Spawns come from `creature`, `creature_spawn_entry` and
+  `spawn_group_spawn`; creatures only an event spawns are skipped. Every encounter must produce an
+  entry (the generator throws otherwise). Empty-list encounter bosses are kept. Stand-ins and a
+  hand table (by creature or chest id, per map) cover bosses no spawn row places (Mograine, Doomgrip,
+  the Dire Maul chests...); an unresolved id throws.
+- Wings: `instance_encounters.lastencounterdungeon` marks a wing's last boss. Names come from
+  Forever's LFGDungeons where it has them, else a hand table. Deviation: Forever has no LFG id for some
+  wings (Scarlet Monastery, Dire Maul), so those names are by hand.
+- Rares and extra bosses: creatures spawned in the map with rank 2 to 4 that have loot.
 - Trash: what the map's other creatures drop that no creature outside the dungeons and raids drops.
-- Chances follow cmangos' `LootTemplate::Process`: a reference row rolls on its own whatever its
-  group and, on success, processes only the referenced template's group `row.group` (all of it
-  when 0), `max` times. Kill Value's generator treats references inside groups as group members,
-  which undercounts multi-reference bosses (Magmadar); not changed there.
-- Shared reference pools (the world's random greens and blues) are left out of a boss's list: a
-  pool counts only when every spawned creature using it is in that one map.
-- Listed: uncommon or better, every recipe and quest item, chance 0.05% or more, and only items in
-  Forever's Item table. Names and quality from Forever's ItemSparse, else classic-db (the client's
-  ItemSparse holds 19k of its 32k items).
+- Zone Drops: the "<Dungeon> - Zone Drop" reference pools (30001-30010), pooled by name or majority
+  use, exempt from the chance floor.
+- Chances follow cmangos' `LootTemplate::Process` for the dump `ClassicDB_1_12_1_z2815` (pre-2024
+  model, the generator asserts the dump name): ungrouped rows roll alone; a group gives at most one
+  item (chances take slices, chance-0 rows share the rest); a reference row rolls on its own and
+  then processes the referenced template `max` times, so an item reached `n` times has
+  1 - (1 - q)^n. A group over 100% throws. Quest-only and condition-dropped rows still take their
+  group slice.
+- Conditions: quest, event, aura and skill rows are dropped; team conditions tag the item for one
+  faction (`a`, `h`); instance-script conditions (Gordok Tribute) pass.
+- World drops (`w`): under 1% and also dropped outside the dungeons and raids, or an item Forever added
+  seen on bosses of two or more instances and in no ATT list (280 of those).
+- ForeverDB (GPL-3.0 with an attribution term): per boss and trash, `item:pct:src:h:kills:seen`. With 10
+  or more kills on the boss and kills and a chance on the row, the chance replaces Classic's
+  (`m`, 532 rows); otherwise the row only marks the item `s` (829). Rows Classic lacks are additions
+  `n` (853); with no usable chance they are `u`. The `h` field is about tooltip stats, not drops.
+- ATT (MIT): the nine dungeons' bosses and rares, and 42 Forever additions on classic bosses, matched by
+  creature id; item names fall back from ItemSparse to ATT's ItemSearchName and ItemDB, then classic-db.
+- Per-item flags are documented in Data.lua's header. Its header also carries the credits: ForeverDB's
+  line verbatim, EG Link's CC BY 4.0 credit with "Changed: joined with other sources", ATT's full MIT
+  notice and classic-db. README's License section repeats them.
+- Counts for 71309 (before in brackets): 32 instances (23), 357 loot lists (244), 2707 items (about 1860).
 - run.js fails when Data.lua's build is not the allowlist's, like the other generated files.
 
 ## Limits and next steps
 
-- Classic data: Forever may have changed drops. The window and every search page say so.
-- Summoned bosses that no spawn row places in the map are missing unless an encounter names them.
-- Next: Forever's added dungeons and Forever's changes from ForeverDB.net (GPL-3.0), AllTheThings'
-  Forever database (MIT) and EG Link (CC BY 4.0); tier sets from Forever's ItemSet table; PvP and
-  reputation vendors. Each needs its credit in README's License section. Sources and licenses:
+- Chances are measured only where ForeverDB has 10 or more kills on a boss; the rest is Classic data,
+  which Forever may have changed. The footer says so.
+- The Shaper's Terrace shares items between bosses in ForeverDB's data (the same rows on several
+  bosses); they are listed as given.
+- Two Dalaran bosses (Mana Wraith, Deathless Guardians) have no known drops yet and stay empty.
+- Summoned bosses that no spawn row places in the map are missing unless an encounter or the hand
+  table names them.
+- Hidden flag: not used. ForeverDB's `h` marks hidden item stats, not hidden drops.
+- Next: tier sets from Forever's ItemSet table; PvP and reputation vendors. Sources and licenses:
   docs/features/killvalue.md, "Outside Forever loot data".

@@ -56,6 +56,12 @@ function GetInstanceInfo()
 	return "Somewhere", "party", 1, "Normal", 5, 0, false, InstanceMapID
 end
 
+-- The player's faction (hides the other faction's items by default).
+PlayerFaction = "Alliance"
+function UnitFactionGroup(unit)
+	return PlayerFaction
+end
+
 ShiftDown, CtrlDown = false, false
 function IsShiftKeyDown()
 	return ShiftDown

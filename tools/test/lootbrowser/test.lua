@@ -57,11 +57,12 @@ do
 	check("Data.lua loaded", type(D), "table")
 	check("data names its build", D.build:match("^%d+%.%d+%.%d+%.%d+$") ~= nil, true)
 	check("20+ dungeons and raids", #D.instances >= 20, true)
-	check("Forever's added dungeons listed", #D.newer >= 5, true)
+	check("Forever's nine added dungeons are instances, with bosses", ns.Instance(2959) ~= nil and ns.Instance(3001) ~= nil and #D.instances >= 32, true)
 	local dm = ns.Instance(36)
 	check("Deadmines present", dm and dm.name, "Deadmines")
 	check("Deadmines levels", ns.Levels(dm), "17-26")
-	check("Deadmines first boss is Rhahk'zor", dm.list[1].name, "Rhahk'zor")
+	check("Deadmines first boss is Rhahk'Zor", dm.list[1].name, "Rhahk'Zor")
+		check("a boss carries its stable id", dm.list[1].id, 644)
 	check("Deadmines last boss is Edwin VanCleef", dm.list[7].name, "Edwin VanCleef")
 	local smite = dm.list[4]
 	check("Mr. Smite is the 4th", smite.name, "Mr. Smite")
@@ -72,7 +73,8 @@ do
 		end
 	end
 	check("Mr. Smite drops Smite's Mighty Hammer", hammer ~= nil, true)
-	check("at 20% a kill", hammer and hammer.pct, 20)
+	check("at 24% a kill (measured in Forever, over Classic's 20%)", hammer and hammer.pct, 24)
+		check("...flagged measured over 41 kills", hammer and hammer.measured and hammer.kills, 41)
 	check("its name and quality come with the data", select(1, ns.Item(7230)), "Smite's Mighty Hammer")
 	check("rare quality, from classic-db (the client table lacks it)", select(2, ns.Item(7230)), 3)
 	check("colored blue", ns.Colored(7230), "|cff0070ddSmite's Mighty Hammer|r")
@@ -97,6 +99,99 @@ do
 	check("options: Show Trash Drops", ns.options[1].label, "Show Trash Drops")
 	check("options: Hide Rare Extras is a choice of three", #ns.options[2].choices, 3)
 	check("options: Hide Rare Extras starts off", ns.options[2].default, "0")
+		check("options: Show Both Factions' Items, off", ns.options[3].label == "Show Both Factions' Items" and ns.options[3].default, false)
+		check("options: Show World Drops, off", ns.options[4].label == "Show World Drops" and ns.options[4].default, false)
+		for i = 1, 4 do
+			check("option " .. i .. " has a tooltip", type(ns.options[i].tooltip) == "string" and #ns.options[i].tooltip > 20, true)
+		end
+end
+
+-- ---------------------------------------------------------------- new data sentinels
+do
+	local function src(map, id)
+		local inst = ns.Instance(map)
+		local n = inst and ns.SourceByKey(inst, id)
+		return n and inst.list[n], inst
+	end
+	local function has(src, item)
+		for _, e in ipairs(src and ns.Loot(src) or {}) do
+			if e.id == item then
+				return e
+			end
+		end
+	end
+	local sfkZone = src(33, "zone")
+	check("Shadowfang Keep's Zone Drops include Shadowfang", has(sfkZone, 1482) ~= nil, true)
+	check("...and the list is a zone list", sfkZone and sfkZone.kind, "zone")
+	check("Rethilgore is listed in Shadowfang Keep", src(33, 3914) ~= nil, true)
+	check("Mograine is in Scarlet Monastery with the Aegis", has(src(189, 3976), 7726) ~= nil, true)
+	local seenBad = false
+	for _, inst in ipairs(ns.Data.instances) do
+		for _, s in ipairs(inst.list) do
+			for _, e in ipairs(ns.Loot(s)) do
+				local name = ns.Item(e.id)
+				if e.id == 22206 or e.id == 21524 or e.id == 21525 or name:find("Bouquet of Red Roses", 1, true) or name:find("Winter Hat", 1, true) then
+					seenBad = true
+				end
+			end
+		end
+	end
+	check("no Bouquet of Red Roses or Winter hats anywhere (event drops)", seenBad, false)
+	local ony = src(249, 10184)
+	check("Head of Onyxia, Horde version: Horde only", has(ony, 18422) and has(ony, 18422).faction, "Horde")
+	check("Head of Onyxia, Alliance version: Alliance only", has(ony, 18423) and has(ony, 18423).faction, "Alliance")
+	check("Gahz'rilla is spelled right", src(209, 7273) and src(209, 7273).name, "Gahz'rilla")
+	local wings, nWings = {}, 0
+	for _, s in ipairs(ns.Instance(429).list) do
+		if s.wing and not wings[s.wing] then
+			wings[s.wing], nWings = true, nWings + 1
+		end
+	end
+	check("Dire Maul is in three wings", nWings, 3)
+	local theradras = src(349, 12201)
+	check("Theradras' random greens are tagged world drops", has(theradras, 5758) and has(theradras, 5758).world, true)
+	check("...her own loot is not", has(theradras, 17714) and has(theradras, 17714).world, false)
+	local rag = src(409, 11502)
+	local legs = has(rag, 16901)
+	check("a reference rolled twice: 1 - (1 - 1/9)^2 = 21%, not 11%", legs ~= nil and math.abs(legs.pct - 20.99) < 0.1, true)
+	local dal = ns.Instance(2959)
+	local bossesWithLoot = 0
+	for _, s in ipairs(dal.list) do
+		if s.kind == "boss" and #ns.Loot(s) > 0 then
+			bossesWithLoot = bossesWithLoot + 1
+		end
+	end
+	check("City of Dalaran has bosses with items", bossesWithLoot >= 3, true)
+	check("Gordok Tribute has loot (an instance script's condition passes)", #ns.Loot(src(429, "go179564")) > 5, true)
+	local function notes(map)
+		local n = 0
+		for _, s in ipairs(ns.Instance(map).list) do
+			n = n + (s.note == "One of these each run." and 1 or 0)
+		end
+		return n
+	end
+	check("Ring of Law's six are marked one each run", notes(230), 6)
+	check("Edge of Madness's four are marked one each run", notes(309), 4)
+	local unique, parsed = true, true
+	for _, inst in ipairs(ns.Data.instances) do
+		local seen = {}
+		for _, s in ipairs(inst.list) do
+			unique = unique and s.id ~= nil and not seen[tostring(s.id)]
+			seen[tostring(s.id)] = true
+			local _, commas = tostring(s.loot):gsub(",", "")
+			parsed = parsed and #ns.Loot(s) == (s.loot == "" and 0 or commas + 1) -- a boss with no known drops keeps its empty list
+		end
+	end
+	check("every source has a stable id, unique in its instance", unique, true)
+	check("every loot string parses whole", parsed, true)
+	local hasWorld, hasUnknown, hasSeen, hasNew = false, false, false, false
+	for _, e in ipairs(ns.Loot(src(34, 1666))) do
+		hasWorld = hasWorld or e.world
+		hasUnknown = hasUnknown or e.unknown
+		hasSeen = hasSeen or e.seen
+		hasNew = hasNew or e.new
+	end
+	check("flags parse: world, unknown, seen and new", hasWorld and hasUnknown and hasSeen and hasNew, true)
 end
 
 -- ---------------------------------------------------------------- helpers
@@ -123,8 +218,8 @@ do
 	local kv = root.features.killvalue
 	check("Kill Value is on in this suite", kv.enabled and not kv.embedded, true)
 	local found = ns.Search({ "smite" })
-	check("boss found by name", find(found, "b:36:4") ~= nil, true)
-	check("boss entry carries Kill Value's skull", find(found, "b:36:4").icon, "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
+	check("boss found by name", find(found, "b:36:646") ~= nil, true)
+	check("boss entry carries Kill Value's skull", find(found, "b:36:646").icon, "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01")
 	check("with Kill Value on, items are left to it", find(found, "i:7230"), nil)
 	local inst = find(ns.Search({ "deadmines" }), "m:36")
 	check("instance found by name", inst ~= nil, true)
@@ -143,20 +238,20 @@ do
 
 	local page = ns.SearchPage("i:7230")
 	check("item page", page and plain(page.title), "Smite's Mighty Hammer")
-	check("item page lists the boss", find(page.rows, "b:36:4") ~= nil, true)
-	check("with its chance and instance", plain(find(page.rows, "b:36:4").right), "20%, Deadmines")
-	check("the chance is gold", find(page.rows, "b:36:4").right:find("|cffffd100", 1, true) ~= nil, true)
+	check("item page lists the boss", find(page.rows, "b:36:646") ~= nil, true)
+	check("with its chance and instance", plain(find(page.rows, "b:36:646").right), "24%*, Deadmines")
+	check("the chance is gold", find(page.rows, "b:36:646").right:find("|cffffd100", 1, true) ~= nil, true)
 
-	page = ns.SearchPage("b:36:4")
+	page = ns.SearchPage("b:36:646")
 	check("boss page", page and plain(page.title), "Mr. Smite, Deadmines")
-	check("boss page lists the hammer at 20%", find(page.rows, "i:7230") and plain(find(page.rows, "i:7230").right), "20%")
+	check("boss page lists the hammer at 24%, starred as measured", find(page.rows, "i:7230") and plain(find(page.rows, "i:7230").right), "24%*")
 	check("boss page notes the data", page.rows[#page.rows].note ~= nil, true)
 
 	page = ns.SearchPage("m:36")
 	check("instance page", page and plain(page.title), "Deadmines 17-26")
 	check("instance page starts with bosses", page.rows[1].header, "Bosses")
-	check("instance page lists Mr. Smite", find(page.rows, "b:36:4") ~= nil, true)
-	local trashRow = find(page.rows, "b:36:" .. #dm.list)
+	check("instance page lists Mr. Smite", find(page.rows, "b:36:646") ~= nil, true)
+	local trashRow = find(page.rows, "b:36:trash")
 	check("instance page: the trash row is Trash Drops", trashRow and trashRow.text, "Trash Drops")
 	local heads = 0
 	for _, r in ipairs(page.rows) do
@@ -165,28 +260,40 @@ do
 	check("instance page: no header over the single trash row", heads, 0)
 	check("unknown page", ns.SearchPage("b:1:1"), nil)
 
-	page = ns.SearchPage("b:36:" .. #dm.list)
+	page = ns.SearchPage("b:36:trash")
 	check("trash page names the instance once", plain(page.title), "Trash, Deadmines")
 
-	-- A boss's own drops (1% or more) first, then Rare Extras, likeliest first.
+	-- A boss's own drops (1% or more) first, then Rare Extras (world drops are an option: Kam's is one).
 	local stock = ns.Instance(34)
-	local kam
-	for n, s in ipairs(stock.list) do
-		if s.name == "Kam Deepfury" then
-			kam = n
+	page = ns.SearchPage("b:34:1666")
+	check("boss page: own drops first", page.rows[1].key, "i:273808")
+	check("boss page: a world drop is left out by default", find(page.rows, "i:1529"), nil)
+	check("boss page: no Rare Extras without it", #page.rows == 0 or (function()
+		for _, r in ipairs(page.rows) do
+			if r.header then
+				return false
+			end
+		end
+		return true
+	end)(), true)
+	ns.db.world = true
+	page = ns.SearchPage("b:34:1666")
+	local hdr
+	for i, r in ipairs(page.rows) do
+		if r.header == "Rare Extras" then
+			hdr = i
 		end
 	end
-	page = ns.SearchPage("b:34:" .. kam)
-	check("boss page: own drops first", page.rows[1].key, "i:2280")
-	check("boss page: then the Rare Extras header", page.rows[2].header, "Rare Extras")
+	check("boss page: with Show World Drops, the Rare Extras header", hdr ~= nil, true)
 	local last = 101
-	local ordered = true
-	for i = 3, #page.rows - 1 do
+	local ordered = hdr ~= nil
+	for i = (hdr or 0) + 1, #page.rows - 1 do
 		local pct = tonumber(plain(page.rows[i].right):match("[%d%.]+"))
 		ordered = ordered and pct < 1 and pct <= last
 		last = pct
 	end
 	check("boss page: extras are under 1% and likeliest first", ordered, true)
+	ns.db.world = nil
 end
 
 -- ---------------------------------------------------------------- window
@@ -203,7 +310,7 @@ do
 	reopen()
 	local f = ns.WindowFrame()
 	check("window opens", f and f:IsShown(), true)
-	check("first open: the first dungeon for your level", ns.db.map, 389)
+	check("first open: the first dungeon for your level", ns.db.map, 3065)
 	f:Hide()
 	InstanceMapID, ns.db.map = 36, nil
 	reopen()
@@ -211,7 +318,7 @@ do
 	f:Hide()
 	InstanceMapID, ns.db.map = Secret(), nil
 	reopen()
-	check("a secret instance id is ignored", ns.db.map, 389)
+	check("a secret instance id is ignored", ns.db.map, 3065)
 	f:Hide()
 	InstanceMapID, Units.player.level, ns.db.map = 0, 5, nil
 	reopen()
@@ -220,7 +327,7 @@ do
 	Units.player.level, ns.db.map = 70, nil
 	reopen()
 	check("an open-ended dungeon holds a high level", ns.db.map, 109)
-	ns.db.map, ns.db.npc, ns.db.name = nil, nil, nil
+	ns.db.map, ns.db.src, ns.db.npc, ns.db.name = nil, nil, nil, nil
 	check("status with nothing chosen is the count", plain(ns.HubStatus()), #ns.Data.instances .. " dungeons and raids")
 	InstanceMapID = 36
 	check("status inside an instance", plain(ns.HubStatus()), "Here: Deadmines")
@@ -261,7 +368,12 @@ do
 		return false
 	end
 	check("instances listed", rowWith(f.left, "Deadmines") ~= nil, true)
-	check("Forever's added dungeons listed, without loot", rowWith(f.left, ns.Data.newer[1]) ~= nil, true)
+	check("Forever's added dungeons are listed with the rest", rowWith(f.left, "City of Dalaran") ~= nil, true)
+	check("no 'Added in Forever' section when Data.newer is empty", has(headsOf(f.left), "Added in Forever"), false)
+	-- A fake dungeon with no loot yet (Data.newer is empty now: the nine dungeons have their own lists).
+	ns.Data.newer = { "Fake Dungeon" }
+	ns.RefreshWindow()
+	check("Data.newer still lists a dungeon without loot", rowWith(f.left, "Fake Dungeon") ~= nil, true)
 	check("left title", f.left.title.text, "Dungeons and Raids")
 	check("section header: Added in Forever", has(headsOf(f.left), "Added in Forever"), true)
 	check("headers use the normal font", f.left.heads[1].template, "GameFontNormal")
@@ -280,9 +392,9 @@ do
 
 	dmRow.scripts.OnClick(dmRow, "LeftButton")
 	check("choosing an instance remembers it", ns.db.map, 36)
-	check("its bosses are numbered", rowWith(f.mid, "1. Rhahk'zor") ~= nil, true)
+	check("its bosses are numbered", rowWith(f.mid, "1. Rhahk'Zor") ~= nil, true)
 	check("the middle title names the instance", plain(f.mid.title.text):find("Deadmines", 1, true) ~= nil, true)
-	check("middle right column is 44 wide", rowWith(f.mid, "1. Rhahk'zor").right.width, 44)
+	check("middle right column is 44 wide", rowWith(f.mid, "1. Rhahk'Zor").right.width, 44)
 	local smite = rowWith(f.mid, "4. Mr. Smite")
 	check("its bosses listed", smite ~= nil, true)
 	local dm = ns.Instance(36)
@@ -293,12 +405,13 @@ do
 
 	f.mid.scroll.vscroll, f.right.scroll.vscroll = 50, 50
 	smite.scripts.OnClick(smite, "LeftButton")
-	check("choosing a boss remembers its npc", ns.db.npc, dm.list[4].npc)
+	check("choosing a boss remembers its stable id", ns.db.src, dm.list[4].id)
+	check("...and drops what older versions saved", ns.db.npc == nil and ns.db.name == nil, true)
 	check("a new boss sends the right pane to the top", f.right.scroll.vscroll, 0)
 	check("...and leaves the middle one", f.mid.scroll.vscroll, 50)
 	local hammer = rowWith(f.right, "Smite's Mighty Hammer")
 	check("its loot listed", hammer ~= nil, true)
-	check("with the chance, in gold", hammer and hammer.right.text, "|cffffd100" .. "20%" .. "|r")
+	check("with the chance, in gold", hammer and hammer.right.text, "|cffffd100" .. "24%" .. "|r" .. "|cff3ddc84*|r")
 	check("right column is 54 wide", hammer.right.width, 54)
 	check("right pane's width is what the window leaves", f.right.width + 34, 880 - 200 - 210 - 36)
 	check("no slot for a plain item", hammer.sub.shown, false)
@@ -313,9 +426,10 @@ do
 	GameTooltip:Reset()
 	hammer.scripts.OnEnter(hammer)
 	check("hover shows the item's tooltip", TooltipLog[#TooltipLog], "item:7230")
-	check("tooltip: the boss and its chance", GameTooltip.left[2], "Mr. Smite: 20% per kill")
-	check("tooltip: you have it", GameTooltip.left[3], "You have this.")
-	check("tooltip: the click hint", GameTooltip.left[4], "Shift-click to link, Ctrl-click to try it on")
+	check("tooltip: the boss and its chance", GameTooltip.left[2], "Mr. Smite: 24% per kill")
+	check("tooltip: measured in Forever, with its kills", GameTooltip.left[3], "Measured in Forever: 41 kills.")
+	check("tooltip: you have it", GameTooltip.left[4], "You have this.")
+	check("tooltip: the click hint", GameTooltip.left[5], "Shift-click to link, Ctrl-click to try it on")
 	Owned[7230], Worn[7230] = nil, true
 	ns.RefreshWindow()
 	check("a worn item counts as owned", rowWith(f.right, "Smite's Mighty Hammer").right.text:find("common-icon-checkmark", 1, true) ~= nil, true)
@@ -355,35 +469,64 @@ do
 	check("Deadmines row selected", rowWith(f.left, "Deadmines").sel.shown, true)
 	check("other rows not selected", rowWith(f.left, "Molten Core").sel.shown, false)
 
-	-- Order: own drops (1% or more) first, then Rare Extras.
+	-- Order: own drops (1% or more) first, then Rare Extras (a world drop shows only with its option).
 	local stock = ns.Instance(34)
-	local kam
-	for i, s in ipairs(stock.list) do
-		if s.name == "Kam Deepfury" then
-			kam = i
-		end
-	end
+	local kam = ns.SourceByKey(stock, 1666)
+	check("a source is found by its key", kam ~= nil and stock.list[kam].name, "Kam Deepfury")
 	ns.Select(stock, kam)
 	ns.RefreshWindow()
 	local rows = rowsOf(f.right)
-	check("own drop first", rows[1].entry.item, 2280)
-	check("Rare Extras header", has(headsOf(f.right), "Rare Extras"), true)
-	local tail = true
-	for i = 2, #rows do
-		tail = tail and rows[i].entry.pct < 1
+	check("own drop first (best quality)", rows[1].entry.item, 273808)
+	check("no Rare Extras while world drops are hidden", has(headsOf(f.right), "Rare Extras"), false)
+	root.SetOption(ns, "world", true)
+	rows = rowsOf(f.right)
+	check("Show World Drops: the Rare Extras header", has(headsOf(f.right), "Rare Extras"), true)
+	check("...with the world drop last, under 1%", rows[#rows].entry.item == 1529 and rows[#rows].entry.pct < 1, true)
+	local unknownRow
+	for _, r in ipairs(rows) do
+		if r.entry.item == 252816 then
+			unknownRow = r
+		end
 	end
-	check("then only drops under 1%", tail, true)
+	check("a drop with no chance yet shows a dim ?", unknownRow and unknownRow.right.text, "|cffaaaaaa?|r")
+	GameTooltip:Reset()
+	unknownRow.scripts.OnEnter(unknownRow)
+	check("...its tooltip: seen dropping in Forever", GameTooltip.left[3], "Seen dropping in Forever.")
+	check("...and no drop rate yet", GameTooltip.left[4], "No drop rate yet.")
+	check("...the chance line says ?", GameTooltip.left[2], "Kam Deepfury: ? per kill")
+	root.SetOption(ns, "world", false)
 	check("a boss's right column header says Chance", f.right.colHead.text, "Chance")
 	check("the middle one says Items", f.mid.colHead.text, "Items")
 
 	-- Options.
+	local tiny, tinyN
+	for _, inst in ipairs(ns.Instances()) do
+		for n, s in ipairs(inst.list) do
+			ns.db.minChance = "5"
+			if not tiny and #ns.WindowLoot(s) == 0 and #ns.Shown(s) > 0 then
+				tiny, tinyN = inst, n
+			end
+			ns.db.minChance = "0"
+		end
+	end
+	check("some source has only drops under 5%", tiny ~= nil, true)
+	ns.Select(tiny, tinyN)
+	ns.RefreshWindow()
 	root.SetOption(ns, "minChance", "5")
 	check("Hide Rare Extras: under 5% gone", #rowsOf(f.right), 0)
 	check("...and the empty state says no drops", f.empty.text, "No drops listed.")
 	check("...with its picture", f.empty.art.shown, true)
 	root.SetOption(ns, "minChance", "0")
-	check("Off lists them again", #rowsOf(f.right) > 1, true)
+	check("Off lists them again", #rowsOf(f.right) > 0, true)
 	check("the empty state goes with its picture", f.empty.shown == false and f.empty.art.shown == false, true)
+	ns.Select(stock, kam)
+	root.SetOption(ns, "minChance", "5")
+	local keep = true
+	for _, r in ipairs(rowsOf(f.right)) do
+		keep = keep and (r.entry.drop.unknown or r.entry.pct >= 5)
+	end
+	check("Hide Rare Extras keeps a drop with no chance yet and the 5% ones", keep, true)
+	root.SetOption(ns, "minChance", "0")
 	ns.Select(dm, #dm.list)
 	ns.RefreshWindow()
 	check("trash shows its row", rowWith(f.mid, "Trash Drops") ~= nil, true)
@@ -394,7 +537,7 @@ do
 	check("trash right title names the instance", f.right.title.text, "Trash in Deadmines")
 	root.SetOption(ns, "trash", false)
 	check("Show Trash Drops off: no trash row", rowWith(f.mid, "Trash Drops"), nil)
-	check("...and it falls back to the first entry", plain(f.right.title.text), "Rhahk'zor")
+	check("...and it falls back to the first entry", plain(f.right.title.text), "Rhahk'Zor")
 	root.SetOption(ns, "trash", true)
 	ns.Select(dm, 4)
 	ns.RefreshWindow()
@@ -417,11 +560,11 @@ do
 	ns.Select(dm, 4)
 
 	-- A dungeon Forever added: chosen, empty state, no hover.
-	local added = rowWith(f.left, ns.Data.newer[1])
+	local added = rowWith(f.left, "Fake Dungeon")
 	check("added rows have no hover tip", added.entry.onEnter, nil)
 	added.scripts.OnClick(added, "LeftButton")
-	check("an added dungeon is selected", rowWith(f.left, ns.Data.newer[1]).sel.shown, true)
-	check("its empty state names it", f.empty.text, ("Forever added %s. Its loot is not in Loot Browser yet."):format(ns.Data.newer[1]))
+	check("an added dungeon is selected", rowWith(f.left, "Fake Dungeon").sel.shown, true)
+	check("its empty state names it", f.empty.text, ("Forever added %s. Its loot is not in Loot Browser yet."):format("Fake Dungeon"))
 	check("...picture and all", f.empty.shown and f.empty.art.shown, true)
 	check("...no instance selected", rowWith(f.left, "Deadmines").sel.shown, false)
 
@@ -430,6 +573,7 @@ do
 	rowWith(f.left, "Molten Core").scripts.OnClick(rowWith(f.left, "Molten Core"), "LeftButton")
 	check("a new instance sends the middle pane to the top", f.mid.scroll.vscroll, 0)
 	check("choosing it clears the added-dungeon state", f.empty.shown, false)
+	ns.Data.newer = {}
 	rowWith(f.left, "Deadmines").scripts.OnClick(rowWith(f.left, "Deadmines"), "LeftButton")
 	smite = rowWith(f.mid, "4. Mr. Smite")
 	smite.scripts.OnClick(smite, "LeftButton")
@@ -460,7 +604,7 @@ do
 	local hit = rowWith(f.right, "Smite's Mighty Hammer")
 	check("search: the right pane lists the item", hit ~= nil, true)
 	check("search: boss and instance in the dim column", hit.sub.text, "Mr. Smite, Deadmines")
-	check("search: the chance", plain(hit.right.text), "20%")
+	check("search: the chance", plain(hit.right.text), "24%*")
 	check("search: the titles say so", f.mid.title.text, 'Bosses matching "smite"')
 	f.right.scroll.vscroll = 30
 	box.text = "smite's"
@@ -471,16 +615,16 @@ do
 	check("search: nothing found says so", f.empty.text, "Nothing matches.")
 	box.text = "rhahk"
 	box.scripts.OnTextChanged(box)
-	local rz = rowWith(f.mid, "Rhahk'zor, Deadmines")
+	local rz = rowWith(f.mid, "Rhahk'Zor, Deadmines")
 	rz.scripts.OnClick(rz, "LeftButton")
-	check("clicking a boss selects it", ns.db.npc, dm.list[1].npc)
+	check("clicking a boss selects it", ns.db.src, dm.list[1].id)
 	check("...and clears the search", box.text, "")
-	check("...back to the instance's bosses", rowWith(f.mid, "1. Rhahk'zor") ~= nil, true)
+	check("...back to the instance's bosses", rowWith(f.mid, "1. Rhahk'Zor") ~= nil, true)
 	box.text = "smite"
 	box.scripts.OnTextChanged(box)
 	hit = rowWith(f.right, "Smite's Mighty Hammer")
 	hit.scripts.OnClick(hit, "LeftButton")
-	check("clicking an item selects its boss", ns.db.npc, dm.list[4].npc)
+	check("clicking an item selects its boss", ns.db.src, dm.list[4].id)
 	check("...and clears the search", box.text, "")
 	box.text = "smite"
 	box.scripts.OnTextChanged(box)
@@ -494,12 +638,116 @@ do
 	box.text = ""
 
 	-- The footer.
-	check("footer note", f.note.text, "Classic drop data: Forever may have changed some drops.")
+	check("footer note", f.note.text, "Forever-measured chances where there are enough kills, else Classic data.")
 	local anchoredToGear = false
 	for _, p in ipairs(f.note.points) do
 		anchoredToGear = anchoredToGear or (p[1] == "RIGHT" and p[2] == f.gear)
 	end
 	check("the footer's right edge is on the gear button", anchoredToGear, true)
+
+	-- Factions, world drops, zone drops, notes, flags, credits.
+	local onyx = ns.Instance(249)
+	local function itemRow(id)
+		for _, r in ipairs(rowsOf(f.right)) do
+			if r.entry.item == id then
+				return r
+			end
+		end
+	end
+	ns.Select(onyx, 1)
+	PlayerFaction = "Alliance"
+	ns.RefreshWindow()
+	check("Alliance: its Head of Onyxia", itemRow(18423) ~= nil, true)
+	check("Alliance: not the Horde one", itemRow(18422), nil)
+	check("a shared item stays", itemRow(18705) ~= nil, true)
+	PlayerFaction = "Horde"
+	ns.RefreshWindow()
+	check("Horde: its Head of Onyxia, not the other", itemRow(18422) ~= nil and itemRow(18423) == nil, true)
+	root.SetOption(ns, "bothFactions", true)
+	check("Show Both Factions' Items lists both", itemRow(18422) ~= nil and itemRow(18423) ~= nil, true)
+	GameTooltip:Reset()
+	local both = itemRow(18423)
+	both.scripts.OnEnter(both)
+	check("...and the tooltip says which faction", GameTooltip.left[3], "Alliance only.")
+	root.SetOption(ns, "bothFactions", false)
+	PlayerFaction = "Alliance"
+	check("the search pages hide the other faction too", find(ns.SearchPage("b:249:10184").rows, "i:18422"), nil)
+
+	local sfkI = ns.Instance(33)
+	local zoneN = ns.SourceByKey(sfkI, "zone")
+	ns.Select(sfkI, zoneN)
+	ns.RefreshWindow()
+	local midRows = rowsOf(f.mid)
+	check("Zone Drops row comes after the trash", midRows[#midRows].text.text, "Zone Drops")
+	check("...the trash before it", midRows[#midRows - 1].text.text, "Trash Drops")
+	check("...no header of its own", has(headsOf(f.mid), "Zone Drops"), false)
+	GameTooltip:Reset()
+	local zoneRow = midRows[#midRows]
+	zoneRow.scripts.OnEnter(zoneRow)
+	check("zone tooltip: any creature here", GameTooltip.left[2], "Any creature here can drop these.")
+	check("zone: right title", f.right.title.text, "Zone Drops in Shadowfang Keep")
+	local zr = rowsOf(f.right)[1]
+	GameTooltip:Reset()
+	zr.scripts.OnEnter(zr)
+	check("a zone item's tooltip says so", GameTooltip.left[3], "Any creature here can drop these.")
+	root.SetOption(ns, "trash", false)
+	midRows = rowsOf(f.mid)
+	check("Show Trash Drops off hides the zone row too", midRows[#midRows].text.text ~= "Zone Drops", true)
+	root.SetOption(ns, "trash", true)
+
+	local zg = ns.Instance(309)
+	local noted
+	for _, s in ipairs(ns.Sections(zg, true)) do
+		if s.src and s.src.note and not noted then
+			noted = s
+		end
+	end
+	ns.Select(zg, noted.n)
+	ns.RefreshWindow()
+	local noteRow = rowWith(f.mid, noted.no .. ". " .. noted.src.name)
+	GameTooltip:Reset()
+	noteRow.scripts.OnEnter(noteRow)
+	check("a boss's note is in its tooltip", GameTooltip.left[2], "One of these each run.")
+
+	local dmI = ns.Instance(36)
+	ns.Select(dmI, ns.SourceByKey(dmI, 3586))
+	ns.RefreshWindow()
+	local johnson = itemRow(5443)
+	check("a seen-only drop shows its Classic chance, unstarred", plain(johnson.right.text), "50%")
+	GameTooltip:Reset()
+	johnson.scripts.OnEnter(johnson)
+	check("...tooltip: seen dropping in Forever", GameTooltip.left[3], "Seen dropping in Forever.")
+	ns.Select(dmI, 1)
+	ns.RefreshWindow()
+	local added = itemRow(273289)
+	GameTooltip:Reset()
+	added.scripts.OnEnter(added)
+	local sawAdded = false
+	for _, l in ipairs(GameTooltip.left) do
+		sawAdded = sawAdded or l == "Added in Forever."
+	end
+	check("an item Forever added says so in its tooltip", sawAdded, true)
+
+	GameTooltip:Reset()
+	f.noteTip.scripts.OnEnter(f.noteTip)
+	check("the footer's tooltip is Sources", TooltipLog[#TooltipLog], "text:Sources")
+	check("...ForeverDB's credit", GameTooltip.left[1]:find("ForeverDB.net (https://foreverdb.net)", 1, true) ~= nil, true)
+	check("...Efficient Games' credit with its change note", GameTooltip.left[2]:find("CC BY 4.0", 1, true) ~= nil and GameTooltip.left[2]:find("Changed: joined with other sources", 1, true) ~= nil, true)
+	check("...AllTheThings and classic-db", GameTooltip.left[3]:find("AllTheThings", 1, true) ~= nil and GameTooltip.left[4]:find("classic-db", 1, true) ~= nil, true)
+
+	-- A saved choice: by id, else by what older versions saved, else the first entry.
+	check("a saved id finds its entry", ns.SourceIndex(dmI, 646), 4)
+	check("the trash's id too", ns.SourceIndex(dmI, "trash"), #dmI.list)
+	check("an old save (npc) still finds it", ns.SourceIndex(dmI, nil, 646, nil), 4)
+	check("an old save of the trash (name)", ns.SourceIndex(dmI, nil, 0, "Trash"), #dmI.list)
+	check("an unknown id falls back to the old npc", ns.SourceIndex(dmI, 99999, 646, nil), 4)
+	check("nothing found: the first", ns.SourceIndex(dmI, 99999, 1, "x"), 1)
+	ns.db.map, ns.db.src, ns.db.npc, ns.db.name = 36, nil, 645, nil
+	ns.RefreshWindow()
+	check("the window opens an old save on its boss", f.right.title.text, "Cookie")
+	check("a chest's search page key", ns.SearchPage("b:429:go179564") ~= nil, true)
+	check("a stable key that is gone is no page", ns.SearchPage("b:36:99999"), nil)
+	ns.Select(dmI, 4)
 
 	-- Slash.
 	local out = capture(function()
@@ -519,7 +767,7 @@ do
 	capture(function()
 		SlashCmdList.KROOLWORLDFOREVER_LOOTBROWSER("vancleef")
 	end)
-	check("/kwloot <part of a boss> opens on it", ns.db.npc, dm.list[7].npc)
+	check("/kwloot <part of a boss> opens on it", ns.db.src, dm.list[7].id)
 	check("...in its instance", ns.db.map, 36)
 	local asked
 	local realOpen = root.OpenSearch

@@ -3,9 +3,9 @@
 -- (/kwloot, the hub card) and the hub's search: an item, a boss or a dungeon by name.
 --
 -- Data.lua is generated (tools/lootbrowser-data/gen-data.js): the instances Forever's dungeon finder
--- lists, with cmangos classic-db's bosses, loot and chances. Forever may have changed a drop, and the
--- dungeons it added have no loot here yet (Data.newer lists them). Read only: nothing here loots,
--- buys or changes anything.
+-- lists and the dungeons it added, with Classic's bosses, loot and chances, joined with what ForeverDB.net's
+-- players recorded in Forever (measured chances) and AllTheThings' Forever database. Data.lua's header
+-- documents the loot string and its flags. Read only: nothing here loots, buys or changes anything.
 
 local _, root = ...
 local ns = root.Feature("lootbrowser")
@@ -14,8 +14,8 @@ ns.title = "Loot Browser"
 ns.description = "Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops "
 	.. "with the chance per kill. /kwloot opens it; search finds an item, a boss or a dungeon by name. "
 	.. "Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. "
-	.. "The drops and chances are Classic drop data: Forever may have changed some, and the dungeons "
-	.. "Forever added are not in it yet."
+	.. "Chances are measured in Forever where enough kills were recorded, else Classic data: "
+	.. "Forever may have changed some drops."
 ns.icon = 134344 -- the lockboxes' icon (Item.csv IconFileDataID of Ornate Bronze Lockbox, build 1.60.1.71309)
 ns.blurb = "Boss loot for every dungeon and raid"
 ns.slash = { "/kwloot", "/lootbrowser" }
@@ -25,7 +25,7 @@ ns.options = {
 		key = "trash",
 		type = "toggle",
 		label = "Show Trash Drops",
-		tooltip = "List what the ordinary creatures of each dungeon and raid drop, at the best chance of any one of them, under the bosses.",
+		tooltip = "List what the ordinary creatures of each dungeon and raid drop, at the best chance of any one of them, under the bosses, and the Zone Drops any creature there can give.",
 		default = true,
 	},
 	{
@@ -40,6 +40,20 @@ ns.options = {
 			{ value = "5", label = "Under 5%" },
 		},
 	},
+	{
+		key = "bothFactions",
+		type = "toggle",
+		label = "Show Both Factions' Items",
+		tooltip = "Some bosses drop one item for the Alliance and another for the Horde. Off lists only your faction's; on lists both.",
+		default = false,
+	},
+	{
+		key = "world",
+		type = "toggle",
+		label = "Show World Drops",
+		tooltip = "A boss or rare also lists the random greens, gems and lockboxes that creatures all over the world drop, at under 1%. Off leaves those out.",
+		default = false,
+	},
 }
 
 -- Item quality colors (Blizzard's ITEM_QUALITY_COLORS), so a name is colored before the item loads.
@@ -49,7 +63,14 @@ local GOLD = "|cffffd100"
 local ICON_INSTANCE = "Interface\\Icons\\INV_Misc_Map_01"
 local ICON_BOSS = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01" -- Kill Value's creature icon
 ns.ICON_INSTANCE, ns.ICON_BOSS = ICON_INSTANCE, ICON_BOSS
-ns.NOTE = "Classic drop data: Forever may have changed some drops."
+ns.NOTE = "Forever-measured chances where there are enough kills, else Classic data."
+-- The sources and their credit lines (the footer's tooltip; the same credits sit in Data.lua and README.md).
+ns.CREDITS = {
+	"Data from ForeverDB.net (https://foreverdb.net): drops its players recorded in Forever.",
+	"Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Changed: joined with other sources.",
+	"AllTheThings (MIT License): the dungeons and items Forever added.",
+	"Classic drops: CMaNGOS classic-db (GPL-3.0).",
+}
 ns.EXTRAS = "Rare Extras" -- the header over drops under 1%
 local OWN_MIN = 1 -- a boss's own drops: this chance or more
 
@@ -126,7 +147,10 @@ function ns.Instance(map)
 	end
 end
 
--- A source's drops: { { id, pct }, ... }, parsed once.
+-- A source's drops, parsed once: { { id, pct, kills, measured, seen, new, unknown, faction, world }, ... }.
+-- A loot string is "item:chance[:flags[:kills]],..." (flags: Data.lua's header): m measured in Forever over
+-- `kills` looted kills, s seen dropping in Forever, n a Forever addition, u no chance known, a Alliance only,
+-- h Horde only, w a world drop.
 local parsed = {}
 function ns.Loot(src)
 	if not src then
@@ -136,25 +160,96 @@ function ns.Loot(src)
 		return parsed[src]
 	end
 	local list = {}
-	for id, pct in tostring(src.loot or ""):gmatch("(%d+):([%d%.]+)") do
-		list[#list + 1] = { id = tonumber(id), pct = tonumber(pct) }
+	for seg in tostring(src.loot or ""):gmatch("[^,]+") do
+		local id, pct, flags, kills = seg:match("^(%d+):([%d%.]+):?(%a*):?(%d*)$")
+		if id then
+			list[#list + 1] = {
+				id = tonumber(id),
+				pct = tonumber(pct),
+				kills = tonumber(kills) or 0,
+				measured = flags:find("m", 1, true) ~= nil,
+				seen = flags:find("s", 1, true) ~= nil,
+				new = flags:find("n", 1, true) ~= nil,
+				unknown = flags:find("u", 1, true) ~= nil,
+				faction = flags:find("a", 1, true) and "Alliance" or (flags:find("h", 1, true) and "Horde" or nil),
+				world = flags:find("w", 1, true) ~= nil,
+			}
+		end
 	end
 	parsed[src] = list
 	return list
 end
 
--- The drops the window lists: Hide Rare Extras applied.
+-- Whether a drop is left out by the options: the other faction's version (Show Both Factions' Items), a
+-- world drop (Show World Drops).
+function ns.Hidden(e)
+	if e.world and not (ns.db and ns.db.world) then
+		return true
+	end
+	if e.faction and not (ns.db and ns.db.bothFactions) then
+		local mine = ns.Faction()
+		if mine and e.faction ~= mine then
+			return true
+		end
+	end
+	return false
+end
+
+-- A source's drops with the options applied (what the search pages list).
+function ns.Shown(src)
+	local out = {}
+	for _, e in ipairs(ns.Loot(src)) do
+		if not ns.Hidden(e) then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
+-- The drops the window lists: the options applied, and Hide Rare Extras (a drop with no chance known stays).
 function ns.WindowLoot(src)
-	local all = ns.Loot(src)
+	local all = ns.Shown(src)
 	local min = tonumber(ns.db and ns.db.minChance) or 0
 	if min <= 0 then
 		return all
 	end
 	local out = {}
 	for _, e in ipairs(all) do
-		if e.pct >= min then
+		if e.unknown or e.pct >= min then
 			out[#out + 1] = e
 		end
+	end
+	return out
+end
+
+-- A drop's chance as shown: gold, "?" in dim text when no chance is known, a green star beside a chance
+-- measured in Forever.
+function ns.ChanceText(e)
+	if e.unknown then
+		return DIM .. "?|r"
+	end
+	return ns.GoldChance(e.pct) .. (e.measured and "|cff3ddc84*|r" or "")
+end
+
+-- The tooltip lines a drop's flags earn: { { text, r, g, b }, ... }.
+function ns.FlagLines(e)
+	local out = {}
+	if e.measured then
+		out[#out + 1] = { (e.kills == 1 and "Measured in Forever: 1 kill." or ("Measured in Forever: %d kills."):format(e.kills)), 0.24, 0.86, 0.52 }
+	elseif e.seen then
+		out[#out + 1] = { "Seen dropping in Forever.", 0.24, 0.86, 0.52 }
+	end
+	if e.unknown then
+		out[#out + 1] = { "No drop rate yet.", 0.7, 0.7, 0.7 }
+	end
+	if e.new then
+		out[#out + 1] = { "Added in Forever.", 0.24, 0.86, 0.52 }
+	end
+	if e.faction then
+		out[#out + 1] = { e.faction .. " only.", 0.7, 0.7, 0.7 }
+	end
+	if e.world then
+		out[#out + 1] = { "A world drop: creatures all over the world drop it too.", 0.7, 0.7, 0.7 }
 	end
 	return out
 end
@@ -163,7 +258,7 @@ end
 function ns.Split(list)
 	local own, extra = {}, {}
 	for _, e in ipairs(list) do
-		local t = e.pct >= OWN_MIN and own or extra
+		local t = (e.unknown or e.pct >= OWN_MIN) and own or extra
 		t[#t + 1] = e
 	end
 	table.sort(own, function(a, b)
@@ -227,11 +322,11 @@ end
 
 -- The instance's list in the order shown: { head = text } or { n = list index, src, no = boss number }.
 -- Bosses sit under their wing when the data names one, else under "Bosses"; rares under "Rares"; the
--- trash entry, when wanted, comes last under whatever section ended the list, with no header of its own.
+-- trash and Zone Drops entries, when wanted, come last under whatever section ended the list, with no header of their own.
 function ns.Sections(inst, trash)
 	local out, section, no = {}, nil, 0
 	for n, s in ipairs(inst.list or {}) do
-		if s.kind ~= "trash" then
+		if s.kind ~= "trash" and s.kind ~= "zone" then
 			local head = s.kind == "rare" and "Rares" or s.wing or "Bosses"
 			if head ~= section then
 				out[#out + 1] = { head = head }
@@ -248,7 +343,8 @@ function ns.Sections(inst, trash)
 	return out
 end
 
--- item -> { { inst, n (the source's index), pct }, ... }, built on the first search.
+-- item -> { { inst, n (the source's index), pct, e (the drop) }, ... }, built on the first search; the
+-- options (world drops, the other faction's items) are applied when asked.
 local drops
 function ns.Drops(id)
 	if not drops then
@@ -257,7 +353,7 @@ function ns.Drops(id)
 			for n, src in ipairs(inst.list or {}) do
 				for _, e in ipairs(ns.Loot(src)) do
 					drops[e.id] = drops[e.id] or {}
-					table.insert(drops[e.id], { inst = inst, n = n, pct = e.pct })
+					table.insert(drops[e.id], { inst = inst, n = n, pct = e.pct, e = e })
 				end
 			end
 		end
@@ -267,29 +363,63 @@ function ns.Drops(id)
 			end)
 		end
 	end
-	return drops[id] or {}
+	local out = {}
+	for _, w in ipairs(drops[id] or {}) do
+		if not ns.Hidden(w.e) then
+			out[#out + 1] = w
+		end
+	end
+	return out
 end
 
 function ns.SourceName(inst, src)
 	if src.kind == "trash" then
 		return "Trash in " .. inst.name
+	elseif src.kind == "zone" then
+		return "Zone Drops in " .. inst.name
 	end
 	return src.name
 end
 
 -- A source's name where its instance is shown beside it.
 local function ShortName(src)
-	return src.kind == "trash" and "Trash Drops" or src.name
+	if src.kind == "trash" then
+		return "Trash Drops"
+	end
+	return src.name
 end
 
--- Which entry of inst.list a saved choice (npc id, or name for a chest and the trash) points at.
-function ns.SourceIndex(inst, npc, name)
-	for n, s in ipairs(inst and inst.list or {}) do
+-- The entries that list what any creature (trash) or a part of the zone gives, not a boss or rare.
+function ns.IsPool(src)
+	return src ~= nil and (src.kind == "trash" or src.kind == "zone")
+end
+
+-- Which entry of inst.list a saved choice points at: its stable id (a creature id, "go<entry>", "trash",
+-- "zone"), else what older saves kept: an npc id, or a name for a chest and the trash.
+function ns.SourceIndex(inst, id, npc, name)
+	local list = inst and inst.list or {}
+	if id ~= nil then
+		for n, s in ipairs(list) do
+			if s.id == id then
+				return n
+			end
+		end
+	end
+	for n, s in ipairs(list) do
 		if (type(npc) == "number" and npc > 0 and s.npc == npc) or ((not npc or npc == 0) and name and s.npc == 0 and s.name == name) then
 			return n
 		end
 	end
 	return 1
+end
+
+-- The index of the entry with this id as a search key spells it ("3886", "go179564", "trash").
+function ns.SourceByKey(inst, key)
+	for n, s in ipairs(inst and inst.list or {}) do
+		if tostring(s.id) == tostring(key) then
+			return n
+		end
+	end
 end
 
 -- Saves the choice the window opens on: an instance and one of its entries (the first by default).
@@ -299,14 +429,26 @@ function ns.Select(inst, n)
 		return
 	end
 	ns.db.map = inst.map
-	ns.db.npc = src and src.npc or 0
-	ns.db.name = src and src.name or nil
+	ns.db.src = src and src.id or nil
+	ns.db.npc, ns.db.name = nil, nil -- what older versions saved
 end
 
 -- ---------------------------------------------------------------- where the player is
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
+end
+
+-- "Alliance" or "Horde" for the player's character; nil when the game cannot say (everything is then listed).
+function ns.Faction()
+	if type(UnitFactionGroup) ~= "function" then
+		return nil
+	end
+	local ok, group = pcall(UnitFactionGroup, "player")
+	if not ok or Secret(group) or (group ~= "Alliance" and group ~= "Horde") then
+		return nil
+	end
+	return group
 end
 
 -- The instance the player stands in, when the data has it.
@@ -393,7 +535,7 @@ local function Index()
 	index = { bosses = {}, items = {} }
 	for _, inst in ipairs(ns.Instances()) do
 		for n, src in ipairs(inst.list or {}) do
-			if src.kind ~= "trash" then
+			if not ns.IsPool(src) then
 				index.bosses[#index.bosses + 1] = { inst = inst, n = n, low = src.name:lower() }
 			end
 		end
@@ -453,7 +595,7 @@ function ns.Find(text, max)
 		if Matches(it.low, words) then
 			local where = ns.Drops(it.id)[1]
 			if where then
-				items[#items + 1] = { id = it.id, inst = where.inst, n = where.n, pct = where.pct }
+				items[#items + 1] = { id = it.id, inst = where.inst, n = where.n, pct = where.pct, e = where.e }
 			end
 		end
 	end
@@ -473,7 +615,7 @@ local function Resolve(text)
 			part[#part + 1] = { inst = inst }
 		end
 		for n, src in ipairs(inst.list or {}) do
-			if src.kind ~= "trash" then
+			if not ns.IsPool(src) then
 				local sn = src.name:lower()
 				if sn == low then
 					exact[#exact + 1] = { inst = inst, n = n }
@@ -512,11 +654,11 @@ local function SourceEntry(inst, n, right)
 	local src = inst.list[n]
 	local short = ShortName(src)
 	return {
-		key = "b:" .. inst.map .. ":" .. n,
+		key = "b:" .. inst.map .. ":" .. tostring(src.id),
 		name = short,
 		text = short .. (src.kind == "rare" and (" " .. DIM .. "(rare)|r") or ""),
 		right = right,
-		icon = src.kind == "trash" and ICON_INSTANCE or ICON_BOSS,
+		icon = ns.IsPool(src) and ICON_INSTANCE or ICON_BOSS,
 		tip = { short, { inst.name } },
 	}
 end
@@ -575,19 +717,20 @@ end
 local function DropRows(rows, list)
 	local own, extra = ns.Split(list)
 	for _, e in ipairs(own) do
-		rows[#rows + 1] = ItemEntry(e.id, ns.GoldChance(e.pct))
+		rows[#rows + 1] = ItemEntry(e.id, ns.ChanceText(e))
 	end
 	if #extra > 0 then
 		rows[#rows + 1] = { header = ns.EXTRAS }
 		for _, e in ipairs(extra) do
-			rows[#rows + 1] = ItemEntry(e.id, ns.GoldChance(e.pct))
+			rows[#rows + 1] = ItemEntry(e.id, ns.ChanceText(e))
 		end
 	end
 end
 
+-- Keys: i:<item>, m:<map>, b:<map>:<id> (id: a creature id, "go<entry>", "trash" or "zone").
 function ns.SearchPage(key)
-	local kind, a, b = tostring(key):match("^(%a):(%d+):?(%d*)$")
-	a, b = tonumber(a), tonumber(b)
+	local kind, a, b = tostring(key):match("^(%a):(%d+):?(%w*)$")
+	a = tonumber(a)
 	if kind == "m" then
 		local inst = ns.Instance(a)
 		if not inst then
@@ -598,7 +741,7 @@ function ns.SearchPage(key)
 			if s.head then
 				rows[#rows + 1] = { header = s.head }
 			else
-				rows[#rows + 1] = SourceEntry(inst, s.n, DIM .. Plural(#ns.Loot(s.src), "item", "items") .. "|r")
+				rows[#rows + 1] = SourceEntry(inst, s.n, DIM .. Plural(#ns.Shown(s.src), "item", "items") .. "|r")
 			end
 		end
 		rows[#rows + 1] = { note = ns.NOTE }
@@ -606,22 +749,22 @@ function ns.SearchPage(key)
 		return { title = inst.name .. (lv ~= "" and (" " .. DIM .. lv .. "|r") or ""), icon = ICON_INSTANCE, rows = rows }
 	elseif kind == "b" then
 		local inst = ns.Instance(a)
-		local src = inst and inst.list and inst.list[b]
+		local src = inst and inst.list and inst.list[ns.SourceByKey(inst, b) or 0]
 		if not src then
 			return nil
 		end
 		local rows = {}
-		DropRows(rows, ns.Loot(src))
+		DropRows(rows, ns.Shown(src))
 		rows[#rows + 1] = { note = ns.NOTE }
 		return {
 			title = (src.kind == "trash" and "Trash" or src.name) .. DIM .. ", " .. inst.name .. "|r",
-			icon = src.kind == "trash" and ICON_INSTANCE or ICON_BOSS,
+			icon = ns.IsPool(src) and ICON_INSTANCE or ICON_BOSS,
 			rows = rows,
 		}
 	elseif kind == "i" then
 		local rows = {}
 		for _, w in ipairs(ns.Drops(a)) do
-			rows[#rows + 1] = SourceEntry(w.inst, w.n, ns.GoldChance(w.pct) .. DIM .. ", " .. w.inst.name .. "|r")
+			rows[#rows + 1] = SourceEntry(w.inst, w.n, ns.ChanceText(w.e) .. DIM .. ", " .. w.inst.name .. "|r")
 		end
 		if #rows == 0 then
 			return nil
@@ -665,8 +808,8 @@ function ns.HubStatus()
 		return DIM .. "Here: " .. here.name .. "|r"
 	end
 	local inst = ns.db and ns.Instance(ns.db.map)
-	if inst and type(ns.db.name) == "string" then
-		local src = inst.list[ns.SourceIndex(inst, ns.db.npc, ns.db.name)]
+	if inst and (ns.db.src ~= nil or type(ns.db.name) == "string") then
+		local src = inst.list[ns.SourceIndex(inst, ns.db.src, ns.db.npc, ns.db.name)]
 		return DIM .. "Last: " .. ShortName(src) .. ", " .. inst.name .. "|r"
 	end
 	return DIM .. ("%d dungeons and raids"):format(#D().instances) .. "|r"
