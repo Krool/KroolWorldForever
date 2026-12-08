@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.42.2
+
+- **Search: a cleaner list.** The faded magnifying glass no longer sits behind the results once
+  something matches. In a single KW addon (Kill Value, Reagent Uses), the search box's hint and
+  empty line name what that addon searches, instead of recipes and materials in every one.
+
 ## 0.42.1
 
 - **Boats And Zeppelins: clearer clicks.** A pin under the cursor now lights up a little, since a

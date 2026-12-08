@@ -612,7 +612,7 @@ do
 	win.pane.SetText("truesilver bar")
 	Check(win:IsShown() and win.pane.list:IsShown() and Find(win.pane.results, "i:" .. TRUE) ~= nil, "a standalone's window finds Truesilver Bar")
 	win.pane.SetText("")
-	Check(win.pane.list:IsShown() and Plain(win.pane.list.footer.text):find("Type a recipe", 1, true) ~= nil, "...and keeps its list, with a hint, when the box is empty")
+	Check(win.pane.list:IsShown() and Plain(win.pane.list.footer.text):find("Type a word", 1, true) ~= nil, "...and keeps its list, with a hint, when the box is empty")
 	win:Hide()
 end
 

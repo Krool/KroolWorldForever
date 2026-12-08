@@ -203,7 +203,14 @@ local function Render(pane)
 	pane.scroll:SetVerticalScroll(0)
 	pane.shownRows = #rows
 	local empty = not page and pane.query and #rows == 0
-	list.empty:SetShown(empty and true or false)
+	-- The picture goes with the text: shown alone it would sit over the list.
+	if empty then
+		list.empty:Show()
+		list.empty.art:Show()
+	else
+		list.empty:Hide()
+		list.empty.art:Hide()
+	end
 	if empty then
 		list.empty:SetText(pane.emptyText or "")
 	end
@@ -302,6 +309,7 @@ function UI.SearchPane(parent, opts)
 	list.footer:SetWordWrap(false)
 	list.empty = UI.Empty(list, UI.ATLAS.search, 280)
 	list.empty:Hide()
+	list.empty.art:Hide()
 
 	local scroll = CreateFrame("ScrollFrame", nil, list, "UIPanelScrollFrameTemplate")
 	local content = CreateFrame("Frame", nil, scroll)
@@ -377,19 +385,39 @@ end
 -- A standalone's search window. root.OpenSearch is this until the bundle's hub replaces it with its
 -- own box (Core/Hub.lua); the window stays reachable as root.OpenSearchWindow for the tests.
 local win
+
+-- What the enabled features can find ("recipes and materials, dungeons, bosses and their loot").
+local function SearchWhat()
+	local out = {}
+	for _, key in ipairs(root.featureOrder) do
+		local F = root.features[key]
+		if F.Search and F.enabled and not F.embedded and F.searchWhat then
+			out[#out + 1] = F.searchWhat
+		end
+	end
+	return #out > 0 and table.concat(out, ", ") or nil
+end
+
 function root.OpenSearchWindow(text)
+	local what = SearchWhat()
+	local hint = what and ("Search " .. what) or "Search"
+	local idle = what and ("Type a word or two to find " .. what .. ".") or "Type at least two letters."
 	if not win then
 		win = UI.Window(root.ID.prefix .. "Search", "Search", 460, 440)
 		if type(win.Inset) == "table" then
 			win.Inset:Hide()
 		end
-		local pane = UI.SearchPane(win, { hint = "Search recipes and materials", always = true, idle = "Type a recipe, a material or what it makes." })
+		local pane = UI.SearchPane(win, { hint = hint, always = true, idle = idle })
 		pane.box:SetPoint("TOPLEFT", 68, -33)
 		pane.box:SetPoint("RIGHT", win, "RIGHT", -14, 0)
 		pane.list:SetPoint("TOPLEFT", 8, -62)
 		pane.list:SetPoint("BOTTOMRIGHT", -8, 22)
 		win.pane = pane
 		UI.Resizable(win, "search", 380, 300)
+	end
+	win.pane.opts.idle = idle -- a feature switched on or off since the last open changes both
+	if type(win.pane.box.Instructions) == "table" and win.pane.box.Instructions.SetText then
+		win.pane.box.Instructions:SetText(hint)
 	end
 	win:Show()
 	win.pane.SetText(text)

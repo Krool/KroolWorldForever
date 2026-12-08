@@ -1,19 +1,43 @@
 -- Loot Browser's window: dungeons and raids on the left, the chosen one's bosses, rares and trash in
--- the middle, and what the chosen boss drops on the right with the chance per kill. Hover an item for
--- its tooltip; shift-click links it and ctrl-click tries it on (the game's own modified click).
+-- the middle, and what the chosen boss drops on the right with the chance per kill. A search box in the
+-- top band lists matching bosses and items across every instance instead. Hover an item for its
+-- tooltip; shift-click links it and ctrl-click tries it on (the game's own modified click).
 -- Built on first open, never at file scope. Read only.
 
 local _, root = ...
 local ns = root.Feature("lootbrowser")
 local UI = root.UI
 
-local W, H, ROW_H = 820, 520, 22
-local LEFT_W, MID_W, TOP, BOTTOM = 220, 230, -62, 30
+local W, H, ROW_H = 880, 520, 22
+local LEFT_W, MID_W, TOP, BOTTOM = 200, 210, -72, 30
+local RIGHT_MIN = 260 -- the right pane is never narrower than this
+local GUTTERS = 36 -- the window's edges and the gaps between the panes
+local MIN_W = LEFT_W + MID_W + GUTTERS + RIGHT_MIN
+local COL_LEFT, COL_MID, COL_RIGHT = 40, 44, 54 -- each pane's right column
+local SUB_W, SUB_WIDE, SUB_MIN_ROW = 96, 150, 300 -- the slot column, and the row width that has room for it
+local MAX_FOUND = 60
 local DIM = "|cffaaaaaa"
 local frame
+local query -- the search box's words (lowercased), nil under two letters
+local newerPick -- the name of the "Added in Forever" row chosen
+local lastMap, lastKey -- what the panes showed last, to send their scroll back to the top on a change
 
--- A scrolling list in an inset, with a title above it.
-local function Pane(f)
+local function Vis(w, on)
+	if on then
+		w:Show()
+	else
+		w:Hide()
+	end
+end
+
+local function Top(p)
+	if p and p.scroll and p.scroll.SetVerticalScroll then
+		p.scroll:SetVerticalScroll(0)
+	end
+end
+
+-- A scrolling list in an inset, with a title above it and, over its right column, a header.
+local function Pane(f, colW, colTitle, colTip)
 	local p = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
 	local scroll = CreateFrame("ScrollFrame", nil, p, "UIPanelScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", 4, -4)
@@ -22,9 +46,20 @@ local function Pane(f)
 	content:SetSize(10, 10)
 	scroll:SetScrollChild(content)
 	p.scroll, p.content, p.rows, p.heads, p.width = scroll, content, {}, {}, 100
+	p.colW, p.subW = colW, 0
 	p.title = UI.Text(f, "GameFontNormal")
 	p.title:SetPoint("BOTTOMLEFT", p, "TOPLEFT", 6, 4)
 	p.title:SetWordWrap(false)
+	if colTitle then
+		local btn = CreateFrame("Button", nil, f)
+		btn:SetSize(colW + 8, 16)
+		btn:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", -26, 2)
+		p.colHead = UI.Text(btn, "GameFontNormalSmall", "RIGHT")
+		p.colHead:SetAllPoints()
+		p.colHead:SetText(colTitle)
+		UI.Tip(btn, colTip)
+		p.title:SetPoint("RIGHT", btn, "LEFT", -6, 0)
+	end
 	return p
 end
 
@@ -35,6 +70,10 @@ local function Row(p, i)
 	end
 	r = CreateFrame("Button", nil, p.content)
 	r:SetHeight(ROW_H - 2)
+	-- Every other row is a shade darker, so a long list stays easy to follow across.
+	r.stripe = r:CreateTexture(nil, "BACKGROUND")
+	r.stripe:SetAllPoints()
+	r.stripe:SetColorTexture(1, 1, 1, 0.03)
 	UI.Hover(r)
 	r.sel = UI.Selected(r)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
@@ -42,11 +81,10 @@ local function Row(p, i)
 	r.icon:SetPoint("LEFT", 3, 0)
 	r.right = UI.Text(r, "GameFontHighlightSmall", "RIGHT")
 	r.right:SetPoint("RIGHT", -4, 0)
-	r.right:SetWidth(78)
 	r.right:SetWordWrap(false)
+	r.sub = UI.Text(r, "GameFontDisableSmall", "RIGHT")
+	r.sub:SetWordWrap(false)
 	r.text = UI.Text(r, "GameFontHighlight")
-	r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-	r.text:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
 	r.text:SetWordWrap(false)
 	r:SetScript("OnClick", UI.Safe(function(self, button)
 		if self.onClick then
@@ -56,7 +94,7 @@ local function Row(p, i)
 	r:SetScript("OnEnter", function(self)
 		if self.onEnter and GameTooltip then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-			if pcall(self.onEnter, self) then
+			if root.TryQuiet(ns, "tooltip", self.onEnter, self) then
 				GameTooltip:Show()
 			end
 		end
@@ -73,7 +111,7 @@ end
 local function Head(p, i)
 	local h = p.heads[i]
 	if not h then
-		h = UI.Text(p.content, "GameFontNormalSmall")
+		h = UI.Text(p.content, "GameFontNormal")
 		h.line = UI.Divider(p.content, 100)
 		h.line:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -2)
 		p.heads[i] = h
@@ -108,20 +146,28 @@ local function Fill(p, entries)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", 0, y)
 			r:SetWidth(p.width)
+			Vis(r.stripe, nr % 2 == 0)
+			r.right:SetWidth(p.colW)
+			local hasSub = e.sub ~= nil and e.sub ~= "" and p.subW > 0
+			r.sub:ClearAllPoints()
+			r.sub:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
+			r.sub:SetWidth(p.subW)
+			r.sub:SetText(hasSub and e.sub or "")
+			Vis(r.sub, hasSub)
+			r.text:ClearAllPoints()
 			if e.icon then
 				UI.SetIcon(r.icon, e.icon)
 				r.icon:Show()
+				r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
 			else
 				r.icon:Hide()
+				r.text:SetPoint("LEFT", 6, 0) -- no icon to follow
 			end
+			r.text:SetPoint("RIGHT", hasSub and r.sub or r.right, "LEFT", -4, 0)
 			r.text:SetText(e.text or "")
 			r.right:SetText(e.right or "")
-			if e.selected then
-				r.sel:Show()
-			else
-				r.sel:Hide()
-			end
-			r.onClick, r.onEnter, r.itemID = e.onClick, e.onEnter, e.item
+			Vis(r.sel, e.selected)
+			r.onClick, r.onEnter, r.itemID, r.entry = e.onClick, e.onEnter, e.item, e
 			r:Show()
 			y = y - ROW_H
 		end
@@ -130,28 +176,105 @@ local function Fill(p, entries)
 	p.content:SetHeight(math.max(10, -y + 4))
 end
 
+-- ---------------------------------------------------------------- items
+
 local function ItemTip(row)
+	local e = row.entry
 	GameTooltip:SetItemByID(row.itemID)
+	if e and e.from then
+		GameTooltip:AddLine(" ")
+		local ch = ns.Chance(e.pct)
+		GameTooltip:AddLine(e.from.trash and ("Trash here: best %s"):format(ch) or ("%s: %s per kill"):format(e.from.name, ch), 1, 0.82, 0)
+	end
+	if e and e.owned then
+		GameTooltip:AddLine("You have this.", 0.2, 1, 0.6)
+	end
+	GameTooltip:AddLine("Shift-click to link, Ctrl-click to try it on", 0.7, 0.7, 0.7)
+end
+
+local function Modified()
+	return (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or false
 end
 
 local function ItemClick(row)
 	local ok, _, link = pcall(C_Item.GetItemInfo, row.itemID)
 	if ok and type(link) == "string" and type(HandleModifiedItemClick) == "function" then
 		pcall(HandleModifiedItemClick, link) -- shift links it, ctrl tries it on; a plain click does nothing
+	elseif Modified() then
+		-- The client has not cached the item: ask for it, and the next click links it.
+		if C_Item and C_Item.RequestLoadItemDataByID then
+			pcall(C_Item.RequestLoadItemDataByID, row.itemID)
+		end
+		UI.Toast(frame, "Loading the item: click again", "warn")
 	end
 end
 
+-- One item row. from = { name, trash } is the source the chance belongs to; sub the dim slot column.
+local function ItemRow(id, pct, from, sub)
+	local owned = ns.Owned(id)
+	return {
+		icon = ns.ItemIconFile(id),
+		text = ns.Colored(id),
+		sub = sub or ns.Slot(id),
+		right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. ns.GoldChance(pct),
+		item = id,
+		pct = pct,
+		from = from,
+		owned = owned,
+		onEnter = ItemTip,
+		onClick = ItemClick,
+	}
+end
+
+-- ---------------------------------------------------------------- the panes
+
 local function Selected()
 	local inst = ns.Instance(ns.db.map) or ns.Instances()[1]
-	local src = inst and inst.list and (inst.list[ns.db.src] or inst.list[1])
-	return inst, src
+	local n = ns.SourceIndex(inst, ns.db.npc, ns.db.name)
+	local src = inst and inst.list and inst.list[n]
+	if src and src.kind == "trash" and ns.db.trash == false then
+		n = 1
+		src = inst.list[1]
+	end
+	return inst, n, src
+end
+
+local function ClearSearch()
+	query = nil
+	if frame and frame.search then
+		frame.search:SetText("")
+	end
+end
+
+-- Chooses a boss (n) of an instance, clears the search and shows it.
+local function Pick(inst, n)
+	ns.Select(inst, n)
+	newerPick = nil
+	ClearSearch()
+	UI.Sound("click")
+	ns.RefreshWindow()
 end
 
 function ns.RefreshWindow()
 	if not (frame and frame:IsShown()) then
 		return
 	end
-	local inst, src = Selected()
+	local inst, n, src = Selected()
+	local trashOn = ns.db.trash ~= false
+	local picked = newerPick and not query
+	if picked then
+		inst, n, src = nil, nil, nil
+	end
+
+	-- A change of choice sends the panes to their first row.
+	local key = picked and ("n:" .. newerPick) or (query and "q") or (inst and (inst.map .. ":" .. n))
+	if (inst and inst.map or newerPick or "q") ~= lastMap then
+		Top(frame.mid)
+	end
+	if key ~= lastKey then
+		Top(frame.right)
+	end
+	lastMap, lastKey = inst and inst.map or newerPick or "q", key
 
 	-- Left: dungeons, raids, then the ones Forever added (no loot here yet).
 	local left, section = {}, nil
@@ -166,87 +289,139 @@ function ns.RefreshWindow()
 			right = DIM .. ns.Levels(i) .. "|r",
 			selected = i == inst,
 			onClick = function()
-				ns.db.map, ns.db.src = i.map, 1
-				UI.Sound("click")
-				ns.RefreshWindow()
+				Pick(i, 1)
+			end,
+			onEnter = function()
+				GameTooltip:SetText(i.name, 1, 0.82, 0)
+				for _, line in ipairs(ns.InstanceLines(i)) do
+					GameTooltip:AddLine(line, 1, 1, 1, true)
+				end
 			end,
 		}
 	end
 	local newer = (ns.Data and ns.Data.newer) or {}
 	if #newer > 0 then
-		left[#left + 1] = { head = "Added By Forever" }
+		left[#left + 1] = { head = "Added in Forever" }
 		for _, name in ipairs(newer) do
 			left[#left + 1] = {
 				text = DIM .. name .. "|r",
-				onEnter = function()
-					GameTooltip:SetText(name, 1, 0.82, 0)
-					GameTooltip:AddLine("Forever added this dungeon. Its loot is not in Loot Browser's data yet.", 1, 1, 1, true)
+				selected = picked and newerPick == name,
+				onClick = function()
+					newerPick = name
+					ClearSearch()
+					UI.Sound("click")
+					ns.RefreshWindow()
 				end,
 			}
 		end
 	end
 	Fill(frame.left, left)
-	frame.left.title:SetText("Dungeons and Raids")
 
-	-- Middle: the instance's bosses in order, its rares, its trash.
-	local mid = {}
-	section = nil
-	if inst then
-		for n, s in ipairs(inst.list or {}) do
-			local head = s.kind == "boss" and "Bosses" or s.kind == "rare" and "Rares" or "Trash"
-			if head ~= section then
-				mid[#mid + 1] = { head = head }
-				section = head
-			end
+	local mid, right = {}, {}
+	local emptyText = "No drops listed."
+	local trashSel = false
+	if query then
+		-- Matches across every instance: bosses in the middle, items on the right.
+		local bosses, items = ns.Find(query, MAX_FOUND)
+		for _, b in ipairs(bosses) do
+			local s = b.inst.list[b.n]
 			mid[#mid + 1] = {
-				text = s.kind == "trash" and "Trash Drops" or s.name,
-				right = DIM .. #ns.Loot(s) .. "|r",
-				selected = s == src,
+				text = s.name .. DIM .. ", " .. b.inst.name .. "|r",
+				right = DIM .. ("%d"):format(#ns.WindowLoot(s)) .. "|r",
 				onClick = function()
-					ns.db.map, ns.db.src = inst.map, n
-					UI.Sound("click")
-					ns.RefreshWindow()
-				end,
-				onEnter = function()
-					GameTooltip:SetText(ns.SourceName(inst, s), 1, 0.82, 0)
-					GameTooltip:AddLine(("%d items worth listing."):format(#ns.Loot(s)), 1, 1, 1, true)
-					if s.kind == "trash" then
-						GameTooltip:AddLine("What the other creatures here drop that nothing outside the dungeons and raids does, at the best chance of any of them.", 0.7, 0.7, 0.7, true)
-					end
+					Pick(b.inst, b.n)
 				end,
 			}
+		end
+		frame.mid.title:SetText("Bosses matching \"" .. query .. "\"")
+		for _, it in ipairs(items) do
+			local s = it.inst.list[it.n]
+			local from = { name = s.name, trash = s.kind == "trash" }
+			local e = ItemRow(it.id, it.pct, from, (s.kind == "trash" and "Trash" or s.name) .. ", " .. it.inst.name)
+			e.onClick = function(row)
+				if Modified() then
+					ItemClick(row)
+				else
+					Pick(it.inst, it.n)
+				end
+			end
+			right[#right + 1] = e
+		end
+		frame.right.title:SetText("Items matching \"" .. query .. "\"")
+		emptyText = "Nothing matches."
+	elseif inst then
+		-- Middle: the instance's bosses in order, its rares, its trash.
+		for _, s in ipairs(ns.Sections(inst, trashOn)) do
+			if s.head then
+				mid[#mid + 1] = { head = s.head }
+			else
+				local count = #ns.WindowLoot(s.src)
+				local isTrash = s.src.kind == "trash"
+				mid[#mid + 1] = {
+					text = isTrash and "Trash Drops" or (s.no and (s.no .. ". " .. s.src.name) or s.src.name),
+					right = DIM .. (count == 1 and "1 item" or (count .. " items")) .. "|r",
+					selected = s.n == n,
+					onClick = function()
+						Pick(inst, s.n)
+					end,
+					onEnter = function()
+						GameTooltip:SetText(ns.SourceName(inst, s.src), 1, 0.82, 0)
+						GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
+						if s.src.kind == "rare" then
+							GameTooltip:AddLine("Rare spawn: not there every run.", 0.7, 0.7, 0.7, true)
+						elseif isTrash then
+							GameTooltip:AddLine("What the other creatures here drop that nothing outside the dungeons and raids does, at the best chance of any one of them.", 0.7, 0.7, 0.7, true)
+						end
+					end,
+				}
+			end
 		end
 		frame.mid.title:SetText(inst.name .. "  " .. DIM .. (inst.raid and "Raid" or "Dungeon") .. " " .. ns.Levels(inst) .. "|r")
-	else
-		frame.mid.title:SetText("")
-	end
-	Fill(frame.mid, mid)
 
-	-- Right: the drops, best quality first, then likeliest.
-	local right = {}
-	if src then
-		for _, e in ipairs(ns.Loot(src)) do
-			right[#right + 1] = {
-				icon = ns.ItemIconFile(e.id),
-				text = ns.Colored(e.id),
-				right = ns.Chance(e.pct),
-				item = e.id,
-				onEnter = ItemTip,
-				onClick = ItemClick,
-			}
+		-- Right: the boss's own drops (best quality, then likeliest), then its rare extras.
+		if src then
+			trashSel = src.kind == "trash"
+			local from = { name = src.name, trash = trashSel }
+			local own, extra = ns.Split(ns.WindowLoot(src))
+			for _, e in ipairs(own) do
+				right[#right + 1] = ItemRow(e.id, e.pct, from)
+			end
+			if #extra > 0 then
+				right[#right + 1] = { head = ns.EXTRAS }
+				for _, e in ipairs(extra) do
+					right[#right + 1] = ItemRow(e.id, e.pct, from)
+				end
+			end
+			frame.right.title:SetText(ns.SourceName(inst, src))
+		else
+			frame.right.title:SetText("")
 		end
-		frame.right.title:SetText(ns.SourceName(inst, src))
 	else
-		frame.right.title:SetText("")
+		-- A dungeon Forever added: chosen, but there is nothing to list.
+		frame.mid.title:SetText(newerPick or "")
+		frame.right.title:SetText(newerPick or "")
+		if newerPick then
+			emptyText = ("Forever added %s. Its loot is not in Loot Browser yet."):format(newerPick)
+		end
 	end
+	frame.trashSel = trashSel
+	frame.right.subW = frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
+	Fill(frame.mid, mid)
 	Fill(frame.right, right)
-	frame.empty:SetShown(#right == 0)
+
+	local rows = 0
+	for _, e in ipairs(right) do
+		rows = rows + (e.head and 0 or 1)
+	end
+	frame.empty:SetText(emptyText)
+	Vis(frame.empty, rows == 0)
+	Vis(frame.empty.art, rows == 0)
 end
 
 local function Layout(f)
 	local w = f:GetWidth()
 	w = type(w) == "number" and w > 0 and w or W
-	local rightW = math.max(200, w - LEFT_W - MID_W - 36)
+	local rightW = w - LEFT_W - MID_W - GUTTERS -- what the pane is, not what we would like it to be
 	f.left:ClearAllPoints()
 	f.left:SetPoint("TOPLEFT", 10, TOP)
 	f.left:SetPoint("BOTTOMLEFT", 10, BOTTOM)
@@ -262,26 +437,65 @@ local function Layout(f)
 	ns.RefreshWindow()
 end
 
+local function OnSearchText(box)
+	local ok, text = pcall(box.GetText, box)
+	text = ok and type(text) == "string" and strtrim(text):lower() or ""
+	local q = #text >= 2 and text or nil
+	if q ~= query then
+		query = q
+		newerPick = nil
+		Top(frame.mid)
+		Top(frame.right)
+	end
+	ns.RefreshWindow()
+end
+
 local function Build()
 	frame = UI.Window(root.ID.prefix .. "LootBrowserFrame", "Loot Browser", W, H, ns.icon)
 	if type(frame.Inset) == "table" then
 		frame.Inset:Hide() -- the panes bring their own insets
 	end
-	frame.left, frame.mid, frame.right = Pane(frame), Pane(frame), Pane(frame)
+	frame.left = Pane(frame, COL_LEFT)
+	frame.mid = Pane(frame, COL_MID, "Items", function()
+		return "Items", { "How many items the boss can drop." }
+	end)
+	frame.right = Pane(frame, COL_RIGHT, "Chance", function()
+		return "Chance", { frame.trashSel and "Best chance from any one creature here." or "Chance per kill. A boss drops several items, so its chances add up past 100%." }
+	end)
+	frame.left.title:SetText("Dungeons and Raids")
+
+	-- The search box takes the band right of the portrait, like the hub's.
+	frame.search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
+	frame.search:SetHeight(20)
+	frame.search:SetAutoFocus(false)
+	if type(frame.search.Instructions) == "table" and frame.search.Instructions.SetText then
+		frame.search.Instructions:SetText("Search bosses and items")
+	end
+	frame.search:SetPoint("TOPLEFT", 72, -34)
+	frame.search:SetPoint("RIGHT", frame, "RIGHT", -16, 0)
+	-- Hooked, not set: the template's own handlers show the clear button and drop the focus.
+	frame.search:HookScript("OnTextChanged", UI.Safe(OnSearchText, ns))
+	frame.search:HookScript("OnEscapePressed", function(self)
+		if query then
+			self:SetText("") -- the text change clears the search
+		end
+	end)
+
 	frame.empty = UI.Empty(frame.right, UI.ATLAS.search, 220)
-	frame.empty:SetText("Nothing worth listing.")
 	frame.note = UI.Text(frame, "GameFontDisableSmall")
 	frame.note:SetPoint("BOTTOMLEFT", 14, 10)
-	frame.note:SetText("Classic drop data (cmangos): Forever may have changed some drops. Shift-click links an item, ctrl-click tries it on.")
+	frame.note:SetWordWrap(false)
+	frame.note:SetText(ns.NOTE)
 	frame.gear = UI.IconButton(frame, 18, UI.GEAR_ICON, function()
 		UI.HandOff(frame)
 		root.OpenSettings(ns)
 	end)
 	frame.gear:SetPoint("BOTTOMRIGHT", -26, 6)
+	frame.note:SetPoint("RIGHT", frame.gear, "LEFT", -8, 0)
 	UI.Tip(frame.gear, function()
 		return "Settings", { "Loot Browser's settings." }
 	end)
-	UI.Resizable(frame, "lootbrowser", 660, 380, Layout)
+	UI.Resizable(frame, "lootbrowser", MIN_W, 380, Layout)
 end
 
 function ns.OnOpen()
@@ -291,8 +505,18 @@ function ns.OnOpen()
 	if not frame then
 		Build()
 	end
+	if not ns.db.map then
+		ns.Select(ns.DefaultInstance()) -- where you are, else the first dungeon for your level
+	end
 	frame:Show()
 	Layout(frame)
+	for _, p in ipairs({ frame.left, frame.mid, frame.right }) do
+		for i = 1, math.min(8, #p.rows) do
+			if p.rows[i]:IsShown() then
+				UI.FadeIn(p.rows[i], 0.03 * i)
+			end
+		end
+	end
 end
 
 function ns.CloseWindow()

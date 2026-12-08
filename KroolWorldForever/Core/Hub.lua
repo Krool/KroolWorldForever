@@ -259,7 +259,7 @@ local function Build()
 
 	-- The search box takes the line under the title; what it finds takes the cards' place.
 	hub.pane = UI.SearchPane(hub, {
-		hint = "Search features, recipes and materials",
+		hint = "Search features, recipes, materials and loot",
 		extra = FeatureMatches,
 		onActive = function(on)
 			hub.searching = on

@@ -1,5 +1,6 @@
 -- Loot Browser's client: Kill Value's (widgets that take any method, items, slash commands), plus
--- the tooltip calls the window makes and the game's modified click.
+-- the tooltip calls the window makes, the game's modified click, the search box, the player's
+-- instance and level, and what the player has.
 
 __include("killvalue/stubs.lua")
 
@@ -28,4 +29,78 @@ end
 
 C_Item.GetItemIconByID = function(id)
 	return 134344
+end
+
+-- Equipment: ItemCache[id] = { equip = "INVTYPE_HEAD", subtype = "Plate" } (instant data, like the client).
+INVTYPE_HEAD = "Head"
+INVTYPE_WEAPON = "One-Hand"
+INVTYPE_FINGER = "Finger"
+C_Item.GetItemInfoInstant = function(id)
+	local i = ItemCache[id]
+	if not i then
+		return nil
+	end
+	return id, "type", i.subtype or "", i.equip or "", 0, i.class or 15, i.sub or 0
+end
+Owned, Worn = {}, {} -- [id] = true: in the bags or bank / on the character
+C_Item.GetItemCount = function(id)
+	return Owned[id] and 3 or 0
+end
+C_Item.IsEquippedItem = function(id)
+	return Worn[id] or false
+end
+
+-- GetInstanceInfo: the 8th value is the instance's map id (a world map outside an instance).
+InstanceMapID = 0
+function GetInstanceInfo()
+	return "Somewhere", "party", 1, "Normal", 5, 0, false, InstanceMapID
+end
+
+ShiftDown, CtrlDown = false, false
+function IsShiftKeyDown()
+	return ShiftDown
+end
+function IsControlKeyDown()
+	return CtrlDown
+end
+
+-- Frames from CreateFrame keep their text, hooked scripts and scroll position, for the window checks.
+-- Font strings and frames also keep their anchors (.points), a font string's width and its font
+-- template, which is how the checks see where text sits.
+local function Points(w)
+	w.points = {}
+	w.SetPoint = function(self, ...)
+		self.points[#self.points + 1] = { ... }
+	end
+	w.ClearAllPoints = function(self)
+		self.points = {}
+	end
+end
+local baseCreateFrame = CreateFrame
+function CreateFrame(...)
+	local f = baseCreateFrame(...)
+	Points(f)
+	f.HookScript = function(self, which, fn)
+		self.scripts[which] = fn
+	end
+	f.GetText = function(self)
+		return self.text
+	end
+	f.SetVerticalScroll = function(self, v)
+		self.vscroll = v
+	end
+	f.Instructions = { SetText = function(self, t)
+		self.text = t
+	end }
+	local baseFS = f.CreateFontString
+	f.CreateFontString = function(self, ...)
+		local fs = baseFS(self, ...)
+		Points(fs)
+		fs.template = select(3, ...)
+		fs.SetWidth = function(s, w)
+			s.width = w
+		end
+		return fs
+	end
+	return f
 end
