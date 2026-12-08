@@ -196,6 +196,14 @@ local function Facts(ctx, link, id)
 		end
 		if not f.skip then
 			f.auction = root.AuctionPrice(link or id)
+			-- One cheap listing must not make a valuable item the least valuable thing carried (owner,
+			-- 2026-12-08, as Skill-Up Odds 0.39.0): a lowest listing under LOW_LISTING x the usual price
+			-- (Market Movers' record, when it runs) is taken for bait and valued at the usual price.
+			local info = f.auction and root.PriceInfo(id)
+			local usual = info and type(info.usual) == "number" and info.usual > 0 and info.usual or nil
+			if usual and f.auction < root.LOW_LISTING * usual then
+				f.lowAuction, f.usualAuction, f.auction = f.auction, usual, usual
+			end
 			f.auctionAge = f.auction and root.AuctionAge(link or id) or nil
 			local e = ctx.DE and ctx.DE.Evaluate and ctx.DE.Evaluate(id, quality, classID, itemLevel)
 			f.de = e and e.value or nil
@@ -278,6 +286,8 @@ function ns.SlotValue(bag, slot, ctx)
 	end
 	return {
 		unsure = how == "disenchant" and f.deUnsure or nil,
+		low = how == "auction" and f.lowAuction or nil, -- the lone low listing passed over
+		usual = how == "auction" and f.usualAuction or nil, -- ...and the usual price used
 		bag = bag,
 		slot = slot,
 		id = id,
@@ -326,6 +336,9 @@ function ns.Detail(m)
 	local text = GREY .. HOW[m.how] .. "|r"
 	if m.count > 1 then
 		text = GREY .. m.count .. " x|r " .. root.Money(m.unit) .. GREY .. " " .. HOW[m.how] .. "|r"
+	end
+	if m.low then
+		text = text .. " " .. OLD .. "(low listing " .. root.Money(m.low) .. ", usually " .. root.Money(m.usual) .. ")|r"
 	end
 	if m.unsure then
 		text = text .. " " .. OLD .. "(unconfirmed)|r"
@@ -591,6 +604,7 @@ end
 ns.title = "Least Valuable"
 ns.description = "Marks the bag slot worth the least, so you know what to sell or drop first: its whole stack "
 	.. "at the best of its vendor price, auction price and, on a character with Enchanting, disenchant value. "
+	.. "An auction listing far under the usual price (with Market Movers' record) is taken for bait and valued at the usual price. "
 	.. "It never marks quest items, keys, "
 	.. "ammunition, class reagents, profession tools, unopened containers, equipment-set gear, buff food, items worth "
 	.. "nothing (the Hearthstone), or anything you /kwl ignore."

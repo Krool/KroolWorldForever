@@ -311,6 +311,8 @@ local function LootEntry(ctx, link, id, count, isQuest)
 	end
 	e.how, e.unit, e.value = how, unit, unit * count
 	e.unsure = how == "disenchant" and f.deUnsure or nil
+	e.low = how == "auction" and f.lowAuction or nil -- see Facts: a lone low listing, valued at the usual price
+	e.usual = how == "auction" and f.usualAuction or nil
 	return e
 end
 
