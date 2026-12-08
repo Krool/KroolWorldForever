@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.40.0
+
+- **Dungeon Entrances: a pin at every dungeon and raid door.** A new feature, and a new single
+  addon, KW Dungeon Entrances. Forever's world map shows no dungeon entrances. This puts a pin at
+  the door of each of the 19 dungeons and 4 raids Forever's dungeon finder lists, read from the
+  game's own data. Hover a pin for the name, dungeon or raid, and the zone; Blackrock Mountain's
+  four doors share one pin. Dungeons and raids each have their own switches for zone maps and
+  continent maps, an icon size and an opacity. `/kwe` names the dungeons of your zone or the
+  nearest door, `/kwe go <name>` puts the game's map pin on a door, and `/kwe all` lists every one.
+  Forever's new dungeons have no door in the game's data yet, so they have no pin. With the
+  OpenMap addon's map showing, these pins step aside: OpenMap draws its own entrances.
+- **Boats And Zeppelins: steps aside for OpenMap.** OpenMap's stitched map draws its own boats and
+  zeppelins, and a pin of ours showed only for the zone under its view. While OpenMap's map shows,
+  these pins hide; on the game's own map they are back.
+
 ## 0.39.0
 
 - **Skill-Up Odds: priced on what the grind's materials cost.** "Few listed" is gone: on a busy

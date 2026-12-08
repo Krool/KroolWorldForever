@@ -350,6 +350,67 @@ end)
 check("/kwf entrances on", ns.enabled, true)
 check("on again: the open map gets its pins", #Shown(), 20)
 
+-- OpenMap (another addon) swaps in its own stitched map with its own icons: the pins stand aside
+-- while it is on and come back when it goes off.
+local here = WorldMapFrame:GetMapID()
+local before = #Shown()
+check("OpenMap: the test starts with pins", before > 0, true)
+local stitched, watched = false, {}
+OpenMapAPI = {
+	IsStitched = function()
+		return stitched
+	end,
+	Showing = function()
+		return stitched and "stitched" or false
+	end,
+	RegisterCallback = function(owner, event, fn)
+		watched[#watched + 1] = { owner = owner, event = event, fn = fn }
+	end,
+}
+-- (every feature of the bundle registers; OpenMap calls each, as CallbackHandler does)
+local function Mine()
+	local n, event = 0, nil
+	for _, w in ipairs(watched) do
+		if w.owner == ns then
+			n, event = n + 1, w.event
+		end
+	end
+	return n, event
+end
+local function Fire(on)
+	for _, w in ipairs(watched) do
+		w.fn("OpenMap_StitchedChanged", on)
+	end
+end
+FireEvent("ADDON_LOADED", "OpenMap")
+check("OpenMap: watched once it loads", (Mine()), 1)
+check("OpenMap: watches its stitched map", select(2, Mine()), "OpenMap_StitchedChanged")
+FireEvent("ADDON_LOADED", "SomeOtherAddon")
+check("OpenMap: watched only once", (Mine()), 1)
+stitched = true
+Fire(true)
+check("OpenMap on: the pins go at once", #Shown(), 0)
+OpenMap(here)
+check("OpenMap on: opening the map shows none", #Shown(), 0)
+stitched = false
+Fire(false)
+check("OpenMap off: the pins come back at once", #Shown(), before)
+OpenMapAPI.Showing = function()
+	return "pad"
+end
+OpenMap(here)
+check("OpenMap's controller view: none", #Shown(), 0)
+OpenMapAPI = {
+	IsStitched = function()
+		error("broken")
+	end,
+}
+OpenMap(here)
+check("OpenMap erroring: the pins show", #Shown(), before)
+OpenMapAPI = nil
+OpenMap(here)
+check("no OpenMap: the pins show", #Shown(), before)
+
 local mine = 0
 for _, err in ipairs(KroolWorldForeverDB.errors or {}) do
 	if err.feature == "entrances" then

@@ -511,7 +511,8 @@ function ns.Refresh()
 	if not map then
 		return
 	end
-	if not ns.enabled or not map:IsShown() then
+	-- (with OpenMap's map on, its own icons stand in: root.Map.OpenMapShowing)
+	if not ns.enabled or not map:IsShown() or root.Map.OpenMapShowing() then
 		HideFrom(1)
 		return
 	end
@@ -569,12 +570,23 @@ local function Hook()
 	map:HookScript("OnHide", refresh)
 end
 
+-- OpenMap's map turning on or off: the pins go or come back. OpenMap can load after this addon, so
+-- this is tried again at each ADDON_LOADED until it takes.
+local function Watch()
+	if not ns.openMap then
+		ns.openMap = root.Map.WatchOpenMap(ns, function()
+			root.TryQuiet(ns, "refresh", ns.Refresh)
+		end)
+	end
+end
+
 -- ---------------------------------------------------------------- settings and commands
 
 ns.title = "Boats And Zeppelins"
 ns.description = "Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, how long a round trip takes and how long the boat waits at the dock. "
 	.. "The routes come from the game's own data, so the new ones are there too. It cannot tell when the next one arrives. "
-	.. "Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind."
+	.. "Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. "
+	.. "With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own."
 ns.icon = "Interface\\Icons\\INV_Misc_Spyglass_02"
 ns.blurb = "Map pins for every boat and zeppelin"
 ns.options = {
@@ -770,10 +782,12 @@ end
 -- The world map loads with the game, but not before every addon: wait for it when it is late.
 ns:RegisterEvent("ADDON_LOADED", function()
 	Hook()
+	Watch()
 end)
 
 function ns.OnEnable()
 	Hook()
+	Watch()
 	root.TryQuiet(ns, "refresh", ns.Refresh)
 end
 

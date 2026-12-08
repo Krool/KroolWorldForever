@@ -1,9 +1,11 @@
 # Dungeon Entrances (feature)
 
-**0.40.0 (2026-12-07), as a bundle feature and as KW Dungeon Entrances.** From a player's comment on
+**0.40.0 (2026-12-08), as a bundle feature and as KW Dungeon Entrances.** From a player's comment on
 KW Boats And Zeppelins' page (antarek, 2026-12-07), who asked for NPC, travel, dungeon and raid
 icons with a switch per map and a size and opacity per kind. The owner uses Questie's Townsfolk
-icons for the NPCs and chose to build only what Questie does not do: dungeon and raid doors.
+icons for the NPCs and chose to build only what Questie does not do: dungeon and raid doors. After
+the comparison below (OpenMap already draws most of the ask), the owner dropped a wider map icons
+addon and shipped this one alone (2026-12-08).
 
 **A pin on the world map at the door of every dungeon and raid.** Hover a pin for its name, whether
 it is a dungeon or a raid, and its zone.
@@ -91,9 +93,12 @@ client.
   each shown only from its own zoom, so none at continent zoom; overlapping ones decluttered). One
   icon size for all of it, and no minimap icons. It keeps Questie's icons on its map and honors
   Questie's Hide Icons On Continents (Map/Extras.lua). Its API (API.lua, docs/api.md) gives an addon
-  that draws on the canvas the world-to-canvas position and the frame level to sit above its art;
-  this feature does not use it yet, so with OpenMap it draws a second entrance icon over OpenMap's
-  own, and only for the map under the view. Boats And Zeppelins does the same with its boats.
+  that draws on the canvas the world-to-canvas position and the frame level to sit above its art.
+  A pin on Blizzard's canvas shows only for the map under its view, over or under OpenMap's own
+  icon, so since 0.40.0 this feature and Boats And Zeppelins hide their pins while OpenMap's map
+  shows (`root.Map.OpenMapShowing`: `OpenMapAPI.IsStitched()`, or its controller view), and
+  `OpenMap_StitchedChanged` (`root.Map.WatchOpenMap`) brings them back. OpenMap loads after us,
+  so the watch is tried again at each ADDON_LOADED.
 - So the comment's whole ask (NPCs by type, a switch per map level including the minimap, size and
   opacity per type, no HandyNotes) is in none of them. QuestieDB's public API (`LibQuestieDB`,
   `Enum.npcFlags`, Forever NPC corrections) has the NPC data; Skill-Up Odds already reads its
@@ -103,4 +108,6 @@ client.
 ## Still to check in the game
 
 That the icons draw, that the pins stand at the doors (Deadmines, Wailing Caverns, Blackrock
-Mountain), the client's instance names, and that a click on a pin still moves the map.
+Mountain), the client's instance names, that a click on a pin still moves the map, on the
+windowed and the maximized map, and that the pins go when OpenMap's map is on and come back when it
+is off.

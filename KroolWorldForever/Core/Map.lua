@@ -179,3 +179,34 @@ function M.Pin(continent, x, y, maps)
 	end
 	return false
 end
+
+-- OpenMap (another addon) swaps the world map for one stitched map and draws its own dungeon
+-- entrances, boats and zeppelins there. A pin on Blizzard's canvas would show only for the map
+-- under its view, and over or under its own icons: map pins stand aside while it is on (true then).
+-- Its controller view ("pad") hides Blizzard's canvas, so pins stand aside there too.
+function M.OpenMapShowing()
+	local api = OpenMapAPI
+	if type(api) ~= "table" then
+		return false
+	end
+	local ok, on = pcall(function()
+		if type(api.Showing) == "function" and api.Showing() == "pad" then
+			return true
+		end
+		return type(api.IsStitched) == "function" and api.IsStitched() == true
+	end)
+	return ok and on == true
+end
+
+-- Calls fn when OpenMap's map turns on or off. owner: a table or string unique to the caller. OpenMap may
+-- load after us: returns true once registered, false while there is nothing to register with yet.
+function M.WatchOpenMap(owner, fn)
+	local api = OpenMapAPI
+	if type(api) ~= "table" or type(api.RegisterCallback) ~= "function" then
+		return false
+	end
+	local ok = pcall(api.RegisterCallback, owner, "OpenMap_StitchedChanged", function()
+		fn()
+	end)
+	return ok
+end

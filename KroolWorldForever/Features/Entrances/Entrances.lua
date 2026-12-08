@@ -270,7 +270,8 @@ function ns.Refresh()
 	if not map then
 		return
 	end
-	if not ns.enabled or not map:IsShown() then
+	-- (with OpenMap's map on, its own icons stand in: root.Map.OpenMapShowing)
+	if not ns.enabled or not map:IsShown() or root.Map.OpenMapShowing() then
 		HideFrom(1)
 		return
 	end
@@ -329,13 +330,24 @@ local function Hook()
 	map:HookScript("OnHide", refresh)
 end
 
+-- OpenMap's map turning on or off: the pins go or come back. OpenMap can load after this addon, so
+-- this is tried again at each ADDON_LOADED until it takes.
+local function Watch()
+	if not ns.openMap then
+		ns.openMap = root.Map.WatchOpenMap(ns, function()
+			root.TryQuiet(ns, "refresh", ns.Refresh)
+		end)
+	end
+end
+
 -- ---------------------------------------------------------------- settings and commands
 
 ns.title = "Dungeon Entrances"
 ns.description = "Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name and the zone it is in. "
 	.. "Forever's own map shows no entrances; the doors come from the game's own data. "
 	.. "Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. "
-	.. "Forever's new dungeons have no door in the game's data yet, so they have no pin."
+	.. "Forever's new dungeons have no door in the game's data yet, so they have no pin. "
+	.. "With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
 ns.blurb = "Map pins at every dungeon and raid door"
 ns.options = {
@@ -578,10 +590,12 @@ end
 -- The world map loads with the game, but not before every addon: wait for it when it is late.
 ns:RegisterEvent("ADDON_LOADED", function()
 	Hook()
+	Watch()
 end)
 
 function ns.OnEnable()
 	Hook()
+	Watch()
 	root.TryQuiet(ns, "refresh", ns.Refresh)
 end
 

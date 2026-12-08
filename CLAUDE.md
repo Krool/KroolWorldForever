@@ -172,10 +172,8 @@ before writing addon code.
   under one version. The same run builds every standalone from the tag
   (`dist\<Folder>-x.y.z.zip`, attached too); versions are lockstep.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
-  game only, through the dev junction to this tree. **Dungeon Entrances is held** (2026-12-07):
-  built and tested, waiting on the owner's call whether it ships alone or grows into a wider map
-  icons addon (docs/features/entrances.md). Market Movers and Boats And Zeppelins were held until
-  0.21.0 and 0.22.0.
+  game only, through the dev junction to this tree. Nothing is held now (Market Movers, Boats And
+  Zeppelins and Dungeon Entrances were, until 0.21.0, 0.22.0 and 0.40.0).
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
     bundle zip, `build.js --release` skips the standalone, `publish.ps1` never uploads it, and
     `settings-doc.js` keeps it out of the README.

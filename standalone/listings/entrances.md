@@ -5,7 +5,7 @@
 - **Main category:** Map & Minimap.
 - **Relations:** none.
 - **Logo:** `standalone/logos/entrances.png`
-- **Status:** first release with 0.40.0.
+- **Status:** first released with 0.40.0 (2026-12-08).
 - **Media:** none yet.
 
 ## Summary
@@ -20,6 +20,7 @@ A pin on the world map at the door of every dungeon and raid in WoW Forever, who
 - Dungeons and raids each have their own settings: show on zone maps, show on continent maps (and the world map), icon size, and opacity. Raids on the continent map but not on zone maps, say, or dungeons faded to half.
 - `/kwe` names the dungeons and raids of the zone you are in, or the nearest door. `/kwe <name>` finds one. `/kwe go <name>` puts the game's map pin on its door. `/kwe all` lists every one.
 - Forever's new dungeons, such as the City of Dalaran and Blackmaw Hold, have no door in the game's data yet, so they have no pin. `/kwe all` names them.
+- With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, these pins step aside: OpenMap draws its own dungeon entrances.
 - Map pins only: no minimap icons.
 
 Settings: Esc > Options > AddOns > KW Dungeon Entrances.

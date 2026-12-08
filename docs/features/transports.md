@@ -185,6 +185,14 @@ addon code taints. The feature hooks `WorldMapFrame`'s `OnMapChanged`, `OnCanvas
 being looked at. What it answers for a map of another continent is not known, so the feature
 compares continents itself (`C_Map.GetWorldPosFromMapPos`) before asking.
 
+## With OpenMap (0.40.0)
+
+OpenMap (another addon, MIT) swaps the world map for one stitched map and draws its own boats,
+zeppelins and routes there. A pin on Blizzard's canvas showed only for the map under its view, over
+or under OpenMap's own icon, so while OpenMap's map shows the pins hide (`root.Map.OpenMapShowing`,
+shared with Dungeon Entrances; docs/features/entrances.md has the detail). The Deeprun Tram,
+Rut'theran and Dalaran portal pins hide with them. Not seen in the game yet.
+
 ## Seen in the game (2026-11-18, the owner's screenshots)
 
 - The pins draw on the Hillsbrad zone map and the Eastern Kingdoms continent map, on the coast

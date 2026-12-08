@@ -27,6 +27,7 @@ A pin on the world map at every boat dock and zeppelin tower in WoW Forever, say
 - `/kwb` lists the boats and zeppelins of the zone you are in, or names the nearest dock. `/kwb <place>` lists what goes to a place. `/kwb go` puts the game's map pin on the nearest dock. `/kwb all` lists every dock.
 - It shows every route in the game's data. It cannot tell when the next boat arrives, or whether a route is running yet.
 - Settings: show on continent maps, and the pin size.
+- With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, these pins step aside: OpenMap draws its own boats and zeppelins.
 
 Settings: Esc > Options > AddOns > KW Boats And Zeppelins.
 
