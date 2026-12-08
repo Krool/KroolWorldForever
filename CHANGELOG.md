@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.41.1
+
+- **Krool World Forever is now licensed GPL-3.0** (0.41.0 and earlier were MIT). Every zip, the
+  bundle and each KW addon, now carries the license as LICENSE.txt. Nothing in game changes.
+
 ## 0.41.0
 
 - **Least Valuable: one cheap listing no longer makes an item look worthless.** With Market Movers'

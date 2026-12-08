@@ -120,6 +120,9 @@ before writing addon code.
   `root.cmd`. The collision suite fails on a name two copies would both write. A new feature needs
   an entry in `standalone/addons.json` and its folder in Identity.lua's `family` list (a test
   checks), a listing and logo, and a CurseForge project. Details: `standalone/CLAUDE.md`.
+- **License: GPL-3.0 since 0.41.1** (owner, 2026-12-08; MIT before). Data may come from GPL-3.0,
+  MIT, CC BY and CC BY-SA 4.0 sources, credited in README's License section; never Wowhead or Icy
+  Veins (their terms forbid bulk copying). Every zip carries `LICENSE.txt` (build.ps1, build.js).
 - **Characters:** `Core/Characters.lua` is the only roster (`<db>.chars`, keyed by
   `root.CharKey()`, normalized realm). Every character is tracked by default, level 1s included;
   the owner opts bank and mule alts out (owner, 2026-11-14: `/kw chars`, `/kw untrack`, the hub

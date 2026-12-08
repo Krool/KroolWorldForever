@@ -51,6 +51,6 @@ Nothing here deletes, sells, loots or picks anything by itself. Least Valuable's
 
 **Found a bug, or want something added?** Comment on this page, or open an issue on [GitHub](https://github.com/Krool/KroolWorldForever/issues). For a bug, type /kw errors in game and include what it prints.
 
-Open source (MIT): https://github.com/Krool/KroolWorldForever
+Open source (GPL-3.0): https://github.com/Krool/KroolWorldForever
 
 [Donate](https://ko-fi.com/kroolworld)

@@ -525,8 +525,13 @@ cd tools\test; npm install; npm test                                       # all
 
 ## License
 
-Code: [MIT](LICENSE), by Krool. Kill Value's loot baseline and Quest Trash's repeatable quest list are
-extracted from [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0); see LICENSE.
-Quest data is read at runtime from [QuestieDB](https://github.com/Questie/QuestieDB), which is not bundled.
+[GPL-3.0](LICENSE), by Krool, since 0.41.1 (0.41.0 and earlier were MIT). Every zip carries the
+license as `LICENSE.txt`.
+
+Data from [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0), credited to the
+cmangos project: Kill Value's loot, herb, vein and fishing pool baseline, Disenchant Value's tables,
+Skill-Up's trainers and recipe sellers, Reagent Uses' trainer levels and recipe sources, and Quest
+Trash's repeatable quest list. Recipe, material and map data come from WoW: Forever's own client
+tables ([wago.tools](https://wago.tools)). Quest data is read at runtime from [QuestieDB](https://github.com/Questie/QuestieDB), which is not bundled.
 
 [Donate](https://ko-fi.com/kroolworld)

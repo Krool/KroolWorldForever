@@ -146,4 +146,4 @@ Design rules (keep them when changing things):
 Data credits: [QuestieDB](https://github.com/Questie/QuestieDB) (Questie team; read at runtime, not
 bundled) and [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0; the repeatable quest
 ids in `Repeatables.lua`). `Locks.lua` comes from Forever's own Lock table (client data, read from wago.tools), and the
-16 quest ids in `EXTRA_EVENT` from Questie's holiday lists (GPL-3.0). The addon code is MIT licensed.
+16 quest ids in `EXTRA_EVENT` from Questie's holiday lists (GPL-3.0). The addon is GPL-3.0 since 0.41.1 (MIT before).

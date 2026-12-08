@@ -80,6 +80,7 @@ function tocText(e, meta, version) {
     "## Author: " + (meta.Author || "Krool"),
     "## Version: " + version,
     "## Category: " + e.category,
+    "## X-License: GPL-3.0",
   ];
   if (e.curseId) out.push("## X-Curse-Project-ID: " + e.curseId);
   out.push("## IconTexture: " + e.iconTexture);
@@ -161,6 +162,9 @@ function build(opts) {
     }
     fs.writeFileSync(path.join(dest, e.folder + "_Forever.toc"), tocText(e, meta, version));
     if (e.bindings.length) fs.writeFileSync(path.join(dest, "Bindings.xml"), bindingsXml(e));
+    // The GPL-3.0 text ships in every zip (release builds read it from the tagged commit).
+    const license = path.join(opts.src, "LICENSE");
+    if (fs.existsSync(license)) fs.copyFileSync(license, path.join(dest, "LICENSE.txt"));
     built.push(e.folder);
   }
   if (opts.only && !built.length) throw new Error("no manifest entry with key " + opts.only);

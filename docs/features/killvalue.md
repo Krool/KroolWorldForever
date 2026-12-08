@@ -153,7 +153,8 @@ them per object would work the way skins do now.
 
 None of these is wired in. The player's own loot and the factors above are the live correction.
 The 2026-12-08 check was for an AtlasLoot fork (`C:\Users\junk7\KroolWorld\AtlasLootForever`,
-GPLv2-only: it cannot take GPL-3.0 or CC BY-SA data); the licenses matter for this MIT addon too.
+GPLv2-only: it cannot take GPL-3.0 or CC BY-SA data). The owner then chose to build Loot Browser
+into this addon instead and relicensed it GPL-3.0 (2026-12-08, shipped in 0.41.1).
 
 **Usable (licenses checked on GitHub 2026-12-08):**
 - **EG Link output** (github.com/JIVESCORP/eg-link-output-wowf, **CC BY 4.0**, committed daily):
@@ -169,12 +170,13 @@ GPLv2-only: it cannot take GPL-3.0 or CC BY-SA data); the licenses matter for th
   not exist for 71309). Useful: ItemSet (tier sets), DungeonEncounter and LFGDungeons (boss lists of
   the new dungeons), ItemSparse's reputation and PvP rank requirements, ItemExtendedCost.
 
-**GPL-3.0 or CC BY-SA (fine for a GPLv3 project, not for MIT or GPLv2-only):** ForeverDB.net (most
+**GPL-3.0 or CC BY-SA (usable here since the GPL-3.0 relicense; CC BY-SA only at 4.0, which is
+one-way compatible with GPLv3; credit each):** ForeverDB.net (most
 complete dungeon tables with chances; API paid), NorgannonDB (dungeon loot traced to Wowhead), Drop
 Tables and Everloot (CC BY-SA counts), QuestieDB (its LICENSE says "all rights reserved" when in
 doubt), and **cmangos classic-db itself (GPL-3.0)**, which Kill Value's, Disenchant Value's and
-Reagent Uses' generated data come from. Shipping data derived from it in this MIT addon is an open
-question for the owner (raised 2026-12-08).
+Reagent Uses' generated data come from. The relicense settled the question raised 2026-12-08 about
+shipping it in an MIT addon.
 
 **Do not use:** Wowhead (`wowhead.com/forever`: most data, but 403 to scripts and its terms forbid
 bulk collection), Icy Veins, and the unlicensed trackers (forever.lokiy.dev, foreverdroprate.com,

@@ -7,7 +7,7 @@
 .DESCRIPTION
   Runs the fengari suites and the Forever API lint (tools\test, npm test), regenerates the
   README settings tables (tools\settings-doc.js), then zips the KroolWorldForever folder plus
-  CHANGELOG.md. The zip has KroolWorldForever\ at its root, which is what CurseForge, Wago and
+  CHANGELOG.md and the GPL-3.0 text (LICENSE, as LICENSE.txt). The zip has KroolWorldForever\ at its root, which is what CurseForge, Wago and
   manual installs expect. Version comes from the TOC unless -Version is given.
 
   -Ref <commit or tag> packages that commit instead of the working tree (git archive), so the zip
@@ -69,20 +69,22 @@ New-Item -ItemType Directory -Force (Join-Path $stage "KroolWorldForever") | Out
 if ($Ref) {
 	# The commit's files, not the tree's. A tar file on disk: PowerShell 5.1 corrupts binary pipes.
 	$tar = Join-Path $dist "stage.tar"
-	Native $repo { git archive --format=tar -o $tar $Ref KroolWorldForever CHANGELOG.md } "git archive $Ref"
+	Native $repo { git archive --format=tar -o $tar $Ref KroolWorldForever CHANGELOG.md LICENSE } "git archive $Ref"
 	Native $repo { tar.exe -xf $tar -C $stage } "tar"
 	Remove-Item -Force $tar
 	Move-Item -Force (Join-Path $stage "CHANGELOG.md") (Join-Path $stage "KroolWorldForever\CHANGELOG.md")
+	Move-Item -Force (Join-Path $stage "LICENSE") (Join-Path $stage "KroolWorldForever\LICENSE.txt")
 	# The standalone generator and its inputs, from the same commit.
 	New-Item -ItemType Directory -Force $srcStage | Out-Null
 	$tar = Join-Path $dist "src.tar"
-	Native $repo { git archive --format=tar -o $tar $Ref KroolWorldForever standalone tools/standalone/build.js } "git archive $Ref (standalone sources)"
+	Native $repo { git archive --format=tar -o $tar $Ref KroolWorldForever standalone tools/standalone/build.js LICENSE } "git archive $Ref (standalone sources)"
 	Native $repo { tar.exe -xf $tar -C $srcStage } "tar"
 	Remove-Item -Force $tar
 } else {
 	$srcStage = $repo
 	Copy-Item -Recurse -Force (Join-Path $addon "*") (Join-Path $stage "KroolWorldForever")
 	Copy-Item -Force (Join-Path $repo "CHANGELOG.md") (Join-Path $stage "KroolWorldForever\CHANGELOG.md")
+	Copy-Item -Force (Join-Path $repo "LICENSE") (Join-Path $stage "KroolWorldForever\LICENSE.txt")
 }
 
 # The zip is named for the version inside it. A name that disagrees with its TOC is two builds
