@@ -16,7 +16,7 @@ After Auctionator scans the auction house, see what is priced unusually: items t
 - When Auctionator finishes a full scan of the auction house, a window beside it shows what is priced unusually, in four tabs:
   - **Materials:** cloth, herbs, ore, leather and the like that are listed in quantity, rising and falling.
   - **Other:** everything else that isn't gear, such as potions and recipes, rising and falling.
-  - **Bargains:** items listed under what a vendor pays for them, and items far under their usual price.
+  - **Bargains:** items listed under what a vendor pays for them, and items far under their usual price. A bargain with fewer than 5 listed says so, such as "1 listed": it may be gone before you buy a stack.
   - **My Bags:** what you carry, against its usual price, the best to sell first.
 - "Usual" is the middle price of the last days, up to a week, so one odd day does not move it.
 - Each row shows a small trend line, the usual price, the price now, the change and the units listed. Hover a row for the days behind the usual price.
