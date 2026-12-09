@@ -71,6 +71,13 @@ do
 	end
 	check("no source in content Forever has not opened", closed, 0)
 	check("no honor rank source (Forever sells only Premier gear)", rank, 0)
+	local zephras = 0
+	for _, s in ipairs(d.src) do
+		if s:match("^[-ah][mR].*%^2521$") then
+			zephras = zephras + 1
+		end
+	end
+	check("Zephras Isle's creature drops are there (ATT's zone files)", zephras > 10, true)
 	check("every class has its armor and weapon rules", (function()
 		for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
 			local p = d.prof[c]
@@ -105,12 +112,14 @@ do
 	add(900012, "3Test Helm Quest", "0;27;1;403;0;;", "-qOld Quest^^^k")
 	add(900013, "3Test Helm Forged", "29;;1;403;0;b;", "-cBlacksmithing 200")
 	add(900014, "3Test Helm Lost", "29;;1;403;0;;", "-mNever Sent")
+	add(900015, "3Test Helm Rare", "29;;1;403;0;;", "-RFernfeather^2521")
 	add(900020, "3Test Two-Hander", "29;;17;201;0;;", "-mBig Thing")
 	add(900021, "3Test One-Hander", "29;;13;200;0;;", "-mSmall Thing")
 	d.items[900100], d.items[900103], d.items[900104] = "2Worn Helm", "2Old Axe", "2Old Shield"
 
-	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true }
+	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true, [900015] = true }
 	local Stats = {
+		[900015] = { ITEM_MOD_STAMINA_SHORT = 8 },
 		[900001] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 5, RESISTANCE0_NAME = 200 },
 		[900002] = { ITEM_MOD_STRENGTH_SHORT = 4, ITEM_MOD_STAMINA_SHORT = 20 },
 		[900003] = { ITEM_MOD_INTELLECT_SHORT = 20 },
@@ -170,7 +179,7 @@ do
 		end,
 	}
 	C_Map = { GetMapInfo = function(m)
-		return m == 1431 and { name = "Duskwood" } or nil
+		return m == 1431 and { name = "Duskwood" } or (m == 2521 and { name = "Zephras Isle" }) or nil
 	end }
 	function GetInventoryItemLink(_, slot)
 		return Worn[slot] and link(Worn[slot]) or nil
@@ -250,14 +259,14 @@ do
 	-- ------------------------------------------------------------ the slots
 	local want = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand", "Off Hand", "Ranged" }
 	check("fifteen slots, in order", table.concat(names(f.left), ","), table.concat(want, ","))
-	check("a slot shows how many upgrades the game has sent so far", plain(rowWith(f.left, "Head").right.text), "4")
+	check("a slot shows how many upgrades the game has sent so far", plain(rowWith(f.left, "Head").right.text), "5")
 	check("a slot with nothing to count shows nothing", plain(rowWith(f.left, "Neck").right.text), "")
 	check("the chosen slot is marked", rowWith(f.left, "Head").entry.selected, true)
 	do
 		local color, text = hover(rowWith(f.left, "Head"))
 		check("a slot's tooltip has a gold title, like the other tabs", color, "1,0.82,0")
 		check("...names what you wear and its item level", text:find("You wear Worn Helm, item level 12.", 1, true) ~= nil, true)
-		check("...and the upgrades", text:find("4 upgrades in this band", 1, true) ~= nil, true)
+		check("...and the upgrades", text:find("5 upgrades in this band", 1, true) ~= nil, true)
 		local _, neck = hover(rowWith(f.left, "Neck"))
 		check("...or that nothing is worn", neck, "Nothing worn here.")
 	end
@@ -297,6 +306,7 @@ do
 	check("a secret stat is ignored, the rest scored (30 - 7 = +23)", plain(rowWith(f.right, "29 Test Helm Secret").right.text), "+23")
 	check("a quest source shows with its zone", plain(rowWith(f.right, "28 Test Helm One").sub.text), "Quest: The Plate Quest, Duskwood")
 	check("a boss source reads Boss, Instance", plain(rowWith(f.right, "30 Test Helm Two").sub.text), "Test Boss, Test Dungeon")
+	check("a creature drop reads Drops from, with (rare) and its zone (ATT zone files)", plain(rowWith(f.right, "29 Test Helm Rare").sub.text), "Drops from Fernfeather (rare) in Zephras Isle")
 	check("a row carries its item for the tooltip and the click", rowWith(f.right, "30 Test Helm Two").itemID, 900002)
 	do
 		local text = flat(rowWith(f.right, "30 Test Helm Two").entry.lines)
@@ -466,7 +476,7 @@ do
 	local ok = pcall(ns.RefreshWindow)
 	check("a secret level does not error (it counts as level 1)", ok, true)
 	check("...a band at level 1 reads 1-4, not past it", plain(rowWith(f.mid, "Next 3 Levels").right.text) .. "|" .. plain(rowWith(f.mid, "Your Level").right.text), "1-4|1")
-	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 9: pick it under Levels.")
+	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 10: pick it under Levels.")
 	Units.player.level = 60
 	ns.RefreshWindow()
 	check("at the cap a band stops at 60", plain(rowWith(f.mid, "Next 10 Levels").right.text), "55-60")

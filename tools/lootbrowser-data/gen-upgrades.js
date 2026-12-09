@@ -17,6 +17,8 @@
 //   AllTheThings' item export (MIT), then from cmangos classic-db's item_template (GPL-3.0).
 // - Loot Browser's own Data.lua (boss and rare drops) and its catalog tabs (TabCrafting, TabFactions, TabPvP,
 //   TabWorld): sources GearSources lacks.
+// - AllTheThings' zone files (MIT, cache/att/zones): gear its outdoor creatures drop, rares above all, for items in
+//   Forever's ItemSparse or that ATT says Forever added, when they have no better source.
 // - cmangos classic-db: quest rewards GearSources lacks (only items Forever's ItemSparse has), each quest's
 //   class and faction limit and zone, vendors' factions.
 //
@@ -415,6 +417,124 @@ const rankGear = new Set(); // classic honor rank gear the PvP tab lists
   catalog("TabSets.lua"); // its names only: a set piece's source is its boss, vendor or recipe, read above
 }
 
+// ATT's zone files (cache/att/zones): the gear ATT lists on an outdoor creature, rares above all (Zephras Isle's
+// are only here). Only a creature in a RARES, WORLD_BOSSES or SPECIAL header, or the one creature (cr) or few
+// (crs) a ZONE_DROPS item names; never a vendor's, trainer's or quest's list. luatext drops comments, so ATT's
+// commented-out content never reaches here; a node stamped REMOVED, or CREATED but not ADDED, is skipped, and so
+// are CLOSED_NPCS. -> Map(item -> [ source ]) with the creature's uiMap for the zone.
+const attDrops = new Map();
+const attStats = { files: 0, creatures: 0, entries: 0 };
+{
+  const { parse, idOf } = require("./luatext");
+  const ATT = path.join(SRC, "att");
+  const mapIds = new Map();
+  for (const m of fs.readFileSync(path.join(ATT, ".config", "constants", "maps.lua"), "utf8").matchAll(/^\s*(\w+)\s*=\s*(\d+);/gm)) mapIds.set("MAP." + m[1], +m[2]);
+  if (mapIds.size < 50) throw new Error("ATT's constants/maps.lua not understood");
+  const DROP_HEADS = new Set(["RARES", "WORLD_BOSSES", "SPECIAL"]);
+  const files = [];
+  const walkDir = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walkDir(path.join(d, e.name));
+      else if (e.name.endsWith(".lua") && !e.name.startsWith(".") && e.name !== "common vendor items.lua") files.push(path.join(d, e.name));
+    }
+  };
+  walkDir(path.join(ATT, "zones"));
+  const tableOf = (v) => [...v.args].reverse().find((a) => a && (a.map || a.arr));
+  const timeline = (m) => ((m && m.timeline && m.timeline.arr) || []).map(idOf);
+  const gone = (m) => {
+    const t = timeline(m);
+    return t.some((x) => /REMOVED_/.test(x)) || (t.some((x) => /CREATED_/.test(x)) && !t.some((x) => /ADDED_/.test(x)));
+  };
+  const addedIn = (m, added) => added || timeline(m).some((x) => /ADDED_1_60_1$/.test(x)); // Forever added it
+  const sideOf = (m, side) => {
+    const r = idOf(m && m.races);
+    return /^ALLIANCE/.test(r) ? "a" : /^HORDE/.test(r) ? "h" : side;
+  };
+  const add = (id, s) => {
+    attStats.entries++;
+    const arr = attDrops.get(id) || [];
+    const old = arr.find((x) => x.npc === s.npc);
+    if (!old) arr.push(s);
+    else if (s.added) old.added = true;
+    attDrops.set(id, arr);
+  };
+  for (const f of files) {
+    const text = fs.readFileSync(f, "utf8");
+    const names = new Map(); // creature -> ATT's comment after it ("Aean Swiftriver <Alliance Outrunner>" -> "Aean Swiftriver")
+    for (const m of text.matchAll(/\bn\((\d+),\s*\{[ \t]*--[ \t]*([^\r\n]*)/g)) names.set(+m[1], m[2].replace(/\s*<.*$/, "").trim());
+    for (const m of text.matchAll(/\bcr = (\d+),[ \t]*--[ \t]*([^\r\n]*)/g)) if (!names.has(+m[1])) names.set(+m[1], m[2].trim());
+    const nameOf = (npc) => names.get(npc) || npcNames.get(npc) || "";
+    const root = parse(text).find((x) => x && x.fn === "maproot");
+    if (!root) continue;
+    const key = idOf(root.args.filter((a) => idOf(a)).pop());
+    const zone = mapIds.get(key) || mapIds.get("MAP." + key);
+    if (!zone) {
+      // Deeprun Tram's root is a header constant, not a map: no outdoor creature to read.
+      attStats.unknownMap = [...(attStats.unknownMap || []), key];
+      if (attStats.unknownMap.length > 2) throw new Error("ATT zone files without a known map: " + attStats.unknownMap.join(", "));
+      continue;
+    }
+    if (CLOSED_MAPS.has(zone)) continue;
+    attStats.files++;
+    // Items directly on a creature (or under a plain header inside it; never inside a quest or another item).
+    const itemsOn = (t, added) => {
+      const out = []; // [{ id, added }]
+      const m = t && t.map;
+      for (const g of ((m && m.groups) || { arr: t ? t.arr : [] }).arr || []) {
+        if (!g || !g.fn) continue;
+        const gt = tableOf(g);
+        if (g.fn === "i" && typeof g.args[0] === "number") {
+          if (!gone(gt && gt.map)) out.push({ id: g.args[0], added: addedIn(gt && gt.map, added) });
+        } else if (g.fn === "n" && typeof g.args[0] !== "number" && !gone(gt && gt.map)) out.push(...itemsOn(gt, addedIn(gt && gt.map, added)));
+      }
+      return out;
+    };
+    const creature = (npc, t, rare, side, added) => {
+      if (CLOSED_NPCS.has(npc) || gone(t && t.map)) return;
+      attStats.creatures++;
+      side = sideOf(t && t.map, side);
+      for (const e of itemsOn(t, addedIn(t && t.map, added))) add(e.id, { kind: rare ? "R" : "m", side, text: nameOf(npc), map: zone, pct: 0, npc, att: true, added: e.added });
+    };
+    const walk = (v, head, side, added) => {
+      if (!v || typeof v !== "object") return;
+      if (v.arr && !v.fn) {
+        for (const x of v.arr) walk(x, head, side, added);
+        return;
+      }
+      if (!v.fn) return;
+      const t = tableOf(v);
+      const m = t && t.map;
+      if (gone(m)) return;
+      const s = sideOf(m, side);
+      const ad = addedIn(m, added);
+      if (v.fn === "n" && typeof v.args[0] === "number") {
+        if (DROP_HEADS.has(head)) creature(v.args[0], t, head === "RARES", s, ad);
+        return; // a creature anywhere else is a vendor, trainer, quest giver or flight master
+      }
+      if (v.fn === "n") {
+        const h = idOf(v.args[0]);
+        if (head === "" && h === "ZONE_DROPS") {
+          for (const g of ((m && m.groups) || t).arr || []) {
+            if (!g || g.fn !== "i" || typeof g.args[0] !== "number") continue;
+            const o = tableOf(g) && tableOf(g).map;
+            if (!o || gone(o)) continue;
+            const crs = typeof o.cr === "number" ? [o.cr] : ((o.crs && o.crs.arr) || []).filter((x) => typeof x === "number");
+            if (crs.length === 0 || crs.length > 3) continue; // a whole zone's creatures is a zone drop, not a creature's
+            for (const npc of crs) if (!CLOSED_NPCS.has(npc)) add(g.args[0], { kind: "m", side: sideOf(o, s), text: nameOf(npc), map: zone, pct: 0, npc, att: true, added: addedIn(o, ad) });
+          }
+          return;
+        }
+        // A top-level header names the section; a header inside one (Alliance Outrunners in RARES) keeps it.
+        if (t) walk((m && m.groups) || { arr: t.arr }, head === "" ? h : head, s, ad);
+        return;
+      }
+      if (v.fn === "maproot" && t) walk((m && m.groups) || { arr: t.arr }, "", s, ad);
+    };
+    walk(root, "", "", false);
+  }
+  if (attStats.files < 40 || attDrops.size < 50) throw new Error(`ATT's zone files not understood: ${attStats.files} files, ${attDrops.size} items`);
+}
+
 // classic-db quest rewards GearSources lacks (Forever's ItemSparse has the item): Classic data, unconfirmed.
 const questRewards = new Map(); // item -> [ source ]
 for (const [qid, q] of quests) {
@@ -435,7 +555,12 @@ const ORDER = "qVcpdmRxorw";
 const record = new Map();
 const instText = (map) => instName.get(map) || (inst.get(map) || [])[0] || "a dungeon";
 
-const ids = new Set([...gear.keys(), ...drops.keys(), ...fromTabs.keys(), ...questRewards.keys()]);
+// An ATT creature drop counts for an item in Forever's ItemSparse, or for one ATT says Forever added (the client's
+// Item table has it; ItemSparse never has Forever's own items: the server sends them).
+const inSparse = (id) => !!(items.get(id) || {}).sparse;
+const attFor = (id) => (attDrops.get(id) || []).filter((a) => inSparse(id) || (items.has(id) && a.added));
+const ids = new Set([...gear.keys(), ...drops.keys(), ...fromTabs.keys(), ...questRewards.keys(), ...[...attDrops.keys()].filter((id) => attFor(id).length)]);
+const attExamples = [];
 for (const id of [...ids].sort((a, b) => a - b)) {
   bump("candidates");
   const it = items.get(id);
@@ -508,6 +633,31 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     if (s.kind === "V" && !s.side && vendorSide.has(s.npc)) s.side = vendorSide.get(s.npc), bump("vendorSided");
     return true;
   });
+  // ATT's outdoor creature drops, for an item in Forever's ItemSparse: only when nothing better (a quest, vendor,
+  // recipe, boss, reputation, PvP, container or object) has it. The same creature already listed gains ATT's zone
+  // and rare mark instead of a second line.
+  const attList = attFor(id);
+  if (attList.length) {
+    const better = srcs.some((s) => "qVcpdrxo".includes(s.kind));
+    if (better) bump("attSkippedForBetter");
+    else {
+      const isNew = !gear.has(id) && !drops.has(id) && !fromTabs.has(id) && !questRewards.has(id);
+      for (const a of attList) {
+        const same = srcs.find((s) => (s.kind === "m" || s.kind === "R") && s.npc === a.npc);
+        if (same) {
+          if (!same.map) same.map = a.map;
+          if (a.kind === "R") same.kind = "R";
+          if (!same.text) same.text = a.text;
+          bump("attSameCreature");
+          continue;
+        }
+        srcs.push({ ...a });
+        bump("attSource");
+        if (isNew && attExamples.length < 400) attExamples.push(`${id} ${it.name}: ${a.kind === "R" ? "rare " : ""}${a.text} (${a.map})`);
+      }
+      if (isNew) bump("attNewItem");
+    }
+  }
   for (const s of srcs) {
     if (s.kind === "d") s.text = s.boss ? `${s.boss}, ${instText(s.inst)}` : instText(s.inst);
     if (!s.side) s.side = g.side;
@@ -536,6 +686,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     continue;
   }
   bump(from);
+  for (const s of keep) if (s.att) bump("attSourceKept");
 
   // The level the band uses: the required level, else the quest's start level, else the item level less 5.
   let band = lv;
@@ -586,7 +737,7 @@ out.push("-- Quest titles ForeverDB's own data lacks: QuestieDB (https://github.
 out.push("-- Names, quality, levels, slot, kind, class limit and binding: Forever's ItemSparse and Item tables (wago.tools); items the client lacks: AllTheThings (MIT, below) and cmangos classic-db (GPL-3.0).");
 out.push("-- Quest rewards ForeverDB lacks, quests' class and faction limits, vendors' factions: cmangos classic-db (GPL-3.0).");
 out.push("-- Boss drops, recipes, reputation and PvP gear: Loot Browser's own Data.lua and Tab*.lua (their headers credit their sources).");
-out.push("-- AllTheThings' item export (MIT License):");
+out.push("-- AllTheThings' item export and zone files (outdoor creature drops), MIT License:");
 for (const l of mit) out.push(l ? "--   " + l : "--");
 out.push("--");
 out.push("-- ns.TabData.upgrades = {");
@@ -614,7 +765,7 @@ L.push(`\tcol = "Gain",`);
 L.push(`\tcolTip = "How much better this is than what you wear in the slot, for the stats you picked.",`);
 L.push(`\tsearch = "Search this slot's items",`);
 L.push(`\tnote = "Gear that fits your class, scored on the stats you pick.",`);
-L.push(`\tcredits = { "Gear lists, class rules and quests: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term; QuestieDB (GPL-3.0).", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks.", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
+L.push(`\tcredits = { "Gear lists, class rules and quests: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term; QuestieDB (GPL-3.0).", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks. Outdoor creature drops: AllTheThings (MIT).", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
 L.push("\tprof = {");
 for (const c of CLASSES) L.push(`\t\t${c} = { a = ${C.luaString(prof[c].a)}, w = ${C.luaString(prof[c].w)}, dw = ${prof[c].dw} },`);
 L.push("\t},");
@@ -654,3 +805,12 @@ console.log({
   bySourceKind: Object.fromEntries([...ORDER].map((k) => [k, by((r) => r.srcs.some((s) => s.kind === k))])),
   classicOnly: by((r) => r.srcs.every((s) => s.k)),
 });
+{
+  const why = {};
+  for (const id of attDrops.keys()) {
+    const k = !attFor(id).length ? "notInItemSparseNorAddedByForever" : !record.has(id) ? "notUpgradeGear" : record.get(id).srcs.some((s) => s.att) ? "listed" : "betterSourceOrSameCreature";
+    why[k] = (why[k] || 0) + 1;
+  }
+  console.log("ATT zone files:", attStats, `${attDrops.size} items on creatures:`, why);
+}
+if (process.argv.includes("--att-examples")) console.log(attExamples.join("\n"));

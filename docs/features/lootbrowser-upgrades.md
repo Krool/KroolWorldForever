@@ -29,7 +29,8 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
   tooltip (gold title, like the other tabs) is the item's own, then "Gain", what it is compared with, each
   stat it or your worn piece has ("Strength: 4 (you have 4)"), the level it needs (or "No level needed.
   Listed with level 17 gear."), a note when the class wears the kind only from a later level, and every
-  source you can use with its chance, zone and faction. A source only Classic's data has is grey with
+  source you can use with its chance, zone and faction (a creature's: "Drops from Fernfeather (rare) in
+  Zephras Isle"). A source only Classic's data has is grey with
   "(Classic data, not seen in Forever yet)". A plain click opens the item's boss on the Dungeons tab when one
   drops it (Window.lua).
   Items the game has not sent yet are one dim row, "Loading N more items from the game...".
@@ -135,6 +136,19 @@ read as text, never run:
   data), each quest's RequiredClasses, RequiredRaces and zone, vendors' factions (with Forever's
   FactionTemplate: 32 faction vendors got their side), random suffixes, honor ranks.
 - Forever's AreaTable: a quest filed in a zone inside a closed map is closed.
+- AllTheThings' zone files (`cache/att/zones`, MIT; parsed by `luatext.js`, which drops comments, so ATT's
+  commented-out content never counts): the gear ATT lists directly on an outdoor creature in a RARES,
+  WORLD_BOSSES or SPECIAL header, or on the one to three creatures (`cr`, `crs`) a ZONE_DROPS item names.
+  Never a creature under QUESTS, VENDORS, PROFESSIONS or the like (those lists are rewards, wares and
+  recipes), never an item inside a quest or another item, never a node stamped REMOVED (or CREATED but not
+  ADDED), never CLOSED_NPCS. The zone is the file's `maproot` map, a uiMap id (`constants/maps.lua`); a
+  header's `races` gives the side. An item counts when Forever's ItemSparse has it, or when ATT stamps it
+  ADDED_1_60_1 and Forever's Item table has it: ItemSparse never has Forever's own items (the server sends
+  them), and those are the ones only ATT places, Zephras Isle's and Mount Hyjal's. Such a source is added
+  only when the item has nothing better (a quest, vendor, recipe, boss, reputation, PvP, container or
+  object); the same creature already listed gains ATT's zone and rare mark instead of a second line. It
+  reads "Drops from Fernfeather (rare) in Zephras Isle" (the zone from `C_Map.GetMapInfo`), as every
+  creature source now does.
 
 Left out: content Forever has not opened (common.js `CLOSED_MAPS`, `CLOSED_NPCS`, a `closed = true` in
 Data.lua or a catalog, an `x` item flag; and the Zandalar Tribe and Brood of Nozdormu, whose standing comes
@@ -150,12 +164,14 @@ Shape: `ns.TabData.upgrades = { build, col, colTip, search, note, credits, prof,
 loads after them. So regenerate this file after any other tab, or the suite's "every item has a name"
 check fails. The file header has the exact shape. No `groups`, so it is not a catalog.
 
-Counts for 1.60.1.71309: 6,745 items (2,866 uncommon, 3,100 rare, 774 epic, 5 legendary), 474 KB (was
-7,996 items, 759 KB). Bands: 1,147 under 20, 1,896 at 20 to 39, 3,028 at 40 to 59, 674 at 60. 752 are
-class-limited, 4,324 bind on pickup. Dropped: 469 closed boss sources, 216 closed quest sources, 9 world boss sources;
+Counts for 1.60.1.71309: 6,888 items (2,996 uncommon, 3,117 rare, 770 epic, 5 legendary), 490 KB (was
+7,996 items, 759 KB). Bands: 1,191 under 20, 1,935 at 20 to 39, 3,107 at 40 to 59, 655 at 60. 752 are
+class-limited, 4,359 bind on pickup. ATT's zone files: 379 creatures in 52 files, 897 items on them; 188
+creature-drop sources added to 173 items (169 of them new to the list), 111 creature sources gained a zone
+or rare mark. Dropped: 469 closed boss sources, 216 closed quest sources, 9 world boss sources;
 364 items whose every source was closed; 406 rank gear items; 45 more whose only source was ForeverDB's
-rank guess from the name (mostly Season of Discovery ids; 5 Forever items such as Scout Ranger's Gloves,
-which ATT lists as a Zephras Isle rare drop); 786 random-suffix items; 595 with no source.
+rank guess from the name (mostly Season of Discovery ids; Forever's Scout Ranger's gear came back through
+ATT's Zephras Isle rares); 786 random-suffix items; 443 with no source.
 Items a level-1 character sees in "Next 3 Levels" (levels 1 to 4), before and after: Head 75 to 9, Chest
 137 to 5, Finger 104 to 5, Main Hand 314 to 28.
 

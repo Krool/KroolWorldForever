@@ -151,9 +151,10 @@ local PROF_LINES = {
 	Tailoring = { 197, 2948 },
 }
 
-local PREFIX = { q = "Quest: ", V = "Vendor: ", c = "Crafted: ", d = "", m = "Drop: ", R = "Rare: ", x = "Container: ", o = "Object: ", r = "Reputation: ", p = "PvP: " }
+-- How a source reads (a creature's drop, m or R, reads "Drops from <creature> (rare) in <zone>": SourceLines).
+local PREFIX = { q = "Quest: ", V = "Vendor: ", c = "Crafted: ", d = "", x = "Container: ", o = "Object: ", r = "Reputation: ", p = "PvP: " }
 -- A source the data could not name.
-local NAMELESS = { q = "A quest", V = "A vendor", m = "Drops from creatures", R = "A rare creature", x = "A container", o = "An object", w = "World drop" }
+local NAMELESS = { q = "A quest", V = "A vendor", x = "A container", o = "An object", w = "World drop" }
 
 -- ---------------------------------------------------------------- the game's side
 
@@ -634,10 +635,19 @@ local function SourceLines(rec)
 	for _, s in ipairs(rec.srcs) do
 		local ok, note = Usable(s, rec)
 		if ok then
-			local text = s.text ~= "" and ((PREFIX[s.kind] or "") .. s.text) or NAMELESS[s.kind] or PREFIX[s.kind] or ""
-			local zone = (s.kind == "q" or s.kind == "V") and Zone(s.map) or ""
-			if zone ~= "" then
-				text = text .. ", " .. zone
+			local text
+			local zone = Zone(s.map)
+			if s.kind == "m" or s.kind == "R" then
+				-- "Drops from Fernfeather (rare) in Zephras Isle"
+				text = "Drops from " .. (s.text ~= "" and s.text or (s.kind == "R" and "a rare creature" or "creatures")) .. (s.kind == "R" and s.text ~= "" and " (rare)" or "")
+				if zone ~= "" then
+					text = text .. " in " .. zone
+				end
+			else
+				text = s.text ~= "" and ((PREFIX[s.kind] or "") .. s.text) or NAMELESS[s.kind] or PREFIX[s.kind] or ""
+				if zone ~= "" and (s.kind == "q" or s.kind == "V") then
+					text = text .. ", " .. zone
+				end
 			end
 			local faction = s.side == "a" and "Alliance" or (s.side == "h" and "Horde" or nil)
 			local full = text .. (s.pct and s.pct > 0 and (" (" .. ns.Chance(s.pct) .. ")") or "") .. (faction and (" [" .. faction .. "]") or "")
