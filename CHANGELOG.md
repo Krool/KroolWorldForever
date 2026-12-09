@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.42.6
+
+- **Quest Trash: items you are delivering.** A quest that asks you to carry an item somewhere
+  ("Deliver Friz's Secret Stash to Tazzik in Steamwheedle Port") has no item objective, so a Forever
+  quest QuestieDB does not know left the item at "No quest data - keep to be safe". Quest Trash now
+  reads the quest's objectives text in your log too, and says the item is needed for that quest.
+
 ## 0.42.5
 
 - **Windows open where you left them.** The hub, Search, Characters and Quest Trash windows now
