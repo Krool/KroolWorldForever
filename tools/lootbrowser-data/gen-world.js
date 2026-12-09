@@ -2,22 +2,25 @@
 //
 //   node tools/lootbrowser-data/gen-world.js <build, e.g. 1.60.1.71309>
 //
-// The rare (blue) and epic (purple) items any creature can drop, and the world drops Forever added. Sources, all
-// local; nothing is downloaded and nothing from a download is run, only read as text:
+// The rare (blue) and epic (purple) items any creature can drop, the recipes (uncommon and better), and the world drops
+// Forever added. Sources, all local; nothing is downloaded and nothing from a download is run, only read as text:
 //   - classic-db (GPL-3.0): the reference pools named "NPC LOOT (Blue World Drop) - (Item Levels: a-b) - (NPC Levels: c-d)"
-//     (and Purple) in reference_loot_template_names: the items in each pool and the creature levels it is for.
-//     Uncommon (Green) pools are left out. Creatures that use the pools are counted as a check.
-//   - AllTheThings (MIT): "world drops/world drops.lua", parsed as data: world drops classic-db's pools lack (recipes,
-//     Darkmoon cards, a few weapons) and the items stamped as added in Forever (TIMELINE.ADDED_1_60_1).
+//     (and Purple) in reference_loot_template_names: the items in each pool and the creature levels it is for; and the
+//     recipe and book pools ("LOOT (World Drop) - (RequiredSkillRank: a-b (Profession Recipes)) - (NPC Levels ~c)",
+//     "... - NPC Levels 52+"), whose levels are rough ("~") or open-ended ("+") and are shown so.
+//     Uncommon (Green) gear pools are left out. Creatures that use the gear pools are counted as a check.
+//   - AllTheThings (MIT): "world drops/world drops.lua" (sources.js readAttWorld, parsed as data): world drops
+//     classic-db's pools lack (recipes, Darkmoon cards, a few weapons) and the items stamped as added in Forever
+//     (TIMELINE.ADDED_1_60_1); its pickpocketing and Lockpicking (junkbox) sections and exchange items are not drops.
+//     Its expansion features name the Sealed Writs as dropping all over Azeroth (sources.js readAttAllOver).
 //   - Forever's Item and ItemSparse tables (killvalue-data's CSV cache): names, quality, kind, required level, skill.
-//   - the dungeons data (Features/LootBrowser/Data.lua): Forever's own world drops, items 250000+ it flags w.
 //   - ATT's ItemDB export for the required level of items the client tables lack.
 // The generator throws on a shape it does not know, and prints what it counted.
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { load } = require("../killvalue-data/classicdb");
-const { parse, idOf } = require("./luatext");
+const S = require("./sources");
 const C = require("./common");
 
 const build = process.argv[2];
@@ -55,18 +58,24 @@ const faction = (race) => (race > 0 && race < 255 ? ((race & ~ALLIANCE) === 0 ? 
 // ---------------------------------------------------------------- classic-db's world drop pools
 const nm = columns("reference_loot_template_names"), rl = columns("reference_loot_template");
 const pools = new Map(); // pool entry -> { color, lo, hi (creature levels), items: [id] }
+const rough = new Map(); // recipe and book pools: entry -> { lo, hi (0: and up), items: [id] }
 let green = 0;
 for (const r of rows("reference_loot_template_names")) {
 	const name = r[nm.name];
 	if (!/World Drop/.test(name)) continue;
 	const m = name.match(/^NPC LOOT \((Blue|Purple) World Drop\) - \(Item Levels: (\d+)-(\d+)\) - \(NPC Levels:? (\d+)(?:-(\d+))?\)/);
+	const rec = name.match(/^LOOT \(World Drop\) - \(RequiredSkillRank: \d+-\d+ \(Profession Recipes\)\) - \(NPC Levels ~(\d+)(?:-(\d+))?\)/);
+	const book = name.match(/^NPC LOOT \(World Drop\) - .*\bNPC Levels (\d+)\+/);
 	if (m) pools.set(+r[nm.entry], { color: m[1], lo: +m[4], hi: +(m[5] || m[4]), items: [] });
+	else if (rec) rough.set(+r[nm.entry], { lo: +rec[1], hi: +(rec[2] || rec[1]), items: [] });
+	else if (book) rough.set(+r[nm.entry], { lo: +book[1], hi: 0, items: [] });
 	else if (/^NPC LOOT \((Green|Grey|White) World Drop\)/.test(name)) green++;
-	else if (/^NPC LOOT \((Blue|Purple|Epic|Rare)/.test(name)) throw new Error("world drop pool name not understood: " + name);
+	else if (/^(NPC )?LOOT \((Blue|Purple|Epic|Rare|World Drop)/.test(name)) throw new Error("world drop pool name not understood: " + name);
 }
 if (pools.size < 100) throw new Error("only " + pools.size + " blue and purple world drop pools");
+if (rough.size < 9) throw new Error("only " + rough.size + " recipe and book world drop pools");
 for (const r of rows("reference_loot_template")) {
-	const p = pools.get(+r[rl.entry]);
+	const p = pools.get(+r[rl.entry]) || rough.get(+r[rl.entry]);
 	if (p) p.items.push(+r[rl.item]);
 }
 // The creatures that use the pools (a check on the names' level ranges, printed at the end).
@@ -99,56 +108,37 @@ for (const [id, p] of pools) {
 	if (!c || c.lo < p.lo - 3 || c.hi > p.hi + 3) poolsOutsideNames++;
 }
 const range = new Map(); // item -> { lo, hi } creature levels over the pools it is in
-for (const p of pools.values()) {
-	for (const id of p.items) {
-		const a = range.get(id) || { lo: 999, hi: 0 };
-		a.lo = Math.min(a.lo, p.lo);
-		a.hi = Math.max(a.hi, p.hi);
-		range.set(id, a);
+const roughRange = new Map(); // item -> { lo, hi (0: and up) } over the recipe and book pools, for what the gear pools lack
+for (const [into, from] of [[range, pools], [roughRange, rough]]) {
+	for (const p of from.values()) {
+		for (const id of p.items) {
+			const a = into.get(id) || { lo: 999, hi: -1 };
+			a.lo = Math.min(a.lo, p.lo);
+			a.hi = a.hi === 0 || p.hi === 0 ? 0 : Math.max(a.hi, p.hi);
+			into.set(id, a);
+		}
 	}
 }
 
 // ---------------------------------------------------------------- AllTheThings' world drop list
-const attFile = path.join(SRC, "att", "world drops", "world drops.lua");
-const attText = fs.readFileSync(attFile, "utf8");
-const att = new Map(); // item -> added in Forever (stamped)
-const ADDED = "TIMELINE.ADDED_1_60_1";
-function stamped(node) {
-	for (const a of node.args || []) {
-		const t = a && a.map && a.map.timeline;
-		if (t && (t.arr || []).some((x) => idOf(x) === ADDED)) return true;
-	}
-	return false;
-}
-(function walk(n, added) {
-	if (!n || typeof n !== "object") return;
-	const a = added || stamped(n);
-	if (n.fn === "i" && typeof n.args[0] === "number") att.set(n.args[0], (att.get(n.args[0]) || false) || a);
-	for (const x of n.args || []) walk(x, a);
-	for (const x of n.arr || []) walk(x, a);
-	if (n.map) for (const x of Object.values(n.map)) walk(x, a);
-})(parse(attText)[0], false);
-if (att.size < 1000) throw new Error("ATT's world drop list has only " + att.size + " items");
-
-// ---------------------------------------------------------------- Forever's own (Data.lua's w flag, items 250000+)
-const dungeons = fs.readFileSync(path.join(FEATURE, "Data.lua"), "utf8");
-if ((dungeons.match(/build = "([\d.]+)"/) || [])[1] !== build) throw new Error("Data.lua is for another build: run gen-data.js first");
-const foreverSeen = new Set();
-for (const m of dungeons.matchAll(/(\d+):[\d.]+:([a-z]*w[a-z]*)(?::\d+)?[,"]/g)) if (+m[1] >= 250000) foreverSeen.add(+m[1]);
+const att = S.readAttWorld(path.join(SRC, "att")); // item -> added in Forever (stamped)
+const allOver = S.readAttAllOver(path.join(SRC, "att"), items); // ATT: these drop all over Azeroth (Sealed Writs; the crates are uncommon)
 
 // ---------------------------------------------------------------- what is listed
 const quality = (id) => (items.get(id) || {}).quality;
-const listed = new Map(); // item -> { forever, atlist }
+const listed = new Map(); // item -> { forever, att, pool, allOver }
+// Rare and epic items; recipes (class 9) from uncommon up.
 const add = (id, how) => {
 	if (!items.get(id)) throw new Error("item " + id + " is not in Forever's Item table");
-	if (!(quality(id) >= 3)) return;
-	const e = listed.get(id) || { forever: false, att: false, pool: false, seen: false };
+	if (!(quality(id) >= 3 || (quality(id) === 2 && items.get(id).cls === 9))) return;
+	const e = listed.get(id) || { forever: false, att: false, pool: false, allOver: false };
 	e[how] = true;
 	listed.set(id, e);
 };
 for (const id of range.keys()) add(id, "pool");
+for (const id of roughRange.keys()) add(id, "pool");
 for (const [id, added] of att) { add(id, "att"); if (added && listed.has(id)) listed.get(id).forever = true; }
-for (const id of foreverSeen) { add(id, "seen"); if (listed.has(id)) listed.get(id).forever = true; }
+for (const id of allOver) add(id, "allOver");
 // Forever's ids with no ATT stamp: counted.
 let unstamped = 0;
 for (const [id, e] of listed) if (id >= 250000 && !e.forever) { unstamped++; e.forever = true; } // Forever's own ids: added in Forever too
@@ -182,6 +172,7 @@ const recipes = new Map(), others = [], foreverRecipes = new Map(), foreverOther
 const names = new Map(), tips = new Map();
 const stats = { pool: 0, attOnly: 0, forever: 0, gear: 0, recipes: 0, other: 0, noLevel: [] };
 const lvText = (r) => (r.lo === r.hi ? `level ${r.lo}` : `levels ${r.lo} to ${r.hi}`);
+const roughText = (r) => (r.hi === 0 ? `level ${r.lo} and up` : r.lo === r.hi ? `about level ${r.lo}` : `about levels ${r.lo} to ${r.hi}`);
 
 for (const [id, e] of [...listed].sort((a, b) => a[0] - b[0])) {
 	const it = items.get(id);
@@ -190,14 +181,16 @@ for (const [id, e] of [...listed].sort((a, b) => a[0] - b[0])) {
 	const inf = info(id);
 	const lines = [];
 	const r = range.get(id);
+	const rr = roughRange.get(id);
 	if (r) lines.push(`Dropped by creatures of ${lvText(r)}.`);
+	else if (rr) lines.push(`Dropped by creatures of ${roughText(rr)}.`);
+	else if (e.allOver) lines.push("Drops from creatures all over Azeroth.");
 	else if (e.att) lines.push("On AllTheThings' world drop list. Creature levels are not in the data.");
 	else lines.push("Creature levels are not in the data.");
 	if (e.forever) lines.push("Added in Forever.");
-	if (e.seen && !e.att) lines.push("Seen on bosses in two or more instances in Forever.");
 	if (it.cls === 9 && inf.skill > 0 && PROFESSION[it.sub]) lines.push(`Needs ${PROFESSION[it.sub]} ${inf.skill}.`);
 	tips.set(id, lines.join("\n"));
-	if (r) stats.pool++; else stats.attOnly++;
+	if (r || rr) stats.pool++; else stats.attOnly++;
 	if (e.forever) stats.forever++;
 	const side = faction(inf.race);
 	const flag = side ? ":" + side : "";
@@ -209,14 +202,15 @@ for (const [id, e] of [...listed].sort((a, b) => a[0] - b[0])) {
 		recipes.get(pr).push(ent);
 		if (e.forever) { if (!foreverRecipes.has(pr)) foreverRecipes.set(pr, []); foreverRecipes.get(pr).push(ent); }
 		stats.recipes++;
-	} else if (it.cls === 2 || it.cls === 4 || (r && !(it.cls === 12))) {
+	} else if (it.cls === 2 || it.cls === 4) {
+		// The band is the level you must be; with none, the lowest creature level that drops it (the column stays empty then).
 		let lvl = inf.req || (r ? r.lo : 0);
 		if (!lvl) { stats.noLevel.push(id); lvl = 1; }
 		const b = BANDS.findIndex(([lo, hi]) => lvl >= lo && lvl <= hi);
 		if (b < 0) throw new Error(`item ${id} needs level ${lvl}: no band`);
 		const kind = kindOf(id);
 		if (!gear[b].has(kind)) gear[b].set(kind, []);
-		gear[b].get(kind).push({ id, q: it.quality, key: lvl, text: `${lvl}${flag}`, name: it.name });
+		gear[b].get(kind).push({ id, q: it.quality, key: lvl, text: `${inf.req > 0 ? inf.req : ""}${flag}`, name: it.name });
 		stats.gear++;
 	} else {
 		const ent = { id, q: it.quality, key: inf.req, text: `${inf.req > 0 ? inf.req : ""}${flag}`, name: it.name };
@@ -245,7 +239,7 @@ BANDS.forEach((b, i) => {
 const recipeLists = [...recipes.keys()].sort().map((p) => ({ name: p, right: String(recipes.get(p).length), items: str(recipes.get(p)), n: recipes.get(p).length }));
 if (recipeLists.length) {
 	groups.push({ head: "Recipes And More" });
-	groups.push({ name: "Recipes", right: String(recipeLists.reduce((s, l) => s + l.n, 0)), tip: "Rare and epic recipes any creature can drop, by profession. The column is the skill each needs.", lists: recipeLists });
+	groups.push({ name: "Recipes", right: String(recipeLists.reduce((s, l) => s + l.n, 0)), tip: "Recipes any creature can drop, uncommon and better, by profession. The column is the skill each needs.", lists: recipeLists });
 }
 if (others.length) groups.push({ name: "Cards And Other", right: String(others.length), tip: "Other rare world drops, such as Darkmoon Faire cards.", lists: [{ name: "Cards And Other", items: str(others), n: others.length }] });
 const fl = [...foreverRecipes.keys()].sort().map((p) => ({ name: p + " Recipes", items: str(foreverRecipes.get(p)), n: foreverRecipes.get(p).length }));
@@ -258,20 +252,18 @@ if (!groups.some((g) => g.lists && g.name.startsWith("Level"))) throw new Error(
 
 // ---------------------------------------------------------------- the file
 const mit = fs.readFileSync(path.join(SRC, "att", "_repo-root-LICENSE"), "utf8").replace(/\r/g, "").trim().split("\n");
-const fdbLine = fs.readFileSync(path.join(SRC, "foreverdb", "ForeverDB", "Data", "Loot.lua"), "utf8").split(/\r?\n/)[0];
-if (!fdbLine.startsWith("-- Data: ForeverDB.net (https://foreverdb.net)")) throw new Error("Loot.lua's first line is not ForeverDB's credit line any more");
 const L = [];
 L.push(`-- Loot Browser's World Drops tab: GENERATED by tools/lootbrowser-data/gen-world.js ${build} - do not edit by hand.`);
-L.push(fdbLine);
-L.push("-- Data from ForeverDB.net (https://foreverdb.net): the items Forever added that players saw on bosses of several instances (GPL-3.0 with an attribution term, NOTICE.txt).");
 L.push("-- World drop pools, creature levels and classic items: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.");
 L.push("-- Item names, quality, kinds and levels: Forever's ItemSparse and Item tables (wago.tools).");
 L.push("-- The world drop list and what Forever added: AllTheThings' Forever database (MIT License):");
 for (const l of mit) L.push(l ? "--   " + l : "--");
 L.push("--");
-L.push("-- Shape: Catalog.lua's contract. Each group is a level band of rare and epic gear (then recipes, cards, and what Forever added);");
+L.push("-- Shape: Catalog.lua's contract. Each group is a level band of rare and epic gear (then recipes from uncommon up, cards,");
+L.push("-- and what Forever added);");
 L.push("-- each list a kind of item. An item is \"id:col[:a|h]\": the column is the level you must be (a recipe: its skill).");
-L.push("-- tips[id] holds the creature levels that drop it and \"Added in Forever.\" where it applies. Uncommon items are left out.");
+L.push("-- tips[id] holds the creature levels that drop it (\"about\" for the recipe pools' rough levels) and \"Added in Forever.\"");
+L.push("-- where it applies. Uncommon items are left out, recipes excepted.");
 L.push("");
 L.push("local _, root = ...");
 L.push('local ns = root.Feature("lootbrowser")');
@@ -285,11 +277,10 @@ L.push('\ttitle = "World Drops",');
 L.push('\tcol = "Level",');
 L.push('\tcolTip = "The level you must be to use it. A recipe shows the skill it needs.",');
 L.push('\tsearch = "Search world drops",');
-L.push('\tnote = "Rare and epic items any creature can drop. Hover one for the creature levels.",');
+L.push('\tnote = "Rare and epic items, and recipes, any creature can drop. Hover one for the creature levels.",');
 L.push("\tcredits = {");
 L.push('\t\t"World drop pools and creature levels: CMaNGOS classic-db (GPL-3.0).",');
 L.push('\t\t"World drop list and the items Forever added: AllTheThings (MIT License).",');
-L.push('\t\t"Items seen on bosses in Forever: ForeverDB.net (https://foreverdb.net).",');
 L.push("\t},");
 L.push("\tgroups = {");
 for (const g of groups) {
@@ -314,5 +305,5 @@ fs.writeFileSync(OUT, L.join("\n") + "\n");
 console.log(`${OUT}: ${(fs.statSync(OUT).size / 1024).toFixed(1)} KB`);
 console.log(`${listed.size} items: ${stats.gear} gear in ${groups.filter((g) => g.name && g.name.startsWith("Level")).length} bands, ${stats.recipes} recipes, ${stats.other} other; ${stats.pool} from classic-db's pools, ${stats.attOnly} only on ATT's list; ${stats.forever} added in Forever`);
 console.log(`pools: ${pools.size} blue and purple (${green} uncommon or lower left out), ${range.size} items; ${creaturesUsing} creatures use them; ${poolsOutsideNames} pools have creatures more than 3 levels outside the name's range`);
-console.log(`ATT's list: ${att.size} items; Forever ids 250000+ with no ATT stamp: ${unstamped}; Data.lua's Forever world drops: ${foreverSeen.size}`);
+console.log(`recipe and book pools: ${rough.size}, ${roughRange.size} items; ATT's list: ${att.size} items; Forever ids 250000+ with no ATT stamp: ${unstamped}; drops all over Azeroth: ${allOver.size}`);
 console.log(`gear with no level (put in Level 1-9): ${stats.noLevel.join(", ") || "none"}`);

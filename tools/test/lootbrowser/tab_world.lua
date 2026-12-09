@@ -41,8 +41,9 @@ do
 		end
 	end
 
-	-- Every group has lists, every list has items, every item has a name and a rare or epic quality.
-	local groups, lists, entries, bad = 0, 0, 0, 0
+	-- Every group has lists, every list has items, every item has a name and a rare or epic quality (a recipe: uncommon
+	-- or better, in the Recipes group or an Added In Forever "... Recipes" list).
+	local groups, lists, entries, bad, greenRecipes = 0, 0, 0, 0, 0
 	for _, g in ipairs(d.groups) do
 		if not g.head then
 			groups = groups + 1
@@ -55,12 +56,14 @@ do
 					if #items == 0 then
 						bad = bad + 1
 					end
+					local recipeList = g.name == "Recipes" or l.name:find(" Recipes$") ~= nil
 					for _, e in ipairs(items) do
 						entries = entries + 1
 						local name, quality = ns.Item(e.id)
-						if name == "" or quality < 3 or #ns.CatalogTips("world", e.id) == 0 then
+						if name == "" or quality < (recipeList and 2 or 3) or #ns.CatalogTips("world", e.id) == 0 then
 							bad = bad + 1
 						end
+						greenRecipes = greenRecipes + ((recipeList and quality == 2) and 1 or 0)
 					end
 				end
 			end
@@ -70,7 +73,28 @@ do
 		end
 	end
 	check("world: groups, lists and items are all there", groups >= 8 and lists >= 30 and entries >= 400, true)
-	check("world: no empty group or list, nameless, uncommon or tip-less item", bad, 0)
+	check("world: no empty group or list, nameless, uncommon (recipes excepted) or tip-less item", bad, 0)
+	check("world: uncommon recipes are listed (ATT's list and classic-db's recipe pools)", greenRecipes > 150, true)
+	-- A recipe from classic-db's recipe pools: their creature levels are rough ("~26"), and said so.
+	local rough = table.concat(ns.CatalogTips("world", 3396), " ") -- Recipe: Elixir of Lesser Agility (a ~26 pool)
+	check("world: a recipe pool's levels read 'about'", rough:find("Dropped by creatures of about level", 1, true) ~= nil, true)
+	-- Not drops: junkbox contents (ATT's Lockpicking section) and an exchange (Reforged Blade of Heroes has a cost).
+	check("world: no junkbox-only or exchange item", ns.CatalogTips("world", 4446)[1] == nil and ns.CatalogTips("world", 9718)[1] == nil, true)
+	-- An item with no required level leaves the column empty (Broken Blade of Heroes: 35 is a creature level).
+	local broken
+	for _, g in ipairs(d.groups) do
+		for _, l in ipairs(g.lists or {}) do
+			if not l.head then
+				for _, e in ipairs(ns.CatalogItems(l)) do
+					if e.id == 9719 then
+						broken = e
+					end
+				end
+			end
+		end
+	end
+	check("world: Broken Blade of Heroes shows no required level", broken and broken.col, "")
+	check("world: Sealed Writs drop all over Azeroth (ATT)", table.concat(ns.CatalogTips("world", 262888), " "):find("all over Azeroth", 1, true) ~= nil, true)
 
 	-- Destiny: an epic two-hander that needs level 52 and drops from creatures of levels 53 to 61 (classic-db's purple pools).
 	local band = Find("Levels 50-59", "Two-Handed Weapons")

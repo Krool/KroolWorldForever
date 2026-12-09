@@ -95,9 +95,10 @@ do
 	check("Deadmines levels", ns.Levels(dm), "17-26")
 	check("Deadmines first boss is Rhahk'Zor", dm.list[1].name, "Rhahk'Zor")
 		check("a boss carries its stable id", dm.list[1].id, 644)
-	check("Deadmines last boss is Edwin VanCleef", dm.list[7].name, "Edwin VanCleef")
-	local smite = dm.list[4]
-	check("Mr. Smite is the 4th", smite.name, "Mr. Smite")
+	check("Sneed's Shredder has its own entry, before Sneed", dm.list[2].name .. "|" .. dm.list[3].name, "Sneed's Shredder|Sneed")
+	check("Deadmines last boss is Edwin VanCleef", dm.list[8].name, "Edwin VanCleef")
+	local smite = dm.list[5]
+	check("Mr. Smite is the 5th", smite.name, "Mr. Smite")
 	local hammer
 	for _, e in ipairs(ns.Loot(smite)) do
 		if e.id == 7230 then
@@ -122,8 +123,12 @@ do
 	local trash = dm.list[#dm.list]
 	check("trash comes last", trash.kind, "trash")
 	check("trash named for the instance", ns.SourceName(dm, trash), "Trash in Deadmines")
-	check("an open-ended dungeon reads 55+", ns.Levels(ns.Instance(229)), "55+")
+	check("levels are the Forever client's (Blackrock Spire 55-60, classic-db 55+)", ns.Levels(ns.Instance(229)), "55-60")
+	check("...Razorfen Kraul 29-38 (classic-db 24-40)", ns.Levels(ns.Instance(47)), "29-38")
 	check("a raid at one level reads that level", ns.Levels(ns.Instance(409)), "60")
+	check("Molten Core is closed (Forever has not opened it)", mc.closed, true)
+	check("Onyxia's Lair is open", ns.Instance(249).closed, nil)
+	check("newer: Forever's raids with no loot here", table.concat(D.newer, "|"), "The Barrow Deeps|Hyjal Summit")
 	local bosses, rares = ns.Counts(dm)
 	check("counts leave the trash out", bosses + rares, #dm.list - 1)
 	check("no player-facing text names cmangos", (ns.description .. ns.NOTE):lower():find("cmangos", 1, true), nil)
@@ -136,6 +141,35 @@ do
 		for i = 1, 4 do
 			check("option " .. i .. " has a tooltip", type(ns.options[i].tooltip) == "string" and #ns.options[i].tooltip > 20, true)
 		end
+	-- The fix pass of 2026-12-09: what ForeverDB and ATT may add, and where named creatures' drops go.
+	local function drop(map, id, item)
+		local inst = ns.Instance(map)
+		local n = inst and ns.SourceByKey(inst, id)
+		for _, e in ipairs(n and ns.Loot(inst.list[n]) or {}) do
+			if e.id == item then
+				return e
+			end
+		end
+	end
+	check("Buzzer Blade is the Shredder's, not Deadmines trash", drop(36, 642, 2169) ~= nil and drop(36, "trash", 2169) == nil, true)
+	check("Pusillin's recipe is on Pusillin, not Dire Maul trash", drop(429, 14354, 18267) ~= nil and drop(429, "trash", 18267) == nil, true)
+	check("Scorn (Scourge Invasion only) is not listed", ns.SourceByKey(ns.Instance(189), 14693), nil)
+	check("Draconic for Dummies: a quest-in-log drop on Onyxia", drop(249, 10184, 21108) and drop(249, 10184, 21108).quest, true)
+	check("ATT's addition inside the Ring of Law: Savage Gladiator Shoulders on Grizzle", drop(230, 9028, 277117) and drop(230, 9028, 277117).new, true)
+	check("ATT's trash addition: Pattern: Red Dragonscale Leggings in Stratholme Trash", drop(329, "trash", 252937) and drop(329, "trash", 252937).new, true)
+	check("a loose ATT creature in a new dungeon: Deathless Marrow", drop(2970, 260202, 274606) ~= nil, true)
+	check("a common boss drop reaches each boss: Linken's Boots on Zul'Alai", drop(2970, 258905, 271718) ~= nil, true)
+	local fewKills, scourge = 0, 0
+	for _, inst in ipairs(D.instances) do
+		for _, s in ipairs(inst.list) do
+			for _, e in ipairs(ns.Loot(s)) do
+				fewKills = fewKills + ((e.measured and e.kills < 10) and 1 or 0)
+				scourge = scourge + ((e.id == 12840 or e.id == 12841 or e.id == 12843) and 1 or 0)
+			end
+		end
+	end
+	check("no measured rate rests on under 10 looted kills", fewKills, 0)
+	check("no Scourgestone on any list (Argent Dawn Commission only)", scourge, 0)
 end
 
 -- ---------------------------------------------------------------- new data sentinels
@@ -234,7 +268,7 @@ do
 	check("every source has a stable id, unique in its instance", unique, true)
 	check("every loot string parses whole", parsed, true)
 	local hasWorld, hasUnknown, hasSeen, hasNew = false, false, false, false
-	for _, e in ipairs(ns.Loot(src(34, 1666))) do
+	for _, e in ipairs(ns.Loot(src(48, 12902))) do -- Lorgus Jett, Blackfathom Deeps
 		hasWorld = hasWorld or e.world
 		hasUnknown = hasUnknown or e.unknown
 		hasSeen = hasSeen or e.seen
@@ -376,7 +410,7 @@ do
 	f:Hide()
 	Units.player.level, ns.db.map = 70, nil
 	reopen()
-	check("an open-ended dungeon holds a high level", ns.db.map, 109)
+	check("a level past every dungeon: the first", ns.db.map, firstMap)
 	ns.db.map, ns.db.src, ns.db.npc, ns.db.name = nil, nil, nil, nil
 	check("status with nothing chosen is the count", plain(ns.HubStatus()), #ns.Data.instances .. " dungeons and raids")
 	InstanceMapID = 36
@@ -389,6 +423,14 @@ do
 		for i, l in ipairs(GameTooltip.left) do
 			if l == text then
 				return i
+			end
+		end
+	end
+	-- A boss's row in the middle pane ("5. Mr. Smite"), whatever its number.
+	local function bossRow(pane, name)
+		for _, r in ipairs(pane.rows) do
+			if r.shown and plain(r.text.text):match("^%d+%. (.+)$") == name then
+				return r
 			end
 		end
 	end
@@ -427,7 +469,25 @@ do
 	end
 	check("instances listed", rowWith(f.left, "Deadmines") ~= nil, true)
 	check("Forever's added dungeons are listed with the rest", rowWith(f.left, "City of Dalaran") ~= nil, true)
-	check("no 'Added in Forever' section when Data.newer is empty", has(headsOf(f.left), "Added in Forever"), false)
+	check("the raids Forever added with no loot yet are under Added in Forever", has(headsOf(f.left), "Added in Forever") and rowWith(f.left, "The Barrow Deeps") ~= nil, true)
+	-- Raids Forever has not opened sit last, under Not Open Yet, dimmed.
+	local closedHead, mcRow
+	for _, h in ipairs(f.left.heads) do
+		if h.shown and h.text == ns.CLOSED_HEAD then
+			closedHead = h
+		end
+	end
+	mcRow = rowWith(f.left, "Molten Core")
+	check("Molten Core is under Not Open Yet", tostring(closedHead ~= nil) .. "|" .. tostring(mcRow ~= nil), "true|true")
+	local lastOpen, firstClosed = 0, math.huge
+	for i, inst in ipairs(ns.Instances()) do
+		if inst.closed then
+			firstClosed = math.min(firstClosed, i)
+		else
+			lastOpen = i
+		end
+	end
+	check("...and every closed raid sorts after every open one", lastOpen < firstClosed and firstClosed < math.huge, true)
 	-- A fake dungeon with no loot yet (Data.newer is empty now: the nine dungeons have their own lists).
 	ns.Data.newer = { "Fake Dungeon" }
 	ns.RefreshWindow()
@@ -453,17 +513,17 @@ do
 	check("its bosses are numbered", rowWith(f.mid, "1. Rhahk'Zor") ~= nil, true)
 	check("the middle title names the instance", plain(f.mid.title.text):find("Deadmines", 1, true) ~= nil, true)
 	check("middle right column is 44 wide", rowWith(f.mid, "1. Rhahk'Zor").right.width, 44)
-	local smite = rowWith(f.mid, "4. Mr. Smite")
+	local smite = bossRow(f.mid, "Mr. Smite")
 	check("its bosses listed", smite ~= nil, true)
 	local dm = ns.Instance(36)
-	local n = #ns.WindowLoot(dm.list[4])
+	local n = #ns.WindowLoot(dm.list[ns.SourceIndex(dm, 646)])
 	check("middle right column reads 'N items'", plain(smite.right.text), n .. " items")
 	check("trash is one row under the last section", rowWith(f.mid, "Trash Drops") ~= nil and not has(headsOf(f.mid), "Trash"), true)
 	check("bosses sit under Bosses", has(headsOf(f.mid), "Bosses"), true)
 
 	f.mid.scroll.vscroll, f.right.scroll.vscroll = 50, 50
 	smite.scripts.OnClick(smite, "LeftButton")
-	check("choosing a boss remembers its stable id", ns.db.src, dm.list[4].id)
+	check("choosing a boss remembers its stable id", ns.db.src, dm.list[ns.SourceIndex(dm, 646)].id)
 	check("...and drops what older versions saved", ns.db.npc == nil and ns.db.name == nil, true)
 	check("a new boss sends the right pane to the top", f.right.scroll.vscroll, 0)
 	check("...and leaves the middle one", f.mid.scroll.vscroll, 50)
@@ -545,19 +605,22 @@ do
 	rows = rowsOf(f.right)
 	check("Show World Drops: the Rare Extras header", has(headsOf(f.right), "Rare Extras"), true)
 	check("...with the world drop last, under 1%", rows[#rows].entry.item == 1529 and rows[#rows].entry.pct < 1, true)
+	local bfd = ns.Instance(48)
+	ns.Select(bfd, ns.SourceByKey(bfd, 12902))
+	ns.RefreshWindow()
 	local unknownRow
-	for _, r in ipairs(rows) do
-		if r.entry.item == 252816 then
+	for _, r in ipairs(rowsOf(f.right)) do
+		if r.entry.item == 273841 then
 			unknownRow = r
 		end
 	end
 	check("a drop with no chance yet shows a dim ?", unknownRow and unknownRow.right.text, "|cffaaaaaa?|r")
 	GameTooltip:Reset()
 	unknownRow.scripts.OnEnter(unknownRow)
-	local kam = tipAt("Kam Deepfury: ? per kill")
-	check("...the chance line says ?", kam ~= nil, true)
-	check("...its tooltip: seen dropping in Forever", GameTooltip.left[(kam or 0) + 1], "Seen dropping in Forever.")
-	check("...and no drop rate yet", GameTooltip.left[(kam or 0) + 2], "No drop rate yet.")
+	local lorgus = tipAt("Lorgus Jett: ? per kill")
+	check("...the chance line says ?", lorgus ~= nil, true)
+	check("...its tooltip: seen dropping in Forever", (tipAt("Seen dropping in Forever.") or 0) > (lorgus or 99), true)
+	check("...and no drop rate yet", (tipAt("No drop rate yet.") or 0) > (lorgus or 99), true)
 	root.SetOption(ns, "world", false)
 	check("a boss's right column header says Chance", f.right.colHead.text, "Chance")
 	check("the middle one says Items", f.mid.colHead.text, "Items")
@@ -639,7 +702,7 @@ do
 	check("choosing it clears the added-dungeon state", f.empty.shown, false)
 	ns.Data.newer = {}
 	rowWith(f.left, "Deadmines").scripts.OnClick(rowWith(f.left, "Deadmines"), "LeftButton")
-	smite = rowWith(f.mid, "4. Mr. Smite")
+	smite = bossRow(f.mid, "Mr. Smite")
 	smite.scripts.OnClick(smite, "LeftButton")
 
 	-- Right pane width is truthful, and the window cannot go narrower than 260 for it.
@@ -695,17 +758,17 @@ do
 	box.scripts.OnTextChanged(box)
 	hit = rowWith(f.right, "Smite's Mighty Hammer")
 	hit.scripts.OnClick(hit, "LeftButton")
-	check("clicking an item selects its boss", ns.db.src, dm.list[4].id)
+	check("clicking an item selects its boss", ns.db.src, dm.list[ns.SourceIndex(dm, 646)].id)
 	check("...and clears the search", box.text, "")
 	box.text = "smite"
 	box.scripts.OnTextChanged(box)
 	box.scripts.OnEscapePressed(box)
 	check("Escape clears the box", box.text, "")
 	box.scripts.OnTextChanged(box)
-	check("...and the search", rowWith(f.mid, "4. Mr. Smite") ~= nil, true)
+	check("...and the search", bossRow(f.mid, "Mr. Smite") ~= nil, true)
 	box.text = "a"
 	box.scripts.OnTextChanged(box)
-	check("one letter is not a search", rowWith(f.mid, "4. Mr. Smite") ~= nil, true)
+	check("one letter is not a search", bossRow(f.mid, "Mr. Smite") ~= nil, true)
 	box.text = ""
 
 	-- The footer.
@@ -808,11 +871,17 @@ do
 	check("...AllTheThings and classic-db", GameTooltip.left[5]:find("AllTheThings", 1, true) ~= nil and GameTooltip.left[6]:find("classic-db", 1, true) ~= nil, true)
 
 	-- A saved choice: by id, else by what older versions saved, else the first entry.
-	check("a saved id finds its entry", ns.SourceIndex(dmI, 646), 4)
+	local smiteAt
+	for i, s in ipairs(dmI.list) do
+		if s.id == 646 then
+			smiteAt = i
+		end
+	end
+	check("a saved id finds its entry", smiteAt ~= nil and ns.SourceIndex(dmI, 646), smiteAt)
 	check("the trash's id too", ns.SourceIndex(dmI, "trash"), #dmI.list)
-	check("an old save (npc) still finds it", ns.SourceIndex(dmI, nil, 646, nil), 4)
+	check("an old save (npc) still finds it", ns.SourceIndex(dmI, nil, 646, nil), smiteAt)
 	check("an old save of the trash (name)", ns.SourceIndex(dmI, nil, 0, "Trash"), #dmI.list)
-	check("an unknown id falls back to the old npc", ns.SourceIndex(dmI, 99999, 646, nil), 4)
+	check("an unknown id falls back to the old npc", ns.SourceIndex(dmI, 99999, 646, nil), smiteAt)
 	check("nothing found: the first", ns.SourceIndex(dmI, 99999, 1, "x"), 1)
 	ns.db.map, ns.db.src, ns.db.npc, ns.db.name = 36, nil, 645, nil
 	ns.RefreshWindow()
@@ -839,7 +908,7 @@ do
 	capture(function()
 		SlashCmdList.KROOLWORLDFOREVER_LOOTBROWSER("vancleef")
 	end)
-	check("/kwloot <part of a boss> opens on it", ns.db.src, dm.list[7].id)
+	check("/kwloot <part of a boss> opens on it", ns.db.src, 639)
 	check("...in its instance", ns.db.map, 36)
 	local asked
 	local realOpen = root.OpenSearch
@@ -1003,7 +1072,7 @@ do
 	hammerRow.scripts.OnEnter(hammerRow)
 	check("an item another tab lists says a click opens its boss", tipAt("Click to open Mr. Smite, Deadmines.") ~= nil, true)
 	hammerRow.scripts.OnClick(hammerRow, "LeftButton")
-	check("...and the click does: the Dungeons tab on Mr. Smite", ns.CurrentTab() == "dungeons" and ns.db.src, ns.Instance(36).list[4].id)
+	check("...and the click does: the Dungeons tab on Mr. Smite", ns.CurrentTab() == "dungeons" and ns.db.src, 646)
 	local smiteHammer = rowWith(f.right, "Smite's Mighty Hammer")
 	GameTooltip:Reset()
 	smiteHammer.scripts.OnEnter(smiteHammer)

@@ -14,7 +14,9 @@ install only until the hold is lifted.
   shift-click links it and ctrl-click tries it on, through the game's `HandleModifiedItemClick`.
   The last choice is kept as `ns.db.map` / `ns.db.src` (the entry's stable id; older saves kept
   `npc` / `name`, still read as a fallback). The 9 dungeons Forever added have their own lists now;
-  `Data.newer` (greyed, no loot) stays for a future build and is empty.
+  `Data.newer` (greyed, no loot) holds Forever's raids with no loot data yet (The Barrow Deeps, Hyjal
+  Summit). Raids Forever has not opened (Molten Core, Blackwing Lair, Zul'Gurub) sit last, under
+  "Not Open Yet".
 - **Marks**: a green star beside a chance measured in Forever ("Measured in Forever: N kills.");
   "Seen dropping in Forever." (the chance is Classic's); a dim "?" with "No drop rate yet."; "Added in
   Forever." for an item Forever put on a classic boss. A boss's `note` shows in its tooltip ("One of
@@ -58,22 +60,33 @@ slot and stats you want. could guess based on the stats they are wearing."
 
 The generator reads text only (`luatext.js` parses ATT's Lua as data, nothing is executed) and throws
 on a shape it does not know. Downloads go by hand into `tools/lootbrowser-data/cache/` (git-ignored):
-ForeverDB's `ForeverDB/Data/Loot.lua` and `ForeverDB_Helper/Data/Dungeons.lua`, EG Link's
-`data/wowf/<build>/encounters.json`, ATT's `.contrib/.db/forever/dungeons & raids`. Where from
+ForeverDB's `ForeverDB/Data/Loot.lua` and `ForeverDB_Helper/Data/Dungeons.lua` and `Raids.lua`, EG Link's
+`data/wowf/<build>/encounters.json`, ATT's `.contrib/.db/forever/dungeons & raids`, `world drops` and
+`expansion features`. Where from
 (2026-12-08): `foreverdb/ForeverDB.zip` from https://foreverdb.net/api/dl/companion (8.7 MB, extracted
 beside it); `eglink/` from github.com/JIVESCORP/eg-link-output-wowf; `att/` the files under
 `.contrib/.db/forever/` of github.com/ATTWoWAddon/AllTheThings (12.8 MB). Forever's Item,
 ItemSparse and LFGDungeons CSVs come from wago.tools into killvalue-data's cache (quoted newlines
 handled).
 
-- Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons
-  (levels from ForeverDB, else ATT). 32 for 71309 (23 before).
+- Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons.
+  32 for 71309 (23 before). Levels are the Forever client's from ForeverDB_Helper (`lvSrc` "f"), else
+  Loot.lua's, else classic-db's `instance_template` (Razorfen Kraul 29-38, was 24-40; no instance is
+  open-ended any more, Blackrock Spire reads 55-60).
+- Closed content: an instance in `common.js` CLOSED_MAPS (Zul'Gurub, Molten Core, Blackwing Lair; the
+  AQ raids and Naxxramas are not in the dungeon finder) is written with `closed = true`.
+- `newer`: Forever's raids in ForeverDB_Helper's `Raids.lua` whose map has no instance here (The Barrow
+  Deeps, Hyjal Summit; Onyxia's Lair has its list).
 - Classic bosses: classic-db `instance_dungeon_encounters` (order) and `instance_encounters`, named by
   the creature (not the encounter). Spawns come from `creature`, `creature_spawn_entry` and
   `spawn_group_spawn`; creatures only an event spawns are skipped. Every encounter must produce an
   entry (the generator throws otherwise). Empty-list encounter bosses are kept. Stand-ins and a
-  hand table (by creature or chest id, per map) cover bosses no spawn row places (Mograine, Doomgrip,
-  the Dire Maul chests...); an unresolved id throws.
+  hand table (by creature or chest id, per map; `after` or `before` an entry) cover bosses no spawn row
+  places (Mograine, Doomgrip, the Dire Maul chests...); an unresolved id throws. Named creatures with
+  their own loot have entries so their drops do not land in Trash at their own rate: Sneed's Shredder,
+  Pusillin, Ogom the Wretched, Plaguemaw the Rotting, Sergeant Bly, Ruuzlu, Fras Siabi, Crimson
+  Hammersmith, Black Guard Swordsmith (fixed 2026-12-09: Runn Tum Tuber Surprise read 100% in Dire Maul
+  Trash). Scorn is not listed: he spawns only in the Scourge Invasion.
 - Wings: `instance_encounters.lastencounterdungeon` marks a wing's last boss. Names come from
   Forever's LFGDungeons where it has them, else a hand table. Deviation: Forever has no LFG id for some
   wings (Scarlet Monastery, Dire Maul), so those names are by hand.
@@ -86,9 +99,15 @@ handled).
   item (chances take slices, chance-0 rows share the rest); a reference row rolls on its own and
   then processes the referenced template `max` times, so an item reached `n` times has
   1 - (1 - q)^n. A group over 100% throws. Quest-only and condition-dropped rows still take their
-  group slice.
-- Conditions: quest, event, aura and skill rows are dropped; team conditions tag the item for one
-  faction (`a`, `h`); instance-script conditions (Gordok Tribute) pass.
+  group slice. A reference is filtered by where its pool belongs at every depth, not only on the
+  creature's own rows.
+- Conditions: team conditions tag the item for one faction (`a`, `h`); a quest in your log (type 9)
+  tags it `q` (Draconic for Dummies, the Red Scepter Shard); instance-script conditions (Gordok Tribute)
+  pass. Every other condition drops the row: a quest already done (type 8: Princess Moira's items, Head
+  of Balnazzar, A Crumpled Up Note), a profession skill (7), an event (12, 26), and the Argent Dawn
+  Commission aura (10). Scourgestones are left out on purpose: ATT says they drop from any undead in the
+  Plaguelands and their dungeons, only for a wearer of the Argent Dawn trinket, so no boss list is their
+  place (ForeverDB had them on 47 boss rows at 78-100%, from a kill or two).
 - Quest drops (owner, 2026-12-09: "the unsent letter doesnt understand it always drops if you need it"):
   a quest-only row (negative chance) is listed at its size, tagged `q`; an item that starts a quest
   (ItemSparse `StartQuestID`, else classic-db `startquest`) is tagged `t`. ForeverDB's rate never
@@ -96,32 +115,58 @@ handled).
   41 kills, Head of VanCleef 27%: both are 100% for whoever needs them). The chance reads `! 100%` and
   the tooltip names the quest (`quests` in Data.lua, from classic-db's quest_template). Before this,
   Head of VanCleef and about 120 other classic quest drops were shown as Forever additions.
-- World drops (`w`): under 1% and also dropped outside the dungeons and raids, or an item Forever added
-  seen on bosses of two or more instances and in no ATT list (280 of those).
-- ForeverDB (GPL-3.0 with an attribution term): per boss and trash, `item:pct:src:h:kills:seen`. With 10
-  or more kills on the boss and kills and a chance on the row, the chance replaces Classic's
-  (`m`, 532 rows); otherwise the row only marks the item `s` (829). Rows Classic lacks are additions
-  `n` (853); with no usable chance they are `u`. The `h` field is about tooltip stats, not drops.
-- ATT (MIT): the nine dungeons' bosses and rares, and 42 Forever additions on classic bosses, matched by
-  creature id; item names fall back from ItemSparse to ATT's ItemSearchName and ItemDB, then classic-db.
+- World drops (`w`, hidden unless Show World Drops is on): an item ATT says drops all over Azeroth (the
+  Waylaid Crates and Sealed Writs, at any rate), or one under 1%, never a recipe, that creatures outside
+  the dungeons and raids (classic-db) or ATT's world drop list also have. The old rule (a Forever item
+  on bosses of two or more instances) hid Forever's blue recipe drops at 4-16%; those now show as `n`.
+- ForeverDB (GPL-3.0 with an attribution term): per boss and trash, `item:pct:src:h:kills:seen`. A row
+  with 10 or more looted kills of its own and a chance replaces Classic's (`m`, 528 rows; the boss's
+  best-watched row used to stand for all, which let 148 rows rest on 1 to 9 kills); otherwise it marks
+  the item `s` (947). The `h` field is about tooltip stats, not drops.
+- ForeverDB additions (rows Classic lacks on that creature), fixed 2026-12-09: ForeverDB credits a boss
+  with what creatures, objects and disenchants nearby give (Gyth's loot on Rend, The Book of Ur on
+  Fenrus, Greater Magic Essence on 9 bosses). So a classic-db item is never added from ForeverDB (452
+  rows were); a Forever item is added only when ATT lists it on that creature, or when ATT places it
+  nowhere else and the row has 10+ looted kills; a trade good with no ATT drop listing is skinning or
+  gathering loot (Pristine Leather, Frilled Lichen) and stays out. 71309: 327 kept (113 on ATT's list,
+  184 on ForeverDB alone, 30 world drops); left out 482 classic items, 35 ATT places elsewhere, 152 under
+  10 kills, 8 gathering loot.
+- ATT (MIT): the nine dungeons' bosses, rares and loose creatures (Deathless Marrow, Bossman Toof, Gill,
+  Umbra), its COMMON_BOSS_DROPS groups (to every creature they name: Linken's Boots of Iron), its zone
+  drops as their Trash; ForeverDB rows ATT lacks join under the same rule as above, and an item
+  ForeverDB saw anywhere in the instance is `s`. On classic instances: 150 Forever additions matched by
+  creature id (encounters, creatures inside an encounter such as the Ring of Law's six, loose creatures,
+  common drops), and 17 Forever additions to the zone drops (8 epic patterns and plans) in the
+  instance's Trash, at ForeverDB's trash rate where it has one. Item names fall back from ItemSparse to
+  ATT's ItemSearchName and ItemDB, then classic-db.
 - Per-item flags are documented in Data.lua's header. Its header also carries the credits: ForeverDB's
   line verbatim, EG Link's CC BY 4.0 credit with "Changed: joined with other sources", ATT's full MIT
   notice and classic-db. README's License section repeats them.
-- Counts for 71309 (before in brackets): 32 instances (23), 357 loot lists (244), 2707 items (about 1860).
+- Counts for 71309: 32 instances, 371 loot lists, 4224 loot rows, 2713 items (before the 2026-12-09 fix:
+  359 lists, 4518 rows; `w` rows 1115 to 753, `n` 452 to 350, `m` 928 to 628).
 - run.js fails when Data.lua's build is not the allowlist's, like the other generated files.
 
 ## Limits and next steps
 
-- Chances are measured only where ForeverDB has 10 or more kills on a boss; the rest is Classic data,
-  which Forever may have changed. The footer says so.
-- The Shaper's Terrace shares items between bosses in ForeverDB's data (the same rows on several
-  bosses); they are listed as given.
-- Two Dalaran bosses (Mana Wraith, Deathless Guardians) have no known drops yet and stay empty.
+- Chances are measured only where ForeverDB's row has 10 or more looted kills; the rest is Classic data,
+  which Forever may have changed. The footer says so. A rate over 10-40 kills can still rest on one or
+  two drops (a Forever recipe at 4-11% is usually one drop).
+- ForeverDB has no data for five of the nine new dungeons (Alcaz Prison, Blackmaw Hold, The Drowned City,
+  Krol'dok Stronghold, The Shaper's Terrace): their items are `u`.
+- The Shaper's Terrace shares items between bosses in ATT's data; they are listed as given.
+- Bosses with no known drops stay empty (Deathless Guardians, Mana Wraith).
 - Summoned bosses that no spawn row places in the map are missing unless an encounter or the hand
-  table names them.
+  table names them. ATT still names one creature with a Forever item that has no entry: Ambassador
+  Bloodrage (spawns outside Razorfen Downs).
+- Forever items ForeverDB saw on bosses of several instances that ATT does not list (the Scroll of
+  Imbue drops, Forever's Plans and Patterns) show as `n` on each boss with 10+ kills, though they are
+  likely world drops; ATT's world list does not carry them yet.
+- Left out by design: condition-dropped rows (above), ForeverDB rows under 10 kills (Dalaran trash's
+  Guardian's Emblem, 4 kills, and City Guard's Tarnished Blade, 2), white letters such as From the Desk
+  of Lord Victor Nefarius (the list's quality floor).
 - Hidden flag: not used. ForeverDB's `h` marks hidden item stats, not hidden drops.
 - The other tabs (sets, factions, PvP, crafting, world drops, upgrades) landed 2026-12-09: see "Tabs" and
   docs/features/lootbrowser-<key>.md. Regenerate after a build in this order: Entrances, Reagent Uses, then
-  gen-data.js, then gen-crafting, gen-factions, gen-pvp, gen-sets, gen-world, gen-upgrades (sets, world and
+  gen-data.js, then gen-crafting, gen-factions, gen-pvp, gen-sets, gen-world, gen-upgrades (sets and
   upgrades read Data.lua; crafting reads Reagent Uses' Data.lua). Sources and licenses:
   docs/features/killvalue.md, "Outside Forever loot data".

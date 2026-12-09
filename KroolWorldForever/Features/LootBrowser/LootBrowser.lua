@@ -51,7 +51,7 @@ ns.options = {
 		key = "world",
 		type = "toggle",
 		label = "Show World Drops On Bosses",
-		tooltip = "A boss or rare also lists the random greens, gems and lockboxes that creatures all over the world drop, at under 1%. Off leaves those out. The World Drops tab lists the rare and epic ones either way.",
+		tooltip = "A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way.",
 		default = false,
 	},
 }
