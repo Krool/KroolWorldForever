@@ -261,6 +261,15 @@ do
 	check("fifteen slots, in order", table.concat(names(f.left), ","), table.concat(want, ","))
 	check("a slot shows how many upgrades the game has sent so far", plain(rowWith(f.left, "Head").right.text), "5")
 	check("a slot with nothing to count shows nothing", plain(rowWith(f.left, "Neck").right.text), "")
+	-- Slots not opened yet are counted too (the window opened on Head), and a new band recounts them all.
+	check("a slot never opened is counted: Main Hand's two weapons", plain(rowWith(f.left, "Main Hand").right.text), "2")
+	check("...and Chest's one, no better than the worn chest", plain(rowWith(f.left, "Chest").right.text), "0")
+	Units.player.level = 40 -- Your Level is then 35 to 40: the level 29 weapons leave the band
+	click(f.mid, "Your Level")
+	check("a new band recounts every slot without a click: Main Hand has none", plain(rowWith(f.left, "Main Hand").right.text), "")
+	Units.player.level = 30
+	click(f.mid, "Next 3 Levels")
+	check("...and back", plain(rowWith(f.left, "Main Hand").right.text), "2")
 	check("the chosen slot is marked", rowWith(f.left, "Head").entry.selected, true)
 	do
 		local color, text = hover(rowWith(f.left, "Head"))

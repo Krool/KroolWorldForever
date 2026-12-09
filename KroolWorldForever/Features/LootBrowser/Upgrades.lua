@@ -16,6 +16,7 @@ local ns = root.Feature("lootbrowser")
 local UI = root.UI
 
 local FETCH_MAX = 40 -- item loads asked for in one pass (each arrival's refresh asks for more)
+local COUNT_FETCH = 30 -- and for the other slots' counts, after the chosen slot's own
 local SHOW_MAX = 150 -- rows listed on the right
 local MIN_SHARE = 0.12 -- a stat carries your gear from this share of what it gives
 local GUESS_MAX = 5
@@ -794,10 +795,12 @@ local function Each(slot, lo, hi, ctx, fn)
 end
 
 -- How many of the slot's items beat what you wear, among those the game has sent so far (nil: none yet).
-local function CountUpgrades(slot, lo, hi, ctx, chosen)
+-- Reads (and asks the game for) every item in the band, not only those a visit to the slot has read, so a
+-- new band or stat counts at once and fills in as items arrive.
+local function CountUpgrades(slot, lo, hi, ctx, chosen, budget)
 	local n, seen, bases = 0, 0, {}
 	Each(slot, lo, hi, ctx, function(rec)
-		local c = S.cache[rec.id]
+		local c = ItemStats(rec.id, budget)
 		if c then
 			seen = seen + 1
 			bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
@@ -837,6 +840,7 @@ end
 local function LeftRows(up, kit, ctx, lo, hi, chosen)
 	local rows = {}
 	local anyStat = next(chosen) ~= nil
+	local budget = { n = COUNT_FETCH }
 	for _, slot in ipairs(SLOTS) do
 		local lines = {}
 		for _, e in ipairs(slot.equip) do
@@ -852,7 +856,7 @@ local function LeftRows(up, kit, ctx, lo, hi, chosen)
 		if slot.key == "off" and ctx.twoHand then
 			n = false
 		elseif anyStat then
-			n = CountUpgrades(slot, lo, hi, ctx, chosen)
+			n = CountUpgrades(slot, lo, hi, ctx, chosen, budget)
 		end
 		local mark = ""
 		if n == false then
