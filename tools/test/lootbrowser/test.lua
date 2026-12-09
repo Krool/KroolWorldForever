@@ -719,6 +719,29 @@ do
 	check("a wide window: the left pane takes a fifth of the extra", f.left.width + 34, 200 + math.floor((1400 - 880) * 0.2))
 	check("...the middle pane three tenths, up to 340", f.mid.width + 34, 340)
 	check("...and the right pane the rest", f.right.width + 34, 1400 - (200 + 104) - 340 - 36)
+	-- The slot column grows to its widest text (8 px a letter here), up to 45% of the row beside the column.
+	local function SubAt(text)
+		local fs = f.right.measureSub
+		fs.GetUnboundedStringWidth = function(self)
+			return #(self.text or "") * 8
+		end
+		local e = { text = "Kaylari Shoulders", right = "+15", sub = text }
+		return e
+	end
+	local entries = { SubAt("Quest: Prayer to Elune (Part 2)") }
+	f.right.subW = 96
+	f.right.entries = entries
+	f.scripts.OnSizeChanged(f)
+	local fill = rowsOf(f.right)[1]
+	check("a wide window: the source column fits its text", fill and fill.sub.width, #"Quest: Prayer to Elune (Part 2)" * 8 + 2)
+	entries[1].sub = string.rep("x", 200)
+	f.scripts.OnSizeChanged(f)
+	fill = rowsOf(f.right)[1]
+	check("...up to 45% of the row, so the name keeps the rest", fill.sub.width <= math.floor(f.right.width * 0.45) and fill.sub.width > 96, true)
+	entries[1].sub = "Zul'Farrak"
+	f.scripts.OnSizeChanged(f)
+	check("...and never under the narrow window's width", rowsOf(f.right)[1].sub.width, 96)
+	f.right.measureSub.GetUnboundedStringWidth = nil
 	f.GetWidth = nil
 	f.scripts.OnSizeChanged(f)
 

@@ -19,6 +19,7 @@ local COL_LEFT, COL_MID, COL_RIGHT = 40, 44, 54 -- each pane's right column, at 
 local COL_MAX = 120 -- a column grows to its widest text, up to this
 local GROW_LEFT, GROW_MID, PANE_MAX = 0.2, 0.3, 340 -- the share of a wider window the left and middle panes take
 local SUB_W, SUB_WIDE, SUB_MIN_ROW = 96, 150, 300 -- the slot column, and the row width that has room for it
+local SUB_SHARE = 0.45 -- the slot column grows to its widest text, up to this share of the row
 local MAX_FOUND = 60
 local DIM = "|cffaaaaaa"
 local frame
@@ -177,11 +178,32 @@ local function ColumnWidth(p, entries)
 	return math.min(COL_MAX, math.max(p.colW, math.ceil(widest) + 2))
 end
 
+-- The slot or source column's width for these rows: its widest text, from p.subW (the narrow window's) up to
+-- SUB_SHARE of what the row has beside the right column, so a wide window shows the whole source.
+local function SubWidth(p, entries, colW)
+	if type(p.subW) ~= "number" or p.subW <= 0 then
+		return 0
+	end
+	if type(p.measureSub) ~= "table" then
+		p.measureSub = UI.Text(p.content, "GameFontDisableSmall")
+		p.measureSub:Hide()
+	end
+	local widest = 0
+	for _, e in ipairs(entries) do
+		if not e.head and type(e.sub) == "string" and e.sub ~= "" then
+			widest = math.max(widest, TextWidth(p.measureSub, e.sub) or 0)
+		end
+	end
+	local cap = math.floor((p.width - colW) * SUB_SHARE)
+	return math.max(p.subW, math.min(cap, math.ceil(widest) + 2))
+end
+
 -- Lays one pane's rows out: entries are { head = text } or a row's fields. Kept, so a resize lays the
 -- same rows out again without building them anew.
 local function Fill(p, entries)
 	p.entries = entries
 	local colW = ColumnWidth(p, entries)
+	local subW = SubWidth(p, entries, colW)
 	if type(p.colBtn) == "table" then
 		p.colBtn:SetWidth(colW + 8)
 	end
@@ -212,10 +234,10 @@ local function Fill(p, entries)
 			r:SetWidth(p.width)
 			Vis(r.stripe, nr % 2 == 0)
 			r.right:SetWidth(colW)
-			local hasSub = e.sub ~= nil and e.sub ~= "" and p.subW > 0
+			local hasSub = e.sub ~= nil and e.sub ~= "" and subW > 0
 			r.sub:ClearAllPoints()
 			r.sub:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
-			r.sub:SetWidth(p.subW)
+			r.sub:SetWidth(subW)
 			r.sub:SetText(hasSub and e.sub or "")
 			Vis(r.sub, hasSub)
 			r.text:ClearAllPoints()
