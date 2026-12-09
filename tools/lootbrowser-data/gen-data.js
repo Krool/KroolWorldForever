@@ -514,6 +514,11 @@ const isRecipe = (id) => (items.get(id) || {}).cls === RECIPE;
 // A world drop (w): an item ATT says drops all over Azeroth (Waylaid Crates, Sealed Writs), or one under 1% that is no
 // recipe and that creatures outside the dungeons and raids drop (classic-db) or that is on ATT's world drop list.
 const worldTag = (id, it, world) => allOver.has(id) || (!isRecipe(id) && it.p !== null && it.p < 0.01 && !it.fac && (world.has(id) || attWorld.has(id)));
+// Owner's call (2026-12-09): a Forever item ATT places in no instance that ForeverDB saw in 3 or more instances is a
+// world drop too, whatever its rate (the Scroll of Imbue drops, Forever's Plans and Patterns). gen-world.js lists them.
+const fdbSeen = S.fdbSeenIn(fdb);
+const seenWide = (id) => !attKnown.has(id) && (fdbSeen.get(id) || new Set()).size >= S.SEEN_WIDE;
+const wideItems = new Set();
 // ForeverDB's row for an item the other sources do not put on this creature: what to list, or a reason to leave it out.
 //   A classic-db item: never (ForeverDB credits a boss with what creatures, objects and disenchants nearby give, and
 //     with rows classic-db conditions away: the Scourgestones, profession and quest-done drops).
@@ -531,7 +536,7 @@ function fdbAddition(r, attHere) {
   if (measured(r) && !forNeed(r.item, it)) { it.p = r.pct / 100; it.kills = r.kills; } else it.flags.add("s");
   return it;
 }
-const fdbStats = { classic: 0, elsewhere: 0, few: 0, gather: 0, kept: 0, keptAtt: 0, keptAlone: 0, keptWorld: 0 };
+const fdbStats = { classic: 0, elsewhere: 0, few: 0, gather: 0, kept: 0, keptAtt: 0, keptAlone: 0, keptWorld: 0, keptWide: 0 };
 // The per-item flags of the loot string, documented in Data.lua's header:
 //   m measured in Forever (kills follow), s seen dropping in Forever, n a Forever addition, u no chance known,
 //   a Alliance only, h Horde only, w a world drop, q drops only while you are on its quest, t starts a quest.
@@ -570,14 +575,13 @@ function encode(e, noFloor) {
 
 // Every item ATT lists in an instance (under a boss, a rare or loose creature, the zone drops or the common boss
 // drops), and per creature what ATT lists on it.
-const attKnown = new Set();
+const attKnown = S.attPlaced(att);
 const attOn = new Map(); // creature -> Set(item)
 const onCreature = (c, id) => { if (!attOn.has(c)) attOn.set(c, new Set()); attOn.get(c).add(id); };
 for (const a of att.values()) {
-  for (const b of a.bosses) for (const i of b.items) { attKnown.add(i.id); for (const c of b.crs) onCreature(c, i.id); }
-  for (const r of a.rares) for (const i of r.items) { attKnown.add(i.id); onCreature(r.npc, i.id); }
-  for (const g of a.common) for (const i of g.items) { attKnown.add(i.id); for (const c of g.crs) onCreature(c, i.id); }
-  for (const i of a.zone) attKnown.add(i.id);
+  for (const b of a.bosses) for (const i of b.items) for (const c of b.crs) onCreature(c, i.id);
+  for (const r of a.rares) for (const i of r.items) onCreature(r.npc, i.id);
+  for (const g of a.common) for (const i of g.items) for (const c of g.crs) onCreature(c, i.id);
 }
 
 // ---------------------------------------------------------------- the classic instances
@@ -725,10 +729,12 @@ function classicInstance(inst) {
       if (e.items.has(r.item) || zoneItems.has(r.item) || !worth(r.item) || world.has(r.item)) continue; // world: classic random drops
       const it = fdbAddition(r, here.has(r.item));
       if (typeof it === "string") { fdbStats[it]++; continue; }
-      it.flags.add(!here.has(r.item) && worldTag(r.item, it, world) ? "w" : "n");
+      const wide = !here.has(r.item) && seenWide(r.item);
+      it.flags.add(wide || (!here.has(r.item) && worldTag(r.item, it, world)) ? "w" : "n");
       e.items.set(r.item, it);
       fdbStats.kept++;
       if (here.has(r.item)) fdbStats.keptAtt++;
+      else if (wide) { fdbStats.keptWide++; wideItems.add(r.item); }
       else if (it.flags.has("w")) fdbStats.keptWorld++;
       else fdbStats.keptAlone++;
     }
@@ -853,7 +859,8 @@ function foreverInstance(map) {
       if (m.has(r.item) || !worth(r.item)) continue;
       const it = fdbAddition(r, false);
       if (typeof it === "string") { fdbStats[it]++; continue; }
-      if (worldTag(r.item, it, noWorld)) { it.flags.add("w"); fdbStats.keptWorld++; } else fdbStats.keptAlone++;
+      if (seenWide(r.item)) { it.flags.add("w"); fdbStats.keptWide++; wideItems.add(r.item); }
+      else if (worldTag(r.item, it, noWorld)) { it.flags.add("w"); fdbStats.keptWorld++; } else fdbStats.keptAlone++;
       fdbStats.kept++;
       m.set(r.item, it);
     }
@@ -958,8 +965,9 @@ L.push("--   loot = \"item:chance[:flags[:kills]],...\", chance in percent per k
 L.push("--     flags (letters): m measured in Forever over 10 or more looted kills of the item's row (the number after),");
 L.push("--     s seen dropping in Forever (the chance is Classic's), n a Forever addition (ATT says so, or ForeverDB saw a");
 L.push("--     Forever item ATT places nowhere else over 10+ looted kills), u no chance known (chance is 0), a Alliance only,");
-L.push("--     h Horde only, w a world drop (an item ATT says drops all over Azeroth, the Waylaid Crates and Sealed Writs, or a");
-L.push("--     drop under 1%, never a recipe, that creatures outside dungeons and raids or ATT's world drop list also have),");
+L.push("--     h Horde only, w a world drop (an item ATT says drops all over Azeroth, the Waylaid Crates and Sealed Writs; a");
+L.push("--     drop under 1%, never a recipe, that creatures outside dungeons and raids or ATT's world drop list also have; or");
+L.push("--     a Forever item ATT places in no instance that ForeverDB saw in 3 or more instances),");
 L.push("--     q drops only while you are on its quest (the chance is for those on it), t starts a quest (drops only for");
 L.push("--     those who have not done it, one at a time). A measured rate is never used for q or t:");
 L.push("--     ForeverDB counts every looted kill, those who did not need it too.");
@@ -988,7 +996,7 @@ L.push("}");
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, L.join("\n") + "\n");
 console.log(`conditions: ${condStats.dropped} rows dropped, ${condStats.faction} faction rows kept, ${condStats.quest} quest-in-log rows kept as q`);
-console.log(`ForeverDB: ${stats.fdbMeasured} measured chances, ${stats.fdbSeen} seen; additions kept ${fdbStats.kept} (${fdbStats.keptAtt} on ATT's list, ${fdbStats.keptAlone} ForeverDB alone over 10+ kills, ${fdbStats.keptWorld} world drops), left out: ${fdbStats.classic} classic items, ${fdbStats.elsewhere} ATT places elsewhere, ${fdbStats.few} under 10 kills, ${fdbStats.gather} gathering loot`);
+console.log(`ForeverDB: ${stats.fdbMeasured} measured chances, ${stats.fdbSeen} seen; additions kept ${fdbStats.kept} (${fdbStats.keptAtt} on ATT's list, ${fdbStats.keptAlone} ForeverDB alone over 10+ kills, ${fdbStats.keptWorld} world drops, ${fdbStats.keptWide} seen in 3+ instances (${wideItems.size} items) as world drops), left out: ${fdbStats.classic} classic items, ${fdbStats.elsewhere} ATT places elsewhere, ${fdbStats.few} under 10 kills, ${fdbStats.gather} gathering loot`);
 console.log(`ATT: ${stats.attAdded} additions on creatures, ${stats.attTrash} on classic trash, ${stats.attLost.length} not placed`);
 if (stats.attLost.length) console.log("  not placed: " + stats.attLost.join("; "));
 console.log(`closed: ${results.filter((r) => C.CLOSED_MAPS.has(r.inst.map)).length} instances (not in the dungeon finder: ${closedAbsent.map((m) => C.CLOSED_MAPS.get(m)).join(", ") || "none"}); newer: ${newer.join(", ") || "none"}`);

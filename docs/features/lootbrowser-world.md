@@ -2,22 +2,24 @@
 
 Owner, 2026-12-09: "sounds like for atlas loot we need more tabs like pvp, rep, crafting, sets/world epics, etc."
 AtlasLoot calls this World Epics. The tab follows `Catalog.lua`'s contract (docs/features/lootbrowser.md, "Tabs").
-Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 89 KB.
+Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
 
 ## What it shows
 
 - **Left:** under "Gear By Level", a band per ten required levels that has items (Levels 10-19 to 50-59 and Level 60;
   right text is the item count). Under "Recipes And More": Recipes (324, uncommon and better) and Cards And Other (33).
-  Under "Forever": Added In Forever (104).
+  Under "Forever": Added In Forever (104) and Seen In Several Dungeons (46).
 - **Middle (a gear band):** Armor (Cloth, Leather, Mail, Plate, Shields), Weapons (One-Handed, Two-Handed, Ranged),
   Other (Cloaks, Jewelry, Off Hands, Relics, Other Gear); only the kinds the band has. Recipes: a list per profession
-  (Books are the class 9 books). Added In Forever: its recipes per profession and its other items.
+  (Books are the class 9 books). Added In Forever and Seen In Several Dungeons: their recipes per profession and
+  their other items.
 - **Right:** best quality first (epic, then rare, then uncommon recipes), then the highest level, then name. The
   column is the level you must be, empty when the item has none; a recipe shows "Skill 250". The tip says "Dropped by
   creatures of levels 53 to 61." (a gear pool's creature levels), "Dropped by creatures of about level 26." (a recipe
   pool, whose levels are rough) or "of level 52 and up" (a book pool), "Drops from creatures all over Azeroth." (the
   Sealed Writs, from ATT), or "On AllTheThings' world drop list. Creature levels are not in the data." when classic-db
-  has no pool for it; "Added in Forever." for Forever's; "Needs Blacksmithing 250." for a recipe. Faction flags `a`/`h`
+  has no pool for it; "ForeverDB saw it drop in 5 dungeons." for the items in Seen In Several Dungeons; "Added in
+  Forever." for Forever's; "Needs Blacksmithing 250." for a recipe. Faction flags `a`/`h`
   come from the item's race limits.
 
 ## Where it comes from
@@ -38,13 +40,18 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 89 KB.
   those three are in Cards And Other.
 - **Forever's tables:** names, quality, class, subclass, inventory type (Item), required level and skill (ItemSparse),
   with classic-db and ATT's ItemDB for what ItemSparse lacks.
-- No ForeverDB data since 2026-12-09: the tab took Forever items Data.lua tagged `w` (seen on bosses of two or more
-  instances); that rule is gone from Data.lua, and the three items it alone added were the Sealed Writs.
+- **ForeverDB** (GPL-3.0 with an attribution term; credit line in the file's header): Loot.lua, read directly
+  (`sources.js` fdbSeenIn), not through Data.lua. Owner's call, 2026-12-09: a Forever item (not in classic-db) that
+  ATT places in no instance and that ForeverDB saw drop in 3 or more instances is a world drop. Data.lua flags its
+  boss rows `w`; this tab lists the recipes and rare or better ones under Seen In Several Dungeons, with the count
+  in the tip. 71309: 46 items (43 Plans and Patterns, the 3 Sealed Writs), all also on ATT's world list, so none is new
+  to the tab. Below that quality they stay out, as elsewhere on the tab: the Scroll of Imbue Flame (uncommon, 4
+  dungeons), the Waylaid Crates, Pristine Hide.
 
 ## Counts (build 1.60.1.71309)
 
-635 items: 278 gear, 324 recipes, 33 others; 502 from classic-db's pools, 133 only on ATT's list; 104 added in Forever.
-89 KB. (Before 2026-12-09: 436 items, 283 gear, 121 recipes, 32 others, 93 added.)
+635 items: 278 gear, 324 recipes, 33 others; 502 from classic-db's pools, 133 only on ATT's list; 104 added in Forever;
+46 seen in 3+ instances by ForeverDB (none on no other list). 93 KB. (Before 2026-12-09: 436 items, 283 gear, 121 recipes, 32 others, 93 added.)
 
 ## Decisions and limits
 
@@ -71,4 +78,5 @@ node tools/lootbrowser-data/gen-world.js 1.60.1.71309
 ```
 
 Needs classic-db (killvalue-data/sqlcache), the CSVs in killvalue-data's cache, ATT's `world drops` and `expansion
-features` files and ItemDB export. It no longer reads Data.lua. It prints the counts and the pool check.
+features` files, its `dungeons & raids` files and ItemDB export, and ForeverDB's Loot.lua. It does not read Data.lua. It
+prints the counts and the pool check.

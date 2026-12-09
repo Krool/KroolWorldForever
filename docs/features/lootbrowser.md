@@ -117,8 +117,11 @@ handled).
   Head of VanCleef and about 120 other classic quest drops were shown as Forever additions.
 - World drops (`w`, hidden unless Show World Drops is on): an item ATT says drops all over Azeroth (the
   Waylaid Crates and Sealed Writs, at any rate), or one under 1%, never a recipe, that creatures outside
-  the dungeons and raids (classic-db) or ATT's world drop list also have. The old rule (a Forever item
-  on bosses of two or more instances) hid Forever's blue recipe drops at 4-16%; those now show as `n`.
+  the dungeons and raids (classic-db) or ATT's world drop list also have. Also (owner's call,
+  2026-12-09) a Forever item ATT places in no instance that ForeverDB saw in 3 or more instances, at any
+  rate (`sources.js` fdbSeenIn, SEEN_WIDE): Forever's blue Plans and Patterns and the Scroll of Imbue
+  Flame, 113 rows of 41 items that were `n`. The World Drops tab lists the recipes (not the
+  uncommon scroll) under Seen In Several Dungeons.
 - ForeverDB (GPL-3.0 with an attribution term): per boss and trash, `item:pct:src:h:kills:seen`. A row
   with 10 or more looted kills of its own and a chance replaces Classic's (`m`, 528 rows; the boss's
   best-watched row used to stand for all, which let 148 rows rest on 1 to 9 kills); otherwise it marks
@@ -129,7 +132,7 @@ handled).
   rows were); a Forever item is added only when ATT lists it on that creature, or when ATT places it
   nowhere else and the row has 10+ looted kills; a trade good with no ATT drop listing is skinning or
   gathering loot (Pristine Leather, Frilled Lichen) and stays out. 71309: 327 kept (113 on ATT's list,
-  184 on ForeverDB alone, 30 world drops); left out 482 classic items, 35 ATT places elsewhere, 152 under
+  71 on ForeverDB alone, 9 world drops, 134 seen in 3+ instances and so world drops); left out 482 classic items, 35 ATT places elsewhere, 152 under
   10 kills, 8 gathering loot.
 - ATT (MIT): the nine dungeons' bosses, rares and loose creatures (Deathless Marrow, Bossman Toof, Gill,
   Umbra), its COMMON_BOSS_DROPS groups (to every creature they name: Linken's Boots of Iron), its zone
@@ -142,8 +145,8 @@ handled).
 - Per-item flags are documented in Data.lua's header. Its header also carries the credits: ForeverDB's
   line verbatim, EG Link's CC BY 4.0 credit with "Changed: joined with other sources", ATT's full MIT
   notice and classic-db. README's License section repeats them.
-- Counts for 71309: 32 instances, 371 loot lists, 4224 loot rows, 2713 items (before the 2026-12-09 fix:
-  359 lists, 4518 rows; `w` rows 1115 to 753, `n` 452 to 350, `m` 928 to 628).
+- Counts for 71309: 32 instances, 371 loot lists, 4224 loot rows, 2713 items; 866 `w` rows, 237 `n`,
+  628 `m` (before the 2026-12-09 fixes: 359 lists, 4518 rows, 1115 `w`, 452 `n`, 928 `m`).
 - run.js fails when Data.lua's build is not the allowlist's, like the other generated files.
 
 ## Limits and next steps
@@ -158,9 +161,9 @@ handled).
 - Summoned bosses that no spawn row places in the map are missing unless an encounter or the hand
   table names them. ATT still names one creature with a Forever item that has no entry: Ambassador
   Bloodrage (spawns outside Razorfen Downs).
-- Forever items ForeverDB saw on bosses of several instances that ATT does not list (the Scroll of
-  Imbue drops, Forever's Plans and Patterns) show as `n` on each boss with 10+ kills, though they are
-  likely world drops; ATT's world list does not carry them yet.
+- A Forever item ATT places in no instance that ForeverDB saw in only one or two instances stays `n`
+  on each boss with 10+ kills, though it may be a world drop: most Scroll of Imbue drops (Striking,
+  Quickening, Greater Flame...) and a few Plans and Patterns. More ForeverDB data may move them to `w`.
 - Left out by design: condition-dropped rows (above), ForeverDB rows under 10 kills (Dalaran trash's
   Guardian's Emblem, 4 kills, and City Guard's Tarnished Blade, 2), white letters such as From the Desk
   of Lord Victor Nefarius (the list's quality floor).

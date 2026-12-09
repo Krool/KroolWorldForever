@@ -264,4 +264,33 @@ function readAttAllOver(dir, items) {
   return out;
 }
 
-module.exports = { readForeverDB, readHelper, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver };
+// Where ForeverDB saw each item drop in Forever (src f, bosses and trash): Map(item -> Set(map)).
+function fdbSeenIn(fdb) {
+  const out = new Map();
+  for (const [m, i] of fdb.insts) {
+    for (const b of [...i.bosses, { rows: i.trash }]) {
+      for (const r of b.rows) {
+        if (r.src !== "f") continue;
+        if (!out.has(r.item)) out.set(r.item, new Set());
+        out.get(r.item).add(m);
+      }
+    }
+  }
+  return out;
+}
+
+// Every item ATT places in an instance (a boss, a rare or loose creature, the zone drops, the common boss drops): Set(item).
+function attPlaced(att) {
+  const out = new Set();
+  for (const a of att.values()) {
+    for (const x of [...a.bosses, ...a.rares, ...a.common]) for (const i of x.items) out.add(i.id);
+    for (const i of a.zone) out.add(i.id);
+  }
+  return out;
+}
+
+// Owner's call (2026-12-09): a Forever item ATT places in no instance that ForeverDB saw in this many instances or
+// more is a world drop, not a boss drop (the Scroll of Imbue drops, Forever's Plans and Patterns).
+const SEEN_WIDE = 3;
+
+module.exports = { readForeverDB, readHelper, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, fdbSeenIn, attPlaced, SEEN_WIDE };
