@@ -374,6 +374,15 @@ for (const f of fs.readdirSync(profDir)) {
   for (const m of read(profDir, f).matchAll(/\br\((\d+),\s*\{\s*timeline\s*=\s*\{\s*TIMELINE\.ADDED_1_60_1\s*\}/g)) attNewRecipes.add(+m[1]);
 }
 if (attNewItems.size < 100 || attNewRecipes.size < 20) throw new Error(`ATT's Forever lists look wrong (${attNewItems.size} items, ${attNewRecipes.size} recipes)`);
+// Every item AllTheThings' Forever database places anywhere (its .config exports are copies of the client tables, not places).
+const attPlaced = new Set();
+(function walk(dir) {
+  for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (d.isDirectory()) { if (!d.name.startsWith(".")) walk(path.join(dir, d.name)); }
+    else if (d.name.endsWith(".lua")) for (const m of read(dir, d.name).matchAll(/\bi\((\d+)/g)) attPlaced.add(+m[1]);
+  }
+})(path.join(SRC, "att"));
+if (attPlaced.size < 5000) throw new Error(`ATT places only ${attPlaced.size} items: its Forever database looks incomplete`);
 
 // ---------------------------------------------------------------- reputation names
 // gen-factions.js's ids (Forever's own factions among them), plus the city and other vanilla factions
@@ -459,10 +468,12 @@ const iname = (id) => (items.get(id) && items.get(id).name) || "";
 const sparseOf = (id) => (items.get(id) && items.get(id).sparse) || null;
 // Blizzard's markers for what is not in the game: "NYI" (not yet implemented), "OLD", "Deprecated".
 const RETIRED = /\bNYI\b|\bOLD\b|\bDeprecated\b/;
+// Something places the item: AllTheThings' Forever database, or a classic-db seller, drop, container, object or pool.
+const placed = (i) => attPlaced.has(i) || sellers.has(i) || dropsOf.has(i) || containersOf.has(i) || objectsOf.has(i) || fished.has(i);
 
 const stats = {
   recipes: 0, noResult: 0, unnamed: 0, unknownLearn: 0, spec: 0, forever: 0, moved: [], estimated: 0, closed: 0, notInClientItem: 0,
-  learnBy: {}, fromFdbResult: 0, notInClient: {}, retired: [], speculation: [], noEvidence: [], sides: { a: 0, h: 0 }, specFix: [],
+  learnBy: {}, fromFdbResult: 0, notInClient: {}, retired: [], speculation: [], noEvidence: [], sides: { a: 0, h: 0 }, specFix: [], specOpen: [],
 };
 const noResultBy = {}, unknownNames = [];
 const bump = (o, k) => (o[k] = (o[k] || 0) + 1);
@@ -523,6 +534,14 @@ for (const rec of recipes.values()) {
     const ts = trainerSpecOf(rec.spell);
     if (ts) { rec.spec = ts; stats.specFix.push(`${e.name} (${rec.src}${rec.rItems.length ? ", item " + rec.rItems.join("/") : ""})`); }
   }
+  // A recipe item that asks for no specialization lets anyone learn it: no *, and the specialization's trainers
+  // "teach it too". Only an item Forever's ItemSparse has and something places (AllTheThings' Forever database, or
+  // a classic-db seller, drop or container) counts: a Season of Discovery copy still in the client files does not.
+  rec.alsoSpec = 0;
+  if (rec.spec && !(f && f.mi)) {
+    const open = rec.rItems.find((i) => sparseOf(i) && !specs.has(num(sparseOf(i)[jAbility])) && placed(i));
+    if (open) { rec.alsoSpec = rec.spec; rec.spec = 0; stats.specOpen.push(`${e.name} (item ${open})`); }
+  }
   if (rec.spec) stats.spec++;
   // New in Forever: ForeverDB's flag when it has the recipe; else AllTheThings' lists or a spell classic-db lacks.
   rec.isNew = f ? f.newF : attNewItems.has(result) || attNewRecipes.has(rec.spell) || !spellsInClassic.has(rec.spell);
@@ -573,9 +592,12 @@ function recipeLines(rec, withProf) {
   if (!rec.isNew && changed.length) L.push("Forever changed " + andList(changed) + ".");
   // How it is learned.
   const src = rec.src;
+  let alsoLine = "";
   if (src.includes("T") || (f && (f.tf || f.learned === "t"))) {
     const fee = f && f.tc ? ` (${money(f.tc)})` : "";
-    L.push((rec.spec && trainerSpecOf(rec.spell) === rec.spec ? "Taught by " + specs.get(rec.spec).who + " trainers" : "Taught by trainers") + fee);
+    // A specialization's trainers teach a recipe anyone can learn from its recipe item: said after that item.
+    if (rec.alsoSpec) alsoLine = specs.get(rec.alsoSpec).who + " trainers teach it too" + fee;
+    else L.push((rec.spec && trainerSpecOf(rec.spell) === rec.spec ? "Taught by " + specs.get(rec.spec).who + " trainers" : "Taught by trainers") + fee);
     // ForeverDB counts the trainers each side has (tn = { Alliance, Horde }).
     const tn = f && Array.isArray(f.tn) ? f.tn : null;
     ways.push({ side: tn && tn[0] > 0 && !(tn[1] > 0) ? "a" : tn && tn[1] > 0 && !(tn[0] > 0) ? "h" : "ah", closed: false });
@@ -605,6 +627,7 @@ function recipeLines(rec, withProf) {
       ways.push({ side: [...sides].join(""), closed: repClosed });
     }
   }
+  if (alsoLine) L.push(alsoLine);
   if (f && f.rp && !repShown) {
     const n = factionName(f.rp);
     if (n) L.push("Needs reputation with " + n);
@@ -848,7 +871,7 @@ console.log("recipes kept " + stats.recipes + "; skipped with no created item " 
 console.log(`  made item taken from ForeverDB: ${stats.fromFdbResult}; its item not in Forever's ItemSparse: ${JSON.stringify(stats.notInClient)}`);
 console.log(`  left out: retired names ${stats.retired.length} (${stats.retired.join("; ")}); ForeverDB speculation ${stats.speculation.length} (${stats.speculation.join("; ")}); no evidence ${stats.noEvidence.length} (${stats.noEvidence.join("; ")})`);
 console.log(`learn skill by ${JSON.stringify(stats.learnBy)}; ${stats.estimated} estimated, ${stats.unknownLearn} not recorded`);
-console.log(`specializations: ${stats.spec} (from classic trainers: ${stats.specFix.join("; ") || "none"}); recipe items not in the client (ForeverDB mi): ${stats.notInClientItem}`);
+console.log(`specializations: ${stats.spec} (from classic trainers: ${stats.specFix.join("; ") || "none"}); dropped, a recipe item asks none: ${stats.specOpen.length} (${stats.specOpen.join("; ")}); recipe items not in the client (ForeverDB mi): ${stats.notInClientItem}`);
 console.log(`added in Forever: ${stats.forever}; moved from another profession: ${stats.moved.length} (${stats.moved.join("; ")}); one side only: ${JSON.stringify(stats.sides)}; only from closed content: ${stats.closed}`);
 if (HIST) console.log("learn skill not recorded: " + unknownNames.join("; "));
 console.log("faction ids with no name: " + ([...unmappedFactions].join(", ") || "none") + `; ForeverDB rows ${fdb.size}`);

@@ -153,6 +153,11 @@ do
 	check("crafting: Nightclaw Druids recipes say so", nightclaw > 20, true)
 	-- Goblin Mortar: only Goblin Engineer trainers teach it.
 	check("crafting: Goblin Mortar needs the Goblin Engineer", Entry(Find("Engineering", "Trinkets"), 10577) and Entry(Find("Engineering", "Trinkets"), 10577).col, "205*")
+	-- Goblin Rocket Boots: its Schematic (7192) asks for no specialization, so anyone can learn it.
+	local boots = Entry(Find("Engineering", "Cloth Feet"), 7189)
+	check("crafting: Goblin Rocket Boots need no specialization", boots and boots.col, "130")
+	check("crafting: and Goblin Engineer trainers teach it too", Tip(7189):find("Goblin Engineer trainers teach it too", 1, true) ~= nil and Tip(7189):find("Needs the", 1, true) == nil, true)
+	check("crafting: and it is not in the Goblin Engineer list", Entry(Find("Engineering", "Goblin Engineer"), 7189), nil)
 	-- The camp items of the gathering professions.
 	local camp = Entry(Find("Herbalism", "Other Consumables"), 279964)
 	check("crafting: Herbalism makes the Greenhouse, learned at 140", camp and camp.col, "140")
