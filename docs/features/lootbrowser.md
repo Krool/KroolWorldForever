@@ -44,9 +44,11 @@ slot and stats you want. could guess based on the stats they are wearing."
 - Data files are `Features/LootBrowser/Tab<Name>.lua`, one generator each
   (`tools/lootbrowser-data/gen-<key>.js <build>`). Until one runs, its file is a placeholder that sets no
   tab; run.js checks the build of every one that does.
-- Upgrades (`Upgrades.lua`, `TabUpgrades.lua`) fills the panes itself through `ns.RefreshUpgrades(frame,
-  query)`, with `ns.WindowKit()` for the window's row helpers; `ns.UpgradesVisible(frame, shown)` shows
-  or hides its own controls.
+- Upgrades (`Upgrades.lua`, `TabUpgrades.lua`) builds its own rows: `ns.RefreshUpgrades(frame, query)`
+  returns left, mid, right and the empty text, and sets the pane titles; the window lays them out.
+  `ns.WindowKit()` gives the item tooltip and click; `ns.UpgradesVisible(frame, shown)` shows or hides
+  any control of its own. Its data sets `ns.TabData.upgrades` without `groups` (not a catalog).
+- Each tab's own notes: docs/features/lootbrowser-<key>.md.
 
 ## Data (`tools/lootbrowser-data/gen-data.js <build>`)
 
