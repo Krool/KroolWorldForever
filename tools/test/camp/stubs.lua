@@ -55,6 +55,10 @@ end
 function Widget:Show()
 	self.shown = true
 end
+-- The global name it was made with, as the client's GetName (nil for an unnamed one).
+function Widget:GetName()
+	return self.name
+end
 function Widget:Hide()
 	self.shown = false
 end

@@ -527,17 +527,52 @@ function UI.HandOff(frame)
 end
 
 -- A movable ButtonFrameTemplate window that Escape closes. Hidden until shown.
+-- Where the player last dragged each window, account-wide: <saved table>.positions[frame name] =
+-- { point, relPoint, x, y } (0.42.5). A window that sets an OnDragStop of its own keeps its own place
+-- instead (Market Movers'). Right-click a window's resize grip to put it back in the middle.
+local function Positions()
+	local sv = _G[root.ID.db]
+	if type(sv) ~= "table" then
+		return nil
+	end
+	if type(sv.positions) ~= "table" then
+		sv.positions = {}
+	end
+	return sv.positions
+end
+
+local function SavePosition(f)
+	local name = f.GetName and f:GetName()
+	local list = Positions()
+	if type(name) ~= "string" or not list then
+		return
+	end
+	local point, _, relPoint, x, y = f:GetPoint(1)
+	if type(point) == "string" and type(x) == "number" and type(y) == "number" then
+		list[name] = { point, type(relPoint) == "string" and relPoint or point, math.floor(x + 0.5), math.floor(y + 0.5) }
+	end
+end
+
 function UI.Window(name, title, w, h, portrait)
 	local f = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
 	f:SetSize(w, h)
 	f:SetPoint("CENTER")
+	local list = Positions()
+	local at = list and list[name]
+	if type(at) == "table" and type(at[1]) == "string" and type(at[2]) == "string" and type(at[3]) == "number" and type(at[4]) == "number" then
+		f:ClearAllPoints()
+		f:SetPoint(at[1], UIParent, at[2], at[3], at[4])
+	end
 	f:SetFrameStrata("HIGH")
 	f:SetToplevel(true)
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", f.StartMoving)
-	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		SavePosition(self)
+	end)
 	f:SetClampedToScreen(true)
 	f:Hide()
 	table.insert(UISpecialFrames, name) -- Escape closes it
@@ -631,10 +666,17 @@ function UI.Resizable(frame, key, minW, minH, onSize)
 			list[key] = nil
 		end
 		frame:SetSize(defW, defH)
+		local name = frame.GetName and frame:GetName()
+		local places = Positions()
+		if places and type(name) == "string" and places[name] then
+			places[name] = nil
+			frame:ClearAllPoints()
+			frame:SetPoint("CENTER")
+		end
 		UI.Sound("click")
 	end))
 	UI.Tip(grip, function()
-		return "Resize", { "Drag to resize the window. It keeps its size next time.", "|cffaaaaaaRight-click for its normal size.|r" }
+		return "Resize", { "Drag to resize the window. It keeps its size next time.", "|cffaaaaaaRight-click for its normal size, in the middle of the screen.|r" }
 	end)
 	if onSize then
 		-- Hooked, not set: the window's template may have a handler of its own.

@@ -1078,19 +1078,7 @@ local function Build()
 	end)
 	UI.Resizable(frame, "lootbrowser", MIN_W, 380, Layout)
 
-	-- The window opens where it was last dragged to.
-	frame:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
-		local point, _, relPoint, x, y = self:GetPoint(1)
-		if type(point) == "string" and type(x) == "number" and type(y) == "number" then
-			ns.db.pos = { point, type(relPoint) == "string" and relPoint or point, x, y }
-		end
-	end)
-	local pos = ns.db.pos
-	if type(pos) == "table" and type(pos[1]) == "string" and type(pos[3]) == "number" and type(pos[4]) == "number" then
-		frame:ClearAllPoints()
-		frame:SetPoint(pos[1], UIParent, type(pos[2]) == "string" and pos[2] or pos[1], pos[3], pos[4])
-	end
+	-- Where it was last dragged to: UI.Window keeps that (Core/Widgets.lua).
 
 	-- Our tooltip lines go in on every draw of an item tooltip (OnItemTooltip). Added once: hooks stay.
 	if not hooked and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then

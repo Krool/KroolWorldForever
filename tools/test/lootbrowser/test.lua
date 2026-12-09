@@ -1033,8 +1033,9 @@ do
 		return "TOPLEFT", UIParent, "TOPLEFT", 120, -80
 	end
 	f.scripts.OnDragStop(f)
-	check("a dragged window keeps its place", ns.db.pos and ns.db.pos[1] == "TOPLEFT" and ns.db.pos[3] == 120 and ns.db.pos[4], -80)
-	ns.db.pos = nil
+	local at = (KroolWorldForeverDB.positions or {})[f:GetName()]
+	check("a dragged window keeps its place (UI.Window)", at and at[1] == "TOPLEFT" and at[3] == 120 and at[4], -80)
+	KroolWorldForeverDB.positions[f:GetName()] = nil
 
 	-- Content Forever has not opened: a closed group, its list and items, and an x item.
 	local gamma = rowWith(f.left, "Gamma Group")

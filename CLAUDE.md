@@ -62,7 +62,8 @@ before writing addon code.
   map pin come from `root.Map` (`Core/Map.lua`: Boats And Zeppelins, Skill-Up's trainers).
   The hub's search box takes results from any feature that defines `F.Search`/`F.SearchPage`
   (contract atop `Core/Search.lua`; Reagent Uses and Kill Value's drop search so far). A resizable window calls
-  `UI.Resizable(frame, key, minW, minH, onSize)`, which saves the size in `<db>.sizes`.
+  `UI.Resizable(frame, key, minW, minH, onSize)`, which saves the size in `<db>.sizes`; `UI.Window` keeps
+  where it was dragged in `<db>.positions` (a window with its own OnDragStop keeps its own).
 - **Polish comes from the kit** (0.12.0): `UI.Window`/`UI.Polish` (open animation and sounds),
   `UI.Toast` for "done", `UI.Hover`/`UI.Selected`/`UI.Divider`/`UI.Empty`, `UI.FadeIn`/`Flash`/
   `Pop`/`Pulse`, `UI.Sound`, inline `UI.ItemIcon`/`InlineAtlas`. Animations are AnimationGroups

@@ -508,8 +508,40 @@ check("dragging the grip sizes from the corner", sized, "BOTTOMRIGHT")
 grip.scripts.OnMouseUp(grip, "LeftButton")
 local sizes = KroolWorldForeverDB.sizes or {}
 check("the size is saved for next time", sizes.hub and sizes.hub[1] == 700 and sizes.hub[2] == 400, true)
+-- A dragged window keeps its place (0.42.5), under its frame name.
+local hubName = hub:GetName()
+check("the hub has a name to keep its place under", type(hubName), "string")
+hub.GetPoint = function()
+	return "TOPLEFT", UIParent, "TOPLEFT", 140.4, -60.6
+end
+hub.scripts.OnDragStop(hub)
+local places = KroolWorldForeverDB.positions or {}
+check("a dragged window's place is saved, rounded", places[hubName] and table.concat(places[hubName], " "), "TOPLEFT TOPLEFT 140 -61")
+do
+	-- A saved place comes back when the window is made (the stub frames do not keep anchors: record them).
+	local again = hubName .. "Again"
+	KroolWorldForeverDB.positions[again] = { "TOPLEFT", "TOPLEFT", 140, -61 }
+	local real, anchored = CreateFrame, nil
+	CreateFrame = function(kind, name, ...)
+		local made = real(kind, name, ...)
+		if name == again or name == again .. "2" then
+			made.SetPoint = function(_, point, _, relPoint, x, y)
+				anchored = table.concat({ tostring(point), tostring(relPoint), tostring(x), tostring(y) }, " ")
+			end
+		end
+		return made
+	end
+	root.UI.Window(again, "Again", 300, 200)
+	check("a saved place comes back when the window is made", anchored, "TOPLEFT TOPLEFT 140 -61")
+	KroolWorldForeverDB.positions[again .. "2"] = { "TOPLEFT", 5, "x" }
+	root.UI.Window(again .. "2", "Again", 300, 200)
+	CreateFrame = real
+	check("...and a broken one is ignored: the middle", anchored, "CENTER nil nil nil")
+	KroolWorldForeverDB.positions[again], KroolWorldForeverDB.positions[again .. "2"] = nil, nil
+end
 grip.scripts.OnClick(grip, "RightButton")
 check("right-click forgets it and goes back to the normal size", sizes.hub == nil and hub.width ~= 700, true)
+check("...and the middle of the screen", places[hubName], nil)
 hub.GetWidth, hub.GetHeight = nil, nil
 
 -- A saved size comes back, kept between the minimum and the screen.

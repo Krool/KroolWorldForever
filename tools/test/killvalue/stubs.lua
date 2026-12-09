@@ -51,6 +51,7 @@ local function NewWidget(name)
 	local w = setmetatable({ scripts = {}, events = {}, shown = true, text = "" }, WidgetMeta)
 	if name then
 		_G[name] = w
+		w.name = name
 	end
 	return w
 end
@@ -65,6 +66,10 @@ function Widget:SetScript(which, fn)
 end
 function Widget:Show()
 	self.shown = true
+end
+-- The global name it was made with, as the client's GetName (nil for an unnamed one).
+function Widget:GetName()
+	return self.name
 end
 function Widget:Hide()
 	self.shown = false
