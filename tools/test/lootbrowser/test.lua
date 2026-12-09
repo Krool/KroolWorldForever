@@ -67,8 +67,15 @@ ns.TabData.zztest = {
 			{ head = "Armor" },
 			{ name = "Honored", tip = "Sold by Someone.", items = "7230:12g,2874:3g:a,3637::h" },
 			{ name = "Exalted", right = "late", items = "5193:1g" },
+			{ name = "Horde Only", items = "3637::h" },
 		} },
 		{ name = "Beta Group", lists = { { name = "Only List", items = "10399:5" } } },
+		{ head = "Second Part" },
+		{ name = "Horde Group", right = "1", lists = { { name = "Warsong", items = "3637::h" } } },
+		{ name = "Mixed Group", right = "2", lists = {
+			{ name = "Friendly", items = "7230:1" },
+			{ name = "Exalted", items = "7230:2,3637::h" },
+		} },
 	},
 	items = { [5193] = "2Cape of the Brotherhood" },
 	tips = { [7230] = "Costs 12 gold.\nNeeds Honored." },
@@ -374,6 +381,14 @@ do
 	check("status is grey", ns.HubStatus():sub(1, 10), "|cffaaaaaa")
 	InstanceMapID = 0
 
+	-- Where a line sits in the tooltip (other features' item lines may come before ours).
+	local function tipAt(text)
+		for i, l in ipairs(GameTooltip.left) do
+			if l == text then
+				return i
+			end
+		end
+	end
 	local function rowWith(pane, text)
 		for _, r in ipairs(pane.rows) do
 			if r.shown and plain(r.text.text) == text then
@@ -466,10 +481,12 @@ do
 	GameTooltip:Reset()
 	hammer.scripts.OnEnter(hammer)
 	check("hover shows the item's tooltip", TooltipLog[#TooltipLog], "item:7230")
-	check("tooltip: the boss and its chance", GameTooltip.left[2], "Mr. Smite: 24% per kill")
-	check("tooltip: measured in Forever, with its kills", GameTooltip.left[3], "Measured in Forever: 41 kills.")
-	check("tooltip: you have it", GameTooltip.left[4], "You have this.")
-	check("tooltip: the click hint", GameTooltip.left[5], "Shift-click to link, Ctrl-click to try it on")
+	local at = tipAt("Mr. Smite: 24% per kill")
+	check("tooltip: the boss and its chance, after a blank line", at and GameTooltip.left[at - 1], " ")
+	check("tooltip: measured in Forever, with its kills", GameTooltip.left[at + 1], "Measured in Forever: 41 kills.")
+	check("tooltip: you have it", GameTooltip.left[at + 2], "You have this.")
+	check("tooltip: the click hint", GameTooltip.left[at + 3], "Shift-click to link, Ctrl-click to try it on")
+	check("tooltip: our lines are last", #GameTooltip.left, at + 3)
 	Owned[7230], Worn[7230] = nil, true
 	ns.RefreshWindow()
 	check("a worn item counts as owned", rowWith(f.right, "Smite's Mighty Hammer").right.text:find("common-icon-checkmark", 1, true) ~= nil, true)
@@ -531,9 +548,10 @@ do
 	check("a drop with no chance yet shows a dim ?", unknownRow and unknownRow.right.text, "|cffaaaaaa?|r")
 	GameTooltip:Reset()
 	unknownRow.scripts.OnEnter(unknownRow)
-	check("...its tooltip: seen dropping in Forever", GameTooltip.left[3], "Seen dropping in Forever.")
-	check("...and no drop rate yet", GameTooltip.left[4], "No drop rate yet.")
-	check("...the chance line says ?", GameTooltip.left[2], "Kam Deepfury: ? per kill")
+	local kam = tipAt("Kam Deepfury: ? per kill")
+	check("...the chance line says ?", kam ~= nil, true)
+	check("...its tooltip: seen dropping in Forever", GameTooltip.left[(kam or 0) + 1], "Seen dropping in Forever.")
+	check("...and no drop rate yet", GameTooltip.left[(kam or 0) + 2], "No drop rate yet.")
 	root.SetOption(ns, "world", false)
 	check("a boss's right column header says Chance", f.right.colHead.text, "Chance")
 	check("the middle one says Items", f.mid.colHead.text, "Items")
@@ -629,7 +647,9 @@ do
 		return 1400
 	end
 	f.scripts.OnSizeChanged(f)
-	check("a wide window gives the right pane all it has", f.right.width + 34, 1400 - 200 - 210 - 36)
+	check("a wide window: the left pane takes a fifth of the extra", f.left.width + 34, 200 + math.floor((1400 - 880) * 0.2))
+	check("...the middle pane three tenths, up to 340", f.mid.width + 34, 340)
+	check("...and the right pane the rest", f.right.width + 34, 1400 - (200 + 104) - 340 - 36)
 	f.GetWidth = nil
 	f.scripts.OnSizeChanged(f)
 
@@ -645,7 +665,7 @@ do
 	check("search: the right pane lists the item", hit ~= nil, true)
 	check("search: boss and instance in the dim column", hit.sub.text, "Mr. Smite, Deadmines")
 	check("search: the chance", plain(hit.right.text), "24%*")
-	check("search: the titles say so", f.mid.title.text, 'Bosses matching "smite"')
+	check("search: the titles say so", f.mid.title.text, 'Matching "smite"')
 	f.right.scroll.vscroll = 30
 	box.text = "smite's"
 	box.scripts.OnTextChanged(box)
@@ -658,6 +678,11 @@ do
 	local rz = rowWith(f.mid, "Rhahk'Zor, Deadmines")
 	rz.scripts.OnClick(rz, "LeftButton")
 	check("clicking a boss selects it", ns.db.src, dm.list[1].id)
+	box.text = "deadm"
+	box.scripts.OnTextChanged(box)
+	check("search: a dungeon's name finds the dungeon", rowWith(f.mid, "Deadmines, Dungeon") ~= nil, true)
+	box.text = ""
+	box.scripts.OnTextChanged(box)
 	check("...and clears the search", box.text, "")
 	check("...back to the instance's bosses", rowWith(f.mid, "1. Rhahk'Zor") ~= nil, true)
 	box.text = "smite"
@@ -771,9 +796,10 @@ do
 	GameTooltip:Reset()
 	f.noteTip.scripts.OnEnter(f.noteTip)
 	check("the footer's tooltip is Sources", TooltipLog[#TooltipLog], "text:Sources")
-	check("...ForeverDB's credit", GameTooltip.left[1]:find("ForeverDB.net (https://foreverdb.net)", 1, true) ~= nil, true)
-	check("...Efficient Games' credit with its change note", GameTooltip.left[2]:find("CC BY 4.0", 1, true) ~= nil and GameTooltip.left[2]:find("Changed: joined with other sources", 1, true) ~= nil, true)
-	check("...AllTheThings and classic-db", GameTooltip.left[3]:find("AllTheThings", 1, true) ~= nil and GameTooltip.left[4]:find("classic-db", 1, true) ~= nil, true)
+	check("...the footer's note first (a narrow window cuts it off)", GameTooltip.left[1], ns.NOTE)
+	check("...ForeverDB's credit", GameTooltip.left[3]:find("ForeverDB.net (https://foreverdb.net)", 1, true) ~= nil, true)
+	check("...Efficient Games' credit with its change note", GameTooltip.left[4]:find("CC BY 4.0", 1, true) ~= nil and GameTooltip.left[4]:find("Changed: joined with other sources", 1, true) ~= nil, true)
+	check("...AllTheThings and classic-db", GameTooltip.left[5]:find("AllTheThings", 1, true) ~= nil and GameTooltip.left[6]:find("classic-db", 1, true) ~= nil, true)
 
 	-- A saved choice: by id, else by what older versions saved, else the first entry.
 	check("a saved id finds its entry", ns.SourceIndex(dmI, 646), 4)
@@ -870,7 +896,9 @@ do
 	GameTooltip:Reset()
 	cape.scripts.OnEnter(cape)
 	local tipText = table.concat(GameTooltip.left, "|")
-	check("an item's tooltip carries the list's tip and its own lines", tipText:find("Sold by Someone.", 1, true) ~= nil and tipText:find("Needs Honored.", 1, true) ~= nil, true)
+	check("an item's tooltip carries its own lines, not the list's (its row has that)", tipText:find("Sold by Someone.", 1, true) == nil and tipText:find("Needs Honored.", 1, true) ~= nil, true)
+	local _, needs = tipText:gsub("Needs Honored%.", "")
+	check("...once: the lines go in from the item post-call, not again after it", needs, 1)
 	local letterRow = rowWith(f.right, "An Unsent Letter")
 	GameTooltip:Reset()
 	letterRow.scripts.OnEnter(letterRow)
@@ -891,11 +919,47 @@ do
 	f.search.scripts.OnTextChanged(f.search)
 	check("search on a tab finds its items", rowWith(f.right, "Cape of the Brotherhood") ~= nil, true)
 	check("...with where it is beside it", plain(rowWith(f.right, "Cape of the Brotherhood").sub.text), "Exalted, Alpha Group")
+	local capeHit = rowWith(f.right, "Cape of the Brotherhood")
+	GameTooltip:Reset()
+	capeHit.scripts.OnEnter(capeHit)
+	check("...its tooltip says a click opens its list", table.concat(GameTooltip.left, "|"):find("Click to open Exalted, Alpha Group.", 1, true) ~= nil, true)
 	f.search:SetText("only")
 	f.search.scripts.OnTextChanged(f.search)
 	check("...and its lists", rowWith(f.mid, "Only List, Beta Group") ~= nil, true)
 	f.search:SetText("")
 	f.search.scripts.OnTextChanged(f.search)
+
+	-- The other faction's lists and groups (an Alliance player, Show Both Factions' Items off).
+	ns.CatalogSelect("zztest", 2, 3)
+	ns.RefreshWindow()
+	check("a list of the other faction's items only is left out", rowWith(f.mid, "Horde Only"), nil)
+	check("...and a group of such lists", rowWith(f.left, "Horde Group"), nil)
+	check("...a group's count says what is shown", rowWith(f.left, "Mixed Group").right.text, "|cffaaaaaa1|r")
+	check("...a header keeps its place while something under it shows", has(headsOf(f.left), "Second Part"), true)
+	check("...and search does not offer such a list", ns.CatalogFind("zztest", { "warsong" })[1], nil)
+	ns.db.sel.zztest = { g = "Horde Group", l = "Warsong" }
+	ns.RefreshWindow()
+	check("a saved choice the filter now hides falls back to a shown one", f.right.title.text ~= "Warsong" and f.right.title.text ~= "", true)
+	ns.db.bothFactions = true
+	ns.RefreshWindow()
+	check("Show Both Factions' Items shows them again", rowWith(f.left, "Horde Group") ~= nil and rowWith(f.left, "Mixed Group").right.text, "|cffaaaaaa2|r")
+	ns.db.bothFactions = false
+	ns.CatalogSelect("zztest", 2, 3) -- Alpha Group, Exalted
+	ns.CatalogSelect("zztest", 6) -- Mixed Group
+	check("a group click keeps the list of the same name (Exalted to Exalted)", ns.db.sel.zztest.l, "Exalted")
+	ns.RefreshWindow()
+	f.right.scroll.vscroll, f.mid.scroll.vscroll = 40, 40
+	rowWith(f.mid, "Friendly").scripts.OnClick(rowWith(f.mid, "Friendly"))
+	check("a new list sends the items back to the top", f.right.scroll.vscroll, 0)
+	check("...and leaves the lists where they were", f.mid.scroll.vscroll, 40)
+	rowWith(f.left, "Alpha Group").scripts.OnClick(rowWith(f.left, "Alpha Group"))
+	check("a new group sends its lists to the top", f.mid.scroll.vscroll, 0)
+	f.GetPoint = function()
+		return "TOPLEFT", UIParent, "TOPLEFT", 120, -80
+	end
+	f.scripts.OnDragStop(f)
+	check("a dragged window keeps its place", ns.db.pos and ns.db.pos[1] == "TOPLEFT" and ns.db.pos[3] == 120 and ns.db.pos[4], -80)
+	ns.db.pos = nil
 	f:Hide()
 	reopen()
 	check("the window reopens on the saved tab", ns.CurrentTab(), "zztest")

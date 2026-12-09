@@ -134,6 +134,56 @@ function ns.CatalogShown(list)
 	return out
 end
 
+-- Whether the options hide every item of a list (the other faction's list with Show Both Factions' Items
+-- off). Such a list is left out of the panes, not shown empty. A list with no items at all is not hidden.
+function ns.CatalogListHidden(list)
+	local all = ns.CatalogItems(list)
+	if #all == 0 then
+		return false
+	end
+	for _, e in ipairs(all) do
+		if not ns.Hidden(e) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Whether the options hide every list of a group.
+function ns.CatalogGroupHidden(g)
+	local any = false
+	for _, l in ipairs(g and g.lists or {}) do
+		if not l.head then
+			any = true
+			if not ns.CatalogListHidden(l) then
+				return false
+			end
+		end
+	end
+	return any
+end
+
+-- A group's items with the options applied, each once, and before them: shown, all.
+function ns.CatalogGroupCount(g)
+	local shown, all = {}, {}
+	local nShown, nAll = 0, 0
+	for _, l in ipairs(g and g.lists or {}) do
+		if not l.head then
+			for _, e in ipairs(ns.CatalogItems(l)) do
+				if not all[e.id] then
+					all[e.id] = true
+					nAll = nAll + 1
+				end
+				if not shown[e.id] and not ns.Hidden(e) then
+					shown[e.id] = true
+					nShown = nShown + 1
+				end
+			end
+		end
+	end
+	return nShown, nAll
+end
+
 -- "line\nline" -> { "line", "line" } (nothing for a missing text).
 function ns.TipLines(s)
 	local out = {}
@@ -151,20 +201,31 @@ function ns.CatalogTips(key, id)
 	return ns.TipLines(d and type(d.tips) == "table" and d.tips[id] or nil)
 end
 
--- The first group with lists, and the first list in a group (headers skipped).
+-- The first group with lists, and the first list in a group (headers and hidden ones skipped; a group or
+-- list that is all hidden only when nothing else is there).
 local function FirstGroup(d)
+	local any
 	for i, g in ipairs(d.groups) do
 		if not g.head then
-			return i
+			if not ns.CatalogGroupHidden(g) then
+				return i
+			end
+			any = any or i
 		end
 	end
+	return any
 end
-local function FirstList(g)
+local function FirstList(g, name)
+	local any
 	for i, l in ipairs(g and g.lists or {}) do
-		if not l.head then
+		if not l.head and not ns.CatalogListHidden(l) and (name == nil or l.name == name) then
 			return i
 		end
+		if not l.head then
+			any = any or i
+		end
 	end
+	return name == nil and any or nil
 end
 
 -- What the catalog shows: the group and list saved by name (they hold across builds), else the first ones.
@@ -178,7 +239,7 @@ function ns.CatalogPick(key)
 	local gi
 	if type(sel) == "table" then
 		for i, g in ipairs(d.groups) do
-			if not g.head and g.name == sel.g then
+			if not g.head and g.name == sel.g and not ns.CatalogGroupHidden(g) then
 				gi = i
 				break
 			end
@@ -187,26 +248,25 @@ function ns.CatalogPick(key)
 	gi = gi or FirstGroup(d)
 	local g = gi and d.groups[gi]
 	local li
-	if g and type(sel) == "table" and sel.g == g.name then
-		for i, l in ipairs(g.lists or {}) do
-			if not l.head and l.name == sel.l then
-				li = i
-				break
-			end
-		end
+	if g and type(sel) == "table" and sel.g == g.name and type(sel.l) == "string" then
+		li = FirstList(g, sel.l)
 	end
 	li = li or FirstList(g)
 	return g, gi, g and li and g.lists[li], li
 end
 
--- Saves the catalog's choice: a group and one of its lists (the first by default).
+-- Saves the catalog's choice: a group and one of its lists. With no list given, the list of the same
+-- name as the one shown before (Exalted stays Exalted from faction to faction), else the first.
 function ns.CatalogSelect(key, gi, li)
 	local d = ns.TabData[key]
 	local g = d and d.groups and d.groups[gi]
 	if not (g and ns.db) then
 		return
 	end
-	li = li or FirstList(g)
+	if not li then
+		local sel = type(ns.db.sel) == "table" and ns.db.sel[key] or nil
+		li = type(sel) == "table" and type(sel.l) == "string" and FirstList(g, sel.l) or FirstList(g)
+	end
 	local l = li and g.lists[li]
 	if type(ns.db.sel) ~= "table" then
 		ns.db.sel = {}
@@ -236,7 +296,7 @@ function ns.CatalogFind(key, words, max)
 		if not g.head then
 			local gname = tostring(g.name or ""):lower()
 			for li, l in ipairs(g.lists or {}) do
-				if not l.head then
+				if not l.head and not ns.CatalogListHidden(l) then
 					if #lists < max and Matches(tostring(l.name or ""):lower() .. " " .. gname, words) then
 						lists[#lists + 1] = { gi = gi, li = li }
 					end

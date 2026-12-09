@@ -8,8 +8,16 @@ TooltipLog = {}
 function GameTooltip:SetOwner(owner)
 	self.owner = owner
 end
+function GameTooltip:GetOwner()
+	return self.owner
+end
+-- Like the client, drawing an item runs every item post-call (each feature's lines go in there).
 function GameTooltip:SetItemByID(id)
 	TooltipLog[#TooltipLog + 1] = "item:" .. tostring(id)
+	local run = TooltipCallbacks[Enum.TooltipDataType.Item]
+	if run then
+		run(self, { id = id })
+	end
 end
 function GameTooltip:SetText(t)
 	TooltipLog[#TooltipLog + 1] = "text:" .. tostring(t)

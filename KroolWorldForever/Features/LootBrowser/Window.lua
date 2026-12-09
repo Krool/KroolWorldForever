@@ -15,7 +15,9 @@ local LEFT_W, MID_W, TOP, BOTTOM = 200, 210, -72, 30
 local RIGHT_MIN = 260 -- the right pane is never narrower than this
 local GUTTERS = 36 -- the window's edges and the gaps between the panes
 local MIN_W = LEFT_W + MID_W + GUTTERS + RIGHT_MIN
-local COL_LEFT, COL_MID, COL_RIGHT = 40, 44, 54 -- each pane's right column
+local COL_LEFT, COL_MID, COL_RIGHT = 40, 44, 54 -- each pane's right column, at its narrowest
+local COL_MAX = 120 -- a column grows to its widest text, up to this
+local GROW_LEFT, GROW_MID, PANE_MAX = 0.2, 0.3, 340 -- the share of a wider window the left and middle panes take
 local SUB_W, SUB_WIDE, SUB_MIN_ROW = 96, 150, 300 -- the slot column, and the row width that has room for it
 local MAX_FOUND = 60
 local DIM = "|cffaaaaaa"
@@ -55,7 +57,8 @@ local function Pane(f, colW, colTitle, colTip)
 	if colTitle then
 		local btn = CreateFrame("Button", nil, f)
 		btn:SetSize(colW + 8, 16)
-		btn:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", -26, 2)
+		btn:SetPoint("BOTTOMRIGHT", p, "TOPRIGHT", -34, 2) -- over the rows' column: they end 34 in
+		p.colBtn = btn
 		p.colHead = UI.Text(btn, "GameFontNormalSmall", "RIGHT")
 		p.colHead:SetAllPoints()
 		p.colHead:SetText(colTitle)
@@ -71,6 +74,7 @@ local function Row(p, i)
 		return r
 	end
 	r = CreateFrame("Button", nil, p.content)
+	r.lootRow = true -- the item tooltip's post-call knows its own rows by this
 	r:SetHeight(ROW_H - 2)
 	-- Every other row is a shade darker, so a long list stays easy to follow across.
 	r.stripe = r:CreateTexture(nil, "BACKGROUND")
@@ -121,8 +125,42 @@ local function Head(p, i)
 	return h
 end
 
--- Lays one pane's rows out: entries are { head = text } or a row's fields.
+-- How wide a text draws (nil when the client cannot say).
+local function TextWidth(fs, text)
+	fs:SetText(text)
+	for _, m in ipairs({ "GetUnboundedStringWidth", "GetStringWidth" }) do
+		if type(fs[m]) == "function" then
+			local ok, w = pcall(fs[m], fs)
+			if ok and type(w) == "number" and not (issecretvalue and issecretvalue(w)) then
+				return w
+			end
+		end
+	end
+end
+
+-- The right column's width for these rows: its widest text, between the pane's own width and COL_MAX.
+local function ColumnWidth(p, entries)
+	if type(p.measure) ~= "table" then
+		p.measure = UI.Text(p.content, "GameFontHighlightSmall")
+		p.measure:Hide()
+	end
+	local widest = 0
+	for _, e in ipairs(entries) do
+		if not e.head and e.right and e.right ~= "" then
+			widest = math.max(widest, TextWidth(p.measure, e.right) or 0)
+		end
+	end
+	return math.min(COL_MAX, math.max(p.colW, math.ceil(widest) + 2))
+end
+
+-- Lays one pane's rows out: entries are { head = text } or a row's fields. Kept, so a resize lays the
+-- same rows out again without building them anew.
 local function Fill(p, entries)
+	p.entries = entries
+	local colW = ColumnWidth(p, entries)
+	if type(p.colBtn) == "table" then
+		p.colBtn:SetWidth(colW + 8)
+	end
 	for _, r in ipairs(p.rows) do
 		r:Hide()
 	end
@@ -149,7 +187,7 @@ local function Fill(p, entries)
 			r:SetPoint("TOPLEFT", 0, y)
 			r:SetWidth(p.width)
 			Vis(r.stripe, nr % 2 == 0)
-			r.right:SetWidth(p.colW)
+			r.right:SetWidth(colW)
 			local hasSub = e.sub ~= nil and e.sub ~= "" and p.subW > 0
 			r.sub:ClearAllPoints()
 			r.sub:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
@@ -180,9 +218,21 @@ end
 
 -- ---------------------------------------------------------------- items
 
-local function ItemTip(row)
+-- Whether the game can try this item on (ctrl-click).
+local function Dressable(id)
+	if not (C_Item and C_Item.IsDressableItemByID) then
+		return true
+	end
+	local ok, yes = pcall(C_Item.IsDressableItemByID, id)
+	if not ok or (issecretvalue and issecretvalue(yes)) then
+		return false
+	end
+	return yes == true
+end
+
+-- Our lines under a row's item tooltip: its own (cost, standing, source, gain), the chance, the clicks.
+local function RowLines(row)
 	local e = row.entry
-	GameTooltip:SetItemByID(row.itemID)
 	if e and e.lines and #e.lines > 0 then
 		GameTooltip:AddLine(" ")
 		for _, l in ipairs(e.lines) do
@@ -214,7 +264,35 @@ local function ItemTip(row)
 	if e and e.owned then
 		GameTooltip:AddLine("You have this.", 0.2, 1, 0.6)
 	end
-	GameTooltip:AddLine("Shift-click to link, Ctrl-click to try it on", 0.7, 0.7, 0.7)
+	if e and e.hint then
+		GameTooltip:AddLine(e.hint, 0.4, 0.8, 1, true)
+	end
+	GameTooltip:AddLine(Dressable(row.itemID) and "Shift-click to link, Ctrl-click to try it on" or "Shift-click to link", 0.7, 0.7, 0.7)
+end
+
+-- The game redraws an item tooltip by itself (the item arriving from the server, another addon's
+-- modifier key), which drops lines added after SetItemByID. So once the item post-call is in, the lines go
+-- in there, on every draw, for this window's rows only. Hooks cannot be removed: it checks ns.enabled.
+local hooked
+local function OnItemTooltip(tip, data)
+	if tip ~= GameTooltip or not ns.enabled or type(data) ~= "table" then
+		return
+	end
+	local id = data.id
+	if (issecretvalue and issecretvalue(id)) or type(id) ~= "number" then
+		return
+	end
+	local ok, owner = pcall(tip.GetOwner, tip)
+	if ok and type(owner) == "table" and owner.lootRow and owner.itemID == id then
+		root.TryQuiet(ns, "tooltip", RowLines, owner)
+	end
+end
+
+local function ItemTip(row)
+	GameTooltip:SetItemByID(row.itemID)
+	if not hooked then
+		RowLines(row)
+	end
 end
 
 local function Modified()
@@ -347,23 +425,49 @@ local function RefreshDungeons()
 	local emptyText = "No drops listed."
 	local trashSel = false
 	if query then
-		-- Matches across every instance: bosses in the middle, items on the right.
+		-- Matches across every instance: the dungeons and bosses in the middle, items on the right.
+		for _, i in ipairs(ns.Instances()) do
+			if i.name:lower():find(query, 1, true) then
+				mid[#mid + 1] = {
+					text = i.name .. DIM .. ", " .. (i.raid and "Raid" or "Dungeon") .. "|r",
+					right = DIM .. ns.Levels(i) .. "|r",
+					onClick = function()
+						Pick(i, 1)
+					end,
+					onEnter = function()
+						GameTooltip:SetText(i.name, 1, 0.82, 0)
+						for _, line in ipairs(ns.InstanceLines(i)) do
+							GameTooltip:AddLine(line, 1, 1, 1, true)
+						end
+						GameTooltip:AddLine("Click to open it.", 0.4, 0.8, 1)
+					end,
+				}
+			end
+		end
 		local bosses, items = ns.Find(query, MAX_FOUND)
 		for _, b in ipairs(bosses) do
 			local s = b.inst.list[b.n]
+			local count = #ns.WindowLoot(s)
 			mid[#mid + 1] = {
 				text = s.name .. DIM .. ", " .. b.inst.name .. "|r",
-				right = DIM .. ("%d"):format(#ns.WindowLoot(s)) .. "|r",
+				right = DIM .. ("%d"):format(count) .. "|r",
 				onClick = function()
 					Pick(b.inst, b.n)
 				end,
+				onEnter = function()
+					GameTooltip:SetText(ns.SourceName(b.inst, s), 1, 0.82, 0)
+					GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
+					GameTooltip:AddLine("Click to open its drops.", 0.4, 0.8, 1)
+				end,
 			}
 		end
-		frame.mid.title:SetText("Bosses matching \"" .. query .. "\"")
+		frame.mid.title:SetText("Matching \"" .. query .. "\"")
 		for _, it in ipairs(items) do
 			local s = it.inst.list[it.n]
 			local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note }
-			local e = ItemRow(it.e, from, (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name)
+			local where = (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name
+			local e = ItemRow(it.e, from, where)
+			e.hint = "Click to open " .. where .. "."
 			e.onClick = function(row)
 				if Modified() then
 					ItemClick(row)
@@ -443,12 +547,11 @@ end
 
 -- ---------------------------------------------------------------- the other tabs (Catalog.lua)
 
-local function CatalogRow(key, e, list, group, sub)
+-- One item row of a catalog. Its tooltip carries the item's own lines; the list's (a set's bonuses, the
+-- standing a faction's list needs) are on the list's row, not repeated under every item.
+local function CatalogRow(key, e, sub)
 	local owned = ns.Owned(e.id)
 	local lines = {}
-	for _, l in ipairs(ns.TipLines(list and list.tip)) do
-		lines[#lines + 1] = l
-	end
 	for _, l in ipairs(ns.CatalogTips(key, e.id)) do
 		lines[#lines + 1] = l
 	end
@@ -487,18 +590,51 @@ local function PickList(key, gi, li)
 	ns.RefreshWindow()
 end
 
+-- Drops section headers with nothing under them (their rows were all hidden).
+local function Pruned(entries)
+	local out = {}
+	for i, e in ipairs(entries) do
+		local nextE = entries[i + 1]
+		if not (e.head and (nextE == nil or nextE.head)) then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
 local function RefreshCatalog(key)
 	local d = ns.TabData[key]
 	local g, gi, l, li = ns.CatalogPick(key)
 	local left, mid, right = {}, {}, {}
 	local emptyText = "Nothing listed."
+
+	-- A change of choice sends the panes to their first row.
+	local gk = key .. ":" .. (query and "q" or tostring(gi))
+	local lk = gk .. ":" .. (query or tostring(li))
+	if gk ~= lastMap then
+		Top(frame.mid)
+	end
+	if lk ~= lastKey then
+		Top(frame.right)
+	end
+	lastMap, lastKey = gk, lk
+
+	-- Left: the groups. One whose lists are all the other faction's is left out (Show Both Factions'
+	-- Items off); a count that counted them says what is shown instead.
 	for i, grp in ipairs(d.groups) do
 		if grp.head then
 			left[#left + 1] = { head = grp.head }
-		else
+		elseif not ns.CatalogGroupHidden(grp) then
+			local count = grp.right
+			if type(count) == "string" and count:match("^%d+$") then
+				local shown, all = ns.CatalogGroupCount(grp)
+				if shown < all then
+					count = tostring(shown)
+				end
+			end
 			left[#left + 1] = {
 				text = grp.name,
-				right = DIM .. (grp.right or "") .. "|r",
+				right = DIM .. (count or "") .. "|r",
 				selected = i == gi and not query,
 				onClick = function()
 					PickList(key, i)
@@ -507,6 +643,7 @@ local function RefreshCatalog(key)
 			}
 		end
 	end
+	left = Pruned(left)
 	if query then
 		local words = {}
 		for w in query:gmatch("%S+") do
@@ -522,13 +659,14 @@ local function RefreshCatalog(key)
 				onClick = function()
 					PickList(key, m.gi, m.li)
 				end,
-				onEnter = TipOf(lst.name, lst.tip, grp.name),
+				onEnter = TipOf(lst.name, lst.tip, grp.name .. "\nClick to open it."),
 			}
 		end
 		for _, m in ipairs(items) do
 			local grp = d.groups[m.gi]
 			local lst = grp.lists[m.li]
-			local e = CatalogRow(key, m.e, lst, grp, lst.name .. ", " .. grp.name)
+			local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name)
+			e.hint = "Click to open " .. lst.name .. ", " .. grp.name .. "."
 			e.onClick = function(row)
 				if Modified() then
 					ItemClick(row)
@@ -545,7 +683,7 @@ local function RefreshCatalog(key)
 		for i, lst in ipairs(g and g.lists or {}) do
 			if lst.head then
 				mid[#mid + 1] = { head = lst.head }
-			else
+			elseif not ns.CatalogListHidden(lst) then
 				local count = #ns.CatalogShown(lst)
 				mid[#mid + 1] = {
 					text = lst.name,
@@ -558,8 +696,12 @@ local function RefreshCatalog(key)
 				}
 			end
 		end
+		mid = Pruned(mid)
 		for _, e in ipairs(l and ns.CatalogShown(l) or {}) do
-			right[#right + 1] = CatalogRow(key, e, l, g)
+			right[#right + 1] = CatalogRow(key, e)
+		end
+		if l and #right == 0 and #ns.CatalogItems(l) > 0 then
+			emptyText = "These are the other faction's items. Show Both Factions' Items lists them."
 		end
 		frame.mid.title:SetText(g and g.name or "")
 		frame.right.title:SetText(l and l.name or "")
@@ -587,6 +729,11 @@ local function Footer(key)
 	end
 	local d = ns.TabData[key]
 	return d and d.note or "", d and d.credits or {}
+end
+
+-- The items' pane's slot column: wider for search results (they say where), none when the pane is narrow.
+local function SubW()
+	return frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
 end
 
 -- Marks the chosen tab in the tab bar.
@@ -624,7 +771,7 @@ function ns.RefreshWindow()
 	frame.note:SetText((Footer(key)))
 
 	local mid, right, emptyText
-	frame.right.subW = frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
+	frame.right.subW = SubW()
 	if key == "upgrades" then
 		-- Upgrades.lua builds its rows (and sets the pane titles); the window lays them out like any tab's.
 		local ok, left, m, r, e = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
@@ -667,23 +814,35 @@ function ns.WindowKit()
 	return { Fill = Fill, ItemTip = ItemTip, ItemClick = ItemClick, Modified = Modified, Top = Top, DIM = DIM }
 end
 
+-- Sizes the panes to the window. Past its normal width the left and middle panes take a share of the
+-- extra (long set and list names show whole); the items' pane keeps the rest. A drag calls this many
+-- times a second, so it lays the rows already built out again and never builds them anew (OnOpen and
+-- every choice do that).
 local function Layout(f)
 	local w = f:GetWidth()
 	w = type(w) == "number" and w > 0 and w or W
-	local rightW = w - LEFT_W - MID_W - GUTTERS -- what the pane is, not what we would like it to be
+	local extra = math.max(0, w - W)
+	local leftW = math.min(PANE_MAX, LEFT_W + math.floor(extra * GROW_LEFT))
+	local midW = math.min(PANE_MAX, MID_W + math.floor(extra * GROW_MID))
+	local rightW = w - leftW - midW - GUTTERS -- what the pane is, not what we would like it to be
 	f.left:ClearAllPoints()
 	f.left:SetPoint("TOPLEFT", 10, TOP)
 	f.left:SetPoint("BOTTOMLEFT", 10, BOTTOM)
-	f.left:SetWidth(LEFT_W)
+	f.left:SetWidth(leftW)
 	f.mid:ClearAllPoints()
 	f.mid:SetPoint("TOPLEFT", f.left, "TOPRIGHT", 8, 0)
 	f.mid:SetPoint("BOTTOMLEFT", f.left, "BOTTOMRIGHT", 8, 0)
-	f.mid:SetWidth(MID_W)
+	f.mid:SetWidth(midW)
 	f.right:ClearAllPoints()
 	f.right:SetPoint("TOPLEFT", f.mid, "TOPRIGHT", 8, 0)
 	f.right:SetPoint("BOTTOMRIGHT", -10, BOTTOM)
-	f.left.width, f.mid.width, f.right.width = LEFT_W - 34, MID_W - 34, rightW - 34
-	ns.RefreshWindow()
+	f.left.width, f.mid.width, f.right.width = leftW - 34, midW - 34, rightW - 34
+	f.right.subW = SubW()
+	for _, p in ipairs({ f.left, f.mid, f.right }) do
+		if type(p.entries) == "table" then
+			Fill(p, p.entries)
+		end
+	end
 end
 
 local function OnSearchText(box)
@@ -784,13 +943,41 @@ local function Build()
 	frame.noteTip:SetAllPoints(frame.note)
 	frame.noteTip:EnableMouse(true)
 	UI.Tip(frame.noteTip, function()
-		local _, credits = Footer(ns.CurrentTab())
-		return "Sources", credits
+		-- The note first: a narrow window cuts it off.
+		local note, credits = Footer(ns.CurrentTab())
+		local lines = {}
+		if note ~= "" then
+			lines[1] = note
+			lines[2] = " "
+		end
+		for _, c in ipairs(credits or {}) do
+			lines[#lines + 1] = DIM .. c .. "|r"
+		end
+		return "Sources", lines
 	end)
 	UI.Tip(frame.gear, function()
 		return "Settings", { "Loot Browser's settings." }
 	end)
 	UI.Resizable(frame, "lootbrowser", MIN_W, 380, Layout)
+
+	-- The window opens where it was last dragged to.
+	frame:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, relPoint, x, y = self:GetPoint(1)
+		if type(point) == "string" and type(x) == "number" and type(y) == "number" then
+			ns.db.pos = { point, type(relPoint) == "string" and relPoint or point, x, y }
+		end
+	end)
+	local pos = ns.db.pos
+	if type(pos) == "table" and type(pos[1]) == "string" and type(pos[3]) == "number" and type(pos[4]) == "number" then
+		frame:ClearAllPoints()
+		frame:SetPoint(pos[1], UIParent, type(pos[2]) == "string" and pos[2] or pos[1], pos[3], pos[4])
+	end
+
+	-- Our tooltip lines go in on every draw of an item tooltip (OnItemTooltip). Added once: hooks stay.
+	if not hooked and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+		hooked = pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, OnItemTooltip) or nil
+	end
 end
 
 function ns.OnOpen()
@@ -808,6 +995,7 @@ function ns.OnOpen()
 	end
 	frame:Show()
 	Layout(frame)
+	ns.RefreshWindow()
 	for _, p in ipairs({ frame.left, frame.mid, frame.right }) do
 		for i = 1, math.min(8, #p.rows) do
 			if p.rows[i]:IsShown() then
