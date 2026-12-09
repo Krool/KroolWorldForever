@@ -1,0 +1,2 @@
+-- Loot Browser's factions tab: its checks (test.lua includes this file; LB carries check, ns, root, plain, capture).
+-- Empty until the tab's data or code lands.

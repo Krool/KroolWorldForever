@@ -21,18 +21,13 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
 const { load, SOURCE_NAME } = require("../killvalue-data/classicdb");
 const S = require("./sources");
+const C = require("./common");
 
 const build = process.argv[2];
-if (!build || !/^\d+\.\d+\.\d+\.\d+$/.test(build)) {
-  console.error("usage: node tools/lootbrowser-data/gen-data.js <build, e.g. 1.60.1.71309>");
-  process.exit(1);
-}
-const REPO = path.join(__dirname, "..", "..");
-const CACHE = path.join(REPO, "tools", "killvalue-data", "cache", build);
-const SRC = path.join(__dirname, "cache");
+C.checkBuild(build, "gen-data.js");
+const { REPO, SRC } = C.paths(build);
 const OUT = path.join(REPO, "KroolWorldForever", "Features", "LootBrowser", "Data.lua");
 
 // The drop model below is the pre-2024 cmangos core's (classic-db dump z2815; the Melting Pot v2 loot rules),
@@ -52,78 +47,8 @@ const missing = ((ent.match(/missing = \{([^}]*)\}/) || [])[1] || "").match(/"[^
 const missingNames = missing.map((s) => s.slice(1, -1));
 
 // ---------------------------------------------------------------- Forever's tables (wago.tools CSVs, fetched when missing)
-function ensureCsv(name) {
-  const file = path.join(CACHE, name + ".csv");
-  if (!fs.existsSync(file) || fs.statSync(file).size < 100) {
-    fs.mkdirSync(CACHE, { recursive: true });
-    const url = `https://wago.tools/db2/${name}/csv?build=${build}`;
-    console.log("downloading " + url);
-    execFileSync("curl", ["-sfL", "-o", file, url], { stdio: "inherit" });
-  }
-  return file;
-}
-// RFC 4180: quoted cells may hold commas, doubled quotes and newlines.
-function csv(name, file) {
-  const t = fs.readFileSync(file || ensureCsv(name), "utf8");
-  const rows = [];
-  let row = [], cell = "", q = false;
-  for (let i = 0; i < t.length; i++) {
-    const ch = t[i];
-    if (q) {
-      if (ch === '"' && t[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') q = false;
-      else cell += ch;
-    } else if (ch === '"') q = true;
-    else if (ch === ",") { row.push(cell); cell = ""; }
-    else if (ch === "\n") { row.push(cell.replace(/\r$/, "")); rows.push(row); row = []; cell = ""; }
-    else cell += ch;
-  }
-  if (cell !== "" || row.length) { row.push(cell.replace(/\r$/, "")); rows.push(row); }
-  if (q) throw new Error(name + ".csv ends inside a quoted cell");
-  return { head: rows[0], rows: rows.slice(1).filter((r) => r.length > 1) };
-}
-// Item.csv lists every item the client has (32k); ItemSparse.csv only some of them (19k, the rest come
-// from the server), so a missing name and quality fall back to classic-db's item_template below.
-const items = new Map(); // id -> { name, quality, cls, startQuest (undefined: ItemSparse lacks the item) }
-{
-  const it = csv("Item");
-  const jId = it.head.indexOf("ID"), jC = it.head.indexOf("ClassID");
-  if (jId < 0 || jC < 0) throw new Error("Item.csv lacks ID or ClassID");
-  for (const r of it.rows) items.set(+r[jId], { name: "", quality: -1, cls: +r[jC] });
-  const s = csv("ItemSparse");
-  const iId = s.head.indexOf("ID"), iName = s.head.indexOf("Display_lang"), iQ = s.head.indexOf("OverallQualityID");
-  const iSq = s.head.indexOf("StartQuestID");
-  if (iId < 0 || iName < 0 || iQ < 0 || iSq < 0) throw new Error("ItemSparse.csv lacks ID, Display_lang, OverallQualityID or StartQuestID");
-  for (const r of s.rows) {
-    const e = items.get(+r[iId]);
-    if (e) Object.assign(e, { name: r[iName], quality: +r[iQ], startQuest: +r[iSq] || 0 });
-  }
-  // The items Forever added are not in ItemSparse (the server sends them): AllTheThings' copy of the build's
-  // ItemSearchName table (wago.tools' own export of it lacks them) has their names and quality.
-  const isn = path.join(SRC, "att", ".config", ".wago", `ItemSearchName.${build}.csv`);
-  if (fs.existsSync(isn)) {
-    const n = csv("ItemSearchName", isn);
-    const nId = n.head.indexOf("ID"), nName = n.head.indexOf("Display_lang"), nQ = n.head.indexOf("OverallQualityID");
-    if (nId < 0 || nName < 0 || nQ < 0) throw new Error("ItemSearchName.csv lacks ID, Display_lang or OverallQualityID");
-    let filled = 0;
-    for (const r of n.rows) {
-      const e = items.get(+r[nId]);
-      if (e && !e.name) { Object.assign(e, { name: r[nName], quality: +r[nQ] }); filled++; }
-    }
-    console.log(`${filled} items named from ATT's ItemSearchName`);
-  } else console.warn(`no ${path.relative(REPO, isn)}: Forever's added items will have no names`);
-  // Still nameless: ATT's own item export (names and quality of what the server sends), read as text.
-  const idb = path.join(SRC, "att", ".config", "exports", "ItemDB.lua");
-  if (fs.existsSync(idb)) {
-    let filled = 0;
-    for (const l of fs.readFileSync(idb, "utf8").split(/\r?\n/)) {
-      const m = l.match(/^\[(\d+)\]=\{.*?\bname="((?:[^"\\]|\\.)*)".*?\bq=(\d)/);
-      const e = m && items.get(+m[1]);
-      if (e && !e.name) { Object.assign(e, { name: m[2].replace(/\\(.)/g, "$1"), quality: +m[3] }); filled++; }
-    }
-    console.log(`${filled} more items named from ATT's ItemDB`);
-  }
-}
+const csv = (name, file) => C.csv(build, name, file, true);
+const items = C.loadItems(build, true); // id -> { name, quality, cls, sub, startQuest (undefined: ItemSparse lacks the item), sparse }
 const lfg = new Map(); // LFGDungeons ID -> Name_lang
 {
   const l = csv("LFGDungeons");
@@ -134,19 +59,7 @@ const lfg = new Map(); // LFGDungeons ID -> Name_lang
 
 // ---------------------------------------------------------------- classic-db
 const { columns, rows } = load();
-{
-  const ii = columns("item_template");
-  let filled = 0;
-  for (const r of rows("item_template")) {
-    const e = items.get(+r[ii.entry]);
-    if (e && !e.name) {
-      Object.assign(e, { name: r[ii.name], quality: +r[ii.quality] });
-      filled++;
-    }
-    if (e && e.startQuest === undefined) e.startQuest = +r[ii.startquest] || 0; // the server sends it: Classic's
-  }
-  console.log(`Forever items: ${items.size} (${filled} named from classic-db)`);
-}
+C.fillFromClassic(items, columns, rows);
 // Quest names, for the items that start a quest or drop only for one (classic-db's quest_template).
 const questTitle = new Map(); // quest -> title
 const questFor = new Map(); // item -> the first quest (by id) that asks for it

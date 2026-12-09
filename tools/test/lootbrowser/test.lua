@@ -921,6 +921,12 @@ do
 	check("/kw lootbrowser on", ns.enabled, true)
 end
 
+-- ---------------------------------------------------------------- each tab's own checks (tab_<key>.lua)
+LB = { check = check, ns = ns, root = root, plain = plain, capture = capture }
+for _, key in ipairs({ "crafting", "factions", "pvp", "sets", "world", "upgrades" }) do
+	__include("lootbrowser/tab_" .. key .. ".lua")
+end
+
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then
 	error(failures .. " Loot Browser check(s) failed")
