@@ -36,7 +36,7 @@ before writing addon code.
   `.build.info`), Interface still 16001.** The allowlist is built from wow-ui-source `forever` at
   71309 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
   days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses', Boats And
-  Zeppelins', Food Reminder's, Dungeon Entrances' and Loot Browser's `Data.lua`, Skill-Up's `Trainers.lua` and Quest Trash's `Locks.lua`
+  Zeppelins', Food Reminder's, Dungeon Entrances' and Loot Browser's `Data.lua` (and its `Tab*.lua`), Skill-Up's `Trainers.lua` and Quest Trash's `Locks.lua`
   are regenerated for the same build (commands in each generator's header);
   `tools/test/reagents/test.lua` pins the build too, and `tools/test/skillup/test.lua` pins the
   recipe count. Still no `WOW_PROJECT_FOREVER`.
@@ -234,7 +234,8 @@ before writing addon code.
   docs/features/entrances.md); `tools/lootbrowser-data/gen-data.js <build>` Loot Browser's
   instances, bosses, rares, trash, zone drops and chances (Dungeon Entrances' list plus classic-db,
   joined with ForeverDB, EG Link and ATT downloaded by hand into its `cache/`; regenerate after
-  Entrances; same build check; docs/features/lootbrowser.md); `tools/settings-doc.js` README
+  Entrances; same build check; docs/features/lootbrowser.md); its `gen-<tab>.js <build>` write the other tabs' `Tab*.lua`
+  (order and inputs: docs/features/lootbrowser.md, "Limits and next steps"); `tools/settings-doc.js` README
   settings tables; `tools/standalone/` the standalone generator and its tests.
 - Reagent Uses (feature `reagents`, 2026-11-14) came from the separate repo Krool/ReagentUses,
   now archived; it keeps per-character `ns.db.known` / `ns.db.skills` keyed by the roster key.

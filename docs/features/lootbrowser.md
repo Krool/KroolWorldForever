@@ -116,5 +116,8 @@ handled).
 - Summoned bosses that no spawn row places in the map are missing unless an encounter or the hand
   table names them.
 - Hidden flag: not used. ForeverDB's `h` marks hidden item stats, not hidden drops.
-- Next: tier sets from Forever's ItemSet table; PvP and reputation vendors. Sources and licenses:
+- The other tabs (sets, factions, PvP, crafting, world drops, upgrades) landed 2026-12-09: see "Tabs" and
+  docs/features/lootbrowser-<key>.md. Regenerate after a build in this order: Entrances, Reagent Uses, then
+  gen-data.js, then gen-crafting, gen-factions, gen-pvp, gen-sets, gen-world, gen-upgrades (sets, world and
+  upgrades read Data.lua; crafting reads Reagent Uses' Data.lua). Sources and licenses:
   docs/features/killvalue.md, "Outside Forever loot data".
