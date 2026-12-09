@@ -803,6 +803,9 @@ function ns.OnOpen()
 	if not ns.db.map then
 		ns.Select(ns.DefaultInstance()) -- where you are, else the first dungeon for your level
 	end
+	if type(ns.WatchItems) == "function" then
+		ns.WatchItems() -- items the game sends late get their names, and the window refreshes once
+	end
 	frame:Show()
 	Layout(frame)
 	for _, p in ipairs({ frame.left, frame.mid, frame.right }) do

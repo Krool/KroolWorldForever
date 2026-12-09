@@ -84,7 +84,38 @@ end
 
 -- ---------------------------------------------------------------- data
 
--- name, quality of an item from the data, the dungeons' or any tab's ("" and 1 when it is not there).
+-- The game's own name and quality for an item no data file names (Forever's tier pieces): nil until the
+-- client has it, asked for once (the window refreshes when items load).
+local asked = {}
+local function ClientItem(id)
+	if not (C_Item and C_Item.GetItemNameByID) then
+		return nil
+	end
+	local ok, name = pcall(C_Item.GetItemNameByID, id)
+	if ok and not (issecretvalue and issecretvalue(name)) and type(name) == "string" and name ~= "" then
+		local okQ, q = pcall(C_Item.GetItemQualityByID, id)
+		if not okQ or (issecretvalue and issecretvalue(q)) or type(q) ~= "number" then
+			q = 1
+		end
+		return name, q
+	end
+	if not asked[id] and C_Item.RequestLoadItemDataByID then
+		asked[id] = true
+		pcall(C_Item.RequestLoadItemDataByID, id)
+	end
+end
+
+-- Whether an item that just loaded is one ns.Item asked the game for (once: the window refreshes for it).
+function ns.ItemArrived(id)
+	if asked[id] == true then
+		asked[id] = "done"
+		return true
+	end
+	return false
+end
+
+-- name, quality of an item from the data, the dungeons' or any tab's, else the game's ("" and 1 when no
+-- one has it yet).
 function ns.Item(id)
 	local s = D().items[id]
 	if type(s) ~= "string" then
@@ -96,6 +127,10 @@ function ns.Item(id)
 		end
 	end
 	if type(s) ~= "string" then
+		local name, q = ClientItem(id)
+		if name then
+			return name, q
+		end
 		return "", 1
 	end
 	return s:sub(2), tonumber(s:sub(1, 1)) or 1
