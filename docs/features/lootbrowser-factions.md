@@ -62,9 +62,15 @@ Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Dat
   three ids ATT leaves bare (471, 2782, 2826) are named by ATT's own `faction()` comments.
 - **Sellers**: ATT vendor nodes (zone from the node's `coord` or first `coords`) and their `sym` lists,
   ForeverDB's `ns.sold` and classic-db `npc_vendor` plus `npc_vendor_template` through
-  `creature_template.vendortemplateid`. The sym reader resolves `SymSelector.select("NAME")` (the items under
-  a `symselector` node, e.g. `PREMIER_PVP_ALLIANCE`), `select itemID`, `select npcID` (another vendor's stock),
-  `find`/`exclude headerID`, `exclude itemID` and `pop`; a list with any other step is skipped (99 of 433).
+  `creature_template.vendortemplateid`. The sym reader runs every step the db uses, as ATT's own resolver
+  does (`src/Modules/Symlink.lua` in its GitHub repo): `SymSelector.select("NAME")` and `select symselector`
+  (the items under a `symselector` node: `PREMIER_PVP_ALLIANCE`, the `VENDOR_*` goods in `zones/common vendor
+  items.lua`), `select itemID`, `select npcID` and `sub common_vendor` (another vendor's stock),
+  `find`/`exclude headerID`, `exclude itemID`, `isnt questID` and `pop`. All 433 lists resolve; any other
+  step throws. A copied item keeps its source's cost and standing. The 99 lists the reader used to skip (90
+  `select symselector`, 7 `sub common_vendor`, 2 `isnt questID`) changed one thing here: Argent
+  Quartermasters Hasana and Lightspark, who copy Miranda Breechlock's stock, are Forever sellers of 15
+  Argent Dawn items.
   Names and titles: ForeverDB's NPC list (its `NPC 32333` placeholders skipped), else classic-db's
   creature_template, else ATT's comment (`-- Gorhak <Magram Clan Quartermaster>`). Zones: ATT's `MAP.*`
   name, else ForeverDB's map id turned into a zone name by pairing each item's first vendor with its

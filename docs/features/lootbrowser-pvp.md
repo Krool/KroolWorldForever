@@ -42,7 +42,9 @@ by `tools/lootbrowser-data/gen-pvp.js <build>`, which reuses the readers exporte
 - **Sellers and prices**: as the Factions tab (ATT nodes and sym lists, ForeverDB's seen vendors,
   classic-db; `Classic vendor:` when only classic data names one; `Seen sold for X in Forever.` when
   ForeverDB saw a Forever vendor charge another price than the client's, 25 items, mostly Darkspear
-  Islands gear). A Premier item's sellers come from the quartermasters' sym lists
+  Islands gear). Alterac Valley's second supply officers (Jekyll Flandring, Thanthaldis Snowgleam) copy the
+  first ones' stock through ATT's `sub common_vendor`, so the battleground's tooltip names them.
+  A Premier item's sellers come from the quartermasters' sym lists
   (`SymSelector.select("PREMIER_PVP_ALLIANCE")` minus the weapons, and so on): Captain Dirgehammer and
   Blazik Fireclaw for Alliance armor, Captain O'Neal and Nixi Fireclaw for the Grand Marshal weapons.
 - **Premier set line**: ATT's `-- Rare set: ...` comment, kept only where ItemSparse's `ItemSet` says the

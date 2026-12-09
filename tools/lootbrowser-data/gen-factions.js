@@ -170,7 +170,7 @@ const uncomment = (s) => s.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, " ").replace(/--
 //   factionSide: Map faction name -> "a"|"h" (its faction() node's races), consts (named ids)
 //   closedItem(id) / closedQuest(id): the closed file's title when ATT lists it only there, else ""
 //   nyi: Map item -> .nyi file name (ATT's not-yet-implemented lists), listed(id): ATT names the item anywhere
-//   symStats: { resolved, unresolved } vendor sym lists
+//   symStats: { lists, items, steps } vendor sym lists read, the items they add, each step's count
 function readAtt(P) {
   const items = [];
   const npcZone = new Map();
@@ -248,10 +248,10 @@ function readAtt(P) {
       }
       if (n.fn === "i" && typeof a0 === "number") {
         const cost = readCost(map.cost, consts);
-        items.push({ item: a0, npc: c.inVendors ? c.npc || 0 : 0, vendor: !!(c.inVendors && c.npc), cost, rep: c.rep || null, bubble: !!c.bubble, exempt: c.exempt || "", quest: c.quest || 0, zone: c.zone || "", side: c.side || "", file: rel });
+        items.push({ item: a0, npc: c.inVendors ? c.npc || 0 : 0, vendor: !!(c.inVendors && c.npc), cost, rep: c.rep || null, bubble: !!c.bubble, exempt: c.exempt || "", quest: c.quest || 0, zone: c.zone || "", side: c.side || "", file: rel, header: c.header || "" });
         if (c.sel) {
           if (!selectors.has(c.sel)) selectors.set(c.sel, new Map());
-          selectors.get(c.sel).set(a0, { cost, header: c.header || "" });
+          selectors.get(c.sel).set(a0, { cost, header: c.header || "", rep: c.rep || null, bubble: !!c.bubble, exempt: c.exempt || "" });
         }
         // an item inside an item (a recipe under its source, a bonus) is not sold by the same vendor
         c.npc = 0;
@@ -275,62 +275,75 @@ function readAtt(P) {
     for (const t of nodes) walk(t, {});
   }
 
-  // A vendor's sym list: the stock ATT copies from elsewhere. Read: SymSelector.select("NAME") (the items under
-  // a `symselector = SymSelector.NAME` node), { "select", "itemID", ... }, { "select", "npcID", n } (another
-  // vendor's stock), { "find" | "exclude", "headerID", H }, { "exclude", "itemID", ... }, { "pop" }. A list with
-  // any other step is left unread (counted).
-  const explicit = new Map(); // npc -> Set(item) it lists itself
+  // A vendor's sym list: the stock ATT copies from elsewhere. The steps, as ATT's own resolver runs them
+  // (src/Modules/Symlink.lua in github.com/ATTWoWAddon/AllTheThings):
+  //   SymSelector.select("NAME") and { "select", "symselector", SymSelector.A, SymSelector.B, ... }: the items under
+  //     the nodes marked `symselector = SymSelector.NAME` (zones/common vendor items.lua has the VENDOR_* ones);
+  //   { "select", "itemID", ... }: those items; { "select", "npcID", n } and { "sub", "common_vendor", n } (ATT's
+  //     subroutine: select npcID n, then pop): vendor n's stock, its own items and its sym list;
+  //   { "find" | "exclude", "headerID", H }, { "exclude", "itemID", ... }: filters; { "pop" }: opens the selection
+  //     (the items under a selected vendor or header are already what is read); { "isnt", "questID" }: drops
+  //     quests from the selection (it holds only items here).
+  // A copied item keeps what its source asks (cost, standing); the copying vendor's own standing applies where
+  // the source names none. Any other step throws.
+  const explicit = new Map(); // npc -> Map(item -> { cost, header, rep, bubble, exempt }) it lists itself
   for (const a of items) if (a.vendor) {
-    if (!explicit.has(a.npc)) explicit.set(a.npc, new Set());
-    explicit.get(a.npc).add(a.item);
+    if (!explicit.has(a.npc)) explicit.set(a.npc, new Map());
+    if (!explicit.get(a.npc).has(a.item)) explicit.get(a.npc).set(a.item, { cost: a.cost, header: a.header, rep: a.rep, bubble: a.bubble, exempt: a.exempt });
   }
   const anySel = new Map();
   for (const m of selectors.values()) for (const [id, e] of m) if (!anySel.has(id)) anySel.set(id, e);
   const symOf = new Map();
   for (const s of syms) if (!symOf.has(s.npc)) symOf.set(s.npc, s);
   const resolved = new Map();
+  const symSteps = {};
+  const selector = (name, npc) => {
+    const m = selectors.get(name);
+    if (!m) throw new Error(`ATT sym list of npc ${npc} selects ${name}, which no node is marked with`);
+    return m;
+  };
   const resolve = (npc, seen) => {
     if (resolved.has(npc)) return resolved.get(npc);
-    const s = symOf.get(npc);
-    if (!s) return new Map();
     if (seen.has(npc)) throw new Error("ATT sym lists loop at npc " + npc);
     seen.add(npc);
     let set = new Map();
-    let ok = true;
-    for (const op of s.sym.arr || []) {
-      if (op && op.fn === "SymSelector.select") {
-        const m = selectors.get(op.args[0]);
-        if (!m) { ok = false; break; }
-        for (const [id, e] of m) set.set(id, e);
-        continue;
-      }
+    for (const [id, e] of explicit.get(npc) || []) set.set(id, e);
+    const s = symOf.get(npc);
+    const own = new Map(set); // what the vendor lists itself is kept whatever its sym list filters
+    set = new Map();
+    const copyNpc = (other) => {
+      for (const [id, e] of resolve(other, seen)) set.set(id, e);
+    };
+    for (const op of (s && s.sym.arr) || []) {
       const a = op && op.arr;
-      if (!a || typeof a[0] !== "string") { ok = false; break; }
-      if (a[0] === "pop") continue;
-      if (a[0] === "select" && a[1] === "itemID") for (const id of a.slice(2)) set.set(id, anySel.get(id) || { cost: null, header: "" });
-      else if (a[0] === "select" && a[1] === "npcID") {
-        for (const other of a.slice(2)) {
-          for (const id of explicit.get(other) || []) set.set(id, anySel.get(id) || { cost: null, header: "" });
-          const r = resolve(other, seen);
-          if (!r) { ok = false; break; }
-          for (const [id, e] of r) set.set(id, e);
-        }
-      } else if (a[0] === "exclude" && a[1] === "headerID") { for (const [id, e] of set) if (e.header === idOf(a[2])) set.delete(id); }
+      const step = op && op.fn ? op.fn : a ? a.slice(0, 2).map(String).join(" ") : "?";
+      symSteps[step] = (symSteps[step] || 0) + 1;
+      if (op && op.fn === "SymSelector.select") for (const [id, e] of selector(op.args[0], npc)) set.set(id, e);
+      else if (!a || typeof a[0] !== "string") throw new Error(`ATT sym step not understood (npc ${npc}): ${JSON.stringify(op)}`);
+      else if (a[0] === "pop") continue;
+      else if (a[0] === "isnt" && a[1] === "questID" && a.length === 2) continue;
+      else if (a[0] === "select" && a[1] === "symselector") {
+        for (const x of a.slice(2)) for (const [id, e] of selector(idOf(x).replace(/^SymSelector\./, ""), npc)) set.set(id, e);
+      } else if (a[0] === "select" && a[1] === "itemID") for (const id of a.slice(2)) set.set(id, anySel.get(id) || { cost: null, header: "" });
+      else if (a[0] === "select" && a[1] === "npcID") for (const other of a.slice(2)) copyNpc(other);
+      else if (a[0] === "sub" && a[1] === "common_vendor" && a.length === 3) copyNpc(a[2]);
+      else if (a[0] === "exclude" && a[1] === "headerID") { for (const [id, e] of set) if (e.header === idOf(a[2])) set.delete(id); }
       else if (a[0] === "find" && a[1] === "headerID") set = new Map([...set].filter(([, e]) => e.header === idOf(a[2])));
       else if (a[0] === "exclude" && a[1] === "itemID") for (const id of a.slice(2)) set.delete(id);
-      else { ok = false; break; }
+      else throw new Error(`ATT sym step not understood (npc ${npc}): ${JSON.stringify(op)}`);
     }
-    resolved.set(npc, ok ? set : null);
-    return ok ? set : null;
+    for (const [id, e] of own) set.set(id, e);
+    resolved.set(npc, set);
+    seen.delete(npc);
+    return set;
   };
-  const symStats = { resolved: 0, unresolved: 0, items: 0 };
+  const symStats = { lists: 0, items: 0, steps: symSteps };
   for (const s of symOf.values()) {
     const set = resolve(s.npc, new Set());
-    if (!set) { symStats.unresolved++; continue; }
-    symStats.resolved++;
+    symStats.lists++;
     for (const [id, e] of set) {
       if (explicit.has(s.npc) && explicit.get(s.npc).has(id)) continue;
-      items.push({ item: id, npc: s.npc, vendor: true, cost: e.cost, rep: s.rep, bubble: s.bubble, exempt: s.exempt, quest: 0, zone: s.zone, side: s.side, file: s.file, sym: true });
+      items.push({ item: id, npc: s.npc, vendor: true, cost: e.cost, rep: e.rep || s.rep, bubble: e.rep ? !!e.bubble : s.bubble, exempt: e.exempt || s.exempt, quest: 0, zone: s.zone, side: s.side, file: s.file, sym: true, header: e.header || "" });
       symStats.items++;
     }
   }

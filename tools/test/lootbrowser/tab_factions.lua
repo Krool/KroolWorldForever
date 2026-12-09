@@ -101,7 +101,10 @@ do
 	check("factions: and named", d.items[13724], "1Enriched Manna Biscuit")
 	local tip = table.concat(ns.CatalogTips("factions", 13724), "\n")
 	check("factions: its tip has the standing, the full price and a quartermaster", tip:find("Needs Friendly with Argent Dawn.", 1, true) ~= nil
-		and tip:find("Cost: 60s for 5.", 1, true) ~= nil and tip:find("Argent Quartermaster Lightspark", 1, true) ~= nil, true)
+		and tip:find("Cost: 60s for 5.", 1, true) ~= nil and tip:find("Quartermaster Miranda Breechlock", 1, true) ~= nil, true)
+	-- Hasana and Lightspark copy Miranda's stock through ATT's sym list ({ "select", "npcID" }, { "isnt", "questID" }, { "pop" }).
+	check("factions: the Argent quartermasters who copy her stock are named", tip:find("Argent Quartermaster Hasana <The Argent Dawn>, Tirisfal Glades and 1 more.", 1, true) ~= nil, true)
+	check("factions: an Exalted Argent Dawn item gains them too", Tip(18182):find("Argent Quartermaster Hasana", 1, true) ~= nil, true)
 
 	-- Thorium Brotherhood: a Honored pattern at 18g, sold in Blackrock Depths.
 	local tb = Find("Thorium Brotherhood", "Honored")
