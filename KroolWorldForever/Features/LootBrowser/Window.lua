@@ -257,9 +257,17 @@ local function RowLines(row)
 		if e.from.note then
 			GameTooltip:AddLine(e.from.note, 0.7, 0.7, 0.7, true)
 		end
+		if e.from.closed then
+			local c = ns.CLOSED_COLOR
+			GameTooltip:AddLine(ns.CLOSED_LINE, c[1], c[2], c[3], true)
+		end
 		for _, l in ipairs(e.drop and ns.FlagLines(e.drop) or {}) do
 			GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
 		end
+	end
+	if e and e.closed then
+		local c = ns.CLOSED_COLOR
+		GameTooltip:AddLine(ns.CLOSED_ITEM, c[1], c[2], c[3], true)
 	end
 	if e and e.owned then
 		GameTooltip:AddLine("You have this.", 0.2, 1, 0.6)
@@ -383,13 +391,13 @@ local function RefreshDungeons()
 	-- Left: dungeons, raids, then the ones Forever added (no loot here yet).
 	local left, section = {}, nil
 	for _, i in ipairs(ns.Instances()) do
-		local head = i.raid and "Raids" or "Dungeons"
+		local head = i.closed and ns.CLOSED_HEAD or i.raid and "Raids" or "Dungeons"
 		if head ~= section then
 			left[#left + 1] = { head = head }
 			section = head
 		end
 		left[#left + 1] = {
-			text = i.name,
+			text = i.closed and (DIM .. i.name .. "|r") or i.name,
 			right = DIM .. ns.Levels(i) .. "|r",
 			selected = i == inst,
 			onClick = function()
@@ -429,7 +437,7 @@ local function RefreshDungeons()
 		for _, i in ipairs(ns.Instances()) do
 			if i.name:lower():find(query, 1, true) then
 				mid[#mid + 1] = {
-					text = i.name .. DIM .. ", " .. (i.raid and "Raid" or "Dungeon") .. "|r",
+					text = i.name .. DIM .. ", " .. (i.raid and "Raid" or "Dungeon") .. (i.closed and ", not open" or "") .. "|r",
 					right = DIM .. ns.Levels(i) .. "|r",
 					onClick = function()
 						Pick(i, 1)
@@ -457,6 +465,10 @@ local function RefreshDungeons()
 				onEnter = function()
 					GameTooltip:SetText(ns.SourceName(b.inst, s), 1, 0.82, 0)
 					GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
+					if b.inst.closed then
+						local c = ns.CLOSED_COLOR
+						GameTooltip:AddLine(ns.CLOSED_LINE, c[1], c[2], c[3], true)
+					end
 					GameTooltip:AddLine("Click to open its drops.", 0.4, 0.8, 1)
 				end,
 			}
@@ -464,7 +476,7 @@ local function RefreshDungeons()
 		frame.mid.title:SetText("Matching \"" .. query .. "\"")
 		for _, it in ipairs(items) do
 			local s = it.inst.list[it.n]
-			local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note }
+			local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note, closed = it.inst.closed }
 			local where = (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name
 			local e = ItemRow(it.e, from, where)
 			e.hint = "Click to open " .. where .. "."
@@ -512,12 +524,12 @@ local function RefreshDungeons()
 				}
 			end
 		end
-		frame.mid.title:SetText(inst.name .. "  " .. DIM .. (inst.raid and "Raid" or "Dungeon") .. " " .. ns.Levels(inst) .. "|r")
+		frame.mid.title:SetText(inst.name .. "  " .. DIM .. (inst.raid and "Raid" or "Dungeon") .. " " .. ns.Levels(inst) .. (inst.closed and ", not open in Forever yet" or "") .. "|r")
 
 		-- Right: the boss's own drops (best quality, then likeliest), then its rare extras.
 		if src then
 			trashSel = ns.IsPool(src)
-			local from = { name = src.name, trash = src.kind == "trash", zone = src.kind == "zone", note = src.note }
+			local from = { name = src.name, trash = src.kind == "trash", zone = src.kind == "zone", note = src.note, closed = inst.closed }
 			local own, extra = ns.Split(ns.WindowLoot(src))
 			for _, e in ipairs(own) do
 				right[#right + 1] = ItemRow(e, from)
@@ -549,7 +561,7 @@ end
 
 -- One item row of a catalog. Its tooltip carries the item's own lines; the list's (a set's bonuses, the
 -- standing a faction's list needs) are on the list's row, not repeated under every item.
-local function CatalogRow(key, e, sub)
+local function CatalogRow(key, e, sub, closed)
 	local owned = ns.Owned(e.id)
 	local lines = {}
 	for _, l in ipairs(ns.CatalogTips(key, e.id)) do
@@ -566,14 +578,19 @@ local function CatalogRow(key, e, sub)
 		item = e.id,
 		lines = lines,
 		owned = owned,
+		closed = closed or e.closed,
 		onEnter = ItemTip,
 		onClick = ItemClick,
 	}
 end
 
-local function TipOf(name, tip, extra)
+local function TipOf(name, tip, extra, closed)
 	return function()
 		GameTooltip:SetText(name, 1, 0.82, 0)
+		if closed then
+			local c = ns.CLOSED_COLOR
+			GameTooltip:AddLine(ns.CLOSED_LINE, c[1], c[2], c[3], true)
+		end
 		for _, line in ipairs(ns.TipLines(tip)) do
 			GameTooltip:AddLine(line, 1, 1, 1, true)
 		end
@@ -633,13 +650,13 @@ local function RefreshCatalog(key)
 				end
 			end
 			left[#left + 1] = {
-				text = grp.name,
+				text = grp.closed and (DIM .. grp.name .. "|r") or grp.name,
 				right = DIM .. (count or "") .. "|r",
 				selected = i == gi and not query,
 				onClick = function()
 					PickList(key, i)
 				end,
-				onEnter = TipOf(grp.name, grp.tip),
+				onEnter = TipOf(grp.name, grp.tip, nil, grp.closed),
 			}
 		end
 	end
@@ -659,13 +676,13 @@ local function RefreshCatalog(key)
 				onClick = function()
 					PickList(key, m.gi, m.li)
 				end,
-				onEnter = TipOf(lst.name, lst.tip, grp.name .. "\nClick to open it."),
+				onEnter = TipOf(lst.name, lst.tip, grp.name .. "\nClick to open it.", grp.closed or lst.closed),
 			}
 		end
 		for _, m in ipairs(items) do
 			local grp = d.groups[m.gi]
 			local lst = grp.lists[m.li]
-			local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name)
+			local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name, grp.closed or lst.closed)
 			e.hint = "Click to open " .. lst.name .. ", " .. grp.name .. "."
 			e.onClick = function(row)
 				if Modified() then
@@ -686,19 +703,19 @@ local function RefreshCatalog(key)
 			elseif not ns.CatalogListHidden(lst) then
 				local count = #ns.CatalogShown(lst)
 				mid[#mid + 1] = {
-					text = lst.name,
+					text = (g.closed or lst.closed) and (DIM .. lst.name .. "|r") or lst.name,
 					right = DIM .. (lst.right or (count == 1 and "1 item" or (count .. " items"))) .. "|r",
 					selected = i == li,
 					onClick = function()
 						PickList(key, gi, i)
 					end,
-					onEnter = TipOf(lst.name, lst.tip),
+					onEnter = TipOf(lst.name, lst.tip, nil, g.closed or lst.closed),
 				}
 			end
 		end
 		mid = Pruned(mid)
 		for _, e in ipairs(l and ns.CatalogShown(l) or {}) do
-			right[#right + 1] = CatalogRow(key, e)
+			right[#right + 1] = CatalogRow(key, e, nil, g.closed or l.closed)
 		end
 		if l and #right == 0 and #ns.CatalogItems(l) > 0 then
 			emptyText = "These are the other faction's items. Show Both Factions' Items lists them."

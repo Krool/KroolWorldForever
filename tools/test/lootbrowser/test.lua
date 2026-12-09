@@ -68,6 +68,7 @@ ns.TabData.zztest = {
 			{ name = "Honored", tip = "Sold by Someone.", items = "7230:12g,2874:3g:a,3637::h" },
 			{ name = "Exalted", right = "late", items = "5193:1g" },
 			{ name = "Horde Only", items = "3637::h" },
+			{ name = "Later", items = "10399:2:x" },
 		} },
 		{ name = "Beta Group", lists = { { name = "Only List", items = "10399:5" } } },
 		{ head = "Second Part" },
@@ -76,6 +77,7 @@ ns.TabData.zztest = {
 			{ name = "Friendly", items = "7230:1" },
 			{ name = "Exalted", items = "7230:2,3637::h" },
 		} },
+		{ name = "Gamma Group", closed = true, tip = "Shut for now.", lists = { { name = "Shut List", items = "5193:3" } } },
 	},
 	items = { [5193] = "2Cape of the Brotherhood" },
 	tips = { [7230] = "Costs 12 gold.\nNeeds Honored." },
@@ -127,10 +129,10 @@ do
 	check("no player-facing text names cmangos", (ns.description .. ns.NOTE):lower():find("cmangos", 1, true), nil)
 	check("no hub assumed in the description", ns.description:lower():find("hub", 1, true), nil)
 	check("options: Show Trash Drops", ns.options[1].label, "Show Trash Drops")
-	check("options: Hide Rare Extras is a choice of three", #ns.options[2].choices, 3)
-	check("options: Hide Rare Extras starts off", ns.options[2].default, "0")
+	check("options: Hide Unlikely Drops is a choice of three", #ns.options[2].choices, 3)
+	check("options: Hide Unlikely Drops starts off", ns.options[2].default, "0")
 		check("options: Show Both Factions' Items, off", ns.options[3].label == "Show Both Factions' Items" and ns.options[3].default, false)
-		check("options: Show World Drops, off", ns.options[4].label == "Show World Drops" and ns.options[4].default, false)
+		check("options: Show World Drops On Bosses, off", ns.options[4].label == "Show World Drops On Bosses" and ns.options[4].default, false)
 		for i = 1, 4 do
 			check("option " .. i .. " has a tooltip", type(ns.options[i].tooltip) == "string" and #ns.options[i].tooltip > 20, true)
 		end
@@ -571,7 +573,7 @@ do
 	ns.Select(tiny, tinyN)
 	ns.RefreshWindow()
 	root.SetOption(ns, "minChance", "5")
-	check("Hide Rare Extras: under 5% gone", #rowsOf(f.right), 0)
+	check("Hide Unlikely Drops: under 5% gone", #rowsOf(f.right), 0)
 	check("...and the empty state says no drops", f.empty.text, "No drops listed.")
 	check("...with its picture", f.empty.art.shown, true)
 	root.SetOption(ns, "minChance", "0")
@@ -583,7 +585,7 @@ do
 	for _, r in ipairs(rowsOf(f.right)) do
 		keep = keep and (r.entry.drop.unknown or r.entry.pct >= 5)
 	end
-	check("Hide Rare Extras keeps a drop with no chance yet and the 5% ones", keep, true)
+	check("Hide Unlikely Drops keeps a drop with no chance yet and the 5% ones", keep, true)
 	root.SetOption(ns, "minChance", "0")
 	ns.Select(dm, #dm.list)
 	ns.RefreshWindow()
@@ -960,6 +962,34 @@ do
 	f.scripts.OnDragStop(f)
 	check("a dragged window keeps its place", ns.db.pos and ns.db.pos[1] == "TOPLEFT" and ns.db.pos[3] == 120 and ns.db.pos[4], -80)
 	ns.db.pos = nil
+
+	-- Content Forever has not opened: a closed group, its list and items, and an x item.
+	local gamma = rowWith(f.left, "Gamma Group")
+	check("a closed group is dimmed", gamma and gamma.text.text, "|cffaaaaaaGamma Group|r")
+	GameTooltip:Reset()
+	gamma.scripts.OnEnter(gamma)
+	check("...its tooltip says it is not in Forever yet, first", GameTooltip.left[1], ns.CLOSED_LINE)
+	gamma.scripts.OnClick(gamma)
+	local shut = rowWith(f.mid, "Shut List")
+	check("...its lists are dimmed too", shut and shut.text.text, "|cffaaaaaaShut List|r")
+	local shutItem = rowWith(f.right, "Cape of the Brotherhood")
+	GameTooltip:Reset()
+	shutItem.scripts.OnEnter(shutItem)
+	check("...and its items say so", tipAt(ns.CLOSED_ITEM) ~= nil, true)
+	ns.CatalogSelect("zztest", 2, 5) -- Alpha Group, Later
+	ns.RefreshWindow()
+	local later = f.right.rows[1]
+	GameTooltip:Reset()
+	later.scripts.OnEnter(later)
+	check("an item flagged x says its source has not opened", tipAt(ns.CLOSED_ITEM) ~= nil, true)
+	check("...an open list's item does not", (function()
+		ns.CatalogSelect("zztest", 2, 3)
+		ns.RefreshWindow()
+		local r = rowWith(f.right, "Cape of the Brotherhood")
+		GameTooltip:Reset()
+		r.scripts.OnEnter(r)
+		return tipAt(ns.CLOSED_ITEM)
+	end)(), nil)
 	f:Hide()
 	reopen()
 	check("the window reopens on the saved tab", ns.CurrentTab(), "zztest")

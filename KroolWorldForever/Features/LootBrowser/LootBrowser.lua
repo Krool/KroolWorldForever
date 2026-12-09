@@ -31,8 +31,8 @@ ns.options = {
 	{
 		key = "minChance",
 		type = "choice",
-		label = "Hide Rare Extras",
-		tooltip = "Leave out drops below this chance per kill from the window's lists. Off lists every drop, down to the 0.05% ones.",
+		label = "Hide Unlikely Drops",
+		tooltip = "Leave out drops below this chance per kill from the window's boss lists. Off lists every drop, down to the 0.05% ones.",
 		default = "0",
 		choices = {
 			{ value = "0", label = "Off" },
@@ -50,8 +50,8 @@ ns.options = {
 	{
 		key = "world",
 		type = "toggle",
-		label = "Show World Drops",
-		tooltip = "A boss or rare also lists the random greens, gems and lockboxes that creatures all over the world drop, at under 1%. Off leaves those out.",
+		label = "Show World Drops On Bosses",
+		tooltip = "A boss or rare also lists the random greens, gems and lockboxes that creatures all over the world drop, at under 1%. Off leaves those out. The World Drops tab lists the rare and epic ones either way.",
 		default = false,
 	},
 }
@@ -72,6 +72,12 @@ ns.CREDITS = {
 	"Classic drops: CMaNGOS classic-db (GPL-3.0).",
 }
 ns.EXTRAS = "Rare Extras" -- the header over drops under 1%
+-- Content Forever has not opened (Data.lua's closed raids; a catalog's closed groups, lists and x items):
+-- listed for reference, filed apart and dimmed, with this line in the tooltip.
+ns.CLOSED_HEAD = "Not Open Yet"
+ns.CLOSED_LINE = "Not in Forever yet: Forever has not opened it."
+ns.CLOSED_ITEM = "Not in Forever yet: where it comes from has not opened."
+ns.CLOSED_COLOR = { 1, 0.5, 0.25 }
 local OWN_MIN = 1 -- a boss's own drops: this chance or more
 
 local function D()
@@ -171,6 +177,9 @@ function ns.Instances()
 		sorted[#sorted + 1] = inst
 	end
 	table.sort(sorted, function(a, b)
+		if (a.closed or false) ~= (b.closed or false) then
+			return not a.closed -- what Forever has not opened comes last
+		end
 		if (a.raid or false) ~= (b.raid or false) then
 			return not a.raid
 		end
@@ -251,7 +260,7 @@ function ns.Shown(src)
 	return out
 end
 
--- The drops the window lists: the options applied, and Hide Rare Extras (a drop with no chance known stays).
+-- The drops the window lists: the options applied, and Hide Unlikely Drops (a drop with no chance known stays).
 function ns.WindowLoot(src)
 	local all = ns.Shown(src)
 	local min = tonumber(ns.db and ns.db.minChance) or 0
@@ -382,7 +391,11 @@ function ns.InstanceLines(inst)
 	if rares > 0 then
 		line = line .. ", " .. Plural(rares, "rare", "rares")
 	end
-	return { lv ~= "" and (kind .. ", levels " .. lv) or kind, line }
+	local out = { lv ~= "" and (kind .. ", levels " .. lv) or kind, line }
+	if inst.closed then
+		out[#out + 1] = ns.CLOSED_LINE .. " Its loot here is Classic's, for reference."
+	end
+	return out
 end
 
 -- The instance's list in the order shown: { head = text } or { n = list index, src, no = boss number }.
@@ -721,10 +734,10 @@ local function SourceEntry(inst, n, right)
 	return {
 		key = "b:" .. inst.map .. ":" .. tostring(src.id),
 		name = short,
-		text = short .. (src.kind == "rare" and (" " .. DIM .. "(rare)|r") or ""),
+		text = short .. (src.kind == "rare" and (" " .. DIM .. "(rare)|r") or "") .. (inst.closed and (" " .. DIM .. "(not open)|r") or ""),
 		right = right,
 		icon = ns.IsPool(src) and ICON_INSTANCE or ICON_BOSS,
-		tip = { short, { inst.name } },
+		tip = { short, { inst.name, inst.closed and ns.CLOSED_LINE or nil } },
 	}
 end
 
@@ -733,8 +746,8 @@ local function InstanceEntry(inst)
 	return {
 		key = "m:" .. inst.map,
 		name = inst.name,
-		text = inst.name,
-		right = DIM .. (inst.raid and "Raid" or "Dungeon") .. (lv ~= "" and (" " .. lv) or "") .. "|r",
+		text = inst.closed and (DIM .. inst.name .. "|r") or inst.name,
+		right = DIM .. (inst.raid and "Raid" or "Dungeon") .. (lv ~= "" and (" " .. lv) or "") .. (inst.closed and ", not open" or "") .. "|r",
 		icon = ICON_INSTANCE,
 		tip = { inst.name, ns.InstanceLines(inst) },
 	}

@@ -24,8 +24,10 @@
 --     tips = { [id] = "line\nline" },  -- extra tooltip lines for an item (what it costs, who sells it, ...)
 --   }
 -- An item is "id:col[:flags]": col is the right column's short text (no "," or ":", may be empty); flags
--- are letters: a Alliance only, h Horde only. Lists keep the generator's order. A group's or list's
--- `right` is optional: a list without one shows its item count.
+-- are letters: a Alliance only, h Horde only, x its only source is content Forever has not opened. Lists
+-- keep the generator's order. A group's or list's `right` is optional: a list without one shows its item
+-- count. A group or list with `closed = true` is all content Forever has not opened: it is dimmed and its
+-- tooltip says so, and so do its items' (common.js CLOSED_MAPS is the generators' list).
 
 local _, root = ...
 local ns = root.Feature("lootbrowser")
@@ -116,6 +118,7 @@ function ns.CatalogItems(list)
 				id = tonumber(id),
 				col = col or "",
 				faction = flags:find("a", 1, true) and "Alliance" or (flags:find("h", 1, true) and "Horde" or nil),
+				closed = flags:find("x", 1, true) and true or nil,
 			}
 		end
 	end

@@ -19,9 +19,13 @@ install only until the hold is lifted.
   "Seen dropping in Forever." (the chance is Classic's); a dim "?" with "No drop rate yet."; "Added in
   Forever." for an item Forever put on a classic boss. A boss's `note` shows in its tooltip ("One of
   these each run." on Ring of Law's six and Edge of Madness's four).
-- **Options**: Show Trash Drops (also Zone Drops), Hide Rare Extras, Show Both Factions' Items (off:
+- **Options**: Show Trash Drops (also Zone Drops), Hide Unlikely Drops, Show Both Factions' Items (off:
   the other faction's version of an item is hidden, `UnitFactionGroup("player")`), Show World Drops
-  (off).
+  On Bosses (off; the World Drops tab is not affected).
+- **Not open yet** (2026-12-09): raids Forever has not opened (`common.js` CLOSED_MAPS: Zul'Gurub, Molten Core,
+  Blackwing Lair, the Ahn'Qiraj raids, Naxxramas; ForeverDB's raid list says the first are The Barrow Deeps, Hyjal
+  Summit and Onyxia's Lair) are filed last under "Not Open Yet", dimmed, and say so in every tooltip. Catalogs mark a
+  group or list `closed` and an item `x` the same way.
 - **Hub search**: an item, a boss or a dungeon by name. Pages: `i:<item>`, `b:<map>:<id>` (id: a
   creature id, `go<entry>` for a chest, `trash`, `zone`; stable across builds), `m:<map>`.
 - The footer says "Forever-measured chances where there are enough kills, else Classic data."; its

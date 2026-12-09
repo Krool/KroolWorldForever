@@ -138,4 +138,28 @@ function col(head, name) {
 
 const luaString = (s) => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n") + '"';
 
-module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString };
+// Content Forever has not opened. ForeverDB's raid list (2026-12-09): Forever's first raids are The
+// Barrow Deeps, Hyjal Summit and Onyxia's Lair, opening that day; ATT's Forever data comments out the
+// classic raids, the world bosses, the Scourge Invasion and the Ahn'Qiraj war effort. Every generator
+// reads these: the Dungeons tab files a closed raid apart (Data.lua `closed = true`), a catalog marks a
+// group or list `closed` and an item flag `x` when its only source is closed, and Upgrades leaves it
+// out. Take a map or creature out of here when Forever opens it, then regenerate every tab.
+const CLOSED_MAPS = new Map([
+  [309, "Zul'Gurub"],
+  [409, "Molten Core"],
+  [469, "Blackwing Lair"],
+  [509, "Ruins of Ahn'Qiraj"],
+  [531, "Temple of Ahn'Qiraj"],
+  [533, "Naxxramas"],
+]);
+const CLOSED_NPCS = new Map([
+  [6109, "Azuregos"],
+  [12397, "Lord Kazzak"],
+  [14887, "Ysondre"],
+  [14888, "Lethon"],
+  [14889, "Emeriss"],
+  [14890, "Taerar"],
+]);
+const CLOSED_NOTE = "Not in Forever yet: Forever has not opened it.";
+
+module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_NOTE };
