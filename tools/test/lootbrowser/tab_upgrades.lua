@@ -5,7 +5,7 @@ do
 	local d = ns.TabData.upgrades
 
 	-- ------------------------------------------------------------ the generated data
-	check("the tab's data is loaded", type(d) == "table" and type(d.info) == "table" and type(d.items) == "table", true)
+	check("the tab's data is loaded", type(d) == "table" and type(d.info) == "table" and type(d.items) == "table" and type(d.src) == "table", true)
 	check("the tab is listed", ns.TabAvailable("upgrades"), true)
 	local keys = ns.TabKeys()
 	local at = 0
@@ -16,19 +16,33 @@ do
 	end
 	check("...after Dungeons and the data tabs", at > 1, true)
 	check("...labeled Upgrades", ns.TabLabel("upgrades"), "Upgrades")
-	local n, bad, nameless, noInfo, low, badLevel = 0, 0, 0, 0, 0, 0
+	local n, bad, nameless, noInfo, low, badLevel, badBand, noSource, badSource = 0, 0, 0, 0, 0, 0, 0, 0, 0
 	for id, info in pairs(d.info) do
 		n = n + 1
-		local lv, inv = tostring(info):match("^(%d+);(%d+);%d+;%d+;")
+		local lv, band, inv, kind, mask, flags, list = tostring(info):match("^(%d+);(%d*);(%d+);(%d+);(%d+);(%a*);([%d,]*)$")
 		if not lv then
 			bad = bad + 1
-		elseif tonumber(lv) > 70 then
-			badLevel = badLevel + 1
+		else
+			if tonumber(lv) > 60 then
+				badLevel = badLevel + 1
+			end
+			local b = tonumber(band) or tonumber(lv)
+			if b < 1 or b > 60 then
+				badBand = badBand + 1
+			end
+			if list == "" then
+				noSource = noSource + 1
+			end
+			for i in list:gmatch("%d+") do
+				if type(d.src[tonumber(i)]) ~= "string" or not d.src[tonumber(i)]:match("^[-ah][qVcpdmRxorw]") then
+					badSource = badSource + 1
+				end
+			end
 		end
-		local s = d.items[id]
-		if type(s) ~= "string" or #s < 2 then
+		local name, q = ns.Item(id)
+		if name == "" then
 			nameless = nameless + 1
-		elseif (tonumber(s:sub(1, 1)) or 0) < 2 then
+		elseif q < 2 then
 			low = low + 1
 		end
 	end
@@ -38,11 +52,25 @@ do
 		end
 	end
 	check("the data has thousands of items", n > 5000, true)
-	check("every item's info has its level, slot, kind and class limit", bad, 0)
-	check("...no level above 70", badLevel, 0)
-	check("...every item has a name", nameless, 0)
-	check("...and every name an info line", noInfo, 0)
+	check("every item's info has its level, band, slot, kind, class limit, flags and sources", bad, 0)
+	check("...no level above 60", badLevel, 0)
+	check("...every band level from 1 to 60", badBand, 0)
+	check("...every item has a source", noSource, 0)
+	check("...and every source index a source string", badSource, 0)
+	check("...every item has a name (here or in another Loot Browser file)", nameless, 0)
+	check("...and every name here an info line", noInfo, 0)
 	check("...and nothing under uncommon", low, 0)
+	local closed, rank = 0, 0
+	for _, s in ipairs(d.src) do
+		if s:find("Molten Core", 1, true) or s:find("Blackwing Lair", 1, true) or s:find("Zul'Gurub", 1, true) or s:find("Ahn'Qiraj", 1, true) or s:find("Naxxramas", 1, true) then
+			closed = closed + 1
+		end
+		if s:match("^.pRank") then
+			rank = rank + 1
+		end
+	end
+	check("no source in content Forever has not opened", closed, 0)
+	check("no honor rank source (Forever sells only Premier gear)", rank, 0)
 	check("every class has its armor and weapon rules", (function()
 		for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
 			local p = d.prof[c]
@@ -56,25 +84,32 @@ do
 
 	-- ------------------------------------------------------------ stand-ins for the client
 	-- Our own items replace the data (the real tables go back at the end), before the tab first indexes it.
-	local realItems, realInfo = d.items, d.info
-	d.items, d.info = {}, {}
-	local function add(id, name, info)
+	local realItems, realInfo, realSrc = d.items, d.info, d.src
+	d.items, d.info, d.src = {}, {}, {}
+	local function add(id, name, info, src)
 		d.items[id] = name
-		d.info[id] = info
+		d.src[#d.src + 1] = src
+		d.info[id] = info .. #d.src
 	end
-	add(900001, "3Test Helm One", "28;1;403;0;-qThe Plate Quest^1431")
-	add(900002, "3Test Helm Two", "30;1;403;0;adTest Boss, Test Dungeon^^12.5")
-	add(900003, "2Test Helm Cloth", "29;1;401;0;-VTest Vendor^1431")
-	add(900004, "3Test Helm Late", "40;1;403;0;-cTailoring 150")
-	add(900005, "3Test Helm Mage", "29;1;403;128;-mSomething")
-	add(900006, "3Test Helm Horde", "29;1;403;0;hqHorde Quest^1431")
-	add(900007, "3Test Helm Plate", "28;1;404;0;-mPlate Thing")
-	add(900008, "3Test Helm Slow", "29;1;403;0;-mSlow Loader")
-	add(900009, "3Test Helm Crit", "29;1;403;0;")
-	add(900010, "3Test Helm Secret", "29;1;403;0;-xA Box")
-	add(900011, "3Test Chest", "29;5;403;0;-mA Chest Thing")
+	add(900001, "3Test Helm One", "28;;1;403;0;;", "-qThe Plate Quest^1431")
+	add(900002, "3Test Helm Two", "30;;1;403;0;;", "adTest Boss, Test Dungeon^^12.5")
+	add(900003, "2Test Helm Cloth", "29;;1;401;0;;", "-VTest Vendor^1431")
+	add(900004, "3Test Helm Late", "40;;1;403;0;;", "-cTailoring 150")
+	add(900005, "3Test Helm Mage", "29;;1;403;128;;", "-mSomething")
+	add(900006, "3Test Helm Horde", "29;;1;403;0;;", "hqHorde Quest^1431")
+	add(900007, "3Test Helm Plate", "28;;1;404;0;;", "-mPlate Thing")
+	add(900008, "3Test Helm Slow", "29;;1;403;0;;", "-mSlow Loader")
+	add(900009, "3Test Helm Crit", "29;;1;403;0;;", "-w")
+	add(900010, "3Test Helm Secret", "29;;1;403;0;;", "-xA Box")
+	add(900011, "3Test Chest", "29;;5;403;0;;", "-mA Chest Thing")
+	add(900012, "3Test Helm Quest", "0;27;1;403;0;;", "-qOld Quest^^^k")
+	add(900013, "3Test Helm Forged", "29;;1;403;0;b;", "-cBlacksmithing 200")
+	add(900014, "3Test Helm Lost", "29;;1;403;0;;", "-mNever Sent")
+	add(900020, "3Test Two-Hander", "29;;17;201;0;;", "-mBig Thing")
+	add(900021, "3Test One-Hander", "29;;13;200;0;;", "-mSmall Thing")
+	d.items[900100], d.items[900103], d.items[900104] = "2Worn Helm", "2Old Axe", "2Old Shield"
 
-	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true }
+	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true }
 	local Stats = {
 		[900001] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 5, RESISTANCE0_NAME = 200 },
 		[900002] = { ITEM_MOD_STRENGTH_SHORT = 4, ITEM_MOD_STAMINA_SHORT = 20 },
@@ -87,9 +122,15 @@ do
 		[900009] = {},
 		[900010] = { ITEM_MOD_STRENGTH_SHORT = Secret(), ITEM_MOD_STAMINA_SHORT = 30 },
 		[900011] = { ITEM_MOD_AGILITY_SHORT = 5 },
+		[900012] = { ITEM_MOD_STAMINA_SHORT = 12 },
+		[900013] = { ITEM_MOD_STRENGTH_SHORT = 60 },
+		[900020] = { ITEM_MOD_STRENGTH_SHORT = 20, ITEM_MOD_STAMINA_SHORT = 10, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 },
+		[900021] = { ITEM_MOD_STRENGTH_SHORT = 12, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 6 },
 		[900100] = { ITEM_MOD_STRENGTH_SHORT = 4, ITEM_MOD_STAMINA_SHORT = 3 },
 		[900101] = { ITEM_MOD_STRENGTH_SHORT = 6, ITEM_MOD_STAMINA_SHORT = 8, RESISTANCE0_NAME = 100 },
 		[900102] = { ITEM_MOD_INTELLECT_SHORT = 1 },
+		[900103] = { ITEM_MOD_STRENGTH_SHORT = 5, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5 },
+		[900104] = { ITEM_MOD_STAMINA_SHORT = 6 },
 	}
 	local Worn = { [1] = 900100, [5] = 900101, [11] = 900102 }
 	local Tips = {
@@ -144,6 +185,8 @@ do
 	end
 	LoadRequests = {}
 	Units.player = { level = 30 }
+	local realWorld = ns.db.world
+	ns.db.world = false -- Show World Drops off: Upgrades lists world drops all the same
 
 	local function rowWith(pane, text)
 		for _, r in ipairs(pane.rows) do
@@ -166,6 +209,26 @@ do
 		end
 		return out
 	end
+	local function flat(lines)
+		local out = {}
+		for _, l in ipairs(lines or {}) do
+			out[#out + 1] = type(l) == "table" and l[1] or l
+		end
+		return table.concat(out, "\n")
+	end
+	-- A row's own tooltip (not an item's): its title's color and its lines.
+	local function hover(r)
+		GameTooltip:Reset()
+		local color
+		local realSet = GameTooltip.SetText
+		GameTooltip.SetText = function(self, t, cr, cg, cb)
+			color = ("%s,%s,%s"):format(tostring(cr), tostring(cg), tostring(cb))
+			return realSet(self, t)
+		end
+		r.scripts.OnEnter(r)
+		GameTooltip.SetText = realSet
+		return color, table.concat(GameTooltip.left, "\n")
+	end
 
 	-- ------------------------------------------------------------ opening
 	capture(function()
@@ -187,10 +250,17 @@ do
 	-- ------------------------------------------------------------ the slots
 	local want = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand", "Off Hand", "Ranged" }
 	check("fifteen slots, in order", table.concat(names(f.left), ","), table.concat(want, ","))
-	check("a slot shows the item level you wear there", rowWith(f.left, "Head").right.text, "12")
-	check("a slot with nothing worn shows a dash", plain(rowWith(f.left, "Neck").right.text), "-")
-	check("a two-slot pair shows the lower one's level (the other is empty)", rowWith(f.left, "Trinket").right.text ~= "12", true)
+	check("a slot shows how many upgrades the game has sent so far", plain(rowWith(f.left, "Head").right.text), "4")
+	check("a slot with nothing to count shows nothing", plain(rowWith(f.left, "Neck").right.text), "")
 	check("the chosen slot is marked", rowWith(f.left, "Head").entry.selected, true)
+	do
+		local color, text = hover(rowWith(f.left, "Head"))
+		check("a slot's tooltip has a gold title, like the other tabs", color, "1,0.82,0")
+		check("...names what you wear and its item level", text:find("You wear Worn Helm, item level 12.", 1, true) ~= nil, true)
+		check("...and the upgrades", text:find("4 upgrades in this band", 1, true) ~= nil, true)
+		local _, neck = hover(rowWith(f.left, "Neck"))
+		check("...or that nothing is worn", neck, "Nothing worn here.")
+	end
 
 	-- ------------------------------------------------------------ the band and the stat guess
 	check("band rows come first", table.concat({ names(f.mid)[1], names(f.mid)[2], names(f.mid)[3] }, ","), "Your Level,Next 3 Levels,Next 5 Levels")
@@ -201,15 +271,18 @@ do
 	check("...Strength and Stamina carry it", ns.db.up.stats.str == true and ns.db.up.stats.sta == true, true)
 	check("...Intellect (1 of 22) does not", ns.db.up.stats.int, nil)
 	check("...nor armor, which goes with the class", ns.db.up.stats.armor, nil)
+	check("...nor weapon damage when Stamina leads", ns.db.up.stats.dps, nil)
 	check("the guess row is marked", rowWith(f.mid, "From Your Gear").entry.selected, true)
 	check("a chosen stat shows a check mark", (rowWith(f.mid, "Strength").right.text or ""):find("common-icon-checkmark", 1, true) ~= nil, true)
 	check("an unchosen stat does not", rowWith(f.mid, "Intellect").right.text, "")
 	TooltipLog = {}
 	do
 		local r = rowWith(f.mid, "Strength")
-		r.scripts.OnEnter(r)
+		local color = hover(r)
+		check("a stat's tooltip names it", TooltipLog[#TooltipLog], "text:Strength")
+		check("...in gold", color, "1,0.82,0")
+		check("a band's tooltip is gold too", (hover(rowWith(f.mid, "Next 3 Levels"))), "1,0.82,0")
 	end
-	check("a stat's tooltip names it", TooltipLog[1], "text:Strength")
 
 	-- ------------------------------------------------------------ the list: level, class, order, gain
 	local right = names(f.right)
@@ -222,27 +295,32 @@ do
 	check("the other faction's item is left out", rowWith(f.right, "29 Test Helm Horde"), nil)
 	check("an item that is no better is left out (Intellect only)", rowWith(f.right, "29 Test Helm Cloth"), nil)
 	check("a secret stat is ignored, the rest scored (30 - 7 = +23)", plain(rowWith(f.right, "29 Test Helm Secret").right.text), "+23")
-		check("a quest source shows with its zone", plain(rowWith(f.right, "28 Test Helm One").sub.text), "Quest: The Plate Quest, Duskwood")
+	check("a quest source shows with its zone", plain(rowWith(f.right, "28 Test Helm One").sub.text), "Quest: The Plate Quest, Duskwood")
 	check("a boss source reads Boss, Instance", plain(rowWith(f.right, "30 Test Helm Two").sub.text), "Test Boss, Test Dungeon")
 	check("a row carries its item for the tooltip and the click", rowWith(f.right, "30 Test Helm Two").itemID, 900002)
 	do
-		local lines = rowWith(f.right, "30 Test Helm Two").entry.lines
-		local flat = {}
-		for _, l in ipairs(lines) do
-			flat[#flat + 1] = type(l) == "table" and l[1] or l
-		end
-		local text = table.concat(flat, "\n")
+		local text = flat(rowWith(f.right, "30 Test Helm Two").entry.lines)
 		check("the tooltip shows the gain", text:find("Gain: +17", 1, true) ~= nil, true)
 		check("...each stat against what you wear", text:find("Strength: 4 (you have 4)", 1, true) ~= nil and text:find("Stamina: 20 (you have 3)", 1, true) ~= nil, true)
 		check("...the level and the source with its chance", text:find("Needs level 30.", 1, true) ~= nil and text:find("Test Boss, Test Dungeon (13%) [Alliance]", 1, true) ~= nil, true)
 	end
+	check("a stat you did not choose (armor) is not in the gain", flat(rowWith(f.right, "28 Test Helm One").entry.lines):find("Gain: +8", 1, true) ~= nil, true)
 	do
-		local flat = {}
-		for _, l in ipairs(rowWith(f.right, "28 Test Helm One").entry.lines) do
-			flat[#flat + 1] = type(l) == "table" and l[1] or l
-		end
-		check("a stat you did not choose (armor) is not in the gain", table.concat(flat, "\n"):find("Gain: +8", 1, true) ~= nil, true)
+		local r = rowWith(f.right, "27 Test Helm Quest")
+		check("an item that needs no level is listed at its quest's level (27)", r ~= nil and plain(r.right.text), "+5")
+		local text = flat(r and r.entry.lines)
+		check("...its tooltip says so", text:find("No level needed. Listed with level 27 gear.", 1, true) ~= nil, true)
+		check("...and marks a source only Classic's data has", text:find("Quest: Old Quest (Classic data, not seen in Forever yet)", 1, true) ~= nil, true)
 	end
+	check("gear that binds when crafted is left out without the profession", rowWith(f.right, "29 Test Helm Forged"), nil)
+	SkillLines[2938] = { rank = 150 }
+	ns.RefreshWindow()
+	do
+		local r = rowWith(f.right, "29 Test Helm Forged")
+		check("...and listed with it (Forever's Blacksmithing line)", r ~= nil and plain(r.right.text), "+53")
+		check("...with your skill when it is short of the recipe's", flat(r and r.entry.lines):find("you have Blacksmithing 150", 1, true) ~= nil, true)
+	end
+	SkillLines[2938] = nil
 
 	-- ------------------------------------------------------------ owned, query, faction
 	Owned[900002] = true
@@ -267,14 +345,13 @@ do
 	click(f.left, "Chest")
 	check("a slot click saves the slot", ns.db.up.slot, "chest")
 	check("...and the right pane's title follows", f.right.title.text, "Chest, next 3 levels")
-	check("a slot with nothing better says how many it looked at", f.empty.text,"1 item in this band, none better than what you wear for these stats. Try more stats or a wider band.")
+	check("a slot with nothing better says how many it looked at", f.empty.text, "1 item in this band, none better than what you wear for these stats. Try more stats or a wider band.")
 	click(f.left, "Head")
 	check("back to Head", ns.db.up.slot, "head")
 
 	click(f.mid, "Intellect")
 	check("a stat click turns it on", ns.db.up.stats.int, true)
 	check("...and the guess off", ns.db.up.guess, false)
-	right = names(f.right)
 	check("Intellect counts now: the cloth helm (20 - 7 = +13) is listed", plain(rowWith(f.right, "29 Test Helm Cloth").right.text), "+13")
 	click(f.mid, "Intellect")
 	check("a second click turns it off", ns.db.up.stats.int, nil)
@@ -289,36 +366,47 @@ do
 	check("a band click saves the band", ns.db.up.band, 4)
 	check("...a later item appears (50 - 7 = +43)", plain(rowWith(f.right, "40 Test Helm Late").right.text), "+43")
 	check("...and plate, wearable at 40, the band top (but listed with that note)", rowWith(f.right, "28 Test Helm Plate") ~= nil, true)
-	check("...the note says from which level", (function()
-		for _, l in ipairs(rowWith(f.right, "28 Test Helm Plate").entry.lines) do
-			if type(l) == "table" and l[1]:find("from level 40", 1, true) then
-				return true
-		end
-		end
-		return false
-	end)(), true)
+	check("...the note says from which level", flat(rowWith(f.right, "28 Test Helm Plate").entry.lines):find("from level 40", 1, true) ~= nil, true)
 	click(f.mid, "Your Level")
 	check("Your Level keeps the item a level above out", rowWith(f.right, "40 Test Helm Late"), nil)
 	click(f.mid, "Next 3 Levels")
 
-	-- ------------------------------------------------------------ equip lines the stat table lacks
+	-- ------------------------------------------------------------ equip lines the stat table lacks, world drops
 	click(f.mid, "Strength")
 	click(f.mid, "Stamina")
 	click(f.mid, "Critical Strike")
-	check("Critical Strike alone: the equip line's 2% counts (2 x 3 = +6)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+6")
+	check("Critical Strike alone: the equip line's 2% is 28 rating (+28)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+28")
 	check("...items with no Critical Strike are not listed", rowWith(f.right, "28 Test Helm One") == nil and rowWith(f.right, "30 Test Helm Two") == nil, true)
-	check("...an item with no known source says so", plain(rowWith(f.right, "29 Test Helm Crit").sub.text), "Source unknown")
+	check("...a world drop is listed with Show World Drops off", plain(rowWith(f.right, "29 Test Helm Crit").sub.text), "World drop")
 	click(f.mid, "Attack Power")
-	check("...an 'against Undead' line and a secret line add nothing", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+6")
+	check("...an 'against Undead' line and a secret line add nothing", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+28")
 	click(f.mid, "From Your Gear")
 
+	-- ------------------------------------------------------------ weapons: two-handers, the off hand
+	Worn[16], Worn[17] = 900103, 900104
+	click(f.left, "Main Hand")
+	check("a two-hander beats the main and off hand together (30 - 11 = +19)", plain(rowWith(f.right, "29 Test Two-Hander").right.text), "+19")
+	check("...a one-hander beats the main hand alone (12 - 5 = +7)", plain(rowWith(f.right, "29 Test One-Hander").right.text), "+7")
+	check("...the two-hander's tooltip names both", flat(rowWith(f.right, "29 Test Two-Hander").entry.lines):find("Compared with Old Axe and Old Shield.", 1, true) ~= nil, true)
+	click(f.left, "Off Hand")
+	check("a warrior past 20 may dual wield a one-hander (12 - 6 = +6)", plain(rowWith(f.right, "29 Test One-Hander").right.text), "+6")
+	Worn[16], Worn[17] = 900020, nil
+	ns.RefreshWindow()
+	check("wearing a two-hander: the off hand lists nothing", #names(f.right), 0)
+	check("...and says why", f.empty.text, "You wear a two-handed weapon. An off-hand item needs a one-handed weapon in your main hand.")
+	check("...its slot row shows a dash", plain(rowWith(f.left, "Off Hand").right.text), "-")
+	click(f.left, "Main Hand")
+	check("an item you wear is not listed as its own upgrade", rowWith(f.right, "29 Test Two-Hander"), nil)
+	Worn[16] = nil
+	click(f.left, "Head")
+
 	-- ------------------------------------------------------------ items the client has not sent
-	check("an unsent item is listed, waiting", plain(rowWith(f.right, "29 Test Helm Slow").right.text), "...")
+	check("unsent items wait in one row", plain(rowWith(f.right, "Loading 2 more items from the game...") and "yes" or "no"), "yes")
 	local askedFor = false
 	for _, id in ipairs(LoadRequests) do
 		askedFor = askedFor or id == 900008
 	end
-	check("...and was asked for", askedFor, true)
+	check("...and were asked for", askedFor, true)
 	local asked = #LoadRequests
 	ns.RefreshWindow()
 	check("...only once", #LoadRequests, asked)
@@ -332,34 +420,56 @@ do
 		FireEvent("GET_ITEM_INFO_RECEIVED", 900008, true)
 		FireEvent("ITEM_DATA_LOAD_RESULT", 900008, true)
 		FireEvent("GET_ITEM_INFO_RECEIVED", 123456, true)
+		FireEvent("ITEM_DATA_LOAD_RESULT", 900014, false)
 	end)
 	check("arrivals schedule one timer, not one per event", #Timers, 1)
 	check("...nothing refreshed yet", refreshes, 0)
 	Timers[1]()
 	check("...then the window refreshes once", refreshes, 1)
 	check("the loaded item is scored now (18 - 7 = +11)", plain(rowWith(f.right, "29 Test Helm Slow").right.text), "+11")
+	local retried = 0
+	for i = asked + 1, #LoadRequests do
+		retried = retried + (LoadRequests[i] == 900014 and 1 or 0)
+	end
+	check("an item that failed to load is asked for once more", retried, 1)
+	check("...and still waits", rowWith(f.right, "Loading 1 more item from the game...") ~= nil, true)
+	capture(function()
+		FireEvent("ITEM_DATA_LOAD_RESULT", 900014, false)
+	end)
+	check("...failing twice", #Timers, 2)
+	Timers[2]()
+	check("...it is dropped", rowWith(f.right, "Loading 1 more item from the game..."), nil)
+	capture(function()
+		FireEvent("ITEM_DATA_LOAD_RESULT", Secret(), false)
+	end)
+	check("a secret item id changes nothing", #Timers, 2)
 	ns.RefreshWindow = realRefresh
+	local before = #Timers
 	capture(function()
 		FireEvent("GET_ITEM_INFO_RECEIVED", 555555, true)
 	end)
-	check("an item we did not ask for schedules nothing", #Timers, 1)
+	check("an item we did not ask for schedules nothing", #Timers, before)
 
 	-- ------------------------------------------------------------ the guess without a worn item, other classes
 	Worn = {}
 	ns.db.up.guess = true
 	ns.RefreshWindow()
-	check("nothing worn: the class's usual stats (a warrior: Strength, Stamina, Armor)", ns.db.up.stats.str == true and ns.db.up.stats.sta == true and ns.db.up.stats.armor == true, true)
+	check("nothing worn: the class's usual stats (a warrior: Strength, Stamina, Armor, and weapon damage)", ns.db.up.stats.str == true and ns.db.up.stats.sta == true and ns.db.up.stats.armor == true and ns.db.up.stats.dps == true, true)
 	Class[1], Class[2], Class[3] = "Mage", "MAGE", 8
 	ns.RefreshWindow()
-	check("a mage: Intellect, Stamina, Spell Damage", ns.db.up.stats.int == true and ns.db.up.stats.sd == true and ns.db.up.stats.str == nil, true)
+	check("a mage: Intellect, Stamina, Spell Damage, no weapon damage", ns.db.up.stats.int == true and ns.db.up.stats.sd == true and ns.db.up.stats.str == nil and ns.db.up.stats.dps == nil, true)
 	check("a mage sees the cloth helm and the mage-only one, not mail", rowWith(f.right, "29 Test Helm Cloth") ~= nil and rowWith(f.right, "29 Test Helm Mage") == nil, true)
 	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 
-	-- ------------------------------------------------------------ errors and secrets
+	-- ------------------------------------------------------------ level 1, the cap, errors and secrets
 	Units.player.level = Secret()
 	local ok = pcall(ns.RefreshWindow)
 	check("a secret level does not error (it counts as level 1)", ok, true)
-	check("...and lists nothing for level 1", f.empty.text, "Nothing for your class in this level band.")
+	check("...a band at level 1 reads 1-4, not past it", plain(rowWith(f.mid, "Next 3 Levels").right.text) .. "|" .. plain(rowWith(f.mid, "Your Level").right.text), "1-4|1")
+	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 9: pick it under Levels.")
+	Units.player.level = 60
+	ns.RefreshWindow()
+	check("at the cap a band stops at 60", plain(rowWith(f.mid, "Next 10 Levels").right.text), "55-60")
 	Units.player.level = 30
 	Worn = { [1] = 900100 }
 	local realLink = GetInventoryItemLink
@@ -374,13 +484,13 @@ do
 	local a, b, c, e = ns.RefreshUpgrades(f, nil)
 	check("without data the tab says so", e, "No upgrade data in this build.")
 	ns.TabData.upgrades = saved
-	d.items, d.info = realItems, realInfo
+	d.items, d.info, d.src = realItems, realInfo, realSrc
 
 	-- ------------------------------------------------------------ off
 	capture(function()
 		SlashCmdList.KROOLWORLDFOREVER("lootbrowser off")
 	end)
-	local before = #Timers
+	before = #Timers
 	capture(function()
 		FireEvent("GET_ITEM_INFO_RECEIVED", 900008, true)
 		FireEvent("PLAYER_EQUIPMENT_CHANGED", 1)
@@ -391,4 +501,5 @@ do
 	end)
 	f:Hide()
 	ns.db.tab = nil
+	ns.db.world = realWorld
 end

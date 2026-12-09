@@ -1,16 +1,30 @@
 // Builds KroolWorldForever/Features/LootBrowser/TabUpgrades.lua: the candidate gear for Loot Browser's
-// Upgrades tab, with each piece's required level, slot, kind, class limit and where it comes from.
+// Upgrades tab, with each piece's required level, the level it is listed at, slot, kind, class limit and
+// where it comes from.
 //
 //   node tools/lootbrowser-data/gen-upgrades.js <build>
 //
+// Run it after the other Loot Browser generators: it reads Data.lua and the Tab*.lua files they write.
+//
 // Sources (credited in the file this writes and in README.md's License section):
 // - ForeverDB.net (GPL-3.0 with an attribution term): ForeverDB/Data/GearSources.lua (its gear finder's item
-//   table: a line per item with where it comes from; read its header comment) and Data/Gear.lua's `ns.prof`
-//   (which armor and weapon kinds each class may use, from which level in Forever).
+//   table: a line per item with where it comes from; read its header comment), Data/Gear.lua's `ns.prof`
+//   (which armor and weapon kinds each class may use, from which level in Forever) and Data/QuestForever.lua
+//   (quest titles and levels). Its QuestQuestie.lua (QuestieDB, GPL-3.0) names the quests the others leave
+//   untitled.
 // - Forever's own Item and ItemSparse tables (wago.tools CSVs in killvalue-data's cache): names, quality,
-//   required level, equip slot, kind and class limit. Items the client lacks come from AllTheThings' item
-//   export (MIT: class, subclass, slot, level), then from cmangos classic-db's item_template (GPL-3.0).
-// - Loot Browser's own Data.lua (this build's boss and rare drops) adds a drop source GearSources lacks.
+//   required level, item level, equip slot, kind, class limit and binding. Items the client lacks come from
+//   AllTheThings' item export (MIT), then from cmangos classic-db's item_template (GPL-3.0).
+// - Loot Browser's own Data.lua (boss and rare drops) and its catalog tabs (TabCrafting, TabFactions, TabPvP,
+//   TabWorld): sources GearSources lacks.
+// - cmangos classic-db: quest rewards GearSources lacks (only items Forever's ItemSparse has), each quest's
+//   class and faction limit and zone, vendors' factions.
+//
+// Left out: content Forever has not opened (common.js CLOSED_MAPS, CLOSED_NPCS; a quest in a closed zone; the
+// Zandalar Tribe and Brood of Nozdormu, whose standing comes only from closed raids), classic honor rank gear
+// (Forever's quartermasters sell only the Premier versions: ATT's .nyi/pvp gear.lua), random-suffix items (the
+// tab scores the base item, which has no stats), quests not yet in the game (<NYI>), and any item left with no
+// source.
 //
 // Nothing is downloaded: everything is read from the local caches (tools/lootbrowser-data/cache and
 // killvalue-data's). The downloads are untrusted text, read as text and never run. The generator throws on a
@@ -23,9 +37,51 @@ const C = require("./common");
 
 const build = process.argv[2];
 C.checkBuild(build, "gen-upgrades.js");
-const { REPO, SRC, FEATURE } = C.paths(build);
+const { SRC, FEATURE } = C.paths(build);
 const OUT = path.join(FEATURE, "TabUpgrades.lua");
 const FDB = path.join(SRC, "foreverdb", "ForeverDB", "Data");
+const unq = (s) => s.replace(/\\(.)/g, "$1");
+const CLOSED_MAPS = C.CLOSED_MAPS;
+const CLOSED_NPCS = C.CLOSED_NPCS;
+// Reputations earned only inside a closed raid: Zul'Gurub's Zandalar Tribe, Ahn'Qiraj's Brood of Nozdormu.
+const CLOSED_FACTIONS = new Map([
+  [270, "Zandalar Tribe"],
+  [910, "Brood of Nozdormu"],
+]);
+const CLOSED_FACTION_NAMES = new Set(CLOSED_FACTIONS.values());
+// Reputations only one faction can earn (their sources are that side's): faction id -> side.
+const FACTION_SIDE = new Map([
+  [47, "a"], [54, "a"], [69, "a"], [72, "a"], [509, "a"], [589, "a"], [730, "a"], [890, "a"], [2799, "a"],
+  [68, "h"], [76, "h"], [81, "h"], [510, "h"], [530, "h"], [729, "h"], [889, "h"], [2798, "h"],
+]);
+const NYI = /<NYI>|<TXT>|\bNYI\b|\[PH\]|DEPRECATED|\bUNUSED\b|<TEST>/i;
+const stats = {};
+const bump = (k, n = 1) => (stats[k] = (stats[k] || 0) + n);
+
+// ---------------------------------------------------------------- ForeverDB's quest titles and levels
+// ns.qfQuests (Forever's own: "title|level|min level|..."), ns.qqQuests (QuestieDB's: "title|level|min level|...").
+function questTable(file, name) {
+  const text = fs.readFileSync(path.join(FDB, file), "utf8");
+  const a = text.indexOf("ns." + name + " = {");
+  if (a < 0) throw new Error(file + " has no ns." + name);
+  const b = text.indexOf("\n}", a);
+  const out = new Map();
+  for (const m of text.slice(a, b).matchAll(/^\[(\d+)\]="((?:[^"\\]|\\.)*)"/gm)) {
+    const f = unq(m[2]).split("|");
+    out.set(+m[1], { title: f[0] || "", min: +f[2] || 0 });
+  }
+  if (out.size < 100) throw new Error(`ns.${name} in ${file} not understood`);
+  return out;
+}
+const qfQuests = questTable("QuestForever.lua", "qfQuests");
+const qqQuests = questTable("QuestQuestie.lua", "qqQuests");
+// Creature names for the ids GearSources leaves as "NPC 123": ns.qfNpcNames ("name"), ns.qqNpc ("name|spots").
+const npcNames = new Map();
+for (const [file, name] of [["QuestQuestie.lua", "qqNpc"], ["QuestForever.lua", "qfNpcNames"]]) {
+  const t = questTable(file, name);
+  for (const [id, e] of t) if (e.title && !/^NPC \d+$|^Rare #\d+$/.test(e.title)) npcNames.set(id, e.title);
+}
+const npcName = (id, text) => (/^NPC \d+$|^Rare #\d+$/.test(text) ? npcNames.get(id) || "" : text);
 
 // ---------------------------------------------------------------- ForeverDB's gear table
 const gsText = fs.readFileSync(path.join(FDB, "GearSources.lua"), "utf8");
@@ -34,7 +90,6 @@ if (!credit.startsWith("-- Data: ForeverDB.net (https://foreverdb.net)")) throw 
 const fdbBuild = (credit.match(/build (\d+\.\d+\.\d+\.\d+)/) || [])[1];
 if (fdbBuild !== build) console.warn(`note: ForeverDB's GearSources.lua is for build ${fdbBuild}, not ${build}`);
 
-const unq = (s) => s.replace(/\\(.)/g, "$1");
 // ns.gfInst / ns.gfVendor: [key]="a^b^c" one per line segment of their single line.
 function tableOf(name) {
   const m = gsText.match(new RegExp("^ns\\." + name + " = \\{(.*)\\}\\s*$", "m"));
@@ -44,7 +99,7 @@ function tableOf(name) {
   if (out.size === 0) throw new Error("ns." + name + " is empty or not understood");
   return out;
 }
-const inst = tableOf("gfInst"); // id -> [name, kind, uiMap, x, y, zone, label, bosses]
+const inst = tableOf("gfInst"); // instance map id -> [name, kind, uiMap, x, y, zone, label, bosses]
 const vendor = tableOf("gfVendor"); // npc -> [name, uiMap, x, y]
 
 const a0 = gsText.indexOf("ns.gfItemText = [==[");
@@ -53,8 +108,7 @@ const a1 = gsText.indexOf("]==]", a0);
 if (a1 < 0) throw new Error("GearSources.lua's gfItemText is not closed");
 const gfLines = gsText.slice(a0 + "ns.gfItemText = [==[".length, a1).split("\n").filter((l) => l.trim());
 const STAND = { 4: "Friendly", 5: "Honored", 6: "Revered", 7: "Exalted" }; // ForeverDB's scale: 0 Hated .. 7 Exalted (GearFinder.lua)
-const repStandings = new Map();
-const gear = new Map(); // id -> { side, srcs: [ { kind, side, text, map, pct } ], quest: bool }
+const gear = new Map(); // id -> { side, flags, groups, srcs: [ source ] }
 for (const l of gfLines) {
   const f = l.split("|");
   if (f.length !== 8) throw new Error("gear line not understood: " + l.slice(0, 100));
@@ -65,59 +119,65 @@ for (const l of gfLines) {
   const srcs = [];
   for (const raw of f[7].split("~")) {
     if (!raw) continue;
-    const p = raw.split("^");
-    const s = Source(p, side);
+    const s = Source(raw.split("^"), side, f[2]);
     if (s) srcs.push(s);
   }
-  gear.set(id, { side, srcs });
+  gear.set(id, { side, flags: f[3], groups: f[2], srcs });
 }
-// One source segment -> { kind, side, text, map, pct } or null. Segments are "kind^fields...^label".
-function Source(p, itemSide) {
+// One source segment -> a source { kind, side, text, map, pct, k (Classic data only), ... } or null.
+// Segments are "kind^fields...^label"; labels: s seen in Forever, f Forever client, c clue, k Classic data.
+function Source(p, itemSide, groups) {
   const k = p[0];
   const sd = (v) => (v === "a" || v === "h" ? v : itemSide);
   const num = (v) => (v === undefined || v === "" || isNaN(+v) ? 0 : +v);
+  const classicOnly = (lab) => lab === "k" || lab === "c";
   switch (k) {
     case "q": {
       if (p.length !== 6 && p.length !== 10) throw new Error("quest source shape: " + p.join("^"));
-      const t = /^Quest \d+$/.test(p[2]) ? "A quest" : p[2];
-      return { kind: "q", side: sd(p[4]), text: t, map: p.length === 10 ? num(p[6]) : 0, pct: 0 };
+      const qid = +p[1];
+      let t = p[2];
+      if (/^Quest \d+$/.test(t)) t = (qfQuests.get(qid) || {}).title || (qqQuests.get(qid) || {}).title || "";
+      const min = num(p[3]) || (qfQuests.get(qid) || {}).min || 0;
+      return { kind: "q", side: sd(p[4]), text: t, map: p.length === 10 ? num(p[6]) : 0, pct: 0, quest: qid, min, k: classicOnly(p[5]) };
     }
     case "V": {
       if (p.length !== 5) throw new Error("vendor source shape: " + p.join("^"));
       const v = vendor.get(+p[1]);
-      if (!v) return { kind: "V", side: sd(p[3]), text: "A vendor", map: 0, pct: 0 };
-      return { kind: "V", side: sd(p[3]), text: v[0], map: num(v[1]), pct: 0 };
+      const name = v ? npcName(+p[1], v[0]) : "";
+      return { kind: "V", side: sd(p[3]), text: name, map: v ? num(v[1]) : 0, pct: 0, npc: +p[1], k: classicOnly(p[4]) };
     }
     case "d": {
       if (p.length !== 6) throw new Error("dungeon source shape: " + p.join("^"));
-      const i = inst.get(+p[1]);
-      return { kind: "d", side: itemSide, text: (p[2] ? p[2] + ", " : "") + (i ? i[0] : "a dungeon"), map: 0, pct: num(p[3]), raid: p[4] === "1" };
+      // A Classic-only boss chance on a world drop is the boss's share of the world-drop pool: a world drop.
+      if (classicOnly(p[5]) && groups.includes("w")) return { kind: "w", side: itemSide, text: "", map: 0, pct: 0 };
+      return { kind: "d", side: itemSide, boss: p[2], inst: +p[1], map: 0, pct: num(p[3]), k: classicOnly(p[5]) };
     }
     case "m":
     case "R": {
       if (p.length !== 5) throw new Error("creature source shape: " + p.join("^"));
-      return { kind: k, side: itemSide, text: p[2], map: 0, pct: num(p[3]) };
+      return { kind: k, side: itemSide, text: npcName(+p[1], p[2]), map: 0, pct: num(p[3]), npc: +p[1], k: classicOnly(p[4]) };
     }
     case "w":
       if (p.length !== 4) throw new Error("world source shape: " + p.join("^"));
       return { kind: "w", side: itemSide, text: "", map: 0, pct: 0 };
     case "x":
       if (p.length !== 4) throw new Error("container source shape: " + p.join("^"));
-      return { kind: "x", side: itemSide, text: p[2], map: 0, pct: 0 };
+      return { kind: "x", side: itemSide, text: p[2], map: 0, pct: 0, k: classicOnly(p[3]) };
     case "o":
       if (p.length !== 4) throw new Error("object source shape: " + p.join("^"));
-      return { kind: "o", side: itemSide, text: p[1], map: 0, pct: num(p[2]) };
+      return { kind: "o", side: itemSide, text: p[1] === "an object" ? "" : p[1], map: 0, pct: num(p[2]), k: classicOnly(p[3]) };
     case "c":
       if (p.length !== 5) throw new Error("craft source shape: " + p.join("^"));
-      return { kind: "c", side: itemSide, text: `${p[1]} ${p[2]}`, map: 0, pct: 0 };
+      return { kind: "c", side: itemSide, text: `${p[1]} ${p[2]}`, prof: p[1], map: 0, pct: 0 };
     case "p":
       if (p.length !== 4) throw new Error("pvp source shape: " + p.join("^"));
-      return { kind: "p", side: sd(p[2]), text: "Rank " + p[1], map: 0, pct: 0 };
-    case "r":
+      return { kind: "p", side: sd(p[2]), text: "Rank " + p[1], map: 0, pct: 0, rank: true };
+    case "r": {
       if (p.length !== 5) throw new Error("reputation source shape: " + p.join("^"));
-      repStandings.set(+p[2], (repStandings.get(+p[2]) || 0) + 1);
       if (!STAND[+p[2]]) throw new Error("reputation standing not understood: " + p.join("^"));
-      return { kind: "r", side: itemSide, text: `${p[3]}, ${STAND[+p[2]]}`, map: 0, pct: 0 };
+      const fac = +p[1];
+      return { kind: "r", side: itemSide || FACTION_SIDE.get(fac) || "", text: `${p[3]}, ${STAND[+p[2]]}`, map: 0, pct: 0, faction: fac, closed: CLOSED_FACTIONS.has(fac) };
+    }
     default:
       throw new Error("source kind not understood: " + p.join("^"));
   }
@@ -142,8 +202,9 @@ const { columns, rows } = load();
 C.fillFromClassic(items, columns, rows);
 const sh = items.sparseHead;
 const jLv = C.col(sh, "RequiredLevel"), jInv = C.col(sh, "InventoryType"), jAC = C.col(sh, "AllowableClass");
+const jIL = C.col(sh, "ItemLevel"), jBond = C.col(sh, "Bonding"), jRank = C.col(sh, "RequiredPVPRank");
 
-// ATT's item export (names, class, subclass, slot, level): text only.
+// ATT's item export (class, subclass, slot, levels, binding): text only.
 const att = new Map();
 {
   const f = path.join(SRC, "att", ".config", "exports", "ItemDB.lua");
@@ -156,146 +217,389 @@ const att = new Map();
       const e = body.match(new RegExp("\\b" + k + "=(\\d+)"));
       return e ? +e[1] : undefined;
     };
-    att.set(+m[1], { cls: g("class"), sub: g("subclass"), inv: g("inventoryType"), lv: g("lvl") || 0, q: g("q") });
+    att.set(+m[1], { cls: g("class"), sub: g("subclass"), inv: g("inventoryType"), lv: g("lvl") || 0, ilvl: g("iLvl") || 0, bond: g("b") || 0 });
   }
 }
-// classic-db item_template: class, subclass, slot, required level and class limit.
+// classic-db item_template.
 const classic = new Map();
 {
   const c = columns("item_template");
-  for (const k of ["class", "subclass", "inventorytype", "requiredlevel", "allowableclass"]) if (c[k] === undefined) throw new Error("item_template lacks " + k);
-  for (const r of rows("item_template")) classic.set(+r[c.entry], { cls: +r[c.class], sub: +r[c.subclass], inv: +r[c.inventorytype], lv: +r[c.requiredlevel], ac: +r[c.allowableclass] });
+  for (const k of ["class", "subclass", "inventorytype", "requiredlevel", "allowableclass", "itemlevel", "bonding", "randomproperty", "requiredhonorrank"]) if (c[k] === undefined) throw new Error("item_template lacks " + k);
+  for (const r of rows("item_template")) classic.set(+r[c.entry], { cls: +r[c.class], sub: +r[c.subclass], inv: +r[c.inventorytype], lv: +r[c.requiredlevel], ac: +r[c.allowableclass], ilvl: +r[c.itemlevel], bond: +r[c.bonding], random: +r[c.randomproperty], rank: +r[c.requiredhonorrank] });
 }
 
-// ---------------------------------------------------------------- Loot Browser's own drops (Data.lua)
+// Zones inside a closed instance (AreaTable's ContinentID is the instance's map): a quest filed there is closed.
+const closedAreas = new Set();
+{
+  const f = path.join(SRC, "att", ".config", ".wago", `AreaTable.${build}.csv`);
+  if (!fs.existsSync(f)) throw new Error("no " + f);
+  const t = C.csv(build, "AreaTable", f);
+  const jId = t.head.indexOf("ID"), jCont = t.head.indexOf("ContinentID");
+  if (jId < 0 || jCont < 0) throw new Error("AreaTable.csv lacks ID or ContinentID");
+  for (const r of t.rows) if (CLOSED_MAPS.has(+r[jCont])) closedAreas.add(+r[jId]);
+  if (closedAreas.size === 0) throw new Error("AreaTable.csv has no zone in a closed map");
+}
+
+// classic-db quests: title, levels, class and faction limits, zone, rewards.
+const ALLIANCE = 1 | 4 | 8 | 64, HORDE = 2 | 16 | 32 | 128;
+const raceSide = (races) => (races && races & ALLIANCE && !(races & HORDE) ? "a" : races && races & HORDE && !(races & ALLIANCE) ? "h" : "");
+const quests = new Map();
+{
+  const qc = columns("quest_template");
+  for (const k of ["entry", "title", "minlevel", "requiredraces", "requiredclasses", "zoneorsort", "rewchoiceitemid1", "rewitemid1"]) if (qc[k] === undefined) throw new Error("quest_template lacks " + k);
+  for (const r of rows("quest_template")) {
+    const choice = [1, 2, 3, 4, 5, 6].map((i) => +r[qc["rewchoiceitemid" + i]]).filter((x) => x > 0);
+    const rew = [1, 2, 3, 4].map((i) => +r[qc["rewitemid" + i]]).filter((x) => x > 0);
+    quests.set(+r[qc.entry], { title: r[qc.title], min: +r[qc.minlevel], side: raceSide(+r[qc.requiredraces]), classes: +r[qc.requiredclasses], closed: closedAreas.has(+r[qc.zoneorsort]), rewards: [...choice, ...rew] });
+  }
+}
+
+// Vendors' sides: classic-db creature_template's faction, Forever's FactionTemplate (2 Alliance, 4 Horde).
+const vendorSide = new Map();
+{
+  const ft = C.csv(build, "FactionTemplate");
+  const h = ft.head, jF = h.indexOf("ID"), jG = h.indexOf("FactionGroup"), jFr = h.indexOf("FriendGroup"), jEn = h.indexOf("EnemyGroup");
+  if (jF < 0 || jG < 0 || jFr < 0 || jEn < 0) throw new Error("FactionTemplate.csv lacks a column this reads");
+  const tmpl = new Map();
+  for (const r of ft.rows) tmpl.set(+r[jF], { g: +r[jG], fr: +r[jFr], en: +r[jEn] });
+  const cc = columns("creature_template");
+  if (cc.faction === undefined) throw new Error("creature_template lacks faction");
+  for (const r of rows("creature_template")) {
+    const t = tmpl.get(+r[cc.faction]);
+    if (!t) continue;
+    let side = "";
+    if (t.en & 2 && !(t.en & 4)) side = "h";
+    else if (t.en & 4 && !(t.en & 2)) side = "a";
+    else if ((t.g | t.fr) & 2 && !((t.g | t.fr) & 4)) side = "a";
+    else if ((t.g | t.fr) & 4 && !((t.g | t.fr) & 2)) side = "h";
+    if (side) vendorSide.set(+r[cc.entry], side);
+  }
+}
+
+// ---------------------------------------------------------------- Loot Browser's own data files
+// A file's top-level table block ("\t<name> = {" .. "\t},"), as lines.
+function block(text, name, file) {
+  const a = text.search(new RegExp("^\\t" + name + " = \\{\\s*$", "m"));
+  if (a < 0) throw new Error(`${file} has no ${name} table`);
+  const b = text.indexOf("\n\t}", a);
+  return text.slice(a, b).split(/\r?\n/).slice(1);
+}
+const named = new Set(); // items another Loot Browser file names (ns.Item finds them there)
+function namesOf(text, file) {
+  for (const l of block(text, "items", file)) {
+    const m = l.match(/^\t\t\[(\d+)\] = "\d/);
+    if (m) named.add(+m[1]);
+  }
+}
+
+// Data.lua: boss and rare drops ("item:chance[:flags[:kills]]").
 const dataText = fs.readFileSync(path.join(FEATURE, "Data.lua"), "utf8");
 if ((dataText.match(/build = "([\d.]+)"/) || [])[1] !== build) throw new Error(`Data.lua is not for ${build}: regenerate it first (gen-data.js)`);
-const drops = new Map(); // item -> [ { boss, inst, pct, side, raid } ]
+namesOf(dataText, "Data.lua");
+const instName = new Map(); // map -> the Dungeons tab's name for it
+const drops = new Map(); // item -> [ source ]
 {
   let cur = null;
+  let entries = 0, bad = 0;
   for (const l of dataText.split(/\r?\n/)) {
     let m = l.match(/^\t\t\{ map = (\d+), name = "((?:[^"\\]|\\.)*)"(.*?), list = \{\s*$/);
     if (m) {
-      cur = { name: unq(m[2]), raid: /raid = true/.test(m[3]) };
+      cur = { map: +m[1], name: unq(m[2]), closed: /closed = true/.test(m[3]) || CLOSED_MAPS.has(+m[1]) };
+      instName.set(cur.map, cur.name);
       continue;
     }
-    m = l.match(/^\t\t\t\{ id = [^,]+, name = "((?:[^"\\]|\\.)*)", kind = "(\w+)".*?loot = "([^"]*)"/);
+    m = l.match(/^\t\t\t\{ id = [^,]+, name = "((?:[^"\\]|\\.)*)", kind = "(\w+)"(.*?)loot = "([^"]*)"/);
     if (!m || !cur || (m[2] !== "boss" && m[2] !== "rare")) continue;
-    for (const part of m[3].split(",")) {
-      const e = part.match(/^(\d+):([\d.]+):(\w*)(?::\d+)?$/);
-      if (!e) continue;
-      const fl = e[3];
-      if (fl.includes("w") && m[2] !== "boss") continue;
+    const npc = +((m[3].match(/npc = (\d+)/) || [])[1] || 0);
+    const closed = cur.closed || CLOSED_NPCS.has(npc) || /closed = true/.test(m[3]);
+    for (const part of m[4].split(",")) {
+      if (!part) continue; // a boss with no loot listed
+      entries++;
+      const e = part.match(/^(\d+):([\d.]+)(?::([a-z]*))?(?::\d+)?$/);
+      if (!e) {
+        bad++;
+        continue;
+      }
+      const fl = e[3] || "";
+      if (fl.includes("q") || fl.includes("t") || fl.includes("x")) continue; // quest drops; closed (x)
       const arr = drops.get(+e[1]) || [];
-      arr.push({ boss: unq(m[1]), inst: cur.name, pct: +e[2], side: fl.includes("a") ? "a" : fl.includes("h") ? "h" : "", raid: cur.raid });
+      const side = fl.includes("a") ? "a" : fl.includes("h") ? "h" : "";
+      if (fl.includes("w")) arr.push({ kind: "w", side, text: "", map: 0, pct: 0 });
+      else arr.push({ kind: "d", side, boss: unq(m[1]), inst: cur.map, map: 0, pct: +e[2], k: !/[msn]/.test(fl), closed });
       drops.set(+e[1], arr);
     }
   }
   if (drops.size < 500) throw new Error("Data.lua's drops not understood: only " + drops.size + " items");
+  if (bad > 0) throw new Error(`Data.lua: ${bad} of ${entries} loot entries not understood`);
+}
+
+// The catalog tabs: groups (a header, or a group with lists), a list's items "id:col[:flags]".
+function catalog(file) {
+  const text = fs.readFileSync(path.join(FEATURE, file), "utf8");
+  if ((text.match(/build = "([\d.]+)"/) || [])[1] !== build) throw new Error(`${file} is not for ${build}: regenerate it first`);
+  namesOf(text, file);
+  const out = []; // { head, group, gtip, gclosed, lhead, list, lclosed, id, col, flags }
+  let head = "", group = null, lhead = "";
+  for (const l of block(text, "groups", file)) {
+    let m = l.match(/^\t\t\{ head = "((?:[^"\\]|\\.)*)"/);
+    if (m) {
+      head = unq(m[1]);
+      group = null;
+      continue;
+    }
+    m = l.match(/^\t\t\{ name = "((?:[^"\\]|\\.)*)"(.*)$/);
+    if (m) {
+      const tip = (m[2].match(/tip = "((?:[^"\\]|\\.)*)"/) || [])[1] || "";
+      group = { name: unq(m[1]), tip: unq(tip), closed: /closed = true/.test(m[2]) };
+      lhead = "";
+      continue;
+    }
+    m = l.match(/^\t\t\t\{ head = "((?:[^"\\]|\\.)*)"/);
+    if (m) {
+      lhead = unq(m[1]);
+      continue;
+    }
+    m = l.match(/^\t\t\t\{ name = "((?:[^"\\]|\\.)*)"(.*?)items = "([^"]*)"(.*)$/);
+    if (!m || !group) continue;
+    const lclosed = /closed = true/.test(m[2]) || /closed = true/.test(m[4]);
+    for (const part of m[3].split(",")) {
+      const e = part.match(/^(\d+):([^:]*)(?::([a-z]*))?$/);
+      if (!e) throw new Error(`${file}: item entry not understood: ${part}`);
+      out.push({ head, group: group.name, gtip: group.tip, gclosed: group.closed, lhead, list: unq(m[1]), lclosed, id: +e[1], col: e[2], flags: e[3] || "" });
+    }
+  }
+  if (out.length < 50) throw new Error(file + "'s groups not understood");
+  return out;
+}
+const fromTabs = new Map(); // item -> [ source ]
+const tabAdd = (id, s) => {
+  const arr = fromTabs.get(id) || [];
+  arr.push(s);
+  fromTabs.set(id, arr);
+};
+const sideOfFlags = (fl) => (fl.includes("a") ? "a" : fl.includes("h") ? "h" : "");
+const premier = new Set(); // Premier PvP gear (honor and marks, no rank)
+const rankGear = new Set(); // classic honor rank gear the PvP tab lists
+{
+  const PROFS = new Set(["Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring", "Enchanting"]);
+  for (const e of catalog("TabCrafting.lua")) {
+    if (!PROFS.has(e.group) || e.gclosed || e.lclosed || e.flags.includes("x")) continue;
+    const skill = (e.col.match(/\d+/) || [""])[0];
+    tabAdd(e.id, { kind: "c", side: sideOfFlags(e.flags), text: skill ? `${e.group} ${skill}` : e.group, prof: e.group, map: 0, pct: 0 });
+  }
+  for (const e of catalog("TabFactions.lua")) {
+    if (e.gclosed || e.lclosed || e.flags.includes("x") || CLOSED_FACTION_NAMES.has(e.group)) continue;
+    tabAdd(e.id, { kind: "r", side: sideOfFlags(e.flags), text: `${e.group}, ${e.list}`, map: 0, pct: 0 });
+  }
+  for (const e of catalog("TabPvP.lua")) {
+    if (e.gclosed || e.lclosed || e.flags.includes("x")) continue;
+    if (e.head === "Rank Gear") {
+      rankGear.add(e.id);
+      continue;
+    }
+    const honor = /^\d+$/.test(e.col) ? `, ${e.col} honor` : "";
+    if (e.head === "Honor Gear" || e.lhead === "Marks of Honor") {
+      premier.add(e.id);
+      tabAdd(e.id, { kind: "p", side: sideOfFlags(e.flags), text: "Premier gear" + honor, map: 0, pct: 0 });
+    } else if (e.lhead === "Reputation") {
+      const fac = e.gtip.match(/Alliance: ([^.\n]+)\. Horde: ([^.\n]+)\./);
+      const standing = e.list === "Any Standing" ? "any standing" : e.list;
+      const sides = e.flags.includes("a") ? ["a"] : e.flags.includes("h") ? ["h"] : ["a", "h"];
+      for (const s of sides) tabAdd(e.id, { kind: "r", side: s, text: `${fac ? (s === "a" ? fac[1] : fac[2]) : e.group}, ${standing}`, map: 0, pct: 0 });
+    }
+  }
+  for (const e of catalog("TabWorld.lua")) {
+    if (e.gclosed || e.lclosed || e.flags.includes("x") || e.head === "Recipes And More") continue;
+    tabAdd(e.id, { kind: "w", side: "", text: "", map: 0, pct: 0 });
+  }
+  catalog("TabSets.lua"); // its names only: a set piece's source is its boss, vendor or recipe, read above
+}
+
+// classic-db quest rewards GearSources lacks (Forever's ItemSparse has the item): Classic data, unconfirmed.
+const questRewards = new Map(); // item -> [ source ]
+for (const [qid, q] of quests) {
+  if (NYI.test(q.title) || /[<>[\]]/.test(q.title)) continue;
+  for (const id of q.rewards) {
+    const it = items.get(id);
+    if (!it || !it.sparse) continue;
+    const arr = questRewards.get(id) || [];
+    arr.push({ kind: "q", side: q.side, text: q.title, map: 0, pct: 0, quest: qid, min: q.min, k: true });
+    questRewards.set(id, arr);
+  }
 }
 
 // ---------------------------------------------------------------- one record per candidate
 const INV = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28]);
 const ALL_MASK = 1503; // the nine classes' bits (warrior 1 ... druid 1024): a limit that lists all of them is no limit
-const stats = { candidates: 0, noLevel: 0, notGear: 0, poor: 0, fromSparse: 0, fromATT: 0, fromClassic: 0, addedDrops: 0, addedItems: 0, noSource: 0 };
-const ORDER = "qVcdmRxorpw";
+const ORDER = "qVcpdmRxorw";
 const record = new Map();
+const instText = (map) => instName.get(map) || (inst.get(map) || [])[0] || "a dungeon";
 
-const ids = new Set([...gear.keys()]);
-for (const id of drops.keys()) ids.add(id);
+const ids = new Set([...gear.keys(), ...drops.keys(), ...fromTabs.keys(), ...questRewards.keys()]);
 for (const id of [...ids].sort((a, b) => a - b)) {
-  stats.candidates++;
+  bump("candidates");
   const it = items.get(id);
   if (!it || !it.name || it.quality < 2) {
-    stats.poor++;
+    bump("poorOrUnnamed");
     continue;
   }
-  let inv, lv, cls = it.cls, sub = it.sub, ac = 0, from;
+  let inv, lv, ilvl = 0, cls = it.cls, sub = it.sub, ac = 0, bond = 0, from;
+  const cl = classic.get(id);
   if (it.sparse) {
     inv = +it.sparse[jInv];
     lv = +it.sparse[jLv];
     ac = +it.sparse[jAC];
+    ilvl = +it.sparse[jIL];
+    bond = +it.sparse[jBond];
     from = "fromSparse";
   } else if (att.has(id) && att.get(id).inv !== undefined) {
     const a = att.get(id);
     inv = a.inv;
     lv = a.lv;
+    ilvl = a.ilvl || (cl ? cl.ilvl : 0);
+    bond = a.bond || (cl ? cl.bond : 0);
     from = "fromATT";
     if (a.cls !== undefined) cls = a.cls;
     if (a.sub !== undefined) sub = a.sub;
-    if (classic.has(id)) ac = classic.get(id).ac;
-  } else if (classic.has(id)) {
-    const c = classic.get(id);
-    inv = c.inv;
-    lv = c.lv;
-    ac = c.ac;
-    cls = c.cls;
-    sub = c.sub;
+    if (cl) ac = cl.ac;
+  } else if (cl) {
+    inv = cl.inv;
+    lv = cl.lv;
+    ilvl = cl.ilvl;
+    ac = cl.ac;
+    bond = cl.bond;
+    cls = cl.cls;
+    sub = cl.sub;
     from = "fromClassic";
   } else {
-    stats.noLevel++;
+    bump("noLevel");
     continue;
   }
   if (!INV.has(inv) || (cls !== 2 && cls !== 4)) {
-    stats.notGear++;
+    bump("notGear");
     continue;
   }
-  stats[from]++;
-  const g = gear.get(id) || { side: "", srcs: [] };
-  const srcs = g.srcs.slice();
-  for (const d of drops.get(id) || []) {
-    const text = d.boss + ", " + d.inst;
-    if (!srcs.some((s) => s.kind === "d" && s.text === text)) {
-      srcs.push({ kind: "d", side: d.side || g.side, text, map: 0, pct: d.pct, raid: d.raid });
-      stats.addedDrops++;
-      if (!gear.has(id)) stats.addedItems++;
-    }
+  const g = gear.get(id) || { side: "", flags: "", groups: "", srcs: [] };
+  if (g.flags.includes("r") || (cl && cl.random > 0)) {
+    bump("randomSuffix");
+    continue;
   }
-  // Order by kind (a quest or vendor first: cheapest to get), then the data's own order; at most 4.
+  const isRank = (it.sparse && +it.sparse[jRank] > 0) || (cl && cl.rank > 0) || rankGear.has(id);
+
+  // Every source, then the ones a player can use.
+  let srcs = [...g.srcs, ...(drops.get(id) || []), ...(fromTabs.get(id) || [])];
+  const gqs = new Set(srcs.filter((s) => s.kind === "q").map((s) => s.quest));
+  for (const s of questRewards.get(id) || []) if (!gqs.has(s.quest)) srcs.push(s);
+  srcs = srcs.filter((s) => {
+    if (s.kind === "q") {
+      const q = quests.get(s.quest);
+      if (q && q.closed) return bump("closedQuest"), false;
+      if (NYI.test(s.text)) return bump("nyiQuest"), false;
+      if (q && !s.side && q.side) s.side = q.side;
+      if (q && q.classes) s.classes = q.classes;
+      if (!s.min && q) s.min = q.min;
+    }
+    if (s.kind === "d" && (CLOSED_MAPS.has(s.inst) || s.closed)) return bump("closedBoss"), false;
+    if ((s.kind === "m" || s.kind === "R") && CLOSED_NPCS.has(s.npc)) return bump("closedCreature"), false;
+    if (s.kind === "r" && s.closed) return bump("closedReputation"), false;
+    // Forever sells no honor rank gear: a rank (ForeverDB's guess from the name, or Classic's vendor) is no source.
+    if (s.kind === "p" && s.rank) return bump("rankSource"), false;
+    if (isRank && s.kind === "V") return bump("rankVendor"), false;
+    if (s.kind === "V" && !s.side && vendorSide.has(s.npc)) s.side = vendorSide.get(s.npc), bump("vendorSided");
+    return true;
+  });
+  for (const s of srcs) {
+    if (s.kind === "d") s.text = s.boss ? `${s.boss}, ${instText(s.inst)}` : instText(s.inst);
+    if (!s.side) s.side = g.side;
+  }
+  // One source per kind, side and text; at most 4, a quest or vendor first (cheapest to get), and each
+  // faction that has a source keeps one.
   const sorted = srcs
     .map((s, i) => ({ s, i }))
     .sort((a, b) => ORDER.indexOf(a.s.kind) - ORDER.indexOf(b.s.kind) || a.i - b.i)
     .map((e) => e.s);
-  const seen = new Set(), keep = [];
+  const seen = new Set(), uniq = [];
   for (const s of sorted) {
     const key = s.kind + s.side + s.text;
     if (seen.has(key)) continue;
     seen.add(key);
-    keep.push(s);
-    if (keep.length === 4) break;
+    uniq.push(s);
   }
-  if (keep.length === 0) stats.noSource++;
-  const clean = (t) => String(t).replace(/[~^;|"\n\\]/g, " ").replace(/\s+/g, " ").trim();
-  const src = keep.map((s) => (s.side || "-") + s.kind + clean(s.text) + (s.map || s.pct ? "^" + (s.map || "") + (s.pct ? "^" + +s.pct.toFixed(1) : "") : "")).join("~");
-  const mask = ac > 0 && (ac & ALL_MASK) !== ALL_MASK ? ac : 0;
-  record.set(id, { q: it.quality, name: it.name, info: `${lv};${inv};${cls * 100 + sub};${mask};${src}` });
+  const keep = uniq.slice(0, 4);
+  for (const side of ["a", "h"]) {
+    if (keep.some((s) => s.side === side || s.side === "")) continue;
+    const want = uniq.find((s) => s.side === side);
+    if (want) keep[keep.length - 1] = want;
+  }
+  if (keep.length === 0) {
+    bump(isRank ? "rankGearDropped" : g.srcs.length || drops.has(id) ? "allSourcesClosed" : "noSource");
+    continue;
+  }
+  bump(from);
+
+  // The level the band uses: the required level, else the quest's start level, else the item level less 5.
+  let band = lv;
+  if (lv === 0) {
+    const mins = uniq.filter((s) => s.kind === "q" && s.min > 0).map((s) => s.min);
+    band = mins.length ? Math.min(...mins) : Math.max(1, Math.min(60, ilvl - 5));
+    bump(mins.length ? "bandFromQuest" : "bandFromItemLevel");
+  }
+  // A reward of class-only quests is that class's, whatever the item says.
+  let mask = ac > 0 && (ac & ALL_MASK) !== ALL_MASK ? ac & ALL_MASK || ac : 0;
+  if (uniq.every((s) => s.kind === "q" && s.classes > 0)) {
+    const qm = uniq.reduce((m, s) => m | s.classes, 0) & ALL_MASK;
+    mask = mask ? mask & qm || mask : qm;
+    bump("classQuestLimited");
+  }
+  const flags = bond === 1 ? "b" : "";
+  record.set(id, { q: it.quality, name: it.name, lv, band, inv, kind: cls * 100 + sub, mask, flags, srcs: keep });
 }
-const by = (f) => [...record.values()].filter(f).length;
+
+// ---------------------------------------------------------------- the source strings, once each
+const clean = (t) => String(t).replace(/[\^\r\n\t]/g, " ").replace(/\s+/g, " ").trim();
+const pctText = (p) => (p >= 1 ? String(+p.toFixed(1)) : String(+p.toPrecision(2)));
+function srcString(s) {
+  const f = [clean(s.text || ""), s.map ? String(s.map) : "", s.pct > 0 ? pctText(s.pct) : "", s.k ? "k" : ""];
+  while (f.length > 1 && f[f.length - 1] === "") f.pop();
+  return (s.side || "-") + s.kind + f.join("^");
+}
+// Most-used strings first, so the common ones get the short indices.
+const srcIndex = new Map(), srcList = [];
+{
+  const use = new Map();
+  for (const r of record.values()) for (const s of r.srcs) use.set(srcString(s), (use.get(srcString(s)) || 0) + 1);
+  for (const [str] of [...use].sort((a, b) => b[1] - a[1])) {
+    srcList.push(str);
+    srcIndex.set(str, srcList.length);
+  }
+}
+const encode = (s) => srcIndex.get(srcString(s));
 
 // ---------------------------------------------------------------- write
-const dataHead = fs
-  .readFileSync(path.join(FEATURE, "Data.lua"), "utf8")
-  .split(/\r?\n/)
-  .slice(0, 40);
-const mit = dataHead.findIndex((l) => l.startsWith("-- The dungeons Forever added"));
+const mit = fs.readFileSync(path.join(SRC, "att", "_repo-root-LICENSE"), "utf8").replace(/\r/g, "").trim().split("\n");
+if (!/MIT License/.test(mit[0] || "")) throw new Error("ATT's _repo-root-LICENSE is not the MIT license text");
 const out = [];
 out.push(`-- Loot Browser's Upgrades data: GENERATED by tools/lootbrowser-data/gen-upgrades.js ${build} - do not edit by hand.`);
 out.push(credit);
-out.push("-- Gear, where it comes from and which classes wear what: ForeverDB.net's gear finder (GearSources.lua) and its class table (Gear.lua), GPL-3.0 with an attribution term (NOTICE.txt).");
-out.push("-- Names, quality, required level, slot, kind and class limit: Forever's ItemSparse and Item tables (wago.tools); items the client lacks: AllTheThings (MIT, below) and cmangos classic-db (GPL-3.0).");
-out.push("-- Bosses and rares added as drop sources: Loot Browser's own Data.lua.");
-if (mit >= 0) {
-  out.push("-- AllTheThings' item export (MIT License):");
-  for (let i = mit + 1; i < dataHead.length && !dataHead[i].startsWith("-- Instances:"); i++) out.push(dataHead[i]);
-}
+out.push("-- Gear, where it comes from and which classes wear what: ForeverDB.net's gear finder (GearSources.lua), its class table (Gear.lua) and quest data (QuestForever.lua), GPL-3.0 with an attribution term (NOTICE.txt).");
+out.push("-- Quest titles ForeverDB's own data lacks: QuestieDB (https://github.com/Questie/QuestieDB), GPL-3.0, from ForeverDB's QuestQuestie.lua.");
+out.push("-- Names, quality, levels, slot, kind, class limit and binding: Forever's ItemSparse and Item tables (wago.tools); items the client lacks: AllTheThings (MIT, below) and cmangos classic-db (GPL-3.0).");
+out.push("-- Quest rewards ForeverDB lacks, quests' class and faction limits, vendors' factions: cmangos classic-db (GPL-3.0).");
+out.push("-- Boss drops, recipes, reputation and PvP gear: Loot Browser's own Data.lua and Tab*.lua (their headers credit their sources).");
+out.push("-- AllTheThings' item export (MIT License):");
+for (const l of mit) out.push(l ? "--   " + l : "--");
 out.push("--");
 out.push("-- ns.TabData.upgrades = {");
 out.push("--   build, col, colTip, search, note, credits: as the catalog tabs (Catalog.lua), no groups (Upgrades.lua fills the panes).");
-out.push("--   items[id] = quality digit .. name (ns.Item reads it).");
-out.push("--   info[id] = \"level;slot;kind;mask;sources\": level the item needs, its InventoryType, class * 100 + subclass of the item,");
-out.push("--     the AllowableClass bitmask when it limits the item (else 0), then up to 4 sources joined by \"~\".");
-out.push("--     A source is <side><kind><text>[^<uiMap>[^<chance %>]]: side a, h or - (both); kind q quest, V vendor, c crafted, d dungeon or raid");
-out.push("--     boss (\"Boss, Instance\"), m creature drop, R rare, x container, o object, r reputation, p PvP rank, w world drop.");
+out.push("--   items[id] = quality digit .. name, only for items no other Loot Browser file names (ns.Item looks in every file).");
+out.push("--   src[n] = a source: <side><kind><text>[^<uiMap>[^<chance %>[^k]]]. side a, h or - (both); kind q quest, V vendor,");
+out.push("--     c crafted (\"Tailoring 295\"), p Premier PvP gear, d dungeon or raid boss (\"Boss, Instance\"), m creature drop, R rare,");
+out.push("--     x container, o object, r reputation (\"Faction, Standing\"), w world drop. An empty text: the game did not");
+out.push("--     name it. k: Classic data only, not seen in Forever yet.");
+out.push("--   info[id] = \"level;band;slot;kind;mask;flags;sources\": the level the item needs (0: none), the level the bands");
+out.push("--     list it at when that differs (a quest reward: the quest's start level; else the item level less 5),");
+out.push("--     its InventoryType, class * 100 + subclass, the class bitmask when it limits the item (else 0), flags");
+out.push("--     (b binds on pickup), then up to 4 src indices joined by \",\".");
 out.push("--   prof[CLASS] = { a = \"armor subclass:level,...\", w = \"weapon subclass:level,...\", dw = level it can dual wield (0 never) }.");
 out.push("-- }");
 out.push("");
@@ -310,21 +614,43 @@ L.push(`\tcol = "Gain",`);
 L.push(`\tcolTip = "How much better this is than what you wear in the slot, for the stats you picked.",`);
 L.push(`\tsearch = "Search this slot's items",`);
 L.push(`\tnote = "Gear that fits your class, scored on the stats you pick.",`);
-L.push(`\tcredits = { "Gear lists and class rules: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term.", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks.", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
+L.push(`\tcredits = { "Gear lists, class rules and quests: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term; QuestieDB (GPL-3.0).", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks.", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
 L.push("\tprof = {");
 for (const c of CLASSES) L.push(`\t\t${c} = { a = ${C.luaString(prof[c].a)}, w = ${C.luaString(prof[c].w)}, dw = ${prof[c].dw} },`);
 L.push("\t},");
+L.push("\tsrc = {");
+for (const s of srcList) L.push(`\t\t${C.luaString(s)},`);
+L.push("\t},");
 const ids2 = [...record.keys()].sort((a, b) => a - b);
 L.push("\titems = {");
-for (const id of ids2) L.push(`\t\t[${id}] = ${C.luaString(record.get(id).q + record.get(id).name)},`);
+let ownNames = 0;
+for (const id of ids2) {
+  if (named.has(id)) continue;
+  ownNames++;
+  L.push(`\t\t[${id}] = ${C.luaString(record.get(id).q + record.get(id).name)},`);
+}
 L.push("\t},");
 L.push("\tinfo = {");
-for (const id of ids2) L.push(`\t\t[${id}] = ${C.luaString(record.get(id).info)},`);
+for (const id of ids2) {
+  const r = record.get(id);
+  const idx = r.srcs.map(encode).join(",");
+  L.push(`\t\t[${id}] = "${r.lv};${r.band === r.lv ? "" : r.band};${r.inv};${r.kind};${r.mask};${r.flags};${idx}",`);
+}
 L.push("\t},");
 L.push("}");
 const text = out.join("\n") + "\n" + L.join("\n") + "\n";
 if (!/^ns\.TabData\.upgrades = \{ build = "/m.test(text)) throw new Error("the data line is not in the form run.js checks");
 fs.writeFileSync(OUT, text);
-console.log(`wrote ${OUT}: ${record.size} items, ${(Buffer.byteLength(text) / 1024).toFixed(0)} KB`);
+const recs = [...record.values()];
+const by = (f) => recs.filter(f).length;
+console.log(`wrote ${OUT}: ${record.size} items (${ownNames} named here), ${srcList.length} source strings, ${(Buffer.byteLength(text) / 1024).toFixed(0)} KB`);
 console.log(stats);
-console.log({ equippableByQuality: [2, 3, 4].map((q) => by((r) => r.q === q)), byLevel: [1, 20, 40, 60].map((n, i, a) => by((r) => +r.info.split(";")[0] >= n && +r.info.split(";")[0] < (a[i + 1] || 999))), classLimited: by((r) => r.info.split(";")[3] !== "0"), reputationStandings: Object.fromEntries(repStandings) });
+console.log({
+  byQuality: [2, 3, 4, 5].map((q) => by((r) => r.q === q)),
+  byBand: [1, 20, 40, 60].map((n, i, a) => by((r) => r.band >= n && r.band < (a[i + 1] || 999))),
+  noLevelNeeded: by((r) => r.lv === 0),
+  classLimited: by((r) => r.mask !== 0),
+  bindOnPickup: by((r) => r.flags.includes("b")),
+  bySourceKind: Object.fromEntries([...ORDER].map((k) => [k, by((r) => r.srcs.some((s) => s.kind === k))])),
+  classicOnly: by((r) => r.srcs.every((s) => s.k)),
+});

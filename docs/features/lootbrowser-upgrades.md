@@ -11,70 +11,90 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
 ## What it shows
 
 - **Left, Slots**: Head, Neck, Shoulder, Back, Chest, Wrist, Hands, Waist, Legs, Feet, Finger, Trinket,
-  Main Hand (one-handers, main-hand-only and two-handers), Off Hand (one-handers when the class dual wields,
-  off-hand-only, shields, held items), Ranged (bows, guns, crossbows, thrown, wands, relics). The right text
-  is the item level you wear there (the lower of the two for Finger and Trinket), a dash when the slot is empty.
+  Main Hand (one-handers, main-hand-only and two-handers), Off Hand (one-handers and off-hand-only weapons
+  when the class dual wields, shields, held items), Ranged (bows, guns, crossbows, thrown, wands, relics).
+  The right text is how many items in the band beat what you wear for your stats, counted over the items
+  the game has sent so far (green; a dim 0 when none do; blank before any has arrived; a dim dash on Off Hand
+  while you wear a two-hander). The tooltip names what you wear there with its item level.
 - **Middle, Levels and Stats**:
   - Levels: Your Level (L-5 to L), Next 3 Levels (L-5 to L+3, the default), Next 5, Next 10, Any Level.
-    L is `UnitLevel("player")` (1 when the game answers with a secret). One click.
+    L is `UnitLevel("player")` (1 when the game answers with a secret). A band is kept within 1 and 60:
+    at level 1 "Your Level" reads 1 and "Next 3 Levels" 1-4; at 60 "Next 10 Levels" reads 55-60.
   - Stats: "From Your Gear" first, then Strength, Agility, Stamina, Intellect, Spirit, Armor, Attack Power,
     Spell Damage, Healing, Mana Per 5 Sec, Critical Strike, Hit, Defense, Dodge Parry Block, Weapon Damage
-    Per Second. A check mark is a stat that counts. Resistances are left out (they matter at the end of the
-    game; the stat table does give them if the owner wants a row).
-- **Right**: the slot's items with a required level in the band that the class can use and whose gain over
-  what you wear is above zero, best first (ties: higher level first). Row: `<level> <name>`, the source in
-  the dim column, the gain in the right column in green (`+12`), the owned check mark (`ns.Owned`). The
-  tooltip is the item's own, then "Gain", what it is compared with, each stat it or your worn piece has
-  ("Strength: 4 (you have 4)"), the level, a note when the class wears the kind only from a later level, and
-  every source you can use (with the chance for a drop, the zone for a quest or vendor, the faction).
-  Items the game has not sent yet are listed last with "..." and cost nothing until they arrive.
-- The hub-search box filters the right pane by name (all words).
+    Per Second. A check mark is a stat that counts. Resistances are left out.
+- **Right**: the slot's items listed in the band that the class can use, that you do not wear already, and
+  whose gain over what you wear is above zero, best first (ties: higher level first). Row: `<level> <name>`,
+  the first source in the dim column, the gain in green (`+12`), the owned check mark (`ns.Owned`). The
+  tooltip (gold title, like the other tabs) is the item's own, then "Gain", what it is compared with, each
+  stat it or your worn piece has ("Strength: 4 (you have 4)"), the level it needs (or "No level needed.
+  Listed with level 17 gear."), a note when the class wears the kind only from a later level, and every
+  source you can use with its chance, zone and faction. A source only Classic's data has is grey with
+  "(Classic data, not seen in Forever yet)". A plain click opens the item's boss on the Dungeons tab when one
+  drops it (Window.lua).
+  Items the game has not sent yet are one dim row, "Loading N more items from the game...".
+- An empty list says why: no stat picked; nothing matches the search; nothing in the band (and which wider
+  band has items, with the count); nothing better among N items; or a two-hander fills the off hand.
+- The search box filters the right pane by name (all words).
 - Choices are saved in `ns.db.up` = `{ band, slot, stats = { [key] = true }, guess }`.
+
+## Which items count
+
+- Level: an item is in a band by its listed level: the level it needs, or for one that needs none (1,686
+  items, mostly quest rewards), the level its quest starts (ForeverDB's, else Classic's MinLevel), else its
+  item level less 5 (38 items).
+- Class: ForeverDB's `ns.prof` (below), the item's AllowableClass, and for a reward of class-only quests
+  that class (Classic's RequiredClasses).
+- Faction: a source of the other faction is hidden unless Show Both Factions' Items is on. Show World
+  Drops is about the boss lists: Upgrades lists world drops whatever it says.
+- Crafted gear that binds when picked up: only when you have the profession
+  (`C_SkillInfo.GetSkillLineInfoByID` on the Classic and Forever skill lines: Alchemy 171/2937,
+  Blacksmithing 164/2938, Enchanting 333/2940, Engineering 202/2941, Leatherworking 165/2945, Tailoring
+  197/2948), with a line when your skill is short of the recipe's. Bind-on-equip crafted gear is for
+  everyone.
+- Weapons: a two-hander is compared with your main and off hand together; a one-hander with the main hand.
+  An off-hand weapon (one-hander or off-hand-only) needs the class's dual wield level. With a two-hander
+  worn, Off Hand lists nothing and says why.
 
 ## The stat guess
 
-The first time (and whenever "From Your Gear" is on, which is the default), the chosen stats are computed
-from what you wear on every equipment slot (1 to 3, 5 to 18): each stat's total across the worn items times
-its weight, as a share of all of them. A stat carries the gear when its share is 12% or more (at most five;
-the largest is always taken). Armor is left out of the guess (it goes with the class's armor type, not a
-choice). The guess follows the gear: it is recomputed on every refresh and on equipment changes until you
-click a stat (which turns the guess off and keeps the stats you have). Clicking "From Your Gear" returns to it.
-When nothing worn gives a number (a new character) the class's usual stats are used and the tooltip says so
-(`CLASS_STATS` in Upgrades.lua).
+The first time (and whenever "From Your Gear" is on, the default), the chosen stats come from what you wear
+on every equipment slot (1 to 3, 5 to 18): each stat's total times its weight, as a share of all of them. A
+stat carries the gear from a 12% share (at most five; the largest always). Armor (it goes with the class)
+and weapon damage (it goes with the weapon) never lead the guess; when the top stat is Strength, Agility or
+Attack Power, weapon damage is added. The guess follows the gear until you click a stat. With nothing worn
+that gives a number, the class's usual stats (`CLASS_STATS`) are used, with the same weapon rule.
 
 ## The score
 
 Score = sum over chosen stats of weight x value. Weights (points of Strength per point of the stat):
 Strength, Agility, Stamina, Intellect, Spirit 1; Armor 0.1; Attack Power 0.5; Spell Damage and Healing 1
-(a spell power item gives both); Mana Per 5 Sec 2; Critical Strike, Hit, Dodge Parry Block 3 per unit;
-Defense 1.5; Weapon DPS 5 per point. They are a guess at relative worth, the same for every class: the
-choice of stats is what makes it yours. The gain is the item's score minus the score of what you wear in the
-slot (for Finger and Trinket the lower of the two; an empty slot scores 0). Compare with ForeverDB's finder
-weights (`ns.weights` in its Gear.lua) if the owner wants per-spec weights.
+(spell power gives both); Mana Per 5 Sec 2; Critical Strike 1 per rating point (14 is 1%); Hit 1.5 per
+rating (10 is 1%); Dodge Parry Block 1 per rating (12, 15 and 10 are 1%); Defense 1.5 per skill point;
+Weapon DPS 5. Forever's items give crit, hit and avoidance as rating (ItemSparse stat 32 and its kin: 845
+of 1,065 crit items give 14 per old 1%). The same weights for every class: the choice of stats is what
+makes it yours. The gain is the item's score minus the score of what it would replace (for Finger and
+Trinket the lower of the two; an empty slot scores 0).
 
 ## Where the stats come from (read at run time, not shipped)
 
-1. `C_Item.GetItemStats(link, table)` on the item's link (`C_Item.GetItemInfo(id)` gives the link once the
-   client has the item). Names mapped: `ITEM_MOD_*_SHORT` for the primary stats, attack power, spell damage,
-   spell healing, spell power, crit, hit (any variant; the largest), defense, dodge, parry, block, mana
-   regeneration, damage per second, and `RESISTANCE0_NAME` (armor). The same keys ForeverDB's addon reads
-   (Auto.lua), so they exist in Forever's client.
-2. Stats the table leaves out: the item tooltip's "Equip:" lines (`C_TooltipInfo.GetItemByID`, and
-   `GetInventoryItem("player", slot)` for what you wear). Matched by plain phrases (attack power, damage and
-   healing, healing, spell damage, mana per 5, critical strike, chance to hit, dodge, parry, block, defense;
-   the first number in the line), only for a stat the table did not give, and never a line with "against",
-   "when", "while" or "chance to ... on". Every text is checked with `issecretvalue` before use.
-3. Unsent items: `C_Item.RequestLoadItemDataByID`, at most 40 per pass and each id once. The tab registers
-   `GET_ITEM_INFO_RECEIVED` and `ITEM_DATA_LOAD_RESULT` (lazily, when first shown), and a run of arrivals
-   makes one `C_Timer.After(0.3)` refresh, which asks for the next 40. `PLAYER_EQUIPMENT_CHANGED` and
-   `PLAYER_LEVEL_UP` refresh the same way. No ticker.
-
-A random-suffix item ("of the Bear") is scored on its base stats: the data has the base item only.
+1. `C_Item.GetItemStats(link, table)` on the item's link (`C_Item.GetItemInfo(id)` gives it once the client
+   has the item). `ITEM_MOD_*_SHORT` names for the primary stats, attack power, spell damage, healing, spell
+   power, crit, hit (any variant; the largest), defense, dodge, parry, block, mana regeneration, damage per
+   second, and `RESISTANCE0_NAME` (armor).
+2. Stats the table leaves out: the tooltip's "Equip:" lines (`C_TooltipInfo.GetItemByID`, and
+   `GetInventoryItem("player", slot)` for what you wear), by plain phrases, only for a stat the table did
+   not give, never a line with "against", "when", "while" or "chance to ... on". A percent becomes rating
+   (crit 14, hit 10, dodge 12, parry 15, block 10 per 1%). A line naming one school's spell damage counts as
+   Spell Damage. Every value is checked with `issecretvalue` first.
+3. Unsent items: `C_Item.RequestLoadItemDataByID`, at most 40 per pass, each id once. A run of
+   `GET_ITEM_INFO_RECEIVED` / `ITEM_DATA_LOAD_RESULT` makes one `C_Timer.After(0.3)` refresh, which asks for
+   the next 40. A load that fails (`success == false`) is asked for once more on the next pass, then
+   dropped from the lists. `PLAYER_EQUIPMENT_CHANGED` and `PLAYER_LEVEL_UP` refresh the same way. No ticker.
 
 ## Who can use what (the class table)
 
-From ForeverDB's `ns.prof` (Data/Gear.lua: the armor and weapon kinds each class may use in Forever, and
-from which level), copied into the data as `prof[CLASS] = { a, w, dw }`:
+From ForeverDB's `ns.prof` (Data/Gear.lua), copied into the data as `prof[CLASS] = { a, w, dw }`:
 
 | Class | Armor (from level) | Weapon subclass (from level) | Dual wield |
 | --- | --- | --- | --- |
@@ -87,14 +107,10 @@ from which level), copied into the data as `prof[CLASS] = { a, w, dw }`:
 | Mage, Warlock | cloth 1 | 1h swords, staves, daggers, wands 1 | no |
 | Druid | cloth, leather 1 | 1h and 2h maces, staves, daggers, fist 1; polearms 20 | no |
 
-(The exact list is in the generated file's `prof` table; the table above is a reading of it.) Rings, necks,
-trinkets, cloaks and held items (armor subclass 0 or those slots) fit everyone. Relics: Paladin libram,
-Druid idol, Shaman totem. Fishing poles are never an upgrade. `AllowableClass` (a bitmask) limits an item
-when it does not list all nine classes. An item is listed when its required level is in the band and the
-level its class wears the kind from is no higher than the top of the band (a warrior sees a level-28 plate
-helm in "Next 10 Levels" from level 30, with the note "wears this kind from level 40").
-The other faction's sources are hidden unless Show Both Factions' Items is on (`ns.Hidden`, per source);
-a pure world drop (`w`) follows Show World Drops. An item with no known source is listed with "Source unknown".
+Rings, necks, trinkets, cloaks and held items fit everyone. Relics: Paladin libram, Druid idol, Shaman
+totem. Fishing poles are never an upgrade. An item is listed when its level is in the band and the level its
+class wears the kind from is no higher than the band's top (a warrior sees a level-28 plate helm in "Next 10
+Levels" from level 30, with "wears this kind from level 40").
 
 ## The data (`tools/lootbrowser-data/gen-upgrades.js <build>`)
 
@@ -102,53 +118,68 @@ a pure world drop (`w`) follows Show World Drops. An item with no known source i
 node tools\lootbrowser-data\gen-upgrades.js 1.60.1.71309
 ```
 
-Local files only (nothing is downloaded; `common.js`'s fetch stays off); the downloads are read as text:
+Run it after the other Loot Browser generators: it reads their files. Local files only; the downloads are
+read as text, never run:
 
-- ForeverDB's `Data/GearSources.lua` (`ns.gfItemText`: `id(base 36)|name|groups|flags|side|twin|limit|sources`;
-  sources joined by `~`, fields by `^`: `q` quest, `V` vendor (name and spot in `ns.gfVendor`), `d` dungeon or
-  raid boss (instance in `ns.gfInst`), `m` creature drop, `R` rare, `w` world drop, `x` container, `o` object,
-  `c` crafted, `p` PvP rank, `r` reputation (0 Hated .. 7 Exalted); labels `s` seen in Forever, `c` clue, `f`
-  Forever client, `k` Classic data) and `Data/Gear.lua`'s `ns.prof`. 8,363 items; every source shape is
-  checked by field count and the generator throws on one it does not know.
-- Forever's Item and ItemSparse tables (killvalue-data's cache): name, quality, RequiredLevel, InventoryType,
-  AllowableClass, class and subclass. Items the client lacks (about 3,900 of the finder's) come from ATT's item
-  export (`.config/exports/ItemDB.lua`: class, subclass, slot, level), then classic-db's `item_template`.
-- Loot Browser's own `Data.lua`: every boss and rare drop of uncommon or better equippable gear becomes a
-  `d` source when GearSources lacks it (1,032 sources, 565 items GearSources did not have).
+- ForeverDB's `Data/GearSources.lua` (`id(base 36)|name|groups|flags|side|twin|limit|sources`; sources `~`,
+  fields `^`; labels `s` seen, `f` Forever client, `c` clue, `k` Classic data), `Data/Gear.lua`'s `ns.prof`,
+  `Data/QuestForever.lua` (quest titles and levels, creature names) and `Data/QuestQuestie.lua` (QuestieDB:
+  titles and creature names the others leave as "Quest 97169" or "NPC 258042").
+- Forever's Item and ItemSparse tables: name, quality, RequiredLevel, ItemLevel, InventoryType,
+  AllowableClass, Bonding, RequiredPVPRank. Items the client lacks: ATT's item export, then classic-db.
+- Loot Browser's `Data.lua` (boss and rare drops; a `w` flag is a world drop, `q`/`t`/`x` are skipped),
+  `TabCrafting.lua` (crafted, with skill), `TabFactions.lua` (reputation and standing), `TabPvP.lua`
+  (battleground reputation, Premier gear with its honor cost; its Rank Gear is classic rank gear), and
+  `TabWorld.lua` (world drops). TabSets.lua for names only.
+- cmangos classic-db: quest rewards GearSources lacks (only items Forever's ItemSparse has; marked Classic
+  data), each quest's RequiredClasses, RequiredRaces and zone, vendors' factions (with Forever's
+  FactionTemplate: 32 faction vendors got their side), random suffixes, honor ranks.
+- Forever's AreaTable: a quest filed in a zone inside a closed map is closed.
 
-Kept: quality uncommon or better, an equipment slot above, armor or weapon. Per item up to 4 sources, ordered
-quest, vendor, crafted, boss, creature, rare, container, object, reputation, PvP, world.
+Left out: content Forever has not opened (common.js `CLOSED_MAPS`, `CLOSED_NPCS`, a `closed = true` in
+Data.lua or a catalog, an `x` item flag; and the Zandalar Tribe and Brood of Nozdormu, whose standing comes
+only from closed raids); honor rank gear (Forever's quartermasters sell only Premier gear: any item with a
+RequiredPVPRank, and ForeverDB's rank sources, which are guesses from the name); random-suffix items (the
+client scores the base item, which has no stats); quests marked not in the game; an item left with no source.
+A boss chance from Classic's data on an item ForeverDB calls a world drop becomes a world drop.
 
-`ns.TabData.upgrades = { build, col, colTip, search, note, credits, prof, items = { [id] = "<quality><name>" },
-info = { [id] = "level;slot;kind;mask;sources" } }`. The header of the file has the exact shape. No `groups`
-field, so it is not a catalog (Catalog.lua) and run.js only checks its build.
+Shape: `ns.TabData.upgrades = { build, col, colTip, search, note, credits, prof, src, items, info }`.
+`src[n]` is a source string `<side><kind><text>[^<uiMap>[^<chance>[^k]]]`; `info[id]` is
+`"level;band;slot;kind;mask;flags;i,j"` (band empty when it equals the level; flags `b` binds on pickup).
+`items` holds only names no other Loot Browser file has: `ns.Item` looks in every file, and TabUpgrades.lua
+loads after them. So regenerate this file after any other tab, or the suite's "every item has a name"
+check fails. The file header has the exact shape. No `groups`, so it is not a catalog.
 
-Counts for 1.60.1.71309: 7,996 items (3,639 uncommon, 3,388 rare, 969 epic), 742 KB. Levels: 1,016 under 20,
-1,510 at 20 to 39, 2,912 at 40 to 59, 884 at 60. 985 are class-limited. 508 have no known source. Of the
-9,201 candidates, 857 were poor or unnamed, 346 not gear, 2 had no level anywhere.
-Sources of the item rows: 3,768 from ItemSparse, 2,910 from ATT, 1,318 from classic-db.
+Counts for 1.60.1.71309: 6,745 items (2,866 uncommon, 3,100 rare, 774 epic, 5 legendary), 474 KB (was
+7,996 items, 759 KB). Bands: 1,147 under 20, 1,896 at 20 to 39, 3,028 at 40 to 59, 674 at 60. 752 are
+class-limited, 4,324 bind on pickup. Dropped: 469 closed boss sources, 216 closed quest sources, 9 world boss sources;
+364 items whose every source was closed; 406 rank gear items; 45 more whose only source was ForeverDB's
+rank guess from the name (mostly Season of Discovery ids; 5 Forever items such as Scout Ranger's Gloves,
+which ATT lists as a Zephras Isle rare drop); 786 random-suffix items; 595 with no source.
+Items a level-1 character sees in "Next 3 Levels" (levels 1 to 4), before and after: Head 75 to 9, Chest
+137 to 5, Finger 104 to 5, Main Hand 314 to 28.
 
-Credits (in the file's header and the tab's footer tooltip): ForeverDB.net (GPL-3.0 with its attribution term,
-NOTICE.txt), AllTheThings (MIT), cmangos classic-db (GPL-3.0). README's License section already lists them.
+Credits (file header and the tab's footer): ForeverDB.net (GPL-3.0 with its attribution term, NOTICE.txt),
+QuestieDB (GPL-3.0), AllTheThings (MIT, its license in the header), cmangos classic-db (GPL-3.0).
 
 ## Needs a check in the game
 
-Not verifiable outside the client (the suite stubs `C_Item`, `C_TooltipInfo`, `C_Map`):
+Not verifiable outside the client (the suite stubs `C_Item`, `C_TooltipInfo`, `C_Map`, `C_SkillInfo`):
 
-1. What `C_Item.GetItemStats` returns for crit, hit, attack power and spell damage on a real Forever item:
-   a rating (14 for about 1%), a percent, or nothing (then the tooltip lines supply it). The weights for
-   Critical Strike, Hit and Dodge Parry Block (3) assume about a percent; if it is a rating they overweight
-   and want 0.2 to 0.3. `/dump C_Item.GetItemStats(GetInventoryItemLink("player", 1))` shows it.
-2. The wording of Forever's "Equip:" lines and the shape of `C_TooltipInfo.GetItemByID(id).lines[i].leftText`
-   (and `ITEM_SPELL_TRIGGER_ONEQUIP`). The parser is a handful of `find`s in `EquipLine`.
-3. `GetInventoryItemLink` and `GetInventoryItemID` are not in forever-api.json (the doc list has no global
-   inventory calls; Fishing and Least Valuable already use `GetInventoryItemID`). Both are called under pcall;
-   if the link is missing the tab falls back to the item id's link, and worn stats read empty.
-4. `C_Item.GetDetailedItemLevelInfo(link)`'s first value as the worn item level in the left column.
-5. `C_Map.GetMapInfo(uiMapID).name` for the zone beside a quest or vendor (ForeverDB's map ids are the
-   modern ones: 1431 is Duskwood).
-6. Whether `RequestLoadItemDataByID` for 40 ids at once is fine (no throttle seen in other features).
-7. Whether the three-event refresh settles quickly on a slot with hundreds of candidates ("Any Level").
+1. What `C_Item.GetItemStats` returns for crit and hit on a real Forever item: rating (the weights assume
+   it) or nothing (then the tooltip lines supply it).
+   `/dump C_Item.GetItemStats(GetInventoryItemLink("player", 1))` shows it.
+2. School damage (ItemSparse stats 84 to 89, 221 items, for example Gravestone Scepter's stat 88 at 6):
+   the `GetItemStats` key names are not in forever-api.json or any doc here, so the stat table is not read
+   for them. If the tooltip shows an "Equip:" line, it counts as Spell Damage; if it shows a green
+   "+6 Shadow Spell Damage" line, it is not counted.
+3. The wording of Forever's "Equip:" lines and `C_TooltipInfo.GetItemByID(id).lines[i].leftText`.
+4. `GetInventoryItemLink` and `GetInventoryItemID` are not in forever-api.json (other features already use
+   `GetInventoryItemID`). Both are called under pcall.
+5. `C_SkillInfo.GetSkillLineInfoByID(id).rank` for a learned profession (Kill Value reads it the same way).
+6. `C_Item.GetDetailedItemLevelInfo(link)` for the worn item level in the slot tooltip.
+7. That a failed load sends `ITEM_DATA_LOAD_RESULT` with `false` (the retry and drop rely on it).
 
-Not done: resistances, per-spec weights, set bonuses and enchants on worn gear, comparing a two-hander with
-a pair of one-handers, hiding two-handers for a class that wears a shield in the off hand.
+Not done: resistances, per-spec weights, set bonuses and enchants on worn gear, unique-equipped limits, and
+the player's honor rank (`UnitPVPRank` is not allowlisted; `GetPVPLifetimeStats` is, but its Forever return
+values are unchecked; nothing needs it now that rank gear is out).
