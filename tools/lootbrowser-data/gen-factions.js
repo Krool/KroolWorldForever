@@ -3,12 +3,13 @@
 // Items a reputation unlocks, by faction and standing, with who sells each and what it costs.
 // See docs/features/lootbrowser-factions.md. Reads only local files (nothing is downloaded or run):
 //   Forever's ItemSparse (MinFactionID, MinReputation, BuyPrice, AllowableRace) is the authority for
-//   what the client has; classic-db's item_template (requiredreputationfaction/rank) covers items the
-//   client table lacks; AllTheThings' Forever db (MIT) gives Forever's own items, token costs and
-//   vendor places; ForeverDB (GPL-3.0 with an attribution term) names factions and standings it has
-//   seen and the vendors, prices and stacks players recorded; classic-db's npc_vendor, vendor
-//   templates and creature_template give the classic sellers. The battleground factions are PvP's
-//   (gen-pvp.js, which reuses the readers exported here).
+//   what the client has (a row with no faction and no standing means none, whatever classic-db says);
+//   classic-db's item_template (requiredreputationfaction/rank) covers items the client table lacks;
+//   AllTheThings' Forever db (MIT) gives Forever's own items, token costs, vendor places and the
+//   content it has not opened (its commented-out raid and event files); ForeverDB (GPL-3.0 with an
+//   attribution term) names factions and standings it has seen and the vendors, prices and stacks
+//   players recorded; classic-db's npc_vendor, vendor templates and creature_template give the classic
+//   sellers. The battleground factions are PvP's (gen-pvp.js, which reuses the readers exported here).
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -53,8 +54,20 @@ const ATT_FACTIONS = {
   FACTION_UNDERCITY: "Undercity", FACTION_WARSONG_OUTRIDERS: "Warsong Outriders",
   FACTION_WINDSHAPERS: "Windshapers", FACTION_WINTERSABER_TRAINERS: "Wintersaber Trainers",
   FACTION_ZANDALAR_TRIBE: "Zandalar Tribe",
+  AZEROTH_COMMERCE_AUTHORITY: "Azeroth Commerce Authority", DUROTAR_SUPPLY_AND_LOGISTICS: "Durotar Supply and Logistics",
 };
 const ATT_RANKS = { HATED: 0, HOSTILE: 1, UNFRIENDLY: 2, NEUTRAL: 3, FRIENDLY: 4, HONORED: 5, REVERED: 6, EXALTED: 7 };
+// ATT's race names in the OnInit that lifts a vendor's standing for its own race (an unknown one throws).
+const RACE_NAMES = { HUMAN: "Humans", DWARF: "Dwarves", GNOME: "Gnomes", NIGHTELF: "Night Elves", ORC: "Orcs", TROLL: "Trolls", UNDEAD: "Undead", TAUREN: "Tauren" };
+// Factions whose reputation only content Forever has not opened gives (common.js CLOSED_MAPS names the place).
+// Closed factions are common.js CLOSED_FACTIONS (id to name; each name must be FACTION_IDS'). The raid each one's
+// reputation comes from, for the group's tooltip, is a map id in common.js CLOSED_MAPS.
+const CLOSED_RAID = { 270: 309, 910: 531 };
+const closedFactions = new Map();
+for (const [id, name] of C.CLOSED_FACTIONS) {
+  if (FACTION_IDS[id] !== name) throw new Error(`common.js CLOSED_FACTIONS: ${id} is ${FACTION_IDS[id]} here, not ${name}`);
+  closedFactions.set(name, C.CLOSED_MAPS.get(CLOSED_RAID[id]) || "");
+}
 
 // The battleground factions: PvP's tab.
 const PVP_FACTIONS = new Set([
@@ -77,8 +90,10 @@ const prettyMap = (id) => {
 
 // ---------------------------------------------------------------- ATT
 const ATT_DIRS = ["zones", "expansion features", "dungeons & raids", "world events", "pvp"];
+// More of ATT's source lists: read only to know an item is live somewhere (a world drop, a holiday).
+const ATT_MORE = ["world drops", "holidays", "promotions", "secrets"];
 
-function attFiles(SRC) {
+function attFiles(SRC, dirs) {
   const out = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
@@ -87,7 +102,7 @@ function attFiles(SRC) {
       else if (p.endsWith(".lua")) out.push(p);
     }
   };
-  for (const d of ATT_DIRS) walk(path.join(SRC, "att", d));
+  for (const d of dirs || ATT_DIRS) if (fs.existsSync(path.join(SRC, "att", d))) walk(path.join(SRC, "att", d));
   return out;
 }
 
@@ -99,7 +114,7 @@ const childrenOf = (n) => {
     kids.push(...t.arr);
     const g = t.map.groups;
     if (g && g.arr) kids.push(...g.arr);
-    else if (g && g.fn) for (const a of g.args) if (a && a.arr) kids.push(...a.arr);
+    else if (g && g.fn) kids.push(g); // groups = pvp({ ... }), bubbleDownClassicRep(...): walked as a node
   }
   // the other arguments: item lists, and wrappers such as cl(DRUID, bubbleDownSelf({ classes }, { items }))
   for (const a of n.args) {
@@ -109,39 +124,80 @@ const childrenOf = (n) => {
   return kids;
 };
 
-// ATT's cost list -> [{ k: "i"|"c"|"g", id, n }]
-function readCost(v) {
+// ATT's named constants (.config/constants/currencies.lua: `MERCHANTS_FAVOR = 3402;`), which some costs use.
+function readConstants(SRC) {
+  const out = new Map();
+  const f = path.join(SRC, "att", ".config", "constants", "currencies.lua");
+  if (fs.existsSync(f)) for (const m of fs.readFileSync(f, "utf8").matchAll(/^([A-Z][A-Z0-9_]*)\s*=\s*(\d+);/gm)) out.set(m[1], +m[2]);
+  return out;
+}
+
+// ATT's cost list -> [{ k: "i"|"c"|"g", id, n }]; consts names the ids written as constants.
+function readCost(v, consts) {
   if (!v) return null;
   if (typeof v === "number") return [{ k: "g", id: 0, n: v }]; // a bare number is copper
   if (!v.arr) throw new Error("ATT cost not understood: " + JSON.stringify(v).slice(0, 100));
   return v.arr.map((c) => {
     if (c.arr && c.arr.length === 2 && c.arr[0] === "g") return { k: "g", id: 0, n: c.arr[1] }; // copper
     if (!c.arr || c.arr.length !== 3 || !["i", "c"].includes(c.arr[0])) throw new Error("ATT cost entry not understood: " + JSON.stringify(c).slice(0, 100));
-    return { k: c.arr[0], id: c.arr[1], n: c.arr[2] };
+    let id = c.arr[1];
+    if (typeof id !== "number") {
+      if (!consts || !consts.has(idOf(id))) throw new Error("ATT cost id not understood: " + JSON.stringify(id));
+      id = consts.get(idOf(id));
+    }
+    return { k: c.arr[0], id, n: c.arr[2] };
   });
 }
 
+// A file of ATT's that parses to nothing is one it commented out whole: content Forever has not opened
+// (its classic raids, world bosses and the closed events). Its title: "1.0 - molten core.lua" -> "Molten Core".
+const closedTitle = (f) => path.basename(f, ".lua").replace(/^[\d.]+\s*-\s*/, "").replace(/\b\w/g, (x) => x.toUpperCase()).replace(/'S\b/g, "'s").replace(/\b(Of|The)\b/g, (x, w, at) => (at ? x.toLowerCase() : x));
+// Comments out of Lua text, for a scan that only wants live ids (a `--` inside a string is rare in ATT's lists).
+const uncomment = (s) => s.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, " ").replace(/--[^\n]*/g, " ");
+
 // What ATT's Forever db says about vendors and reputation. Returns
-//   items: [{ item, npc (vendor id or 0), cost, rep: [faction name, rank]|null, quest, zone, side, file }]
+//   items: [{ item, npc (vendor id or 0), vendor, cost, rep: [faction name, rank]|null, bubble (the rank came from
+//     a bubbleDownClassicRep tier), exempt (a race the vendor asks no standing of), quest, zone, side, file, sym }]
 //   npcZone: Map npc -> zone name, comments: Map "i<id>" | "n<id>" | "q<id>" -> the comment text after `-- `
+//   factionSide: Map faction name -> "a"|"h" (its faction() node's races), consts (named ids)
+//   closedItem(id) / closedQuest(id): the closed file's title when ATT lists it only there, else ""
+//   nyi: Map item -> .nyi file name (ATT's not-yet-implemented lists), listed(id): ATT names the item anywhere
+//   symStats: { resolved, unresolved } vendor sym lists
 function readAtt(P) {
   const items = [];
   const npcZone = new Map();
   const comments = new Map();
+  const factionSide = new Map();
+  const consts = readConstants(P.SRC);
+  const syms = []; // vendor nodes whose stock is a sym list: { npc, sym, zone, side, rep, exempt, file }
+  const selectors = new Map(); // SymSelector name -> Map item -> { cost, header }
+  const closedItems = new Map(), closedQuests = new Map(), liveQuests = new Set();
+  const factionName = (f0, rel) => {
+    const name = typeof f0 === "number" ? FACTION_IDS[f0] : ATT_FACTIONS[idOf(f0)];
+    if (!name) throw new Error("ATT faction not named: " + JSON.stringify(f0) + " in " + rel);
+    return name;
+  };
   for (const f of attFiles(P.SRC)) {
     const text = fs.readFileSync(f, "utf8");
     for (const m of text.matchAll(/\b([inq])\((\d+)(?:,\s*\{)?\)?,?[ \t]*--[ \t]*(.+)/g)) {
       if (!comments.has(m[1] + m[2])) comments.set(m[1] + m[2], m[3].trim());
     }
     const rel = path.relative(path.join(P.SRC, "att"), f);
+    const nodes = parse(text);
+    if (!nodes.length) {
+      for (const m of text.matchAll(/\bi\((\d+)/g)) if (!closedItems.has(+m[1])) closedItems.set(+m[1], closedTitle(f));
+      for (const m of text.matchAll(/\bq\((\d+)/g)) if (!closedQuests.has(+m[1])) closedQuests.set(+m[1], closedTitle(f));
+      continue;
+    }
     const walk = (n, ctx) => {
       if (!n || !n.fn) return;
       const t = tableOf(n);
       const map = t ? t.map : {};
       const c = { ...ctx };
       const a0 = n.args[0];
-      if (Array.isArray(map.coord && map.coord.arr) || (map.coord && map.coord.arr)) {
-        const z = map.coord.arr.find((x) => idOf(x).startsWith("MAP."));
+      const where = (map.coord && map.coord.arr) || (map.coords && map.coords.arr && map.coords.arr[0] && map.coords.arr[0].arr);
+      if (where) {
+        const z = where.find((x) => idOf(x).startsWith("MAP."));
         if (z) c.zone = prettyMap(idOf(z));
       }
       if (map.races) {
@@ -149,37 +205,139 @@ function readAtt(P) {
         if (r === "ALLIANCE_ONLY") c.side = "a";
         else if (r === "HORDE_ONLY") c.side = "h";
       }
+      if (n.fn === "faction") {
+        const name = typeof a0 === "number" ? FACTION_IDS[a0] : ATT_FACTIONS[idOf(a0)];
+        if (name && (c.side === "a" || c.side === "h")) factionSide.set(name, c.side);
+      }
       if (map.minReputation) {
         const [f0, r0] = map.minReputation.arr;
-        const fname = typeof f0 === "number" ? FACTION_IDS[f0] : ATT_FACTIONS[idOf(f0)];
+        const fname = factionName(f0, rel);
         let rank = ATT_RANKS[idOf(r0)];
         // NEUTRAL - 1 (a point under Neutral: Unfriendly), NEUTRAL + 1500 (points into Neutral: Neutral)
         const sub = r0 && r0.expr && r0.expr.match(/^\{"id":"([A-Z]+)"\}([-+])(\d+)$/);
         if (sub && ATT_RANKS[sub[1]] !== undefined) rank = ATT_RANKS[sub[1]] - (sub[2] === "-" ? 1 : 0);
-        if (!fname) throw new Error("ATT faction not named: " + JSON.stringify(f0) + " in " + rel);
         if (rank === undefined) throw new Error("ATT rank not understood: " + JSON.stringify(r0) + " in " + rel);
         c.rep = [fname, rank];
+        c.bubble = false;
       }
+      // `OnInit = [[function(t) if _.RaceIndex == ]] .. HUMAN .. [[ then t.minReputation = nil; ...`: the vendor's own race needs no standing
+      if (map.OnInit && /minReputation = nil/.test(JSON.stringify(map.OnInit))) {
+        const r = JSON.stringify(map.OnInit).match(/RaceIndex == [^A-Z]*([A-Z]+)/);
+        if (!r || !RACE_NAMES[r[1]]) throw new Error("ATT OnInit race not understood in " + rel + ": " + JSON.stringify(map.OnInit).slice(0, 120));
+        c.exempt = RACE_NAMES[r[1]];
+      }
+      if (map.symselector) c.sel = idOf(map.symselector).replace(/^SymSelector\./, "");
+      if (n.fn === "n" && a0 && typeof a0 === "object" && a0.id && a0.id !== "VENDORS") c.header = a0.id;
       if (n.fn === "n" && idOf(a0) === "VENDORS") c.inVendors = true;
       if (n.fn === "n" && typeof a0 === "number") {
         c.npc = a0;
         if (c.zone) npcZone.set(a0, c.zone);
+        if (map.sym && c.inVendors) syms.push({ npc: a0, sym: map.sym, zone: c.zone || "", side: c.side || "", rep: c.rep || null, bubble: !!c.bubble, exempt: c.exempt || "", file: rel });
       }
-      if (n.fn === "q" && typeof a0 === "number") c.quest = a0;
+      if (n.fn === "q" && typeof a0 === "number") {
+        c.quest = a0;
+        liveQuests.add(a0);
+      }
       if (n.fn === "i" && typeof a0 === "number") {
-        const cost = readCost(map.cost);
-        items.push({ item: a0, npc: c.inVendors ? c.npc || 0 : 0, vendor: !!(c.inVendors && c.npc), cost, rep: c.rep || null, quest: c.quest || 0, zone: c.zone || "", side: c.side || "", file: rel });
+        const cost = readCost(map.cost, consts);
+        items.push({ item: a0, npc: c.inVendors ? c.npc || 0 : 0, vendor: !!(c.inVendors && c.npc), cost, rep: c.rep || null, bubble: !!c.bubble, exempt: c.exempt || "", quest: c.quest || 0, zone: c.zone || "", side: c.side || "", file: rel });
+        if (c.sel) {
+          if (!selectors.has(c.sel)) selectors.set(c.sel, new Map());
+          selectors.get(c.sel).set(a0, { cost, header: c.header || "" });
+        }
         // an item inside an item (a recipe under its source, a bonus) is not sold by the same vendor
         c.npc = 0;
         c.inVendors = false;
         c.rep = null;
+        c.exempt = "";
         c.quest = 0;
+      }
+      // bubbleDownClassicRep(FACTION, { { Neutral... }, { Friendly... }, { Honored... }, { Revered... }, { Exalted... } })
+      if (n.fn === "bubbleDownClassicRep") {
+        const fname = factionName(a0, rel);
+        const tiers = n.args[1] && n.args[1].arr;
+        if (!tiers || tiers.length > 5 || tiers.some((x) => !x || !x.arr)) throw new Error("ATT bubbleDownClassicRep not understood in " + rel);
+        tiers.forEach((tier, k) => {
+          for (const kid of tier.arr) walk(kid, { ...c, rep: [fname, 3 + k], bubble: true });
+        });
+        return;
       }
       for (const k of childrenOf(n)) walk(k, c);
     };
-    for (const t of parse(text)) walk(t, {});
+    for (const t of nodes) walk(t, {});
   }
-  return { items, npcZone, comments };
+
+  // A vendor's sym list: the stock ATT copies from elsewhere. Read: SymSelector.select("NAME") (the items under
+  // a `symselector = SymSelector.NAME` node), { "select", "itemID", ... }, { "select", "npcID", n } (another
+  // vendor's stock), { "find" | "exclude", "headerID", H }, { "exclude", "itemID", ... }, { "pop" }. A list with
+  // any other step is left unread (counted).
+  const explicit = new Map(); // npc -> Set(item) it lists itself
+  for (const a of items) if (a.vendor) {
+    if (!explicit.has(a.npc)) explicit.set(a.npc, new Set());
+    explicit.get(a.npc).add(a.item);
+  }
+  const anySel = new Map();
+  for (const m of selectors.values()) for (const [id, e] of m) if (!anySel.has(id)) anySel.set(id, e);
+  const symOf = new Map();
+  for (const s of syms) if (!symOf.has(s.npc)) symOf.set(s.npc, s);
+  const resolved = new Map();
+  const resolve = (npc, seen) => {
+    if (resolved.has(npc)) return resolved.get(npc);
+    const s = symOf.get(npc);
+    if (!s) return new Map();
+    if (seen.has(npc)) throw new Error("ATT sym lists loop at npc " + npc);
+    seen.add(npc);
+    let set = new Map();
+    let ok = true;
+    for (const op of s.sym.arr || []) {
+      if (op && op.fn === "SymSelector.select") {
+        const m = selectors.get(op.args[0]);
+        if (!m) { ok = false; break; }
+        for (const [id, e] of m) set.set(id, e);
+        continue;
+      }
+      const a = op && op.arr;
+      if (!a || typeof a[0] !== "string") { ok = false; break; }
+      if (a[0] === "pop") continue;
+      if (a[0] === "select" && a[1] === "itemID") for (const id of a.slice(2)) set.set(id, anySel.get(id) || { cost: null, header: "" });
+      else if (a[0] === "select" && a[1] === "npcID") {
+        for (const other of a.slice(2)) {
+          for (const id of explicit.get(other) || []) set.set(id, anySel.get(id) || { cost: null, header: "" });
+          const r = resolve(other, seen);
+          if (!r) { ok = false; break; }
+          for (const [id, e] of r) set.set(id, e);
+        }
+      } else if (a[0] === "exclude" && a[1] === "headerID") { for (const [id, e] of set) if (e.header === idOf(a[2])) set.delete(id); }
+      else if (a[0] === "find" && a[1] === "headerID") set = new Map([...set].filter(([, e]) => e.header === idOf(a[2])));
+      else if (a[0] === "exclude" && a[1] === "itemID") for (const id of a.slice(2)) set.delete(id);
+      else { ok = false; break; }
+    }
+    resolved.set(npc, ok ? set : null);
+    return ok ? set : null;
+  };
+  const symStats = { resolved: 0, unresolved: 0, items: 0 };
+  for (const s of symOf.values()) {
+    const set = resolve(s.npc, new Set());
+    if (!set) { symStats.unresolved++; continue; }
+    symStats.resolved++;
+    for (const [id, e] of set) {
+      if (explicit.has(s.npc) && explicit.get(s.npc).has(id)) continue;
+      items.push({ item: id, npc: s.npc, vendor: true, cost: e.cost, rep: s.rep, bubble: s.bubble, exempt: s.exempt, quest: 0, zone: s.zone, side: s.side, file: s.file, sym: true });
+      symStats.items++;
+    }
+  }
+
+  // Live anywhere in ATT's source lists (the files walked above, and world drops, holidays...)
+  const live = new Set(items.map((a) => a.item));
+  for (const f of attFiles(P.SRC, ATT_MORE)) for (const m of uncomment(fs.readFileSync(f, "utf8")).matchAll(/\bi\((\d+)/g)) live.add(+m[1]);
+  // ATT's not-yet-implemented lists
+  const nyi = new Map();
+  const nyiDir = path.join(P.SRC, "att", ".nyi");
+  if (fs.existsSync(nyiDir)) for (const f of fs.readdirSync(nyiDir)) if (f.endsWith(".lua")) for (const m of fs.readFileSync(path.join(nyiDir, f), "utf8").matchAll(/\bi\((\d+)/g)) if (!nyi.has(+m[1])) nyi.set(+m[1], f);
+  const closedItem = (id) => (live.has(id) ? "" : closedItems.get(id) || "");
+  const closedQuest = (id) => (liveQuests.has(id) ? "" : closedQuests.get(id) || "");
+  const listed = (id) => live.has(id) || closedItems.has(id) || nyi.has(id);
+  return { items, npcZone, comments, factionSide, consts, closedItem, closedQuest, nyi, listed, symStats, closedTitles: [...new Set(closedItems.values())].sort() };
 }
 
 // ---------------------------------------------------------------- ForeverDB
@@ -193,6 +351,8 @@ function readFdb(P) {
   const rep = new Map(); // item -> { name, rank }
   const vend = new Map(); // item -> { n, name, zone }
   const quest = new Map(), drop = new Map(); // item -> quest name, creature name (ForeverDB's q and d facts)
+  const dropInfo = new Map(); // item -> { name, classic (1: classic drop data), sources (how many creatures drop it) }
+  const isNew = new Set(); // items ForeverDB marks new in Forever (n)
   const facts = (text, key) => {
     const at = text.indexOf("ns." + key + " = {");
     if (at < 0) throw new Error("ForeverDB: no ns." + key);
@@ -204,15 +364,19 @@ function readFdb(P) {
       if (r) rep.set(+m[1], { name: r[1], rank: +r[2] });
       const q = part.match(/^q([^~]+)~\d$/);
       if (q) quest.set(+m[1], q[1]);
+      // d<source>~<chance x10>~<classic>~<sources>~<chance x100>
       const d = part.match(/^d([^~]+)~/);
       if (d) drop.set(+m[1], d[1]);
+      const dd = part.match(/^d([^~]+)~\d*~(\d)~(\d+)/);
+      if (dd) dropInfo.set(+m[1], { name: dd[1], classic: +dd[2], sources: +dd[3] });
+      if (part === "n") isNew.add(+m[1]);
       const v = part.match(/^v(\d+)~([^~]*)~([^~]*)~\d$/);
       if (v) vend.set(+m[1], { n: +v[1], name: v[2], zone: v[3] });
     }
   }
-  const npcs = new Map(); // id -> { name, title, map, side }
-  for (const m of facts(npcText, "npcs").matchAll(/\[(\d+)\]=\{"((?:[^"\\]|\\.)*)","((?:[^"\\]|\\.)*)",(\d+),[\d.]+,[\d.]+,"([AH]?)",\d\}/g)) {
-    npcs.set(+m[1], { name: m[2].replace(/\\(.)/g, "$1"), title: m[3].replace(/\\(.)/g, "$1"), map: +m[4], side: m[5].toLowerCase() });
+  const npcs = new Map(); // id -> { name, title, map, side, seen (1: seen in Forever; else a classic place) }
+  for (const m of facts(npcText, "npcs").matchAll(/\[(\d+)\]=\{"((?:[^"\\]|\\.)*)","((?:[^"\\]|\\.)*)",(\d+),[\d.]+,[\d.]+,"([AH]?)",(\d)\}/g)) {
+    npcs.set(+m[1], { name: m[2].replace(/\\(.)/g, "$1"), title: m[3].replace(/\\(.)/g, "$1"), map: +m[4], side: m[5].toLowerCase(), seen: +m[6] });
   }
   const sold = new Map(); // item -> [{ npc, price, stack }]
   for (const m of facts(npcText, "sold").matchAll(/\[(\d+)\]=\{([\d,]*)\}/g)) {
@@ -223,7 +387,7 @@ function readFdb(P) {
     sold.set(+m[1], list);
   }
   if (!npcs.size || !sold.size || !rep.size) throw new Error("ForeverDB: Items.lua or NPCs.lua has a shape this reader does not know");
-  return { line, rep, vend, quest, drop, npcs, sold };
+  return { line, rep, vend, quest, drop, dropInfo, isNew, npcs, sold };
 }
 
 // ---------------------------------------------------------------- money
@@ -311,10 +475,15 @@ function costNames(P) {
   return names;
 }
 
+// A token's last word, at most 5 letters, so "1200 Favor+" (11 characters) is the widest a cost column gets.
 const word = (name) => {
   const w = name.split(/\s+/).pop().replace(/[^A-Za-z0-9']/g, "");
-  return w.length > 7 ? w.slice(0, 7) : w;
+  return w.length > 5 ? w.slice(0, 5) : w;
 };
+// A token count for the column: 1200, else 12k (at most 4 characters up to 999k).
+const count = (n) => (n < 10000 ? String(n) : Math.round(n / 1000) + "k");
+// A sentence's full stop, unless it already ends in one ("Avast Ye, Admiral!").
+const sentence = (s) => (/[.!?]$/.test(s) ? s : s + ".");
 
 function gather(build) {
   const P = C.paths(build);
@@ -344,8 +513,45 @@ function gather(build) {
     return FACTION_IDS[fid];
   };
   for (const [id, e] of items) if (e.sparse && +e.sparse[iF]) offer(id, named(+e.sparse[iF], "ItemSparse " + id), +e.sparse[iR], "client");
-  for (const [id, r] of cl.rep) offer(id, named(r.faction, "classic-db " + id), r.rank, "classic");
-  for (const a of att.items) if (a.rep) offer(a.item, a.rep[0], a.rep[1], "att");
+  // A client row with no faction and no standing means Forever's item asks none: classic-db's item_template
+  // standing, and ATT's coarse bubbleDownClassicRep tiers on a classic item, do not apply to it. ATT's own
+  // minReputation on a vendor (a city's mounts), its tiers on Forever's own items (the trade factions' recipes:
+  // the vendor asks the standing, the item does not) and ForeverDB's facts still do.
+  // dropped: item -> the classic standing left out.
+  const clientNone = (id) => {
+    const e = items.get(id);
+    return !!(e && e.sparse && !+e.sparse[iF] && !+e.sparse[iR]);
+  };
+  const dropped = new Map();
+  for (const [id, r] of cl.rep) {
+    if (clientNone(id)) dropped.set(id, { name: named(r.faction, "classic-db " + id), rank: r.rank });
+    else offer(id, named(r.faction, "classic-db " + id), r.rank, "classic");
+  }
+  // A vendor's standing (ATT's minReputation or tier on the vendor) makes an item a reputation item only when
+  // every vendor ATT lists for it asks a standing: Timbermaw's innkeeper wants Honored, but its water is sold by
+  // dozens who do not. (A classic-only seller does not count: nothing says what Forever asks there.)
+  const gated = new Map(), attSellers = new Map(); // item -> Set(npc): the vendors ATT gives a standing for it, all ATT's vendors of it
+  for (const a of att.items) if (a.vendor) {
+    if (!attSellers.has(a.item)) attSellers.set(a.item, new Set());
+    attSellers.get(a.item).add(a.npc);
+    if (!a.rep) continue;
+    if (!gated.has(a.item)) gated.set(a.item, new Set());
+    gated.get(a.item).add(a.npc);
+  }
+  const openSeller = (id) => {
+    const g0 = gated.get(id) || new Set();
+    return [...(attSellers.get(id) || [])].some((npc) => !g0.has(npc));
+  };
+  let notGated = 0;
+  const openCache = new Map();
+  for (const a of att.items) {
+    if (!a.rep || (a.bubble && clientNone(a.item) && cl.extra.has(a.item))) continue;
+    if (a.vendor) {
+      if (!openCache.has(a.item)) openCache.set(a.item, openSeller(a.item));
+      if (openCache.get(a.item)) { notGated++; continue; }
+    }
+    offer(a.item, a.rep[0], a.rep[1], "att");
+  }
   for (const [id, r] of fdb.rep) {
     if (!known.has(r.name)) throw new Error(`ForeverDB names faction "${r.name}" (item ${id}), which this generator does not know`);
     offer(id, r.name, r.rank, "foreverdb");
@@ -355,13 +561,18 @@ function gather(build) {
     const x = rep.get(id);
     if (x && x.src !== "foreverdb" && !x.list.some((y) => y.name === r.name)) throw new Error(`item ${id}: ${x.src} says ${x.list[0].name}, ForeverDB says ${r.name}`);
   }
-  return { P, items, cl, att, fdb, rep, conflicts, iF, iR, iB, iS };
+  return { P, items, cl, att, fdb, rep, conflicts, dropped, notGated, iF, iR, iB, iS };
 }
 
-// Who sells an item and for what. seller(id) -> { list: [{ npc, name, title, zone, side }], cost: [ATT cost]|null,
-// copper (the price for `stack`), stack, side ("a"/"h"/"") }. Sellers come from ForeverDB's seen vendors, ATT's
-// vendor nodes and classic-db (npc_vendor and its templates); the price from the client's BuyPrice, else what
-// ForeverDB saw, else classic-db; token costs from ATT.
+// Who sells an item and for what. seller(id) -> {
+//   list: [{ npc, name, title, zone, side, forever, att, cost, copper, repFaction }], Forever's vendors first,
+//   cost: [ATT token cost]|null, copper (the price for `stack`), stack, perVendor (ATT's vendors ask different
+//   costs), seen: { copper, stack }|null (what ForeverDB saw a Forever vendor charge, when it is not the client's
+//   price), side ("a"/"h"/""), source (no seller: { kind: "quest", text, quest } | { kind: "drop", text, sources,
+//   classic }), closed (the title of the closed content that is its only source, else "") }.
+// A vendor is Forever's (forever) when ATT's Forever data lists it for the item (a vendor node or its sym list) or
+// ForeverDB saw it in Forever; else it is a classic vendor (classic-db, or ForeverDB's classic place). The price is
+// the client's BuyPrice, else what ForeverDB saw, else classic-db's; token costs from ATT.
 function makeSeller(g) {
   const { items, cl, att, fdb, iB, iS } = g;
   // uiMap -> zone name, learned where ForeverDB's first vendor of an item is also in its NPC list
@@ -387,46 +598,76 @@ function makeSeller(g) {
     const n = fdb.npcs.get(npc);
     return (n && zoneOfMap.get(n.map)) || "";
   };
+  // ATT's comment: `-- Gorhak <Magram Clan Quartermaster>`, `-- Jorek Ironside <...> [CATA+] / Jekyll Flandring <...>`
+  const attName = (npc) => {
+    let t = att.comments.get("n" + npc) || "";
+    if (t.includes(" / ")) t = t.split(" / ").pop();
+    const m = t.replace(/\s*\[[^\]]*\]/g, "").trim().match(/^([^<]+?)\s*(?:<([^>]*)>)?\s*$/);
+    return m ? { name: m[1], title: m[2] || "" } : { name: "", title: "" };
+  };
   const describe = (npc) => {
-    const f = fdb.npcs.get(npc), c = cl.creatures.get(npc);
-    let name = (f && f.name) || (c && c.name) || "", title = (f && f.title) || (c && c.title) || "";
-    if (!name) {
-      const m = (att.comments.get("n" + npc) || "").match(/^([^<]+?)\s*(?:<([^>]*)>)?\s*$/);
-      if (m) { name = m[1]; title = m[2] || ""; }
-    }
+    const f = fdb.npcs.get(npc), c = cl.creatures.get(npc), a = attName(npc);
+    const fname = f && !/^NPC \d+$/.test(f.name) ? f.name : ""; // ForeverDB's placeholder for an unnamed NPC
+    const ctitle = c && c.title !== "NULL" ? c.title : ""; // classic-db's empty subname
+    const name = fname || (c && c.name) || a.name;
+    const title = (fname && f.title) || ctitle || a.title;
     if (!name) throw new Error("vendor " + npc + " has no name in any source");
-    if (title === "NULL") title = ""; // classic-db's empty subname
-    if (!zoneOf(npc) && VENDOR_ZONES[npc]) return { npc, name, title, zone: VENDOR_ZONES[npc], side: (f && f.side) || "" };
-    return { npc, name, title, zone: zoneOf(npc), side: (f && f.side) || "" };
+    const zone = zoneOf(npc) || VENDOR_ZONES[npc] || "";
+    return { npc, name, title, zone, side: (f && f.side) || "", seen: !!(f && f.seen) };
+  };
+  // An ATT cost as { cost: [tokens]|null, copper }: tokens, with gold when ATT lists "g" (the client's BuyPrice is
+  // the item's base price, which an item bought with tokens does not pay).
+  const split = (c, base) => {
+    const tokens = c.filter((x) => x.k !== "g");
+    const gold = c.filter((x) => x.k === "g").reduce((s, x) => s + x.n, 0);
+    return { cost: tokens.length ? tokens : null, copper: gold || (tokens.length ? 0 : base) };
   };
   const sellerCache = new Map();
   const seller = (id) => {
     if (sellerCache.has(id)) return sellerCache.get(id);
-    const ids = new Map(); // npc -> rank for ordering (Forever's evidence first)
-    for (const a of attBy.get(id) || []) ids.set(a.npc, 0);
-    for (const s of fdb.sold.get(id) || []) if (!ids.has(s.npc)) ids.set(s.npc, 1);
-    for (const npc of [...(cl.sellers.get(id) || [])].sort((x, y) => x - y)) if (!ids.has(npc)) ids.set(npc, 2);
-    const list = [...ids].sort((x, y) => x[1] - y[1]).map(([npc]) => {
-      const d = describe(npc);
-      const aside = (attBy.get(id) || []).find((a) => a.npc === npc && a.side);
-      if (aside && !d.side) d.side = aside.side;
-      return d;
-    });
+    const attv = attBy.get(id) || [];
+    const ids = new Map(); // npc -> order: ATT's vendors, ForeverDB's seen ones, then the classic ones
+    for (const a of attv) if (!ids.has(a.npc)) ids.set(a.npc, 0);
+    for (const s of fdb.sold.get(id) || []) if (!ids.has(s.npc)) ids.set(s.npc, (fdb.npcs.get(s.npc) || {}).seen ? 1 : 2);
+    for (const npc of [...(cl.sellers.get(id) || [])].sort((x, y) => x - y)) if (!ids.has(npc)) ids.set(npc, 3);
     const e = items.get(id);
     const x = cl.extra.get(id);
     const fs0 = (fdb.sold.get(id) || [])[0];
-    let copper = 0, stack = 1;
-    if (e && e.sparse && +e.sparse[iB]) { copper = +e.sparse[iB]; stack = +e.sparse[iS] || 1; }
+    let copper = 0, stack = 1, client = false;
+    if (e && e.sparse && +e.sparse[iB]) { copper = +e.sparse[iB]; stack = +e.sparse[iS] || 1; client = true; }
     else if (fs0 && fs0.price) { copper = fs0.price; stack = fs0.stack; }
     else if (x && x.buyprice) { copper = x.buyprice; stack = x.buycount; }
-    const costed = (attBy.get(id) || []).find((a) => a.cost);
-    // ATT's cost is what the vendor asks: tokens, with gold when it lists "g" (the client's BuyPrice is the
-    // item's base price, which an item bought with tokens does not pay)
-    let cost = costed ? costed.cost.filter((c) => c.k !== "g") : null;
-    if (costed) {
-      const gold = costed.cost.filter((c) => c.k === "g").reduce((a, c) => a + c.n, 0);
-      copper = gold || (cost.length ? 0 : copper);
-      if (!cost.length) cost = null;
+    const list = [...ids].sort((p, q) => p[1] - q[1]).map(([npc, order]) => {
+      const d = describe(npc);
+      const mine = attv.filter((a) => a.npc === npc);
+      const aside = mine.find((a) => a.side);
+      if (aside && !d.side) d.side = aside.side;
+      d.att = mine.length > 0;
+      d.forever = order <= 1;
+      const costed = mine.find((a) => a.cost);
+      const own = costed ? split(costed.cost, copper) : { cost: null, copper };
+      d.cost = own.cost;
+      d.copper = own.copper;
+      d.costed = !!costed;
+      d.repFaction = (mine.find((a) => a.rep) || { rep: [""] }).rep[0];
+      return d;
+    });
+    const costedV = list.filter((v) => v.costed);
+    const main = costedV[0] || null;
+    const cost = main ? main.cost : null;
+    if (main) copper = main.copper;
+    const sig = (v) => JSON.stringify([v.cost, v.copper]);
+    const perVendor = new Set(costedV.map(sig)).size > 1;
+    // what a Forever vendor was seen charging, when the client's price is what the tab shows and it differs
+    let seen = null;
+    if (client && !main) {
+      for (const s of fdb.sold.get(id) || []) {
+        const n = fdb.npcs.get(s.npc);
+        if (n && n.seen && s.price) {
+          if (s.price * stack !== copper * (s.stack || 1)) seen = { copper: s.price, stack: s.stack || 1 };
+          break;
+        }
+      }
     }
     let side = x ? sideOfRace(x.race) : "";
     if (!side) {
@@ -434,16 +675,21 @@ function makeSeller(g) {
       if (sides.size === 1 && !sides.has("")) side = [...sides][0];
     }
     // no seller: the quest that rewards it, else the creature that drops it (ATT, classic-db, ForeverDB)
-    let source = null;
+    let source = null, closed = "";
     if (!list.length) {
       const aq = (att.items.find((a) => a.item === id && a.quest) || {}).quest;
       const cq = (cl.rewardOf.get(id) || [])[0];
-      if (aq && att.comments.get("q" + aq)) source = { kind: "quest", text: att.comments.get("q" + aq) };
-      else if (cq) source = { kind: "quest", text: cl.quests.get(cq) };
-      else if (fdb.quest.get(id)) source = { kind: "quest", text: fdb.quest.get(id) };
-      else if (fdb.drop.get(id)) source = { kind: "drop", text: fdb.drop.get(id) };
+      const di = fdb.dropInfo.get(id);
+      if (aq && att.comments.get("q" + aq)) source = { kind: "quest", text: att.comments.get("q" + aq), quest: aq };
+      else if (cq) source = { kind: "quest", text: cl.quests.get(cq), quest: cq };
+      else if (fdb.quest.get(id)) source = { kind: "quest", text: fdb.quest.get(id), quest: 0 };
+      else if (fdb.drop.get(id)) source = { kind: "drop", text: fdb.drop.get(id), sources: di ? di.sources : 1, classic: di ? di.classic : 0 };
+      // closed: ATT lists the item (or the quest that gives it) only in content it has not opened, or its one
+      // source is a closed world boss
+      closed = att.closedItem(id) || (source && source.quest ? att.closedQuest(source.quest) : "");
+      if (!closed && source && source.kind === "drop" && source.sources <= 1 && [...C.CLOSED_NPCS.values()].includes(source.text)) closed = source.text;
     }
-    const out = { list, cost, copper, stack, side, source };
+    const out = { list, cost, copper, stack, perVendor, seen, side, source, closed };
     sellerCache.set(id, out);
     return out;
   };
@@ -451,6 +697,13 @@ function makeSeller(g) {
   return seller;
 }
 
+// Left out of both tabs: a client-table leftover. No seller, quest or drop in any source, unknown to classic-db
+// and to ATT (live, closed or not yet implemented), and not one ForeverDB marks new in Forever: the Season of
+// Discovery items the client carries, a "Tabard Project" test item.
+const isLeftover = (g, seller, id) => {
+  const s = seller(id);
+  return !s.list.length && !s.source && !g.cl.extra.has(id) && !g.att.listed(id) && !g.fdb.isNew.has(id);
+};
 
 // Left pane: faction -> section (a faction with items that is not here throws).
 const SECTIONS = [
@@ -468,8 +721,10 @@ const SKIP_ITEMS = new Set([1164, 4996]);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const vendorText = (v) => v.name + (v.title ? " <" + v.title + ">" : "") + (v.zone ? ", " + v.zone : "");
 
-// An item's right column and tooltip lines for a seller list: info(id, first) -> { col, tip, side }.
-// `first` is the tooltip's first line (what the item needs); the price, the sellers or the source follow.
+// An item's right column and tooltip lines: info(id, first, faction) -> { col, tip, side, closed }.
+// `first` is the tooltip's first line (what the item needs); the price, the sellers or the source follow. The tip
+// does not depend on `faction`; the column does where ATT's vendors ask different costs (the centaur clans' own
+// quartermaster asks fewer totems): it is the cost at the vendor of that faction.
 function makeInfo(g, seller) {
   const { items } = g;
   const names = costNames(g.P);
@@ -479,59 +734,93 @@ function makeInfo(g, seller) {
     if (!n) throw new Error(`cost ${k} ${id} has no name`);
     return n;
   };
-  const noZone = new Set(), counts = { sold: 0, quest: 0, drop: 0, unknown: 0, tokens: 0, priced: 0, free: 0 };
-  const info = (id, first) => {
+  const noZone = new Set(), counts = { sold: 0, classicOnly: 0, quest: 0, drop: 0, unknown: 0, tokens: 0, priced: 0, free: 0, seenPrice: 0, perVendor: 0, closed: 0 };
+  const counted = new Set();
+  const costText = (cost, copper, stack) => {
+    const parts = (cost || []).map((c) => `${c.n} ${lookup(c.k, c.id)}`);
+    if (copper) parts.push(money(copper));
+    return parts.length ? parts.join(" and ") + (stack > 1 && !cost ? " for " + stack : "") : "";
+  };
+  const colText = (cost, copper) => {
+    let col = "";
+    if (cost) col = `${count(cost[0].n)} ${word(lookup(cost[0].k, cost[0].id))}`;
+    if (copper) col = col ? col + "+" : moneyShort(copper);
+    if (cost && cost.length > 1 && !col.endsWith("+")) col += "+";
+    return col;
+  };
+  const sellerLine = (vs, lead) => lead + vs.slice(0, 2).map(vendorText).join("; ") + (vs.length > 2 ? ` and ${vs.length - 2} more` : "") + ".";
+  const info = (id, first, faction) => {
     const s = seller(id);
+    const once = !counted.has(id);
+    counted.add(id);
     const lines = first ? [first] : [];
     let col = "";
-    const parts = [];
-    // a price only where somebody sells it: a quest reward's BuyPrice is not what anyone pays
-    const cost = s.list.length ? s.cost : null, copper = s.list.length ? s.copper : 0;
-    if (cost) {
-      for (const c of cost) parts.push(`${c.n} ${lookup(c.k, c.id)}`);
-      col = `${cost[0].n} ${word(lookup(cost[0].k, cost[0].id))}`;
-      counts.tokens++;
-    }
-    if (copper) {
-      parts.push(money(copper));
-      if (!col) { col = moneyShort(copper); counts.priced++; }
-      else col += "+";
-    } else if (s.list.length && !cost) counts.free++;
-    if (cost && cost.length > 1 && !col.endsWith("+")) col += "+";
-    if (parts.length) lines.push("Cost: " + parts.join(" and ") + (s.stack > 1 ? " for " + s.stack : "") + ".");
+    const forever = s.list.filter((v) => v.forever), classic = s.list.filter((v) => !v.forever);
     if (s.list.length) {
-      counts.sold++;
-      const shown = s.list.slice(0, 2).map(vendorText);
+      // a price only where somebody sells it: a quest reward's BuyPrice is not what anyone pays
+      const at = (s.perVendor && faction && s.list.find((v) => v.costed && v.repFaction === faction)) || null;
+      col = at ? colText(at.cost, at.copper) : colText(s.cost, s.copper);
+      if (s.perVendor) {
+        // each of ATT's vendors with its own cost, then any other Forever vendor
+        const costedV = s.list.filter((v) => v.costed);
+        for (const v of costedV) lines.push(`Cost: ${costText(v.cost, v.copper, s.stack)} at ${vendorText(v)}.`);
+        const rest = forever.filter((v) => !v.costed);
+        if (rest.length) lines.push(sellerLine(rest, "Also sold by "));
+      } else {
+        const text = costText(s.cost, s.copper, s.stack);
+        lines.push(text ? "Cost: " + text + "." : "No price known yet.");
+        if (s.seen) lines.push(`Seen sold for ${money(s.seen.copper)}${s.seen.stack > 1 ? " for " + s.seen.stack : ""} in Forever.`);
+        if (forever.length) lines.push(sellerLine(forever, "Sold by "));
+        else lines.push(sellerLine(classic, "Classic vendor: "));
+      }
       for (const v of s.list.slice(0, 2)) if (!v.zone) noZone.add(v.npc + " " + v.name);
-      lines.push("Sold by " + shown.join("; ") + (s.list.length > 2 ? ` and ${s.list.length - 2} more` : "") + ".");
+      if (once) {
+        counts.sold++;
+        if (!forever.length) counts.classicOnly++;
+        if (s.cost) counts.tokens++;
+        else if (s.copper) counts.priced++;
+        else counts.free++;
+        if (s.seen) counts.seenPrice++;
+        if (s.perVendor) counts.perVendor++;
+      }
     } else if (s.source && s.source.kind === "quest") {
-      counts.quest++;
-      lines.push("Quest reward: " + s.source.text + ".");
-      col = col || "Quest";
+      if (once) counts.quest++;
+      lines.push(sentence("Quest reward: " + s.source.text));
+      col = "Quest";
     } else if (s.source) {
-      counts.drop++;
-      lines.push("Dropped by " + s.source.text + ".");
-      col = col || "Drop";
+      if (once) counts.drop++;
+      const more = s.source.sources > 1 ? ` and ${plural(s.source.sources - 1, "other", "others")}` : "";
+      lines.push(sentence(`Dropped by ${s.source.text}${more}${s.source.classic ? " (classic drop data)" : ""}`));
+      col = "Drop";
     } else {
-      counts.unknown++;
+      if (once) counts.unknown++;
       lines.push("No seller or source known yet.");
     }
-    return { col: col.replace(/[,:]/g, ""), tip: lines.join("\n"), side: s.side };
+    if (s.closed && once) counts.closed++;
+    return { col: col.replace(/[,:]/g, ""), tip: lines.join("\n"), side: s.side, closed: !!s.closed };
   };
-  return { info, lookup, counts, noZone };
+  return { info, lookup, counts, noZone, colText, costText };
 }
 
 function main(build) {
   const g = gather(build);
   const seller = makeSeller(g);
-  const { items, rep } = g;
+  const { items, rep, att, fdb, cl } = g;
   const { info, counts, noZone } = makeInfo(g, seller);
+
+  const leftover = (id) => isLeftover(g, seller, id);
 
   // ---- rows: faction -> rank -> [item]
   const byFaction = new Map();
-  const skipped = { pvp: 0, other: 0, test: 0 };
+  const skipped = { pvp: 0, other: 0, test: 0, leftover: 0 };
+  const leftovers = [];
   for (const [id, r] of rep) {
     if (SKIP_ITEMS.has(id)) { skipped.test++; continue; }
+    if (leftover(id)) {
+      skipped.leftover++;
+      leftovers.push(id);
+      continue;
+    }
     for (const x of r.list) {
       if (PVP_FACTIONS.has(x.name)) { skipped.pvp++; continue; }
       if (SKIP_FACTIONS.has(x.name)) { skipped.other++; continue; }
@@ -544,26 +833,52 @@ function main(build) {
     }
   }
 
-  // ---- an item's right column and tooltip
-  const tips = {}, colOf = new Map(), flagOf = new Map();
+  // ---- an item's tooltip (once) and its column under each faction
+  const tips = {}, flagOf = new Map(), closedOf = new Map();
   const needs = new Map();
   for (const [id, r] of rep) for (const x of r.list) {
     if (!needs.has(id)) needs.set(id, []);
     needs.get(id).push(`${RANKS[x.rank]} with ${x.name}`);
   }
-  const itemInfo = (id) => {
-    if (colOf.has(id)) return;
-    const r = info(id, "Needs " + needs.get(id).join(" or ") + ".");
-    tips[id] = r.tip;
-    colOf.set(id, r.col);
-    flagOf.set(id, r.side);
+  // the race a vendor asks no standing of (ATT's OnInit): item -> Set(race)
+  const exempt = new Map();
+  for (const a of att.items) if (a.exempt && a.rep) {
+    if (!exempt.has(a.item)) exempt.set(a.item, new Set());
+    exempt.get(a.item).add(a.exempt);
+  }
+  const itemInfo = (id, faction) => {
+    let first = "Needs " + needs.get(id).join(" or ") + ".";
+    if (exempt.has(id)) {
+      const races = [...exempt.get(id)].sort();
+      first += `\n${races.join(" and ")} need no standing.`;
+    }
+    const r = info(id, first, faction);
+    if (!(id in tips)) {
+      tips[id] = r.tip;
+      flagOf.set(id, r.side);
+      closedOf.set(id, r.closed);
+    }
+    return r.col;
+  };
+
+  // a faction's side: its faction() node's races in ATT, else the one side every vendor ATT gates on it serves
+  const vendorSides = new Map();
+  for (const a of att.items) if (a.vendor && a.rep) {
+    if (!vendorSides.has(a.rep[0])) vendorSides.set(a.rep[0], new Set());
+    vendorSides.get(a.rep[0]).add(a.side || "");
+  }
+  const sideOfFaction = (f) => {
+    if (att.factionSide.has(f)) return att.factionSide.get(f);
+    const s = vendorSides.get(f);
+    return s && s.size === 1 && !s.has("") ? [...s][0] : "";
   };
 
   // ---- groups
   const quality = (id) => items.get(id).quality;
   const groups = [];
   const used = new Set();
-  let nFactions = 0, nLists = 0, nEntries = 0;
+  const sideClash = [];
+  let nFactions = 0, nLists = 0, nEntries = 0, nClosedLists = 0, nClosedEntries = 0;
   for (const [section, members] of SECTIONS) {
     const present = members.filter((m) => byFaction.has(m)).sort();
     if (!present.length) continue;
@@ -571,24 +886,40 @@ function main(build) {
     for (const f of present) {
       const ranks = byFaction.get(f);
       nFactions++;
+      const fside = sideOfFaction(f); // a faction only one side can join
+      const closedFaction = closedFactions.has(f);
       const lists = [];
       const sellersSeen = new Map();
       for (const rank of [...ranks.keys()].sort((a, b) => a - b)) {
         const ids = ranks.get(rank).slice().sort((a, b) => quality(b) - quality(a) || items.get(a).name.localeCompare(items.get(b).name) || a - b);
+        const entries = [];
         for (const id of ids) {
-          itemInfo(id);
+          const col = itemInfo(id, f);
           used.add(id);
           nEntries++;
-          for (const v of seller(id).list.slice(0, 1)) sellersSeen.set(vendorText(v), (sellersSeen.get(vendorText(v)) || 0) + 1);
+          // the item's own side, else the faction's; a clash is logged and the item's own kept
+          const own = flagOf.get(id);
+          if (own && fside && own !== fside) sideClash.push(`${id} ${items.get(id).name} (${own}) under ${f} (${fside})`);
+          const side = own || fside;
+          const closed = !!closedFaction || closedOf.get(id);
+          if (closed) nClosedEntries++;
+          entries.push(`${id}:${col}${side || closed ? ":" + side + (closed ? "x" : "") : ""}`);
+          // the group tip's vendors: Forever's, of this faction's side and (where ATT says) this faction's own
+          const v = seller(id).list.find((x) => x.forever && (!fside || !x.side || x.side === fside) && (!x.repFaction || x.repFaction === f));
+          if (v) sellersSeen.set(vendorText(v), (sellersSeen.get(vendorText(v)) || 0) + 1);
         }
         nLists++;
-        const str = ids.map((id) => `${id}:${colOf.get(id)}${flagOf.get(id) ? ":" + flagOf.get(id) : ""}`).join(",");
-        lists.push({ name: RANKS[rank], tip: `Needs ${RANKS[rank]} with ${f}.`, items: str, n: ids.length });
+        const allClosed = ids.every((id) => closedFaction || closedOf.get(id));
+        if (allClosed) nClosedLists++;
+        lists.push({ name: RANKS[rank], tip: `Needs ${RANKS[rank]} with ${f}.`, items: entries.join(","), n: ids.length, closed: allClosed });
       }
       const total = lists.reduce((a, l) => a + l.n, 0);
+      const lo = RANKS[Math.min(...ranks.keys())], hi = RANKS[Math.max(...ranks.keys())];
       const top = [...sellersSeen].sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]);
-      const tip = `${f}: ${plural(total, "item", "items")}, ${RANKS[Math.min(...ranks.keys())]} to ${RANKS[Math.max(...ranks.keys())]}.` + (top.length ? "\nSold by " + top.join("; ") + "." : "");
-      groups.push({ name: f, right: String(total), tip, lists });
+      let tip = `${f}: ${plural(total, "item", "items")}, ${lo === hi ? "all " + lo : lo + " to " + hi}.`;
+      if (closedFaction) tip += closedFactions.get(f) ? `\nIts reputation comes from ${closedFactions.get(f)}.` : "\nIts reputation comes from a raid Forever has not opened.";
+      if (top.length) tip += "\nSold by " + top.join("; ") + ".";
+      groups.push({ name: f, right: String(total), tip, lists, closed: lists.every((l) => l.closed) });
     }
   }
 
@@ -600,13 +931,14 @@ function main(build) {
   L.push(g.fdb.line);
   L.push("-- Data from ForeverDB.net (https://foreverdb.net): the vendors, prices and standings its players recorded in WoW Forever (GPL-3.0 with an attribution term, NOTICE.txt).");
   L.push("-- Classic sellers, standings and quest rewards: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.");
-  L.push("-- Forever's own vendors, token costs and zones: AllTheThings' Forever database (MIT License):");
+  L.push("-- Forever's own vendors, token costs, zones and the content Forever has not opened: AllTheThings' Forever database (MIT License):");
   for (const l of mit) L.push(l ? "--   " + l : "--");
   L.push("-- Standings, prices and item names: Forever's ItemSparse and Item tables (wago.tools).");
   L.push("--");
-  L.push("-- groups: a section header, or a faction { name, right (item count), tip, lists }; a list is one standing { name, tip, items }.");
-  L.push("-- items: \"id:col[:flags]\", col = the short price (12g, 5s, or n and a word for a token cost; + when more is owed; Quest or Drop");
-  L.push("-- when nothing sells it), flags a Alliance only, h Horde only. tips[id] = standing, cost and seller lines.");
+  L.push("-- groups: a section header, or a faction { name, right (item count), closed, tip, lists }; a list is one standing { name, tip, closed, items }.");
+  L.push("-- items: \"id:col[:flags]\", col = the short cost (12g, 5s, or a count and a word for a token cost; + when more is owed; Quest or");
+  L.push("-- Drop when nothing sells it), flags a Alliance only, h Horde only, x its only source is content Forever has not opened.");
+  L.push("-- closed = true: everything in it is such content. tips[id] = standing, cost and seller lines.");
   L.push("");
   L.push("local _, root = ...");
   L.push('local ns = root.Feature("lootbrowser")');
@@ -616,8 +948,8 @@ function main(build) {
   L.push(`\tbuild = ${q(build)},`);
   L.push('\tlabel = "Factions",');
   L.push('\ttitle = "Factions",');
-  L.push('\tcol = "Price",');
-  L.push('\tcolTip = "The short price: gold, silver or copper, or a count and a word for a token cost. Hover an item for the full cost and who sells it.",');
+  L.push('\tcol = "Cost",');
+  L.push('\tcolTip = "The short cost: gold, silver or copper, or a count and a word for a token cost. Hover an item for the full cost and who sells it.",');
   L.push('\tsearch = "Search factions and items",');
   L.push('\tnote = "Standings from Forever\'s item data; sellers and prices as players and the game data show them.",');
   L.push("\tcredits = {");
@@ -628,8 +960,8 @@ function main(build) {
   L.push("\tgroups = {");
   for (const gr of groups) {
     if (gr.head) { L.push(`\t\t{ head = ${q(gr.head)} },`); continue; }
-    L.push(`\t\t{ name = ${q(gr.name)}, right = ${q(gr.right)}, tip = ${q(gr.tip)}, lists = {`);
-    for (const l of gr.lists) L.push(`\t\t\t{ name = ${q(l.name)}, tip = ${q(l.tip)}, items = ${q(l.items)} },`);
+    L.push(`\t\t{ name = ${q(gr.name)}, right = ${q(gr.right)},${gr.closed ? " closed = true," : ""} tip = ${q(gr.tip)}, lists = {`);
+    for (const l of gr.lists) L.push(`\t\t\t{ name = ${q(l.name)}, tip = ${q(l.tip)},${l.closed ? " closed = true," : ""} items = ${q(l.items)} },`);
     L.push("\t\t} },");
   }
   L.push("\t},");
@@ -648,14 +980,22 @@ function main(build) {
   const out = path.join(g.P.FEATURE, "TabFactions.lua");
   fs.writeFileSync(out, L.join("\n") + "\n");
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
-  console.log(`${nFactions} factions, ${nLists} standings, ${nEntries} entries, ${ids.length} items; skipped (pvp factions ${skipped.pvp}, signposts ${skipped.other}, test items ${skipped.test})`);
+  console.log(`${nFactions} factions, ${nLists} standings, ${nEntries} entries, ${ids.length} items; closed: ${groups.filter((x) => x.closed).length} factions, ${nClosedLists} standings, ${nClosedEntries} entries`);
+  console.log(`skipped: pvp factions ${skipped.pvp}, signposts ${skipped.other}, test items ${skipped.test}, client leftovers ${skipped.leftover}`);
+  console.log(`vendor standings left out (other vendors sell the item without one): ${g.notGated}; client names no standing (classic-db's left out): ${g.dropped.size} items, ${[...g.dropped.keys()].filter((id) => !PVP_FACTIONS.has(g.dropped.get(id).name)).length} outside the battleground factions`);
+  const bySrc = {};
+  for (const id of ids) bySrc[rep.get(id).src] = (bySrc[rep.get(id).src] || 0) + 1;
+  console.log("standing sources:", JSON.stringify(bySrc));
   console.log("sources:", JSON.stringify(counts), "conflicts between sources:", g.conflicts.length);
-  if (g.conflicts.length) console.log("  " + g.conflicts.slice(0, 10).join("\n  "));
+  if (g.conflicts.length) console.log("  " + g.conflicts.slice(0, 12).join("\n  "));
+  console.log("ATT sym lists:", JSON.stringify(att.symStats), "closed ATT files:", att.closedTitles.join(", "));
+  console.log("side clashes:", sideClash.length, sideClash.slice(0, 8).join("; "));
+  console.log("leftovers:", leftovers.sort((a, b) => a - b).join(","));
   console.log("sellers without a zone:", noZone.size, [...noZone].slice(0, 15).join("; "));
 }
 
 // gen-pvp.js reuses the readers and the item text below
-module.exports = { makeSeller, makeInfo, vendorText, plural, RANKS, FACTION_IDS, ATT_FACTIONS, ATT_RANKS, PVP_FACTIONS, prettyMap, readAtt, readFdb, readClassic, readCost, costNames, money, moneyShort, tableOf, childrenOf, attFiles, MAP_NAMES, sideOfRace, qualityDigit, word, gather };
+module.exports = { makeSeller, makeInfo, isLeftover, vendorText, plural, sentence, count, RANKS, FACTION_IDS, ATT_FACTIONS, ATT_RANKS, PVP_FACTIONS, prettyMap, readAtt, readFdb, readClassic, readCost, costNames, money, moneyShort, tableOf, childrenOf, attFiles, MAP_NAMES, sideOfRace, qualityDigit, word, gather };
 
 if (require.main === module) {
   const build = process.argv[2];

@@ -81,9 +81,9 @@ do
 			end
 		end
 	end
-	check("pvp: sections", table.concat(heads, ","), "Battlegrounds,Honor Gear,Rank Gear")
-	check("pvp: groups, lists and entries are many and nothing is empty or unnamed", groups == 8 and lists > 60 and entries > 1000 and bad == 0, true)
-	for _, name in ipairs({ "Warsong Gulch", "Arathi Basin", "Alterac Valley", "Darkspear Islands", "Premier Alliance", "Premier Horde", "Alliance Rank Gear", "Horde Rank Gear" }) do
+	check("pvp: sections", table.concat(heads, ","), "Battlegrounds,Honor Gear,Quartermasters")
+	check("pvp: groups, lists and entries are many and nothing is empty or unnamed", groups == 8 and lists > 40 and entries > 1000 and bad == 0, true)
+	for _, name in ipairs({ "Warsong Gulch", "Arathi Basin", "Alterac Valley", "Darkspear Islands", "Premier Alliance", "Premier Horde", "Alliance Quartermasters", "Horde Quartermasters" }) do
 		check("pvp: has " .. name, names[name], true)
 	end
 
@@ -111,12 +111,31 @@ do
 	check("pvp: the Horde Premier gear is flagged Horde", Entry(Find("Premier Horde", "Weapons"), 278469) and Entry(Find("Premier Horde", "Weapons"), 278469).faction, "Horde")
 	check("pvp: the Hunter list exists", hunter ~= nil, true)
 
-	-- Rank gear: Grand Marshal's Longsword, rank 14, from the Stormwind weapons quartermaster.
-	local gm = Find("Alliance Rank Gear", "Rank 14: Grand Marshal")
-	check("pvp: Grand Marshal's Longsword is rank 14 at 25g, Alliance", gm and Entry(gm, 12584) and Entry(gm, 12584).col .. "/" .. tostring(Entry(gm, 12584).faction), "25g/Alliance")
-	check("pvp: its tip names the rank, the price and the quartermaster", Tip(12584):find("Needs rank 14, Grand Marshal.", 1, true) ~= nil
-		and Tip(12584):find("Cost: 24g 81s 82c.", 1, true) ~= nil and Tip(12584):find("Captain O'Neal <Weapons Quartermaster>, Stormwind City", 1, true) ~= nil, true)
-	check("pvp: the Horde's rank 14 is High Warlord", Find("Horde Rank Gear", "Rank 14: High Warlord") ~= nil, true)
+	-- Premier: the accessories after a class are in no set; a piece both sides' quartermasters sell shows on both, unflagged;
+	-- a piece ATT's list lacks (ForeverDB saw it sold) joins its neighbours' class.
+	check("pvp: Premier Master Sergeant's Insignia names no set", Tip(274969):find("Part of the", 1, true), nil)
+	local seal = Entry(Find("Premier Alliance", "Accessories"), 275244)
+	check("pvp: an Emboldened seal is on both sides with no flag", Entry(Find("Premier Horde", "Accessories"), 275244) ~= nil and seal ~= nil and seal.faction == nil, true)
+	check("pvp: Premier Chain Headguard is in the Horde Hunter list", Entry(Find("Premier Horde", "Hunter"), 272491) and Entry(Find("Premier Horde", "Hunter"), 272491).faction, "Horde")
+	check("pvp: \"Dapper\" Danik Blackshaft is named, not NPC 32333", Tip(272699):find("\"Dapper\" Danik Blackshaft <Officer Accessories Quartermaster>, Alterac Mountains", 1, true) ~= nil
+		and Tip(272699):find("NPC 32333", 1, true) == nil, true)
+	check("pvp: the Alliance armor gear is sold in Stormwind and Alterac Mountains", Tip(273374):find("Captain Dirgehammer <Armor Quartermaster>, Stormwind City; Blazik Fireclaw <Armor Quartermaster>, Alterac Mountains", 1, true) ~= nil, true)
+
+	-- Alterac Valley: Forever's item data and ATT ask no standing for its gear, which both sides' supply officers sell.
+	local any = Find("Alterac Valley", "Any Standing")
+	check("pvp: The Unstoppable Force needs no standing and is for both sides", Entry(any, 19323) and Entry(any, 19323).col .. "/" .. tostring(Entry(any, 19323).faction), "156g/nil")
+	check("pvp: its tip gives classic's standing", Tip(19323):find("classic needed Exalted with Stormpike Guard.", 1, true) ~= nil, true)
+	check("pvp: the Silverwing and Warsong tabards are one side's each", Entry(Find("Warsong Gulch", "Any Standing"), 19506) and Entry(Find("Warsong Gulch", "Any Standing"), 19506).faction, "Alliance")
+
+	-- The honor quartermasters: what they sell besides Premier gear. The classic rank gear (never implemented, per ATT) is gone.
+	local karter = Find("Alliance Quartermasters", "Lieutenant Karter")
+	check("pvp: Black War Steed Bridle is 100g from Lieutenant Karter, Alliance", karter and Entry(karter, 18241) and Entry(karter, 18241).col .. "/" .. tostring(Entry(karter, 18241).faction), "100g/Alliance")
+	check("pvp: its tip says the client asks no rank and what classic did", Tip(18241):find("Forever's item data asks no rank; classic needed rank 11, Commander.", 1, true) ~= nil, true)
+	local biggins = Find("Alliance Quartermasters", "Master Sergeant Biggins")
+	check("pvp: Greater Insignia of the Alliance costs 5250 honor and gold", biggins and Entry(biggins, 274445) and Entry(biggins, 274445).col, "5250+")
+	check("pvp: the Horde's mounts come from Raider Bork", Entry(Find("Horde Quartermasters", "Raider Bork"), 18245) and Entry(Find("Horde Quartermasters", "Raider Bork"), 18245).faction, "Horde")
+	check("pvp: the classic rank gear is not listed", d.items[12584] == nil and d.items[16342] == nil, true)
+	check("pvp: a client leftover (Tabard Project) is not listed", d.items[215450], nil)
 
 	local widest = 0
 	for _, g in ipairs(d.groups) do

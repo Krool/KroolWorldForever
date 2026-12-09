@@ -1,10 +1,12 @@
 // Loot Browser's PvP tab: GENERATED data for KroolWorldForever/Features/LootBrowser/TabPvP.lua.
 //   node tools/lootbrowser-data/gen-pvp.js 1.60.1.71309
 // What Forever's PvP gives: each battleground's reputation gear and the Premier gear its Mark of Honor buys,
-// Premier PvP gear (honor points and marks) by side, and the classic rank gear Forever's quartermasters still
-// list. See docs/features/lootbrowser-pvp.md. Local files only (nothing is downloaded or run); the readers
-// are gen-factions.js's. Sources: AllTheThings' Forever db (pvp/), Forever's ItemSparse (MinFactionID,
-// RequiredPVPRank), ForeverDB (vendors seen, prices), classic-db (sellers).
+// Premier PvP gear (honor points and marks) by side, and what the honor quartermasters sell besides (war mounts,
+// standards, tabards, insignias). The classic rank gear is not here: ATT files it as never implemented, and
+// Forever's quartermasters sell the Premier versions. See docs/features/lootbrowser-pvp.md. Local files only
+// (nothing is downloaded or run); the readers are gen-factions.js's. Sources: AllTheThings' Forever db (pvp/,
+// the quartermasters' vendor nodes), Forever's ItemSparse (MinFactionID, MinReputation, ItemSet), ForeverDB
+// (vendors seen, prices), classic-db (sellers, classic honor ranks).
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -19,10 +21,14 @@ const BATTLEGROUNDS = [
   { name: "Darkspear Islands", file: "darkspear islands.lua", mark: 274895, a: "Theramore Expeditionary Force", h: "Darkspear Raiders" },
 ];
 const HONOR = 1792; // the currency id of Honor Points in ATT's costs
-const RANK_ZONES = { "Stormwind City": "a", Orgrimmar: "h" }; // where the rank quartermasters are
+// The honor quartermasters other than the Premier armor and weapon ones: their stock (ATT's vendor nodes and sym
+// lists) is the Quartermasters section. "Dapper" Danik Blackshaft in Alterac Mountains copies Biggins' stock (ATT's
+// sym), so he shows as a second seller.
+const QUARTERMASTERS = { a: [12781, 12783], h: [12793, 12796] }; // Biggins, Karter; Brave Stonehide, Raider Bork
 
 const q = C.luaString;
 const cap = (s) => s[0] + s.slice(1).toLowerCase();
+const andList = (a) => (a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1]);
 
 // Premier gear: ATT's pvp/premier gear.lua -> [{ id, side, list, cost, set }]
 function readPremier(P) {
@@ -93,7 +99,7 @@ function checkBattleground(P, bg) {
 
 function main(build) {
   const g = G.gather(build);
-  const { P, items, rep, fdb } = g;
+  const { P, items, rep, fdb, att, cl } = g;
   const seller = G.makeSeller(g);
   const { info, lookup, counts, noZone } = G.makeInfo(g, seller);
   for (const bg of BATTLEGROUNDS) checkBattleground(P, bg);
@@ -104,6 +110,41 @@ function main(build) {
   }
   const rankNames = readRankNames(P);
   const sorted = (ids) => ids.slice().sort((a, b) => items.get(b).quality - items.get(a).quality || items.get(a).name.localeCompare(items.get(b).name) || a - b);
+  const sh = items.sparseHead;
+  const iSet = C.col(sh, "ItemSet"), iF = C.col(sh, "MinFactionID"), iM = C.col(sh, "MinReputation"), iP = C.col(sh, "RequiredPVPRank");
+
+  // ---- Premier pieces ATT's list lacks: ForeverDB saw a Premier quartermaster sell a "Premier ..." item that ATT
+  // does not name. It joins the list its neighbours by id are in (both the nearest lower and higher id of that
+  // side, in one list); otherwise it is left out and logged.
+  const premierIds = new Set(premier.map((p) => p.id));
+  const premierVendors = new Map(); // npc -> side
+  for (const a of att.items) if (a.vendor && premierIds.has(a.item) && a.side) premierVendors.set(a.npc, a.side);
+  const addedPremier = [], unplaced = [];
+  for (const [id, sold] of fdb.sold) {
+    if (premierIds.has(id) || !items.has(id) || !/^Premier /.test(items.get(id).name || "")) continue;
+    const v = sold.find((s) => premierVendors.has(s.npc) && (fdb.npcs.get(s.npc) || {}).seen);
+    if (!v) continue;
+    const side = premierVendors.get(v.npc);
+    const mine = premier.filter((p) => p.side === side);
+    const lo = mine.filter((p) => p.id < id).sort((a, b) => b.id - a.id)[0], hi = mine.filter((p) => p.id > id).sort((a, b) => a.id - b.id)[0];
+    if (lo && hi && lo.list === hi.list && lo.list !== "Accessories") {
+      const p = { id, side, list: lo.list, cost: null, set: "", added: true };
+      premier.push(p);
+      premierIds.add(id);
+      addedPremier.push(`${id} ${items.get(id).name} (${side} ${lo.list})`);
+    } else unplaced.push(`${id} ${items.get(id).name}`);
+  }
+
+  // A Premier piece both sides' quartermasters sell (ATT files the Emboldened seals under the Alliance, and Lady
+  // Palanseer's stock selects them too) is listed on both sides, with no side flag.
+  const bothSides = new Set();
+  for (const p of premier.slice()) {
+    const sides = new Set(seller(p.id).list.filter((v) => v.att && v.side).map((v) => v.side));
+    if (sides.size === 2) {
+      bothSides.add(p.id);
+      premier.push({ ...p, side: p.side === "a" ? "h" : "a", mirror: true });
+    }
+  }
 
   const used = new Set();
   const tips = {};
@@ -116,23 +157,37 @@ function main(build) {
     flagOf.set(id, side);
     tips[id] = tip;
   };
+  const sellerLine = (s) => {
+    const forever = s.list.filter((v) => v.forever), vs = forever.length ? forever : s.list;
+    if (!vs.length) return "";
+    return (forever.length ? "Sold by " : "Classic vendor: ") + vs.slice(0, 2).map(G.vendorText).join("; ") + (vs.length > 2 ? ` and ${vs.length - 2} more` : "") + ".";
+  };
 
-  // ---- Premier gear: tooltip text and column
+  // ---- Premier gear: tooltip text and column. The set line only where the client's ItemSet says the piece is
+  // in a set (ATT's set comments also cover the bracers, belts and the accessories after a class).
+  const inSet = (id) => {
+    const e = items.get(id);
+    return !!(e && e.sparse && +e.sparse[iSet]);
+  };
   const premierInfo = new Map();
+  let setLines = 0, setDropped = 0;
   for (const p of premier) {
+    if (p.mirror) continue;
     if (premierInfo.has(p.id)) throw new Error(`Premier item ${p.id} listed twice`);
     const lines = [];
-    if (p.set) lines.push(`Part of the ${p.set}.`);
+    if (p.set && inSet(p.id)) { lines.push(`Part of the ${p.set}.`); setLines++; }
+    else if (p.set) setDropped++;
     let honor = 0;
     if (p.cost) {
       for (const c of p.cost) if (c.k === "c" && c.id === HONOR) honor += c.n;
       const parts = p.cost.map((c) => (c.k === "g" ? G.money(c.n) : `${c.n} ${lookup(c.k, c.id)}`));
       lines.push("Cost: " + parts.join(" and ") + ".");
     } else lines.push("No cost known yet.");
-    const s = seller(p.id);
-    if (s.list.length) lines.push("Sold by " + s.list.slice(0, 2).map(G.vendorText).join("; ") + (s.list.length > 2 ? ` and ${s.list.length - 2} more` : "") + ".");
-    premierInfo.set(p.id, { col: honor || "", tip: lines.join("\n"), side: p.side, cost: p.cost });
-    put(p.id, honor || "", p.side, lines.join("\n"));
+    const sl = sellerLine(seller(p.id));
+    if (sl) lines.push(sl);
+    const side = bothSides.has(p.id) ? "" : p.side;
+    premierInfo.set(p.id, { col: honor || "", tip: lines.join("\n"), side, cost: p.cost });
+    put(p.id, honor || "", side, lines.join("\n"));
   }
 
   const groups = [];
@@ -141,18 +196,18 @@ function main(build) {
   // ---- battlegrounds
   // The client's MinReputation names a standing but, on the battleground vendors' gear, no faction (MinFactionID is
   // 0): the faction is the vendor's. A vendor's faction is the battleground ATT lists it in and the side of its node.
-  const vendorFaction = new Map(); // npc -> { name, bg }
-  const openStock = new Map(); // bg name -> Set(item) sold there
-  for (const a of g.att.items) {
+  const vendorFaction = new Map(); // npc -> { name, bg, side }
+  const openStock = new Map(); // bg name -> Map(item -> Set(side of the vendors there that sell it))
+  for (const a of att.items) {
     const bg = BATTLEGROUNDS.find((b) => a.file.split(path.sep).join("/") === "pvp/battlegrounds/" + b.file);
     if (!bg || !a.vendor) continue;
     if (!a.side) throw new Error(`${bg.name}: vendor ${a.npc} has no side in ATT`);
-    vendorFaction.set(a.npc, { name: a.side === "a" ? bg.a : bg.h, bg: bg.name });
-    if (!openStock.has(bg.name)) openStock.set(bg.name, new Set());
-    openStock.get(bg.name).add(a.item);
+    vendorFaction.set(a.npc, { name: a.side === "a" ? bg.a : bg.h, bg: bg.name, side: a.side });
+    if (!openStock.has(bg.name)) openStock.set(bg.name, new Map());
+    const m = openStock.get(bg.name);
+    if (!m.has(a.item)) m.set(a.item, new Set());
+    m.get(a.item).add(a.side);
   }
-  const sh0 = items.sparseHead;
-  const iF = C.col(sh0, "MinFactionID"), iM = C.col(sh0, "MinReputation");
   const derived = new Map(); // item -> [{ name, rank, bg }]
   for (const [id, e] of items) {
     if (!e.sparse || +e.sparse[iF] || !+e.sparse[iM] || rep.has(id)) continue;
@@ -165,6 +220,7 @@ function main(build) {
       if (!derived.get(id).some((x) => x.name === f.name)) derived.get(id).push({ name: f.name, rank, bg: f.bg });
     }
   }
+  let anyStanding = 0, classicNote = 0;
   groups.push({ head: "Battlegrounds" });
   for (const bg of BATTLEGROUNDS) {
     const sideOf = { [bg.a]: "a", [bg.h]: "h" };
@@ -174,11 +230,19 @@ function main(build) {
       if (!byRank.get(rank).has(id)) byRank.get(rank).set(id, new Set());
       byRank.get(rank).get(id).add(side);
     };
-    for (const [id, r] of rep) for (const x of r.list) if (sideOf[x.name]) add(x.rank, id, sideOf[x.name]);
-    for (const [id, list] of derived) for (const x of list) if (x.bg === bg.name) add(x.rank, id, sideOf[x.name]);
-    for (const id of openStock.get(bg.name) || []) {
+    // a reputation item: the side of its faction, and the other side too when that side's vendors here sell it
+    for (const [id, r] of rep) for (const x of r.list) if (sideOf[x.name] && !G.isLeftover(g, seller, id)) {
+      add(x.rank, id, sideOf[x.name]);
+      for (const v of seller(id).list) {
+        const f = vendorFaction.get(v.npc);
+        if (f && f.bg === bg.name && f.side !== sideOf[x.name] && !r.list.some((y) => y.name === f.name)) throw new Error(`${bg.name}: ${id} needs ${x.name} but ${f.name}'s vendor ${v.npc} sells it: decide how to show it`);
+      }
+    }
+    for (const [id, list] of derived) for (const x of list) if (x.bg === bg.name && !G.isLeftover(g, seller, id)) add(x.rank, id, sideOf[x.name]);
+    // no standing: the side of the vendors here that sell it (both: no flag)
+    for (const [id, sides] of openStock.get(bg.name) || []) {
       const e = items.get(id);
-      if (!rep.has(id) && !derived.has(id) && e && e.sparse && !+e.sparse[iM]) add(-1, id, "");
+      if (!rep.has(id) && !derived.has(id) && e && e.sparse && !+e.sparse[iM]) for (const s of sides) add(-1, id, s);
     }
     const lists = [];
     let total = 0;
@@ -193,16 +257,20 @@ function main(build) {
         if (rank >= 0) {
           const names = new Set([...(rep.has(id) ? rep.get(id).list : derived.get(id) || [])].map((x) => x.name));
           first = names.size === 1 ? `Needs ${G.RANKS[rank]} with ${[...names][0]}.` : `Needs ${G.RANKS[rank]} with the faction of the battleground that sells it.`;
+        } else {
+          anyStanding++;
+          const was = g.dropped.get(id);
+          if (was) { first += `\nForever's item data asks none; classic needed ${G.RANKS[was.rank]} with ${was.name}.`; classicNote++; }
         }
         const r = info(id, first);
-        put(id, r.col, side, r.tip);
+        put(id, r.col, side + (r.closed ? "x" : ""), r.tip);
       }
       total += ids.length;
       lists.push({ name: rank < 0 ? "Any Standing" : G.RANKS[rank], tip: rank < 0 ? "Sold with no standing needed." : `Needs ${G.RANKS[rank]} with ${bg.a} (Alliance) or ${bg.h} (Horde).`, items: itemStr(ids), n: ids.length });
     }
     const markItems = premier.filter((p) => p.cost && p.cost.some((c) => c.k === "i" && c.id === bg.mark));
     if (markItems.length) {
-      const ids = sorted(markItems.map((p) => p.id));
+      const ids = sorted([...new Set(markItems.map((p) => p.id))]);
       lists.push({ head: "Marks of Honor" });
       lists.push({ name: "Premier Gear", tip: `Premier gear bought with ${lookup("i", bg.mark)}.\nThe number is honor points.`, items: itemStr(ids), n: ids.length });
       total += ids.length;
@@ -234,49 +302,58 @@ function main(build) {
     nLists += lists.length;
     nEntries += mine.length;
     const priced = mine.filter((p) => premierInfo.get(p.id).col).length;
-    groups.push({ name: `Premier ${label}`, right: String(mine.length), tip: `Premier PvP gear for the ${label}, added in Forever: ${G.plural(mine.length, "item", "items")}.\n` + (priced ? `${priced} list a cost in honor points and marks; the rest have none known yet.` : "No cost is known for these yet."), lists });
+    groups.push({ name: `Premier ${label}`, right: String(mine.length), tip: `Premier PvP gear for the ${label}, added in Forever: ${G.plural(mine.length, "item", "items")}.\n` + (priced ? `${priced} list a cost in honor points; the rest have none known yet.` : "No cost is known for these yet."), lists });
   }
 
-  // ---- classic rank gear: the client's RequiredPVPRank items a quartermaster sells
-  groups.push({ head: "Rank Gear" });
-  const sh = items.sparseHead;
-  const iP = C.col(sh, "RequiredPVPRank");
-  const rankItems = { a: new Map(), h: new Map() };
-  let rankTotal = 0, rankUnsold = 0;
-  for (const [id, e] of items) {
-    if (!e.sparse || !+e.sparse[iP]) continue;
-    rankTotal++;
-    const rk = +e.sparse[iP] - 4; // item_template ranks 5 to 18 are honor ranks 1 to 14
-    if (rk < 1 || rk > 14) throw new Error(`item ${id}: RequiredPVPRank ${e.sparse[iP]} is outside 5 to 18`);
-    const s = seller(id);
-    if (!s.list.length) { rankUnsold++; continue; }
-    const sides = new Set(s.list.map((v) => RANK_ZONES[v.zone]));
-    if (sides.size !== 1 || sides.has(undefined)) throw new Error(`rank item ${id} ${e.name}: sellers ${s.list.map((v) => v.name + "/" + v.zone)} are not all in one capital`);
-    const side = [...sides][0];
-    if (!rankItems[side].has(rk)) rankItems[side].set(rk, []);
-    rankItems[side].get(rk).push(id);
-  }
-  // sanity: the top rank's items carry the top rank's title
-  const gm = items.get(12584);
-  if (!gm || !gm.sparse || +gm.sparse[iP] !== 18 || !gm.name.startsWith(rankNames[14][0])) throw new Error("rank numbering check failed: Grand Marshal's Longsword");
-  let nRank = 0;
+  // ---- the honor quartermasters' other goods
+  groups.push({ head: "Quartermasters" });
+  let nQm = 0;
+  const qmItems = new Set();
   for (const [side, label] of [["a", "Alliance"], ["h", "Horde"]]) {
     const lists = [];
-    for (const rk of [...rankItems[side].keys()].sort((a, b) => a - b)) {
-      const title = rankNames[rk][side === "a" ? 0 : 1];
-      const ids = sorted(rankItems[side].get(rk));
+    const zones = new Set();
+    for (const npc of QUARTERMASTERS[side]) {
+      const stock = att.items.filter((a) => a.vendor && a.npc === npc);
+      if (!stock.length) throw new Error(`quartermaster ${npc} sells nothing in ATT's data`);
+      if (stock.some((a) => a.side && a.side !== side)) throw new Error(`quartermaster ${npc} is not ${label} in ATT's data`);
+      const v = seller.describe(npc);
+      const ids = sorted([...new Set(stock.map((a) => a.item))]);
       for (const id of ids) {
-        const r = info(id, `Needs rank ${rk}, ${title}.`);
-        put(id, r.col, side, r.tip);
+        qmItems.add(id);
+        for (const s of seller(id).list) if (s.forever && s.zone && s.side === side) zones.add(s.zone);
+        if (premierInfo.has(id)) continue; // a Premier piece keeps its Premier text
+        const e = items.get(id);
+        const lines = [];
+        if (e && e.sparse && +e.sparse[iP]) {
+          const rk = +e.sparse[iP] - 4; // item_template ranks 5 to 18 are honor ranks 1 to 14
+          lines.push(`Needs rank ${rk}, ${rankNames[rk][side === "a" ? 0 : 1]}.`);
+        } else {
+          const x = cl.extra.get(id);
+          if (x && x.honor) {
+            const rk = x.honor - 4;
+            lines.push(`Forever's item data asks no rank; classic needed rank ${rk}, ${rankNames[rk][side === "a" ? 0 : 1]}.`);
+          }
+        }
+        const r = info(id, lines.join("\n"));
+        // honor points are the plain number here, as on the Premier gear (+ when gold or more is owed)
+        const s = seller(id);
+        const honor = (s.cost || []).filter((c) => c.k === "c" && c.id === HONOR).reduce((a, c) => a + c.n, 0);
+        const col = honor ? honor + (s.copper || s.cost.length > 1 ? "+" : "") : r.col;
+        put(id, col, side + (r.closed ? "x" : ""), r.tip);
       }
-      lists.push({ name: `Rank ${rk}: ${title}`, tip: `Gear that needs honor rank ${rk}, ${title}.`, items: itemStr(ids), n: ids.length });
+      lists.push({ name: v.name, tip: G.vendorText(v) + ".", items: itemStr(ids), n: ids.length });
     }
     const n = lists.reduce((a, l) => a + l.n, 0);
     nLists += lists.length;
     nEntries += n;
-    nRank += n;
-    groups.push({ name: `${label} Rank Gear`, right: String(n), tip: `Classic rank gear sold by the ${label} quartermasters (${side === "a" ? "Stormwind City" : "Orgrimmar"}): ${G.plural(n, "item", "items")}.\nForever has honor ranks (a renown track) and these quartermasters, but no source shows the prices it charges now.`, lists });
+    nQm += n;
+    groups.push({ name: `${label} Quartermasters`, right: String(n), tip: `What Forever's ${label} honor quartermasters sell besides Premier armor and weapons: ${G.plural(n, "item", "items")}.\nSold in ${andList([...zones].sort())}.`, lists });
   }
+  // the classic rank gear ATT files as never implemented stays out
+  const nyiRank = [...used].filter((id) => att.nyi.get(id) === "pvp gear.lua");
+  if (nyiRank.length) throw new Error(`items ATT lists as never implemented (.nyi/pvp gear.lua) are in the tab: ${nyiRank.slice(0, 10).join(", ")}`);
+  let rankItems = 0;
+  for (const [, e] of items) if (e.sparse && +e.sparse[iP]) rankItems++;
 
   // ---- the Lua file
   const mit = fs.readFileSync(path.join(P.SRC, "att", "_repo-root-LICENSE"), "utf8").replace(/\r/g, "").trim().split("\n");
@@ -284,14 +361,15 @@ function main(build) {
   L.push(`-- Loot Browser's PvP tab: GENERATED by tools/lootbrowser-data/gen-pvp.js ${build} - do not edit by hand.`);
   L.push(fdb.line);
   L.push("-- Data from ForeverDB.net (https://foreverdb.net): the vendors and prices its players recorded in WoW Forever (GPL-3.0 with an attribution term, NOTICE.txt).");
-  L.push("-- Classic sellers and standings: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.");
-  L.push("-- Premier gear, battlegrounds, marks, costs and rank titles: AllTheThings' Forever database (MIT License):");
+  L.push("-- Classic sellers, standings and honor ranks: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.");
+  L.push("-- Premier gear, battlegrounds, marks, costs, quartermasters and rank titles: AllTheThings' Forever database (MIT License):");
   for (const l of mit) L.push(l ? "--   " + l : "--");
-  L.push("-- Standings, rank requirements, prices and item names: Forever's ItemSparse and Item tables (wago.tools).");
+  L.push("-- Standings, sets, prices and item names: Forever's ItemSparse and Item tables (wago.tools).");
   L.push("--");
-  L.push("-- groups: a header, or a { name, right (item count), tip, lists }; a list is a standing, a class, a rank or a mark's gear.");
+  L.push("-- groups: a header, or a { name, right (item count), tip, lists }; a list is a standing, a class, a mark's gear or a quartermaster.");
   L.push("-- items: \"id:col[:flags]\", col = gold (12g), a count and a word for a token cost, or a plain number: honor points");
-  L.push("-- (Premier gear; its marks are in the tooltip). Flags a Alliance only, h Horde only. tips[id] = needs, cost, set and seller lines.");
+  L.push("-- (Premier gear; its marks are in the tooltip). Flags a Alliance only, h Horde only, x its only source is content Forever");
+  L.push("-- has not opened. tips[id] = needs, cost, set and seller lines.");
   L.push("");
   L.push("local _, root = ...");
   L.push('local ns = root.Feature("lootbrowser")');
@@ -302,11 +380,11 @@ function main(build) {
   L.push('\tlabel = "PvP",');
   L.push('\ttitle = "PvP",');
   L.push('\tcol = "Cost",');
-  L.push('\tcolTip = "Gold (12g) for reputation and rank gear; a plain number is honor points for Premier gear. Hover an item for the marks and who sells it.",');
+  L.push('\tcolTip = "Gold (12g) for reputation gear and the quartermasters\' goods; a plain number is honor points for Premier gear. Hover an item for the marks and who sells it.",');
   L.push('\tsearch = "Search battlegrounds and items",');
-  L.push('\tnote = "Premier gear, marks and reputation from Forever\'s data; rank gear is the classic list, its current prices are not confirmed.",');
+  L.push('\tnote = "Battleground gear, Premier gear and marks, and the honor quartermasters\' goods, from Forever\'s data.",');
   L.push("\tcredits = {");
-  L.push('\t\t"AllTheThings (MIT License): Forever\'s battlegrounds, Premier gear, marks and costs.",');
+  L.push('\t\t"AllTheThings (MIT License): Forever\'s battlegrounds, Premier gear, marks, costs and quartermasters.",');
   L.push('\t\t"Data from ForeverDB.net (https://foreverdb.net): vendors and prices its players recorded in Forever.",');
   L.push('\t\t"Classic sellers and standings: CMaNGOS classic-db (GPL-3.0).",');
   L.push("\t},");
@@ -332,7 +410,9 @@ function main(build) {
   const out = path.join(P.FEATURE, "TabPvP.lua");
   fs.writeFileSync(out, L.join("\n") + "\n");
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
-  console.log(`${groups.filter((x) => x.name).length} groups, ${nLists} lists, ${nEntries} entries, ${ids.length} items; Premier ${premier.length} (${premier.filter((p) => p.cost).length} with a cost), rank gear ${nRank} sold of ${rankTotal} rank items (${rankUnsold} with no quartermaster)`);
+  console.log(`${groups.filter((x) => x.name).length} groups, ${nLists} lists, ${nEntries} entries, ${ids.length} items; Premier ${premier.filter((p) => !p.mirror).length} (${premier.filter((p) => p.cost && !p.mirror).length} with a cost, ${bothSides.size} sold to both sides, ${addedPremier.length} added from ForeverDB: ${addedPremier.join("; ")}), set lines ${setLines} (${setDropped} ATT set comments on pieces the client puts in no set)`);
+  if (unplaced.length) console.log("Premier pieces ForeverDB saw but not placed:", unplaced.join("; "));
+  console.log(`battleground items with no standing: ${anyStanding} (${classicNote} with classic-db's standing noted); quartermasters' goods ${nQm}; client items with a rank requirement ${rankItems} (none listed)`);
   console.log("item sources:", JSON.stringify(counts), "conflicts between sources:", g.conflicts.length);
   console.log("sellers without a zone:", noZone.size, [...noZone].slice(0, 10).join("; "));
 }

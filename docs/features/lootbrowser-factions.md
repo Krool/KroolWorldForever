@@ -10,67 +10,111 @@ Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Dat
   (factions with no classic id: Barkskin Burrow, Guardians of Hyjal, The Watchers, Nightclaw Druids, Kirin
   Tor, Earthen Ring, Powderfuse, the two trade factions), Cities. The
   sections are a hand table in the generator (`SECTIONS`); a faction with items that is in none throws.
-  Each shows its item count; the tooltip gives the standings it covers and its main vendors.
-- **Middle**: the standings that have items, Neutral to Exalted (Brood of Nozdormu's rings start at
-  Neutral).
-- **Right**: the items, best quality first. The column is the short price: `18g`, `1.5g` (one decimal
-  under 10g), `60s`, `36c`, a token cost as a count and the item's last word (`10 Beads`, `60 Totem`,
-  `200 Favor`), with `+` when more than one thing is owed (tokens and gold). `Quest` or `Drop` when
-  nobody sells the item and a quest or creature gives it; blank when no source is known. Hover for the
-  full text: the standing, `Cost: 10 Deadwood Tribal Beads.` or `Cost: 60s for 5.`, and up to two sellers
-  with title and zone (`and N more`).
-- Recipes, patterns, plans and formulas are plain items here, so they list like the rest. Alliance or
-  Horde items carry `a`/`h` (Show Both Factions' Items applies).
+  Each shows its item count; the tooltip gives the standings it covers (`all Exalted` when there is one)
+  and its main Forever vendors, of the faction's own side and, where ATT says, the faction's own vendor.
+- **Middle**: the standings that have items, Neutral to Exalted (Brood of Nozdormu's rings and the trade
+  factions' first recipes start at Neutral).
+- **Right**: the items, best quality first. The column (`Cost`) is the short price: `18g`, `1.5g` (one
+  decimal under 10g), `60s`, `36c`, a token cost as a count and the token's last word cut to 5 letters
+  (`10 Beads`, `60 Totem`, `200 Favor`; a count over 9999 reads `12k`), with `+` when more than one thing is
+  owed. So the widest is 11 characters (`1000 Favor+`). `Quest` or `Drop` when nobody sells the item and a
+  quest or creature gives it; blank when no source is known.
+- Hover for the full text: the standing; `Humans need no standing.` on a city's mounts (ATT's `OnInit`
+  lifts the vendor's standing for its own race); `Cost: 10 Deadwood Tribal Beads.` or `Cost: 60s for 5.`;
+  `Seen sold for X in Forever.` when ForeverDB saw a Forever vendor charge a different price than the
+  client's; up to two sellers with title and zone (`and N more`). Where ATT's vendors ask different costs
+  (each centaur clan's quartermaster asks fewer totems of its own clan) each gets a `Cost: ... at <vendor>.`
+  line, and the column under each clan is that clan's quartermaster's cost.
+- **Sold by** names Forever's vendors: ones ATT's Forever data lists for the item (a vendor node or its sym
+  list) or ForeverDB saw in Forever. When only classic data names a seller (classic-db, or ForeverDB's
+  classic place for an NPC it has not seen), the line is `Classic vendor: ...` (72 items, e.g. Lokhtos
+  Darkbargainer, Rin'wosho the Trader).
+- Alliance or Horde items carry `a`/`h` (Show Both Factions' Items applies). A faction only one side can
+  join flags all its items with that side: ATT's `faction()` node's `races`, else the one side every vendor
+  ATT gates on it serves (Azeroth Commerce Authority `a`, Durotar Supply and Logistics `h`, the cities).
+- **Not in Forever yet**: Zandalar Tribe (Zul'Gurub) and Brood of Nozdormu (Temple of Ahn'Qiraj) carry
+  `closed = true` (`common.js` CLOSED_FACTIONS, shared with the Crafting tab); every list and
+  item in them is closed too. Elsewhere an item whose only source is closed content is flagged `x`, and a
+  standing list of only such items is closed (Cenarion Circle's two Ahn'Qiraj plans).
 
 ## Where each piece comes from
 
 - **Standing** (faction and rank), first source to name an item wins: Forever's ItemSparse
-  `MinFactionID`/`MinReputation` (the authority, 468 items), classic-db `item_template.requiredreputation*`
-  (items the client table lacks), AllTheThings' `minReputation` on items and on the quests that reward
-  them (Forever's own, including the Hyjal, Riverglades and Shen'dralas vendors), ForeverDB's `r` fact
-  (`Argent Dawn~5`: faction name and rank). Ranks are 0 to 7, Friendly 4, Honored 5, Revered 6, Exalted 7.
-  An item that ATT lists under both centaur clans or both trade factions sits under both.
+  `MinFactionID`/`MinReputation` (the authority), classic-db `item_template.requiredreputation*`, AllTheThings'
+  `minReputation` (on vendors, quests and items) and its `bubbleDownClassicRep(FACTION, { {Neutral},
+  {Friendly}, {Honored}, {Revered}, {Exalted} })` tiers (rank = 3 + the tier's position), ForeverDB's `r`
+  fact. Ranks are 0 to 7, Friendly 4, Honored 5, Revered 6, Exalted 7. An item that ATT lists under both
+  centaur clans or both trade factions sits under both.
+  - A client row with no faction and no standing means Forever's item asks none: classic-db's standing and
+    ATT's tiers on a classic item do not apply (`dropped`: 51 items, 8 outside the battleground factions;
+    five Mantles of the Dawn left the tab). ATT's own `minReputation` on a vendor or quest, its tiers on
+    Forever's own items (the trade factions' recipes: the vendor asks the standing, the item does not) and
+    ForeverDB's facts still apply, so Furbolg Medicine Pouch and Totem (Gorn One Eye) and the Chromatic
+    Mantle of the Dawn (an Exalted quest) stay.
+  - A vendor's standing makes an item a reputation item only when every vendor ATT lists for it asks one
+    (18 left out: the Timbermaw innkeeper wants Honored, but its water is sold by dozens who do not). A
+    classic-only seller does not count.
 - **Faction names**: there is no Faction table cached. `FACTION_IDS` in the generator is a hand table of
   every id the client or classic-db uses; each pairing is checked against ForeverDB's name for the same
   item (a mismatch throws) and an id not in it throws. ATT's `FACTION_*` names are a second hand table;
   three ids ATT leaves bare (471, 2782, 2826) are named by ATT's own `faction()` comments.
-- **Sellers**: ATT vendor nodes (with their zone from the node's `coord`), ForeverDB's `ns.sold`
-  (vendors players saw in Forever, with the price they saw) and classic-db `npc_vendor` plus
-  `npc_vendor_template` through `creature_template.vendortemplateid`. Names and titles: ForeverDB's NPC
-  list, else classic-db's creature_template, else ATT's comment. Zones: ATT's `MAP.*` name, else
-  ForeverDB's map id turned into a zone name by pairing each item's first vendor with its recorded zone;
-  one vendor (Lokhtos Darkbargainer, Blackrock Depths) is by hand (`VENDOR_ZONES`).
+- **Sellers**: ATT vendor nodes (zone from the node's `coord` or first `coords`) and their `sym` lists,
+  ForeverDB's `ns.sold` and classic-db `npc_vendor` plus `npc_vendor_template` through
+  `creature_template.vendortemplateid`. The sym reader resolves `SymSelector.select("NAME")` (the items under
+  a `symselector` node, e.g. `PREMIER_PVP_ALLIANCE`), `select itemID`, `select npcID` (another vendor's stock),
+  `find`/`exclude headerID`, `exclude itemID` and `pop`; a list with any other step is skipped (99 of 433).
+  Names and titles: ForeverDB's NPC list (its `NPC 32333` placeholders skipped), else classic-db's
+  creature_template, else ATT's comment (`-- Gorhak <Magram Clan Quartermaster>`). Zones: ATT's `MAP.*`
+  name, else ForeverDB's map id turned into a zone name by pairing each item's first vendor with its
+  recorded zone; one vendor (Lokhtos Darkbargainer, Blackrock Depths) is by hand (`VENDOR_ZONES`).
 - **Price**: ItemSparse `BuyPrice` (what the client has), else the price ForeverDB saw, else classic-db's.
   When ATT lists a token cost the vendor charges that (plus gold only if ATT lists gold): the BuyPrice of
   an item sold for tokens is not paid and is ignored. A price shows only where somebody sells the item;
-  a quest reward's BuyPrice is not what anyone pays.
+  a quest reward's BuyPrice is not what anyone pays. Costs written as ATT constants (`MERCHANTS_FAVOR`) are
+  read from `.config/constants/currencies.lua`.
 - **No seller**: a quest reward (ATT's quest, else classic-db quest_template rewards, else ForeverDB's
-  `q` fact) or a drop (ForeverDB's `d` fact), else the tip says "No seller or source known yet."
+  `q` fact) or a drop (ForeverDB's `d` fact: `Dropped by Ragnaros and 5 others (classic drop data).`), else
+  the tip says "No seller or source known yet."
+- **Closed content**: an ATT file that parses to nothing is one ATT commented out whole: Molten Core,
+  Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids, Naxxramas, the world bosses, the Scourge Invasion, the
+  Ahn'Qiraj War Effort, the Scepter of the Shifting Sands, the Elemental Invasions. An unsold item is closed
+  when ATT lists it, or the quest that gives it, only there, or its one drop source is a `CLOSED_NPCS`
+  world boss.
 - **Side**: classic-db's `allowablerace` when it is exactly one faction's races, else all sellers on one
-  side (ForeverDB's side flag, ATT's `races`).
+  side (ForeverDB's side flag, ATT's `races`), else the faction's side.
 
 ## Counts (build 1.60.1.71309)
 
-32 factions, 80 standings, 476 entries, 461 items; 93 KB. Standing sources: the client table 264 items,
-classic-db 33, ATT 125, ForeverDB 39. Sellers known for 307 items, quest rewards 58, drops 1,
-**no source known 95** (mostly Forever's own recipes, The Watchers' signets, Argent Dawn and Cenarion
-Circle patterns: no source we hold says who sells them). No zone is missing. No two sources disagree.
+32 factions, 83 standings, 1053 entries, 724 items; 185 KB. Standing sources: ATT 444 items, the client
+table 255, classic-db 25. Sellers known for 631 items (72 of them classic vendors only), quest rewards 58,
+drops 1, **no source known 34** (The Watchers' 16 signets and two Forever items, ahead of The Barrow
+Deeps; 13 Naxxramas frost patterns, which ATT lists only in its profession catalog; Cenarion Circle's two
+Ahn'Qiraj plans, closed; the Skyborne Tabard).
+Closed: 2 factions, 9 standings, 39 entries. No zone is missing. Two sources disagree: Plans: Bagh Nakh
+and Plans: Stormcarver are Revered in the client and Honored in ATT's tiers; the client wins.
 
 ## Decisions and limits
 
-- Skipped on purpose: the eight battleground factions (336 entries, PvP's tab); "Alliance" and "Horde"
-  at Neutral (a tradeskill signpost and Flayed Demon Skin: not reputation rewards); two test items
-  (Sam's Tome 1164, Test Item 1 4996) that ItemSparse puts behind Argent Dawn with no source anywhere.
+- Skipped on purpose: the eight battleground factions (PvP's tab); "Alliance" and "Horde" at Neutral (a
+  tradeskill signpost and Flayed Demon Skin: not reputation rewards); two test items (Sam's Tome 1164,
+  Test Item 1 4996) that ItemSparse puts behind Argent Dawn with no source anywhere.
+- **Client leftovers** (48, both tabs share the rule, `isLeftover`): no seller, quest or drop in any
+  source, unknown to classic-db and to ATT (live, closed or `.nyi`), and not marked new by ForeverDB. These
+  are the Season of Discovery items the client carries (35 copies of the Brood's Signet Ring, copies of
+  Argent Dawn patterns) and a "Tabard Project" test item.
+- **Not added yet**: the 55 Zandalar Tribe quest rewards classic-db gates (the arcanums, the Signets of
+  the Zandalar, the class trinkets) and about 125 Argent Dawn rewards for Naxxramas. Both need content
+  Forever has not opened, and the generator only lists what a source puts behind a standing; add them with
+  the closed flag when the raids open or the owner asks.
 - City factions (Stormwind, Orgrimmar...) come only from ATT, which lists reward items under standing
-  quests; their sellers are the vendors ATT places there.
-- The price is the base price. Reputation discounts are not applied. ForeverDB's seen price differed from
-  `BuyPrice` for 31 of 333 items with a seen price (mostly Forever's Theramore gear); the client's wins.
-- Items sold by a vendor that only classic-db knows are listed with that vendor even if Forever moved or
-  removed it; ForeverDB's seen vendors and ATT's nodes come first in the tooltip.
-- Rep-gated items with `MinFactionID` 0 (the battleground vendors' gear) belong to PvP.
+  quests and the mount vendors; their sellers are the vendors ATT places there.
+- The price is the base price. Reputation discounts are not applied. Where ForeverDB saw a Forever vendor
+  charge a different price, the tooltip adds it (4 items here, Powderfuse's; the client's price stays in
+  the column).
+- Rep-gated items with `MinFactionID` 0 and a `MinReputation` (the battleground vendors' gear) belong to PvP.
 
 ## Regenerate
 
-`node tools/lootbrowser-data/gen-factions.js <build>` (about 15 seconds; reads `tools/lootbrowser-data/cache/`,
+`node tools/lootbrowser-data/gen-factions.js <build>` (about 30 seconds; reads `tools/lootbrowser-data/cache/`,
 `tools/killvalue-data/cache/<build>/` and classic-db's sqlcache; downloads nothing). run.js fails when the
 file's build is not the allowlist's. `gen-pvp.js` requires this file's readers, so keep its exports.

@@ -160,6 +160,12 @@ const CLOSED_NPCS = new Map([
   [14889, "Emeriss"],
   [14890, "Taerar"],
 ]);
+// Factions whose rewards need a closed raid: the Zandalar Tribe (Zul'Gurub), the Brood of Nozdormu
+// (Ahn'Qiraj). Their groups are closed, their rewards out of Upgrades.
+const CLOSED_FACTIONS = new Map([
+  [270, "Zandalar Tribe"],
+  [910, "Brood of Nozdormu"],
+]);
 const CLOSED_NOTE = "Not in Forever yet: Forever has not opened it.";
 
-module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_NOTE };
+module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_FACTIONS, CLOSED_NOTE };

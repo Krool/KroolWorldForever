@@ -8,59 +8,79 @@ by `tools/lootbrowser-data/gen-pvp.js <build>`, which reuses the readers exporte
 
 - **Battlegrounds**: Warsong Gulch, Arathi Basin, Alterac Valley, Darkspear Islands (the one Forever
   added). Each has:
-  - *Reputation*: lists by standing, Any Standing (sold with no standing needed: tabards), Friendly to
-    Exalted. Both sides' items are in one list, flagged `a` or `h` by the faction that sells them
-    (Show Both Factions' Items applies); an item both sides sell (the Healing and Mana Draughts) has no flag.
+  - *Reputation*: lists by standing, Any Standing (sold with no standing needed), Friendly to Exalted.
+    Both sides' items are in one list, flagged `a` or `h` by the side of the vendors that sell them
+    (Show Both Factions' Items applies); an item both sides' vendors sell has no flag.
   - *Marks of Honor*: Premier gear bought with that battleground's mark, the number being honor points.
 - **Honor Gear**: Premier Alliance and Premier Horde, lists Weapons, Accessories (capes, insignias and the
   Emboldened seals) and one per class. The column is honor points as a plain number; the tooltip has the
   marks, the set (`Part of the Rare set: Lieutenant Commander's Refuge.`) and who sells it.
-- **Rank Gear**: Alliance and Horde, one list per honor rank (`Rank 14: Grand Marshal`, the Horde's
-  `Rank 14: High Warlord`); gold price in the column.
+- **Quartermasters**: Alliance and Horde, one list per honor quartermaster other than the Premier armor
+  and weapon ones (hand table `QUARTERMASTERS`: Master Sergeant Biggins, Lieutenant Karter; Brave
+  Stonehide, Raider Bork): the war mounts (100g), battle standards, Combat potions, tabards and the Greater
+  Insignia (`5250+`: honor and gold), and the Premier accessories they sell. "Dapper" Danik Blackshaft in
+  Alterac Mountains copies Biggins' stock (ATT's sym), so he is the second seller there.
 - Cost column: gold (`27g`), or a plain number that is honor points. Its tooltip says so.
 
 ## Where each piece comes from
 
-- **Battlegrounds, marks, Premier gear and costs, rank titles**: AllTheThings' Forever db, `pvp/`
-  (`battlegrounds/*.lua`, `premier gear.lua` with `cost = { { "i", mark, n }, { "c", 1792, honor } }`,
-  `honor titles.lua` for the rank names). The generator checks each battleground file against its hand
-  table (the mark is listed, the two factions and their `ALLIANCE_ONLY`/`HORDE_ONLY` sides match) and
-  throws on a mismatch.
+- **Battlegrounds, marks, Premier gear and costs, quartermasters, rank titles**: AllTheThings' Forever db,
+  `pvp/` (`battlegrounds/*.lua`, `premier gear.lua` with `cost = { { "i", mark, n }, { "c", 1792, honor } }`,
+  `honor titles.lua` for the rank names) and the quartermasters' vendor nodes in the capitals and Alterac
+  Mountains. The generator checks each battleground file against its hand table (the mark is listed, the
+  two factions and their `ALLIANCE_ONLY`/`HORDE_ONLY` sides match) and throws on a mismatch.
 - **Standing needed**: same as the Factions tab (`docs/features/lootbrowser-factions.md`): ItemSparse
-  `MinFactionID`/`MinReputation`, classic-db, ATT, ForeverDB. One more case belongs here: the
-  battleground vendors' gear has `MinReputation` but `MinFactionID` 0 (127 items, 114 of them Warsong
-  Gulch's). The faction is the vendor's: the battleground file ATT lists the vendor in, and the side
-  of its node. An item several battlegrounds' vendors sell shows in each, and its tooltip then says
-  "Needs Honored with the faction of the battleground that sells it."
-- **Sellers and prices**: as the Factions tab (ATT nodes, ForeverDB's seen vendors, classic-db). A
-  Premier item's seller is the one ForeverDB saw.
-- **Rank gear**: ItemSparse `RequiredPVPRank` (5 to 18 is rank 1 to 14, checked against Grand Marshal's
-  Longsword = 18 = ATT's rank 14), sold by one of the eight classic quartermasters. Side = the capital the
-  seller is in (Stormwind City, Orgrimmar; the generator throws on any other).
+  `MinFactionID`/`MinReputation`, classic-db, ATT, ForeverDB. Two cases belong here:
+  - The battleground vendors' gear with `MinReputation` but `MinFactionID` 0 (127 items, 114 of
+    them Warsong Gulch's): the faction is the vendor's, the battleground file ATT lists the vendor in and the
+    side of its node. An item several battlegrounds' vendors sell shows in each, and its tooltip then says
+    "Needs Honored with the faction of the battleground that sells it."
+  - Alterac Valley's gear: the client's rows name no faction and no standing, and ATT's vendor nodes none,
+    so it is under Any Standing (the Factions tab's rule: a client row with neither means none). Its
+    tooltip keeps classic's: `Forever's item data asks none; classic needed Exalted with Stormpike Guard.`
+    (43 items). The shared rewards (The Unstoppable Force, the tomes...) are both sides', unflagged.
+- **Sellers and prices**: as the Factions tab (ATT nodes and sym lists, ForeverDB's seen vendors,
+  classic-db; `Classic vendor:` when only classic data names one; `Seen sold for X in Forever.` when
+  ForeverDB saw a Forever vendor charge another price than the client's, 25 items, mostly Darkspear
+  Islands gear). A Premier item's sellers come from the quartermasters' sym lists
+  (`SymSelector.select("PREMIER_PVP_ALLIANCE")` minus the weapons, and so on): Captain Dirgehammer and
+  Blazik Fireclaw for Alliance armor, Captain O'Neal and Nixi Fireclaw for the Grand Marshal weapons.
+- **Premier set line**: ATT's `-- Rare set: ...` comment, kept only where ItemSparse's `ItemSet` says the
+  piece is in a set (359 lines; 134 comments dropped: bracers, belts and the accessories after a class).
+- **Premier pieces both sides sell**: the eight Emboldened seals sit under the Alliance in ATT and Lady
+  Palanseer's stock selects them too: listed on both sides, unflagged.
+- **A Premier piece ATT lacks**: one ForeverDB saw a Premier quartermaster sell, named `Premier ...`, joins
+  the list its nearest lower and higher ids on that side share (both, or it is left out and logged):
+  Premier Chain Headguard, Horde Hunter.
+- **Quartermasters' goods**: the vendor's ATT stock (explicit and sym). A client `RequiredPVPRank` would
+  show as `Needs rank N, Title.`; none of these has one, so where classic-db had one the tooltip says
+  `Forever's item data asks no rank; classic needed rank 11, Commander.` (war mounts).
 
 ## Counts (build 1.60.1.71309)
 
-8 groups, 68 lists, 1433 entries, 1276 items; 253 KB. Premier gear 537 items (Alliance 273, Horde 264), of
-which 153 have a cost in ATT, all Alliance. Rank gear 286 of the 449 items with a rank requirement.
+8 groups, 48 lists, 1181 entries, 1008 items; 234 KB. Premier gear 538 items (Alliance 273, Horde 265;
+each group shows 273 with the eight seals both sides sell), of which 153 have a cost in ATT, all filed
+under the Alliance. Quartermasters' goods 26 entries.
+Battleground items with no standing 48.
 
 ## What the data does not say (read before trusting a number)
 
-- **Premier costs**: ATT lists them for the Alliance's Rare sets only. The epic set pieces (rank sets
-  with no cost in ATT) and every Horde Premier item show a blank column and "No cost known yet." The
-  Horde group's tooltip says so. Honor prices for the mirrors are not guessed.
-- **Rank gear**: the client has 449 items with a rank requirement, ForeverDB saw the quartermasters in
-  Stormwind and Orgrimmar, and ATT calls Forever's ranks "a renown track" (14 rank titles, achievements
-  for ranks 3, 7, 10, 13 and 14). No Forever source gives the prices or the way a rank is earned. So the
-  tab lists the 286 items a quartermaster sells, at the client's `BuyPrice`, and the group tooltip and
-  footer say the current prices are not confirmed. The 163 rank items with no quartermaster in any source
-  (some mounts and armor pieces, e.g. Commander's Steed) are left out.
+- **Premier costs**: ATT lists them for the Alliance's Rare sets and the seals only. The epic set pieces
+  and the Horde's Premier pieces show a blank column and "No cost known yet." The Horde group's tooltip
+  says so. Honor prices for the mirrors are not guessed.
+- **The classic rank gear is not listed.** The client still has 449 items with a rank requirement, but
+  ATT files them in `.nyi/pvp gear.lua` as never implemented ("the WoW Forever quartermasters only sell
+  the Premier versions"), and ForeverDB saw none sold in Forever. The generator throws if one of them
+  reaches the tab.
 - Care packages and similar quest rewards show `Quest` where a quest gives them.
 - ATT puts the Premier pieces in Alliance and Horde sections only; class lists combine its Epic and Rare
   sets, epic first.
+- Client leftovers (no source anywhere, unknown to classic-db and ATT) stay out, as on the Factions tab:
+  here the "Tabard Project (Aidan)" test item behind Arathi Basin.
 - Battleground faction names come from the hand table `FACTION_IDS` and ATT's names in gen-factions.js.
 
 ## Regenerate
 
-`node tools/lootbrowser-data/gen-pvp.js <build>` (about 20 seconds; local files only, nothing is
+`node tools/lootbrowser-data/gen-pvp.js <build>` (about 30 seconds; local files only, nothing is
 downloaded). It needs `gen-factions.js` beside it. run.js fails when the file's build is not the
 allowlist's.
