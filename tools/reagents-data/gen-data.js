@@ -268,6 +268,9 @@ const NEVER_LEARNABLE = new Set([12719, 12720, 12722, 12900, 12904]);
 const droppedNames = [];
 let hiddenResults = 0;
 let shifted = 0;
+let retiredSkipped = 0;
+// Blizzard's markers for what is not in the game: "NYI" (not yet implemented), "OLD", "Deprecated".
+const RETIRED = /\bNYI\b|\bOLD\b|\bDeprecated\b/;
 const foreverSources = JSON.parse(fs.readFileSync(path.join(__dirname, "forever-sources.json"), "utf8")).recipes;
 let handUsed = 0;
 for (const [spell, rec] of [...recipes]) {
@@ -299,7 +302,12 @@ for (const [spell, rec] of [...recipes]) {
   if (trainerLevel.has(spell)) rec.sources.add("T");
   if (questSpells.has(spell)) rec.sources.add("Q");
   let itemLearn = 0;
-  for (const item of known || []) {
+  // A retired copy ("OLD", "NYI", "Deprecated" in its name) still teaches in the tables but is not in the
+  // game: its skill and source count only when no live item teaches the recipe (Guardian Cloak: the old
+  // pattern said 125, the live one 160).
+  const live = [...(known || [])].filter((item) => !RETIRED.test(items.get(item).Display_lang));
+  if (live.length < (known ? known.size : 0)) retiredSkipped++;
+  for (const item of live.length ? live : known || []) {
     const from = itemSources.get(item);
     if (from && from.size) for (const l of from) rec.sources.add(l);
     else rec.sources.add("R");
@@ -414,4 +422,4 @@ console.log(`Data.lua: ${recipes.size} recipes in ${lines.size} professions, ${u
 console.log("skipped", JSON.stringify(skipped), "dropped", JSON.stringify(dropped));
 console.log(`kept ${hiddenResults} recipes whose crafted item the client hides; shifted ${shifted} trainer levels by Forever's threshold change`);
 console.log("dropped as unobtainable (no teaching item in the client): " + droppedNames.join(", "));
-console.log(`learn level known for ${withLearn}; sources ${JSON.stringify(bySource)}; ${handUsed} from forever-sources.json`);
+console.log(`learn level known for ${withLearn}; sources ${JSON.stringify(bySource)}; ${handUsed} from forever-sources.json; ${retiredSkipped} recipes skip a retired teaching item`);

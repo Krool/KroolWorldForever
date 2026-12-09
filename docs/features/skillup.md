@@ -429,8 +429,10 @@ and Leatherworking 225.
   nothing is known; it replaced "Not counted: what learning it costs."). `Trainers.lua` `costs.buy[recipe]`
   is Forever's ItemSparse BuyPrice of the item that teaches it (the lowest; the client has no buy
   price outside a merchant window), shown where the source has V or QuestieDB names a seller;
-  `costs.fee[recipe]` is the lowest classic-db `spellcost` among the trainers (classic's fee, Forever may
-  differ), shown where the source has T. The auction price is Auctionator's for the cheapest teaching
+  `costs.fee[recipe]` is the fee ForeverDB.net's players saw at Forever's trainers (`Data/Recipes.lua`,
+  recipeInfo `tc`; 0.42.5), else the lowest classic-db `spellcost`, shown where the source has T. On 71309
+  classic-db's was a tenth lower on 230 of 416 recipes (45c where Forever asks 50c) and far off on a few;
+  ForeverDB has a fee for all 434. Its credit line is in Trainers.lua's header and README's License section. The auction price is Auctionator's for the cheapest teaching
   item (`root.AuctionPrice`, marked "(old)" past `root.AuctionStale`). Tough Scorpid Breastplate's
   pattern, 8395, is 40s.
 - **Unseen in game:** that `C_SpellBook.IsSpellKnown(10656)` answers for a specialization in Forever,

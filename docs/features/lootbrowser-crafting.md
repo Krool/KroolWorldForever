@@ -94,8 +94,8 @@ footer tooltip. Nothing is downloaded: the generator throws when a cached file i
 - **Closed** needs every way to be closed: a recipe that also drops in the open world or sells for open reputation
   stays open. A creature with no spawn in classic-db counts as open. Hydraxian Waterlords, Thorium Brotherhood,
   Argent Dawn and Cenarion Circle recipes are open (only `CLOSED_FACTIONS` close a reputation).
-- The trainer fee is ForeverDB's, seen at a Forever trainer. Skill-Up Odds shows classic-db's fee, which differs on
-  257 of 363 recipes (199 exactly 10/9 apart); not settled here.
+- The trainer fee is ForeverDB's, seen at a Forever trainer. Skill-Up Odds uses the same since 0.42.5 (it had
+  classic-db's, a tenth lower on most recipes).
 - No yellow, green or grey line: Skill-Up Odds shows those.
 
 ## Regenerate

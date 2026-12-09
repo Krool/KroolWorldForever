@@ -1042,7 +1042,7 @@ local _, pantsLines = ns.TipLines(pants)
 check("tooltip: not known", has(pantsLines, "You do not know this recipe."), true)
 check("tooltip: how and from what skill", has(pantsLines, "Learn it from a trainer, from skill 25."), true)
 check("tooltip: where the reagents came from", has(pantsLines, "so these come from the recipe data"), true)
-check("tooltip: a trainer's fee, not counted in a point", has(pantsLines, "45c|r at a trainer") and has(pantsLines, ", not counted in a point's cost."), true)
+check("tooltip: a trainer's fee, not counted in a point", has(pantsLines, "50c|r at a trainer") and has(pantsLines, ", not counted in a point's cost."), true)
 local _, shirtLines = ns.TipLines(unk[SHIRT])
 check("tooltip: a stand-in skill says so", has(shirtLines, "shows from its yellow skill (35)"), true)
 

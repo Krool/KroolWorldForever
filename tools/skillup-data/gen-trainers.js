@@ -1,7 +1,7 @@
 // Skill-Up Odds' trainer data (Krool World Forever, feature "skillup"): who teaches each profession's
 // next rank, and where they stand.
 //
-// Bakes Features/SkillUp/Trainers.lua from two sources:
+// Bakes Features/SkillUp/Trainers.lua from these sources:
 //   - Forever's own tables (wago.tools, the given build): the rank spells (SpellEffect 44, "skill
 //     step": its skill line and step, 1 Apprentice to 4 Artisan), the books that teach a rank
 //     (ItemEffect), the flight masters (TaxiNodes, to name a town) and whose side an NPC is on
@@ -12,6 +12,8 @@
 //     RewSpell/RewSpellCast, and its giver in creature_questrelation), and where each NPC stands
 //     (creature: map 0 or 1, never an event-only spawn).
 //
+//   - ForeverDB.net's Data/Recipes.lua (GPL-3.0 with an attribution term), from Loot Browser's hand-downloaded
+//     cache (tools/lootbrowser-data/cache/foreverdb): the fee each recipe's trainer asks in Forever.
 //   - forever-teachers.json (beside this file), by hand: the rank teachers Forever added (Dalaran in
 //     Alterac, Riverglades, Zephras Isle, Mount Hyjal...), which the classic-db cannot know. Its
 //     "about" says where each fact came from.
@@ -335,7 +337,7 @@ const recipeItemOf = new Map(); // recipe item -> recipe (ReagentUses' teaches)
 }
 
 // A trainer's spell teaches a recipe through its learn effect (effect 36), as reagents-data does.
-const teachOf = new Map(); // teach spell -> recipe
+const teachOf = new Map(); // teach spell -> [recipe, ...] (one spell may teach several: 12768)
 const effectOf = new Map(); // spell -> { name, effect1 }
 {
   const c = cols("spell_template");
@@ -343,7 +345,11 @@ const effectOf = new Map(); // spell -> { name, effect1 }
     const id = +r[c.id];
     effectOf.set(id, { name: r[c.spellname], effect1: +r[c.effect1] });
     for (const n of [1, 2, 3]) {
-      if (+r[c["effect" + n]] === 36 && recipeIds.has(+r[c["effecttriggerspell" + n]])) teachOf.set(id, +r[c["effecttriggerspell" + n]]);
+      const taughtSpell = +r[c["effecttriggerspell" + n]];
+      if (+r[c["effect" + n]] === 36 && recipeIds.has(taughtSpell)) {
+        if (!teachOf.has(id)) teachOf.set(id, []);
+        if (!teachOf.get(id).includes(taughtSpell)) teachOf.get(id).push(taughtSpell);
+      }
     }
   }
 }
@@ -411,16 +417,47 @@ const fees = new Map(); // recipe -> the lowest fee a trainer asks (copper)
     const c = cols(t);
     for (const r of db.rows(t)) {
       const spell = +r[c.spell];
-      const recipe = recipeIds.has(spell) ? spell : teachOf.get(spell);
-      if (!recipe) continue;
-      for (const npc of t === "npc_trainer" ? [+r[c.entry]] : byTemplate.get(+r[c.entry]) || []) {
-        if (!npcs.get(npc) || npcs.get(npc).trainerType !== 2) continue;
-        const cost = +r[c.spellcost];
-        if (hasTrainer.has(recipe) && cost > 0 && (!fees.has(recipe) || cost < fees.get(recipe))) fees.set(recipe, cost);
-        if (!teachers.has(recipe)) teachers.set(recipe, new Set());
-        teachers.get(recipe).add(npc);
+      const taughtRecipes = recipeIds.has(spell) ? [spell] : teachOf.get(spell) || [];
+      for (const recipe of taughtRecipes) {
+        for (const npc of t === "npc_trainer" ? [+r[c.entry]] : byTemplate.get(+r[c.entry]) || []) {
+          if (!npcs.get(npc) || npcs.get(npc).trainerType !== 2) continue;
+          const cost = +r[c.spellcost];
+          if (hasTrainer.has(recipe) && cost > 0 && (!fees.has(recipe) || cost < fees.get(recipe))) fees.set(recipe, cost);
+          if (!teachers.has(recipe)) teachers.set(recipe, new Set());
+          teachers.get(recipe).add(npc);
+        }
       }
     }
+  }
+}
+// The fee Forever's trainers ask (0.42.5): ForeverDB.net's Data/Recipes.lua (recipeInfo's tc, in copper), seen by
+// its players at Forever's trainers; classic-db's only where ForeverDB has none. On build 71309 classic-db's was
+// lower on 230 of 416 recipes by exactly a tenth (it asks 45 where Forever asks 50) and far off on a few.
+// ForeverDB is downloaded by hand into Loot Browser's cache (docs/features/lootbrowser.md); its credit line is
+// copied into Trainers.lua's header, as its NOTICE.txt asks.
+const FDB_RECIPES = path.join(__dirname, "..", "lootbrowser-data", "cache", "foreverdb", "ForeverDB", "Data", "Recipes.lua");
+if (!fs.existsSync(FDB_RECIPES)) throw new Error("ForeverDB's Recipes.lua is missing: " + FDB_RECIPES + " (see docs/features/lootbrowser.md)");
+const fdbText = fs.readFileSync(FDB_RECIPES, "utf8");
+const fdbCredit = fdbText.split(/\r?\n/)[0];
+if (!fdbCredit.startsWith("-- Data: ForeverDB.net (https://foreverdb.net)")) throw new Error("Recipes.lua's first line is not ForeverDB's credit line any more");
+const fdbBuild = (fdbCredit.match(/build (\d+(?:\.\d+)+)/) || [])[1];
+if (fdbBuild !== build) console.warn(`ForeverDB's Recipes.lua is for build ${fdbBuild}, not ${build}`);
+const infoLine = fdbText.split(/\r?\n/).find((l) => l.startsWith("ns.recipeInfo = "));
+if (!infoLine) throw new Error("Recipes.lua lacks ns.recipeInfo");
+const feeStats = { forever: 0, classic: 0, changed: 0 };
+{
+  const seen = new Map();
+  for (const m of infoLine.matchAll(/\[(\d+)\]=\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)) {
+    const tc = m[2].match(/\btc=(\d+)/);
+    if (tc && +tc[1] > 0) seen.set(+m[1], +tc[1]);
+  }
+  if (seen.size < 300) throw new Error("Recipes.lua: only " + seen.size + " trainer fees read");
+  for (const recipe of hasTrainer) {
+    if (seen.has(recipe)) {
+      if (fees.get(recipe) !== seen.get(recipe)) feeStats.changed++;
+      fees.set(recipe, seen.get(recipe));
+      feeStats.forever++;
+    } else if (fees.has(recipe)) feeStats.classic++;
   }
 }
 const taught = new Map(); // recipe -> { npcs: [id], spec }
@@ -504,7 +541,9 @@ out += "--   level, skill, English quest title }, ... }: a specialization (a tra
 out += "--   of a profession's spell chain, which a quest rewards) and the quests that grant it: the giver, the\n";
 out += "--   character level and the profession skill the quest asks.\n";
 out += "-- costs.buy[recipe] = the vendor price in copper of the recipe item that teaches it (the lowest);\n";
-out += "--   costs.fee[recipe] = the lowest fee a trainer asks for it, in copper (classic-db's spellcost).\n\n";
+out += "--   costs.fee[recipe] = the fee a trainer asks for it, in copper: what ForeverDB.net's players saw at\n";
+out += "--   Forever's trainers, else the lowest classic-db spellcost.\n";
+out += fdbCredit + "\n\n";
 out += "local _, root = ...\n";
 out += 'local ns = root.Feature("skillup")\n\n';
 out += "ns.Trainers = {\n";
@@ -567,7 +606,7 @@ out += "}\n";
 fs.writeFileSync(OUT, out);
 console.log(
   `wrote ${path.relative(process.cwd(), OUT)}: ${count} sources, ${usedNpcs.size} NPCs, ` +
-    `${buys.size} recipe item prices, ${fees.size} trainer fees; ${taught.size} recipes with named teachers (${[...taught.values()].filter((t) => t.spec).length} with a specialization: ` +
+    `${buys.size} recipe item prices, ${fees.size} trainer fees (${feeStats.forever} seen in Forever, ${feeStats.changed} changed from classic-db, ${feeStats.classic} classic-db only); ${taught.size} recipes with named teachers (${[...taught.values()].filter((t) => t.spec).length} with a specialization: ` +
     `${[...usedSpecs].map((s) => spellName.get(s)).join(", ")}), ` +
     `${rankOf.size} rank spells, ${books.size} books; dropped ${dropped.noSpawn} with no spawn, ${dropped.hostile} hostile to both`
 );
