@@ -144,7 +144,9 @@ handled).
   ATT's ItemSearchName and ItemDB, then classic-db.
 - Per-item flags are documented in Data.lua's header. Its header also carries the credits: ForeverDB's
   line verbatim, EG Link's CC BY 4.0 credit with "Changed: joined with other sources", ATT's full MIT
-  notice and classic-db. README's License section repeats them.
+  notice and classic-db. README's License section repeats them. **When the hold lifts:** that section
+  says QuestieDB "is not bundled", but TabUpgrades.lua bundles quest titles taken from ForeverDB's
+  QuestQuestie.lua (QuestieDB, GPL-3.0): credit it there as bundled data.
 - Counts for 71309: 32 instances, 371 loot lists, 4224 loot rows, 2713 items; 866 `w` rows, 237 `n`,
   628 `m` (before the 2026-12-09 fixes: 359 lists, 4518 rows, 1115 `w`, 452 `n`, 928 `m`).
 - run.js fails when Data.lua's build is not the allowlist's, like the other generated files.

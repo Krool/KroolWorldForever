@@ -224,7 +224,7 @@ do
 	-- A piece no source places says so; one other tabs place says what they say.
 	check("sets: Thero-shan's armor has no source known", Tip(7950):find("not known yet", 1, true) ~= nil, true)
 	check("sets: Defender of the Barkskin is sold for Barkskin Burrow beads", Tip(268873):find("Dala Fairmaw", 1, true) ~= nil, true)
-	check("sets: a Premier piece is on the PvP tab", Tip(272786):find("PvP tab", 1, true) ~= nil, true)
+	check("sets: a Premier piece names its PvP tab seller", Tip(272786):find("Sold by Captain Dirgehammer", 1, true) ~= nil, true)
 
 	-- The text: no set bonus left with the client's "?" for a number, and "1 of 2 pieces has".
 	local odd = 0
