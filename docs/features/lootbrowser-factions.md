@@ -35,7 +35,9 @@ Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Dat
 - **Not in Forever yet**: Zandalar Tribe (Zul'Gurub) and Brood of Nozdormu (Temple of Ahn'Qiraj) carry
   `closed = true` (`common.js` CLOSED_FACTIONS, shared with the Crafting tab); every list and
   item in them is closed too. Elsewhere an item whose only source is closed content is flagged `x`, and a
-  standing list of only such items is closed (Cenarion Circle's two Ahn'Qiraj plans).
+  standing list of only such items is closed (Cenarion Circle's two Ahn'Qiraj plans), as is a faction of only such
+  lists (Hydraxian Waterlords, whose only items are the frost bracers patterns). A closed item with no source
+  says where it comes from (`From Ruins of Ahn'Qiraj.`); the window adds the "Not in Forever yet" line.
 
 ## Where each piece comes from
 
@@ -79,7 +81,10 @@ Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Dat
   Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids, Naxxramas, the world bosses, the Scourge Invasion, the
   Ahn'Qiraj War Effort, the Scepter of the Shifting Sands, the Elemental Invasions. An unsold item is closed
   when ATT lists it, or the quest that gives it, only there, or its one drop source is a `CLOSED_NPCS`
-  world boss.
+  world boss. The 13 Naxxramas frost patterns and plans (Glacial, Polar, Icy Scale, Icebane) are a hand list
+  (`FROZEN_RUNE_PATTERNS`): the crafts they teach need Frozen Runes, which only Naxxramas gives, and no
+  source names a seller. Their tip: `From Naxxramas: the crafts it teaches need Frozen Runes.` An id in the
+  list that is not on the tab throws.
 - **Side**: classic-db's `allowablerace` when it is exactly one faction's races, else all sellers on one
   side (ForeverDB's side flag, ATT's `races`), else the faction's side.
 
@@ -87,10 +92,9 @@ Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Dat
 
 32 factions, 83 standings, 1053 entries, 724 items; 185 KB. Standing sources: ATT 444 items, the client
 table 255, classic-db 25. Sellers known for 631 items (72 of them classic vendors only), quest rewards 58,
-drops 1, **no source known 34** (The Watchers' 16 signets and two Forever items, ahead of The Barrow
-Deeps; 13 Naxxramas frost patterns, which ATT lists only in its profession catalog; Cenarion Circle's two
-Ahn'Qiraj plans, closed; the Skyborne Tabard).
-Closed: 2 factions, 9 standings, 39 entries. No zone is missing. Two sources disagree: Plans: Bagh Nakh
+drops 1, closed with no other source 15 (the 13 frost patterns, Cenarion Circle's two Ahn'Qiraj plans), **no
+source known 19** (The Watchers' 16 signets and two Forever items, ahead of The Barrow Deeps; the Skyborne
+Tabard). Closed: 3 factions, 10 standings, 52 entries. No zone is missing. Two sources disagree: Plans: Bagh Nakh
 and Plans: Stormcarver are Revered in the client and Honored in ATT's tiers; the client wins.
 
 ## Decisions and limits

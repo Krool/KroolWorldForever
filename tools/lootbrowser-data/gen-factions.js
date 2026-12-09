@@ -69,6 +69,14 @@ for (const [id, name] of C.CLOSED_FACTIONS) {
   closedFactions.set(name, C.CLOSED_MAPS.get(CLOSED_RAID[id]) || "");
 }
 
+// The Naxxramas frost patterns and plans (Glacial, Polar, Icy Scale, Icebane): closed, as the crafts they teach need
+// Frozen Runes (22682), which only Naxxramas gives. Ids by hand: the patterns from ATT's profession db (tailoring.lua,
+// leatherworking.lua: listed with no seller), the Icebane plans from the client (ATT has only their spells,
+// blacksmithing.lua and naxxramas.lua). The pieces they make are in ATT's "crafted items/06 - Added With
+// Naxxramas.lua" and naxxramas.lua, both commented out, and classic-db names no seller. No other item on the tab
+// has a source that asks for Frozen Runes. Each must be on the tab (a missing one throws).
+const FROZEN_RUNE_PATTERNS = new Set([22684, 22685, 22686, 22687, 22692, 22694, 22695, 22696, 22697, 22698, 22703, 22704, 22705]);
+
 // The battleground factions: PvP's tab.
 const PVP_FACTIONS = new Set([
   "The League of Arathor", "The Defilers", "Frostwolf Clan", "Stormpike Guard", "Warsong Outriders",
@@ -688,6 +696,7 @@ function makeSeller(g) {
       // source is a closed world boss
       closed = att.closedItem(id) || (source && source.quest ? att.closedQuest(source.quest) : "");
       if (!closed && source && source.kind === "drop" && source.sources <= 1 && [...C.CLOSED_NPCS.values()].includes(source.text)) closed = source.text;
+      if (!closed && !source && FROZEN_RUNE_PATTERNS.has(id)) closed = "Naxxramas";
     }
     const out = { list, cost, copper, stack, perVendor, seen, side, source, closed };
     sellerCache.set(id, out);
@@ -734,7 +743,7 @@ function makeInfo(g, seller) {
     if (!n) throw new Error(`cost ${k} ${id} has no name`);
     return n;
   };
-  const noZone = new Set(), counts = { sold: 0, classicOnly: 0, quest: 0, drop: 0, unknown: 0, tokens: 0, priced: 0, free: 0, seenPrice: 0, perVendor: 0, closed: 0 };
+  const noZone = new Set(), counts = { sold: 0, classicOnly: 0, quest: 0, drop: 0, unknown: 0, tokens: 0, priced: 0, free: 0, seenPrice: 0, perVendor: 0, closed: 0, closedOnly: 0 };
   const counted = new Set();
   const costText = (cost, copper, stack) => {
     const parts = (cost || []).map((c) => `${c.n} ${lookup(c.k, c.id)}`);
@@ -792,6 +801,9 @@ function makeInfo(g, seller) {
       const more = s.source.sources > 1 ? ` and ${plural(s.source.sources - 1, "other", "others")}` : "";
       lines.push(sentence(`Dropped by ${s.source.text}${more}${s.source.classic ? " (classic drop data)" : ""}`));
       col = "Drop";
+    } else if (s.closed) {
+      if (once) counts.closedOnly++;
+      lines.push(FROZEN_RUNE_PATTERNS.has(id) ? "From Naxxramas: the crafts it teaches need Frozen Runes." : `From ${s.closed}.`);
     } else {
       if (once) counts.unknown++;
       lines.push("No seller or source known yet.");
@@ -980,6 +992,7 @@ function main(build) {
   const out = path.join(g.P.FEATURE, "TabFactions.lua");
   fs.writeFileSync(out, L.join("\n") + "\n");
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
+  for (const id of FROZEN_RUNE_PATTERNS) if (!used.has(id)) throw new Error(`FROZEN_RUNE_PATTERNS: ${id} is not on the tab`);
   console.log(`${nFactions} factions, ${nLists} standings, ${nEntries} entries, ${ids.length} items; closed: ${groups.filter((x) => x.closed).length} factions, ${nClosedLists} standings, ${nClosedEntries} entries`);
   console.log(`skipped: pvp factions ${skipped.pvp}, signposts ${skipped.other}, test items ${skipped.test}, client leftovers ${skipped.leftover}`);
   console.log(`vendor standings left out (other vendors sell the item without one): ${g.notGated}; client names no standing (classic-db's left out): ${g.dropped.size} items, ${[...g.dropped.keys()].filter((id) => !PVP_FACTIONS.has(g.dropped.get(id).name)).length} outside the battleground factions`);

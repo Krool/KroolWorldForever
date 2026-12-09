@@ -161,6 +161,12 @@ do
 	check("factions: a list of it is closed too", Find("Zandalar Tribe", "Friendly").closed, true)
 	check("factions: an Ahn'Qiraj Cenarion plan is closed in an open faction", Entry(Find("Cenarion Circle", "Revered"), 22219) and Entry(Find("Cenarion Circle", "Revered"), 22219).closed, true)
 	check("factions: an open item is not", Entry(ad, 13724).closed, nil)
+	-- The Naxxramas frost patterns: their crafts need Frozen Runes, so they are closed and say where they come from.
+	local glacial = Entry(Find("Argent Dawn", "Revered"), 22684)
+	check("factions: Pattern: Glacial Gloves is closed", glacial and glacial.closed, true)
+	check("factions: its tip names Naxxramas, not an unknown source", Tip(22684):find("From Naxxramas: the crafts it teaches need Frozen Runes.", 1, true) ~= nil
+		and Tip(22684):find("No seller or source known yet.", 1, true) == nil, true)
+	check("factions: Hydraxian Waterlords, holding only the frost bracers patterns, is closed", Group("Hydraxian Waterlords").closed, true)
 
 	-- Left out: the client's leftovers (the Season of Discovery copies of the Brood ring), and items the client asks no standing for.
 	check("factions: Brood of Nozdormu has its 15 rings, not the client's copies", #ns.CatalogItems(Find("Brood of Nozdormu", "Neutral")) == 3 and d.items[234016] == nil, true)
