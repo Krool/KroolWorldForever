@@ -623,22 +623,21 @@ function ns.RefreshWindow()
 	frame.mid.colHead:SetText(key == "dungeons" and "Items" or "")
 	frame.note:SetText((Footer(key)))
 
-	if key == "upgrades" then
-		-- Upgrades fills the panes itself (its own file).
-		local ok = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
-		if not ok then
-			Fill(frame.mid, {})
-			Fill(frame.right, {})
-		end
-		return
-	end
 	local mid, right, emptyText
-	if key == "dungeons" then
+	frame.right.subW = frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
+	if key == "upgrades" then
+		-- Upgrades.lua builds its rows (and sets the pane titles); the window lays them out like any tab's.
+		local ok, left, m, r, e = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
+		if not ok then
+			left, m, r, e = {}, {}, {}, "Upgrades could not be listed: /kw errors says why."
+		end
+		Fill(frame.left, left or {})
+		mid, right, emptyText = m or {}, r or {}, e or "Nothing listed."
+	elseif key == "dungeons" then
 		mid, right, emptyText = RefreshDungeons()
 	else
 		mid, right, emptyText = RefreshCatalog(key)
 	end
-	frame.right.subW = frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
 	Fill(frame.mid, mid)
 	Fill(frame.right, right)
 
