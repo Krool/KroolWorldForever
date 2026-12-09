@@ -760,6 +760,60 @@ local function KillValueLists()
 	return kv ~= nil and kv.enabled and not kv.embedded and true or false
 end
 
+-- The other tabs' groups and lists by name (a set, a faction, a battleground, a profession's list), each
+-- opening the window there; a group that matches stands for its lists. Up to 8 a tab.
+local function CatalogResults(out, words)
+	for _, key in ipairs(ns.TabKeys()) do
+		local d = ns.TabData[key]
+		if type(d) == "table" and type(d.groups) == "table" then
+			local n, label = 0, ns.TabLabel(key)
+			local function Add(gi, li, name, where)
+				n = n + 1
+				out[#out + 1] = {
+					name = name,
+					text = name .. (where and (DIM .. ", " .. where .. "|r") or ""),
+					right = DIM .. label .. "|r",
+					icon = ns.icon,
+					tip = { name, { (where and (where .. ", ") or "") .. "Loot Browser's " .. label .. " tab.", "Click to open it there." } },
+					open = function()
+						ns.OpenAt(key, gi, li)
+					end,
+				}
+			end
+			for gi, g in ipairs(d.groups) do
+				if n >= 8 then
+					break
+				end
+				if not g.head and not ns.CatalogGroupHidden(g) then
+					local gname = tostring(g.name or "")
+					if Matches(gname:lower(), words) then
+						Add(gi, nil, gname, nil)
+					else
+						for li, l in ipairs(g.lists or {}) do
+							if n < 8 and not l.head and not ns.CatalogListHidden(l) and Matches((tostring(l.name or "") .. " " .. gname):lower(), words) then
+								Add(gi, li, tostring(l.name), gname)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- A page's first row: the same thing in the window.
+local function OpenRow(key, a, b)
+	return {
+		name = "Open in Loot Browser",
+		text = "Open in Loot Browser",
+		icon = ns.icon,
+		tip = { "Open in Loot Browser", { "The window, on this." } },
+		open = function()
+			ns.OpenAt(key, a, b)
+		end,
+	}
+end
+
 function ns.Search(words)
 	local out = {}
 	local bosses, items = ns.Find(words)
@@ -776,6 +830,7 @@ function ns.Search(words)
 			out[#out + 1] = SourceEntry(inst, n, DIM .. inst.name .. "|r")
 		end
 	end
+	CatalogResults(out, words)
 	if KillValueLists() then
 		return out
 	end
@@ -814,7 +869,7 @@ function ns.SearchPage(key)
 		if not inst then
 			return nil
 		end
-		local rows = {}
+		local rows = { OpenRow("dungeons", inst, 1) }
 		for _, s in ipairs(ns.Sections(inst, true)) do
 			if s.head then
 				rows[#rows + 1] = { header = s.head }
@@ -831,7 +886,7 @@ function ns.SearchPage(key)
 		if not src then
 			return nil
 		end
-		local rows = {}
+		local rows = { OpenRow("dungeons", inst, ns.SourceByKey(inst, b)) }
 		DropRows(rows, ns.Shown(src))
 		rows[#rows + 1] = { note = ns.NOTE }
 		return {
@@ -841,12 +896,17 @@ function ns.SearchPage(key)
 		}
 	elseif kind == "i" then
 		local rows = {}
+		local best
 		for _, w in ipairs(ns.Drops(a)) do
 			rows[#rows + 1] = SourceEntry(w.inst, w.n, ns.ChanceText(w.e) .. DIM .. ", " .. w.inst.name .. "|r")
+			if not best or (best.inst.closed and not w.inst.closed) then
+				best = w
+			end
 		end
 		if #rows == 0 then
 			return nil
 		end
+		table.insert(rows, 1, OpenRow("dungeons", best.inst, best.n))
 		rows[#rows + 1] = { note = ns.NOTE }
 		return { title = ns.Colored(a), icon = Icon(a), item = a, rows = rows }
 	end

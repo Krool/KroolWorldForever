@@ -897,6 +897,25 @@ function ns.ShowTab(key)
 	ns.RefreshWindow()
 end
 
+-- Opens the window on a tab and its choice, for the hub search's results and pages: a dungeon's boss
+-- (inst, n) on Dungeons, or a catalog's group and list (gi, li).
+function ns.OpenAt(key, a, b)
+	if not (ns.enabled and ns.db and ns.TabAvailable(key)) then
+		return
+	end
+	ns.db.tab = key
+	newerPick = nil
+	ClearSearch()
+	if key == "dungeons" then
+		if type(a) == "table" then
+			ns.Select(a, b or 1)
+		end
+	elseif a then
+		ns.CatalogSelect(key, a, b)
+	end
+	ns.OnOpen()
+end
+
 -- The window's pieces an Upgrades file uses to fill the panes the same way.
 function ns.WindowKit()
 	return { Fill = Fill, ItemTip = ItemTip, ItemClick = ItemClick, Modified = Modified, Top = Top, DIM = DIM }

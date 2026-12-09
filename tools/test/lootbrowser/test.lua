@@ -298,7 +298,8 @@ do
 
 	page = ns.SearchPage("m:36")
 	check("instance page", page and plain(page.title), "Deadmines 17-26")
-	check("instance page starts with bosses", page.rows[1].header, "Bosses")
+	check("instance page starts with Open in Loot Browser", page.rows[1].text == "Open in Loot Browser" and type(page.rows[1].open), "function")
+	check("...then the bosses", page.rows[2].header, "Bosses")
 	check("instance page lists Mr. Smite", find(page.rows, "b:36:646") ~= nil, true)
 	local trashRow = find(page.rows, "b:36:trash")
 	check("instance page: the trash row is Trash Drops", trashRow and trashRow.text, "Trash Drops")
@@ -315,7 +316,7 @@ do
 	-- A boss's own drops (1% or more) first, then Rare Extras (world drops are an option: Kam's is one).
 	local stock = ns.Instance(34)
 	page = ns.SearchPage("b:34:1666")
-	check("boss page: own drops first", page.rows[1].key, "i:273808")
+	check("boss page: Open in Loot Browser, then its own drops", page.rows[1].text == "Open in Loot Browser" and page.rows[2].key, "i:273808")
 	check("boss page: a world drop is left out by default", find(page.rows, "i:1529"), nil)
 	check("boss page: no Rare Extras without it", #page.rows == 0 or (function()
 		for _, r in ipairs(page.rows) do
@@ -1039,6 +1040,28 @@ do
 	end
 	f.both.scripts.OnClick(f.both)
 	check("...and clears it", ns.db.bothFactions, false)
+	ns.db.tab = "zztest"
+	ns.RefreshWindow()
+
+	-- The hub search finds the other tabs' groups and lists, and opens the window there.
+	f:Hide()
+	local beta
+	for _, e in ipairs(ns.Search({ "beta" })) do
+		if e.name == "Beta Group" then
+			beta = e
+		end
+	end
+	check("the hub search finds a tab's group by name, with its tab", beta ~= nil and plain(beta.right), "Test Tab")
+	beta.open()
+	check("...and its row opens the window on that tab and group", f:IsShown() and ns.CurrentTab() == "zztest" and ns.db.sel.zztest.g, "Beta Group")
+	local warsong = false
+	for _, e in ipairs(ns.Search({ "warsong" })) do
+		warsong = warsong or e.name == "Warsong"
+	end
+	check("...but not the other faction's lists", warsong, false)
+	local pg = ns.SearchPage("m:36")
+	pg.rows[1].open()
+	check("an instance page's Open in Loot Browser opens the window on it", ns.CurrentTab() == "dungeons" and ns.db.map, 36)
 	ns.db.tab = "zztest"
 	ns.RefreshWindow()
 	f:Hide()
