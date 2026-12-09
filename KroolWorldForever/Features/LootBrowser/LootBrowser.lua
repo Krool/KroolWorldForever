@@ -147,10 +147,10 @@ function ns.Instance(map)
 	end
 end
 
--- A source's drops, parsed once: { { id, pct, kills, measured, seen, new, unknown, faction, world }, ... }.
--- A loot string is "item:chance[:flags[:kills]],..." (flags: Data.lua's header): m measured in Forever over
--- `kills` looted kills, s seen dropping in Forever, n a Forever addition, u no chance known, a Alliance only,
--- h Horde only, w a world drop.
+-- A source's drops, parsed once: { { id, pct, kills, measured, seen, new, unknown, faction, world, quest,
+-- starts }, ... }. A loot string is "item:chance[:flags[:kills]],..." (flags: Data.lua's header): m measured in
+-- Forever over `kills` looted kills, s seen dropping in Forever, n a Forever addition, u no chance known,
+-- a Alliance only, h Horde only, w a world drop, q only while on its quest, t starts a quest.
 local parsed = {}
 function ns.Loot(src)
 	if not src then
@@ -173,6 +173,8 @@ function ns.Loot(src)
 				unknown = flags:find("u", 1, true) ~= nil,
 				faction = flags:find("a", 1, true) and "Alliance" or (flags:find("h", 1, true) and "Horde" or nil),
 				world = flags:find("w", 1, true) ~= nil,
+				quest = flags:find("q", 1, true) ~= nil,
+				starts = flags:find("t", 1, true) ~= nil,
 			}
 		end
 	end
@@ -223,12 +225,19 @@ function ns.WindowLoot(src)
 end
 
 -- A drop's chance as shown: gold, "?" in dim text when no chance is known, a green star beside a chance
--- measured in Forever.
+-- measured in Forever, a gold "!" before one that holds only for those who need it (a quest's).
 function ns.ChanceText(e)
 	if e.unknown then
 		return DIM .. "?|r"
 	end
-	return ns.GoldChance(e.pct) .. (e.measured and "|cff3ddc84*|r" or "")
+	local need = (e.quest or e.starts) and (GOLD .. "!|r ") or ""
+	return need .. ns.GoldChance(e.pct) .. (e.measured and "|cff3ddc84*|r" or "")
+end
+
+-- The quest an item starts or drops for, when the data names it.
+function ns.QuestName(id)
+	local name = D().quests and D().quests[id]
+	return type(name) == "string" and name or nil
 end
 
 -- The tooltip lines a drop's flags earn: { { text, r, g, b }, ... }.
@@ -250,6 +259,19 @@ function ns.FlagLines(e)
 	end
 	if e.world then
 		out[#out + 1] = { "A world drop: creatures all over the world drop it too.", 0.7, 0.7, 0.7 }
+	end
+	if e.starts or e.quest then
+		local name = ns.QuestName(e.id)
+		local line
+		if e.starts then
+			line = (name and ("Starts the quest %s: "):format(name) or "Starts a quest: ") .. "it drops for anyone who has not done it and does not carry one."
+		else
+			line = (name and ("For the quest %s: "):format(name) or "For a quest: ") .. "it drops only while you are on it."
+		end
+		out[#out + 1] = { line, 1, 0.82, 0 }
+		if e.measured then
+			out[#out + 1] = { "The measured rate counts every kill, by those who did not need it too.", 0.7, 0.7, 0.7 }
+		end
 	end
 	return out
 end

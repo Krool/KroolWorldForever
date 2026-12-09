@@ -125,6 +125,23 @@ do
 	check("...and the list is a zone list", sfkZone and sfkZone.kind, "zone")
 	check("Rethilgore is listed in Shadowfang Keep", src(33, 3914) ~= nil, true)
 	check("Mograine is in Scarlet Monastery with the Aegis", has(src(189, 3976), 7726) ~= nil, true)
+	-- Quest drops (owner, 2026-12-09: "the unsent letter doesnt understand it always drops if you need it").
+	local letter = has(src(36, 639), 2874)
+	check("An Unsent Letter: Classic's 100%, not the measured rate", letter and letter.pct, 100)
+	check("...starts a quest, Alliance only, not measured", letter and letter.starts and letter.faction == "Alliance" and not letter.measured, true)
+	check("...the chance reads with the need mark", letter and ns.ChanceText(letter), "|cffffd100!|r |cffffd100100%|r")
+	local head = has(src(36, 639), 3637)
+	check("Head of VanCleef: a quest drop at 100%, not a Forever addition", head and head.quest and not head.new and head.pct, 100)
+	local lines = {}
+	for _, l in ipairs(letter and ns.FlagLines(letter) or {}) do
+		lines[#lines + 1] = l[1]
+	end
+	check("the tooltip names the quest it starts", table.concat(lines, "|"):find("Starts the quest The Unsent Letter", 1, true) ~= nil, true)
+	lines = {}
+	for _, l in ipairs(head and ns.FlagLines(head) or {}) do
+		lines[#lines + 1] = l[1]
+	end
+	check("a quest drop says it needs the quest", table.concat(lines, "|"):find("only while you are on it", 1, true) ~= nil, true)
 	local seenBad = false
 	for _, inst in ipairs(ns.Data.instances) do
 		for _, s in ipairs(inst.list) do

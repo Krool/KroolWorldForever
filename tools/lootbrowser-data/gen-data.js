@@ -84,7 +84,7 @@ function csv(name, file) {
 }
 // Item.csv lists every item the client has (32k); ItemSparse.csv only some of them (19k, the rest come
 // from the server), so a missing name and quality fall back to classic-db's item_template below.
-const items = new Map(); // id -> { name, quality, cls }
+const items = new Map(); // id -> { name, quality, cls, startQuest (undefined: ItemSparse lacks the item) }
 {
   const it = csv("Item");
   const jId = it.head.indexOf("ID"), jC = it.head.indexOf("ClassID");
@@ -92,10 +92,11 @@ const items = new Map(); // id -> { name, quality, cls }
   for (const r of it.rows) items.set(+r[jId], { name: "", quality: -1, cls: +r[jC] });
   const s = csv("ItemSparse");
   const iId = s.head.indexOf("ID"), iName = s.head.indexOf("Display_lang"), iQ = s.head.indexOf("OverallQualityID");
-  if (iId < 0 || iName < 0 || iQ < 0) throw new Error("ItemSparse.csv lacks ID, Display_lang or OverallQualityID");
+  const iSq = s.head.indexOf("StartQuestID");
+  if (iId < 0 || iName < 0 || iQ < 0 || iSq < 0) throw new Error("ItemSparse.csv lacks ID, Display_lang, OverallQualityID or StartQuestID");
   for (const r of s.rows) {
     const e = items.get(+r[iId]);
-    if (e) Object.assign(e, { name: r[iName], quality: +r[iQ] });
+    if (e) Object.assign(e, { name: r[iName], quality: +r[iQ], startQuest: +r[iSq] || 0 });
   }
   // The items Forever added are not in ItemSparse (the server sends them): AllTheThings' copy of the build's
   // ItemSearchName table (wago.tools' own export of it lacks them) has their names and quality.
@@ -142,8 +143,23 @@ const { columns, rows } = load();
       Object.assign(e, { name: r[ii.name], quality: +r[ii.quality] });
       filled++;
     }
+    if (e && e.startQuest === undefined) e.startQuest = +r[ii.startquest] || 0; // the server sends it: Classic's
   }
   console.log(`Forever items: ${items.size} (${filled} named from classic-db)`);
+}
+// Quest names, for the items that start a quest or drop only for one (classic-db's quest_template).
+const questTitle = new Map(); // quest -> title
+const questFor = new Map(); // item -> the first quest (by id) that asks for it
+{
+  const qc = columns("quest_template");
+  for (const r of rows("quest_template")) {
+    const id = +r[qc.entry];
+    questTitle.set(id, r[qc.title]);
+    for (let n = 1; n <= 4; n++) {
+      const item = +r[qc["reqitemid" + n]];
+      if (item > 0 && !(questFor.get(item) < id)) questFor.set(item, id);
+    }
+  }
 }
 
 // Loot rows carry condition_id (2,080 creature rows, 129 reference rows, 46 gameobject rows). cmangos checks
@@ -422,16 +438,19 @@ const instanceMaps = new Set(instances.map((i) => i.map));
 //   `max` times, only that template's group `row.group` when it is not 0 (all of it when 0). Each pass is
 //   independent, so an item that one pass gives with chance q comes with 1-(1-q)^max over the passes
 //   (not max*q); the same item from separate rolls combines the same way;
-// - a quest-only row (negative chance) is not listed, but inside a group it still takes its slice, as does a
-//   row whose condition drops it; a conditioned row is decided when the corpse is looked at, after the roll.
-// expand(): item -> { p: chance of getting it from one kill of this template, fac: "" | "A" | "H" }.
+// - a quest-only row (negative chance) drops only for a player on its quest, at the chance's size: listed so,
+//   tagged quest. Inside a group it takes its slice like any row, as does a row whose condition drops it; a
+//   conditioned row is decided when the corpse is looked at, after the roll.
+// expand(): item -> { p: chance of getting it from one kill of this template, fac: "" | "A" | "H", quest: only
+// for a player on its quest }.
 const groupViolations = [];
-function combine(out, item, p, fac) {
+function combine(out, item, p, fac, quest) {
   const cur = out.get(item);
-  if (!cur) out.set(item, { p, fac });
+  if (!cur) out.set(item, { p, fac, quest: !!quest });
   else {
     cur.p = 1 - (1 - cur.p) * (1 - p);
     if (cur.fac !== fac) cur.fac = "";
+    cur.quest = cur.quest && !!quest; // any ordinary roll makes it everyone's
   }
 }
 // ctx: { map: the instance the list is for (null: no filtering), only: a pool to list on its own (Zone Drops) }
@@ -458,9 +477,9 @@ function expand(entries, ctx, depth, out, onlyGroup, where) {
       const pass = expand(sub, ctx, depth + 1, new Map(), row.group, "ref " + ref);
       const times = Math.max(1, row.max);
       const c = Math.min(row.chance, 100) / 100;
-      for (const [item, q] of pass) combine(out, item, c * (1 - Math.pow(1 - q.p, times)), q.fac || row.cls);
+      for (const [item, q] of pass) combine(out, item, c * (1 - Math.pow(1 - q.p, times)), q.fac || row.cls, q.quest);
     } else if (row.group === 0) {
-      if (row.chance > 0 && row.cls !== "x") combine(out, row.item, Math.min(row.chance, 100) / 100, row.cls);
+      if (row.chance !== 0 && row.cls !== "x") combine(out, row.item, Math.min(Math.abs(row.chance), 100) / 100, row.cls, row.chance < 0);
     } else {
       if (!groups.has(row.group)) groups.set(row.group, []);
       groups.get(row.group).push(row);
@@ -476,12 +495,12 @@ function expand(entries, ctx, depth, out, onlyGroup, where) {
           explicit += c;
           const p = Math.min(c / 100, Math.max(0, 1 - used));
           used += p;
-          if (row.chance > 0 && row.cls !== "x") combine(out, row.item, p, row.cls);
+          if (row.cls !== "x") combine(out, row.item, p, row.cls, row.chance < 0);
         } else equal.push(row);
       }
       if (explicit > 100.0001) groupViolations.push(`${where} group ${gid}: ${explicit}%`);
       const share = equal.filter((r) => r.cls !== "x");
-      if (equal.length && used < 1) for (const row of share) combine(out, row.item, (1 - used) / equal.length, row.cls);
+      if (equal.length && used < 1) for (const row of share) combine(out, row.item, (1 - used) / equal.length, row.cls, false);
     }
   }
   return out;
@@ -522,14 +541,19 @@ function worth(id) {
 function entry(kind, id, name, npc) {
   return { id, name, kind, npc, wing: "", note: "", items: new Map() };
 }
+const questFlags = (c) => new Set(c.quest ? ["q"] : []);
 function setChances(e, chances) {
-  for (const [item, c] of chances) e.items.set(item, { p: c.p, fac: c.fac, flags: new Set(), kills: 0 });
+  for (const [item, c] of chances) e.items.set(item, { p: c.p, fac: c.fac, flags: questFlags(c), kills: 0 });
 }
+// Whether a measured rate would mislead: ForeverDB counts every looted kill, but an item that starts a quest
+// drops only for those who have not done it (one at a time), and a quest item only for those on the quest.
+const forNeed = (id, it) => it.flags.has("q") || (items.get(id) || {}).startQuest > 0;
 const FLOOR = 0.0005; // 0.05%: the lists leave out anything rarer (Zone Drops excepted)
 // The per-item flags of the loot string, documented in Data.lua's header:
 //   m measured in Forever (kills follow), s seen dropping in Forever, n a Forever addition, u no chance known,
-//   a Alliance only, h Horde only, w a world drop.
-const FLAG_ORDER = "mnsuahw";
+//   a Alliance only, h Horde only, w a world drop, q drops only while you are on its quest, t starts a quest.
+const FLAG_ORDER = "mnsuahwqt";
+const questOf = new Map(); // item -> the quest it starts or is for, for the items flagged q or t
 function pct(p) {
   const v = Math.min(p, 1) * 100;
   if (v >= 10) return String(Math.round(v));
@@ -549,6 +573,10 @@ function encode(e, noFloor) {
     if (it.p === null) f.add("u");
     if (it.kills > 0) f.add("m");
     if (f.has("m") && f.has("s")) f.delete("s");
+    const starts = items.get(id).startQuest;
+    if (starts > 0) f.add("t");
+    const quest = starts > 0 ? starts : f.has("q") ? questFor.get(id) : 0;
+    if (quest && questTitle.has(quest)) questOf.set(id, questTitle.get(quest));
     const letters = [...FLAG_ORDER].filter((c) => f.has(c)).join("");
     let s = `${id}:${it.p === null ? "0" : pct(it.p)}`;
     if (letters) s += ":" + letters;
@@ -680,8 +708,8 @@ function classicInstance(inst) {
     for (const c of inMap.get(inst.map) || []) {
       for (const [item, q] of creatureChances(c, inst.map, ref)) {
         const cur = zone.items.get(item);
-        if (!cur) zone.items.set(item, { p: q.p, fac: q.fac, flags: new Set(), kills: 0 });
-        else cur.p = Math.max(cur.p, q.p);
+        if (!cur) zone.items.set(item, { p: q.p, fac: q.fac, flags: questFlags(q), kills: 0 });
+        else if (q.p > cur.p) Object.assign(cur, { p: q.p, flags: questFlags(q) });
         zoneItems.add(item);
       }
     }
@@ -694,7 +722,7 @@ function classicInstance(inst) {
     if (seen.has(id)) continue;
     for (const [item, q] of creatureChances(id, inst.map)) {
       const cur = trash.items.get(item);
-      if (!cur || q.p > cur.p) trash.items.set(item, { p: q.p, fac: q.fac, flags: new Set(), kills: 0 });
+      if (!cur || q.p > cur.p) trash.items.set(item, { p: q.p, fac: q.fac, flags: questFlags(q), kills: 0 });
     }
   }
   for (const item of [...trash.items.keys()]) if (world.has(item) || zoneItems.has(item)) trash.items.delete(item);
@@ -711,7 +739,7 @@ function classicInstance(inst) {
     for (const [item, it] of e.items) {
       const r = byItem.get(item);
       if (!r) continue;
-      if (K >= 10 && r.kills > 0 && r.pct > 0) { it.p = r.pct / 100; it.kills = r.kills; stats.fdbMeasured++; }
+      if (K >= 10 && r.kills > 0 && r.pct > 0 && !forNeed(item, it)) { it.p = r.pct / 100; it.kills = r.kills; stats.fdbMeasured++; }
       else { it.flags.add("s"); stats.fdbSeen++; }
     }
     for (const r of rowsF) {
@@ -873,8 +901,12 @@ L.push("--   note: shown in the boss's tooltip.");
 L.push("--   loot = \"item:chance[:flags[:kills]],...\", chance in percent per kill, best quality first, then likeliest;");
 L.push("--     flags (letters): m measured in Forever (the number after is its looted kills), s seen dropping in Forever");
 L.push("--     (the chance is Classic's), n a Forever addition, u no chance known (chance is 0), a Alliance only, h Horde only,");
-L.push("--     w a world drop (a boss's or rare's drop under 1% that creatures outside dungeons and raids also drop).");
-L.push("-- items[id] = quality .. name (one digit, then the name). newer: Forever's added dungeons with no loot here yet.");
+L.push("--     w a world drop (a boss's or rare's drop under 1% that creatures outside dungeons and raids also drop),");
+L.push("--     q drops only while you are on its quest (the chance is for those on it), t starts a quest (drops only for");
+L.push("--     those who have not done it, one at a time). A measured rate is never used for q or t on a classic drop:");
+L.push("--     ForeverDB counts every looted kill, those who did not need it too.");
+L.push("-- items[id] = quality .. name (one digit, then the name). quests[id] = the quest a q or t item is for or starts");
+L.push("-- (classic-db's quest_template). newer: Forever's added dungeons with no loot here yet.");
 L.push("");
 L.push("local _, root = ...");
 L.push('local ns = root.Feature("lootbrowser")');
@@ -891,6 +923,9 @@ for (const id of [...used].sort((a, b) => a - b)) {
   L.push(`\t\t[${id}] = ${q(String(Math.max(0, Math.min(9, it.quality))) + it.name)},`);
 }
 L.push("\t},");
+L.push("\tquests = {");
+for (const id of [...questOf.keys()].sort((a, b) => a - b)) L.push(`\t\t[${id}] = ${q(questOf.get(id))},`);
+L.push("\t},");
 L.push("}");
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, L.join("\n") + "\n");
@@ -898,4 +933,5 @@ console.log(`conditions: ${condStats.dropped} rows dropped, ${condStats.faction}
 console.log(`ForeverDB: ${stats.fdbMeasured} measured chances, ${stats.fdbSeen} seen, ${stats.fdbAdded} additions (${stats.fdbWorld} of them Forever's world drops); ATT: ${stats.attAdded} additions, ${stats.attLost.length} not placed`);
 if (stats.attLost.length) console.log("  not placed: " + stats.attLost.join("; "));
 console.log(`hand entries ${stats.hand}, zone lists ${stats.zone}, world drops tagged ${stats.world}, empty lists skipped ${stats.skippedEmpty}`);
+console.log(`quest items named: ${questOf.size}`);
 console.log(`${results.length} instances, ${sources} loot lists, ${used.size} items -> ${path.relative(REPO, OUT)} (${Math.round(fs.statSync(OUT).size / 1024)} KB)`);

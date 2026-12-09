@@ -62,6 +62,13 @@ handled).
   group slice.
 - Conditions: quest, event, aura and skill rows are dropped; team conditions tag the item for one
   faction (`a`, `h`); instance-script conditions (Gordok Tribute) pass.
+- Quest drops (owner, 2026-12-09: "the unsent letter doesnt understand it always drops if you need it"):
+  a quest-only row (negative chance) is listed at its size, tagged `q`; an item that starts a quest
+  (ItemSparse `StartQuestID`, else classic-db `startquest`) is tagged `t`. ForeverDB's rate never
+  replaces Classic's for them, since it counts every looted kill (An Unsent Letter measured 34% over
+  41 kills, Head of VanCleef 27%: both are 100% for whoever needs them). The chance reads `! 100%` and
+  the tooltip names the quest (`quests` in Data.lua, from classic-db's quest_template). Before this,
+  Head of VanCleef and about 120 other classic quest drops were shown as Forever additions.
 - World drops (`w`): under 1% and also dropped outside the dungeons and raids, or an item Forever added
   seen on bosses of two or more instances and in no ATT list (280 of those).
 - ForeverDB (GPL-3.0 with an attribution term): per boss and trash, `item:pct:src:h:kills:seen`. With 10
