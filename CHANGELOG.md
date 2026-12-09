@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.42.5
+
+- **Windows open where you left them.** The hub, Search, Characters and Quest Trash windows now
+  come back where you dragged them, after a reload too (Market Movers already did). Right-click the
+  hub's or Search's resize grip for the normal size, in the middle of the screen.
+- **Skill-Up Odds: Forever's trainer fees.** The fee a trainer asks came from classic's data and was
+  a tenth low on most recipes (45c where Forever's trainers ask 50c), and far off on a few. It is
+  now what players saw Forever's trainers ask, from ForeverDB.net.
+- **Skill-Up Odds: Goblin Mortar** read as taught by any Engineering trainer; only Goblin Engineers
+  can learn it. One trainer spell teaches it and The Mortar: Reloaded, and only the second was read.
+- **Reagent Uses: the skill a recipe needs** no longer comes from a retired copy of its pattern.
+  Guardian Cloak said 125 from an old pattern; it needs 160.
+
 ## 0.42.4
 
 - **Skill-Up Odds: unknown recipes name who teaches them.** "Learn it from a trainer" read as any
