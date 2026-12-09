@@ -66,8 +66,8 @@ do
 						if type(d.tips[e.id]) ~= "string" or d.tips[e.id] == "" then
 							bad = bad + 1
 						end
-						-- sorted by the skill (the ? ones sort by the recipe's yellow, so they are not held to it)
-						local skill = tonumber((e.col:gsub("%*", "")))
+						-- sorted by the skill (the ? ones sort by the recipe's yellow, so they are not held to it; ~ marks an estimate)
+						local skill = tonumber((e.col:gsub("[%*~]", "")))
 						if skill then
 							if skill < last and not Entry(l, e.id).col:find("?", 1, true) then
 								bad = bad + 1
@@ -82,9 +82,9 @@ do
 			end
 		end
 	end
-	check("crafting: professions", groups, 10)
+	check("crafting: professions", groups, 13)
 	check("crafting: lists are many and none is empty, every item named and tipped", lists > 80 and bad == 0 and entries > 1500, true)
-	for _, name in ipairs({ "Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring", "Enchanting", "Cooking", "First Aid" }) do
+	for _, name in ipairs({ "Alchemy", "Blacksmithing", "Engineering", "Leatherworking", "Tailoring", "Enchanting", "Cooking", "First Aid", "Mining", "Herbalism", "Skinning", "Fishing" }) do
 		check("crafting: has " .. name, profs[name], true)
 	end
 
@@ -104,7 +104,8 @@ do
 
 	-- Armor by type and slot, and the armorsmith's own.
 	local gaunt = Find("Blacksmithing", "Plate Hands")
-	check("crafting: Truesilver Gauntlets are plate hands, Armorsmith only", gaunt and Entry(gaunt, 7938) and Entry(gaunt, 7938).col, "200*")
+	check("crafting: Truesilver Gauntlets are plate hands, Armorsmith only, at an estimated 200", gaunt and Entry(gaunt, 7938) and Entry(gaunt, 7938).col, "~200*")
+	check("crafting: its tip says the skill is an estimate", table.concat(ns.CatalogTips("crafting", 7938), "\n"):find("estimate", 1, true) ~= nil, true)
 	check("crafting: and in the Armorsmith list", Entry(Find("Blacksmithing", "Armorsmith"), 7938) ~= nil, true)
 	check("crafting: Gnomish Death Ray needs the Gnomish Engineer", Entry(Find("Engineering", "Gnomish Engineer"), 10645) ~= nil, true)
 	check("crafting: Dragonscale, Elemental and Tribal lists exist",
@@ -121,6 +122,52 @@ do
 	check("crafting: Caustic Smog Potion (added in Forever) is an Alchemy potion", smog and Entry(smog, 250951) ~= nil, true)
 	check("crafting: its tip says Forever added it", table.concat(ns.CatalogTips("crafting", 250951), "\n"):find("Added in Forever.", 1, true) ~= nil, true)
 	check("crafting: Lesser Magic Wand is an Enchanting wand", Entry(Find("Enchanting", "Wands"), 11287) ~= nil, true)
+
+	-- Fixes from the 2026-12-09 review: each a sentinel checked in Forever's tables when it was written.
+	local function Tip(id)
+		return table.concat(ns.CatalogTips("crafting", id), "\n")
+	end
+	-- Guardian Cloak's pattern needs 160 (ItemSparse); the retired "OLD" copy (125) is not used.
+	check("crafting: Guardian Cloak is learned at 160", Entry(Find("Leatherworking", "Cloaks"), 5965) and Entry(Find("Leatherworking", "Cloaks"), 5965).col, "160")
+	check("crafting: and its tip names no retired item", Tip(5965):find("OLD", 1, true), nil)
+	local retired = 0
+	for _, n in pairs(d.items) do
+		if n:find("NYI", 1, true) or n:find(" OLD", 1, true) or n:find("Deprecated", 1, true) then
+			retired = retired + 1
+		end
+	end
+	check("crafting: no NYI, OLD or Deprecated item is listed", retired, 0)
+	-- Merchant's Favor, the yield, a station, trainers Forever has.
+	check("crafting: Idol of the Dream costs Merchant's Favor", Tip(220606):find("240 Merchant's Favor", 1, true) ~= nil, true)
+	check("crafting: and needs an Arcane Forge", Tip(220606):find("Station: Arcane Forge", 1, true) ~= nil, true)
+	check("crafting: Crafted Light Shot makes 200", Tip(8067):find("Makes 200.", 1, true) ~= nil, true)
+	check("crafting: Mana Well is taught by trainers", Tip(279956):find("Taught by trainers", 1, true) ~= nil, true)
+	check("crafting: Minor Healing Potion moved from Alchemy to First Aid", Tip(118):find("Moved from Alchemy in Forever.", 1, true) ~= nil and Tip(118):find("Added in Forever", 1, true) == nil, true)
+	-- Reputation from Forever's ItemSparse, with names Forever added.
+	local nightclaw = 0
+	for _, t in pairs(d.tips) do
+		if t:find("with Nightclaw Druids", 1, true) then
+			nightclaw = nightclaw + 1
+		end
+	end
+	check("crafting: Nightclaw Druids recipes say so", nightclaw > 20, true)
+	-- Goblin Mortar: only Goblin Engineer trainers teach it.
+	check("crafting: Goblin Mortar needs the Goblin Engineer", Entry(Find("Engineering", "Trinkets"), 10577) and Entry(Find("Engineering", "Trinkets"), 10577).col, "205*")
+	-- The camp items of the gathering professions.
+	local camp = Entry(Find("Herbalism", "Other Consumables"), 279964)
+	check("crafting: Herbalism makes the Greenhouse, learned at 140", camp and camp.col, "140")
+	-- One side only: the Faction Banners (SkillLineAbility race masks), Kendor Kabonka's recipes (Stormwind).
+	local banners = Find("Tailoring", "Other Consumables")
+	check("crafting: the Horde's Faction Banner is marked Horde", banners and Entry(banners, 279972) and Entry(banners, 279972).faction, "Horde")
+	check("crafting: the Alliance's Faction Banner is marked Alliance", banners and Entry(banners, 279973) and Entry(banners, 279973).faction, "Alliance")
+	check("crafting: Seasoned Wolf Kabob is Alliance only", Entry(Find("Cooking", "Food And Drink"), 1017) and Entry(Find("Cooking", "Food And Drink"), 1017).faction, "Alliance")
+	check("crafting: Elixir of the Mongoose is for both sides", (Entry(mong, 13452) or {}).faction, nil)
+	-- Closed: Molten Core drops, Zandalar Tribe reputation, a recipe item not in the client.
+	check("crafting: Force Reactive Disk (Molten Core) is closed", Entry(Find("Engineering", "Shields"), 18168) and Entry(Find("Engineering", "Shields"), 18168).closed, true)
+	check("crafting: and its list is closed", (Find("Engineering", "Shields") or {}).closed, true)
+	check("crafting: Bloodvine Vest (Zandalar Tribe) is closed", Entry(Find("Tailoring", "Cloth Chest"), 19682) and Entry(Find("Tailoring", "Cloth Chest"), 19682).closed, true)
+	check("crafting: SAF-T Teleport's schematic is not in the client", Tip(260830):find("not in Forever's client yet", 1, true) ~= nil, true)
+	check("crafting: Elixir of the Mongoose is open", (Entry(mong, 13452) or { closed = 1 }).closed, nil)
 
 	-- Search finds a crafted item and a category.
 	local lists_, items_ = ns.CatalogFind("crafting", { "arcanite", "reaper" }, 10)
