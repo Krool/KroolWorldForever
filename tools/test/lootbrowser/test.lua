@@ -503,10 +503,13 @@ do
 
 	-- A click: linked when the client has the item, else it asks for it and says so.
 	ItemCache[7230] = { name = "Smite's Mighty Hammer", quality = 2 }
+	local clicks = #ModifiedClicks
 	hammer.scripts.OnClick(hammer, "LeftButton")
-	check("a click goes to the game's modified click", ModifiedClicks[#ModifiedClicks], "link")
-	ItemCache[7230] = nil
+	check("a plain click on Dungeons does nothing", #ModifiedClicks, clicks)
 	ShiftDown = true
+	hammer.scripts.OnClick(hammer, "LeftButton")
+	check("a shift-click goes to the game's modified click", ModifiedClicks[#ModifiedClicks], "link")
+	ItemCache[7230] = nil
 	hammer.scripts.OnClick(hammer, "LeftButton")
 	check("an uncached item is requested", LoadRequests[#LoadRequests], 7230)
 	local toast = root.UI.ToastOf(f)
@@ -574,7 +577,7 @@ do
 	ns.RefreshWindow()
 	root.SetOption(ns, "minChance", "5")
 	check("Hide Unlikely Drops: under 5% gone", #rowsOf(f.right), 0)
-	check("...and the empty state says no drops", f.empty.text, "No drops listed.")
+	check("...and the empty state says the options hide them", f.empty.text:find("Your options hide every drop here", 1, true) ~= nil, true)
 	check("...with its picture", f.empty.art.shown, true)
 	root.SetOption(ns, "minChance", "0")
 	check("Off lists them again", #rowsOf(f.right) > 0, true)
@@ -706,11 +709,11 @@ do
 
 	-- The footer.
 	check("footer note", f.note.text, "Forever-measured chances where there are enough kills, else Classic data.")
-	local anchoredToGear = false
+	local anchoredToBox = false
 	for _, p in ipairs(f.note.points) do
-		anchoredToGear = anchoredToGear or (p[1] == "RIGHT" and p[2] == f.gear)
+		anchoredToBox = anchoredToBox or (p[1] == "RIGHT" and p[2] == f.both)
 	end
-	check("the footer's right edge is on the gear button", anchoredToGear, true)
+	check("the footer's right edge is on the Both Factions box, left of the gear", anchoredToBox, true)
 
 	-- Factions, world drops, zone drops, notes, flags, credits.
 	local onyx = ns.Instance(249)
@@ -990,6 +993,54 @@ do
 		r.scripts.OnEnter(r)
 		return tipAt(ns.CLOSED_ITEM)
 	end)(), nil)
+
+	-- A plain click on another tab opens the boss that drops the item.
+	ns.CatalogSelect("zztest", 2, 2) -- Honored: Smite's Mighty Hammer
+	ns.RefreshWindow()
+	local hammerRow = rowWith(f.right, "Smite's Mighty Hammer")
+	GameTooltip:Reset()
+	hammerRow.scripts.OnEnter(hammerRow)
+	check("an item another tab lists says a click opens its boss", tipAt("Click to open Mr. Smite, Deadmines.") ~= nil, true)
+	hammerRow.scripts.OnClick(hammerRow, "LeftButton")
+	check("...and the click does: the Dungeons tab on Mr. Smite", ns.CurrentTab() == "dungeons" and ns.db.src, ns.Instance(36).list[4].id)
+	local smiteHammer = rowWith(f.right, "Smite's Mighty Hammer")
+	GameTooltip:Reset()
+	smiteHammer.scripts.OnEnter(smiteHammer)
+	check("...where the same item offers no jump", tipAt("Click to open Mr. Smite, Deadmines."), nil)
+
+	-- Right-click a dungeon to mark its door (Dungeon Entrances).
+	local E = root.features.entrances
+	local oldMark, wasOn, marked = E.Mark, E.enabled, nil
+	E.Mark = function(d)
+		marked = d
+		return true
+	end
+	E.enabled = true
+	local dmRow = rowWith(f.left, "Deadmines")
+	GameTooltip:Reset()
+	dmRow.scripts.OnEnter(dmRow)
+	check("a dungeon with a known door says right-click marks it", tipAt("Right-click to mark its door on your map.") ~= nil, true)
+	dmRow.scripts.OnClick(dmRow, "RightButton")
+	check("...and a right-click marks it through Dungeon Entrances", marked and marked.map, 36)
+	E.enabled = false
+	marked = nil
+	dmRow.scripts.OnClick(dmRow, "RightButton")
+	check("...not while Dungeon Entrances is off", marked, nil)
+	E.Mark, E.enabled = oldMark, wasOn
+
+	-- The window's own Both Factions box.
+	f.both.GetChecked = function()
+		return true
+	end
+	f.both.scripts.OnClick(f.both)
+	check("the window's Both Factions box sets the option", ns.db.bothFactions, true)
+	f.both.GetChecked = function()
+		return false
+	end
+	f.both.scripts.OnClick(f.both)
+	check("...and clears it", ns.db.bothFactions, false)
+	ns.db.tab = "zztest"
+	ns.RefreshWindow()
 	f:Hide()
 	reopen()
 	check("the window reopens on the saved tab", ns.CurrentTab(), "zztest")

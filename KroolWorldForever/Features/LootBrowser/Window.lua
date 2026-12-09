@@ -75,6 +75,9 @@ local function Row(p, i)
 	end
 	r = CreateFrame("Button", nil, p.content)
 	r.lootRow = true -- the item tooltip's post-call knows its own rows by this
+	if r.RegisterForClicks then
+		r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	end
 	r:SetHeight(ROW_H - 2)
 	-- Every other row is a shade darker, so a long list stays easy to follow across.
 	r.stripe = r:CreateTexture(nil, "BACKGROUND")
@@ -230,6 +233,28 @@ local function Dressable(id)
 	return yes == true
 end
 
+-- Where a plain click on an item takes you from another tab: the boss that drops it, an open dungeon's or
+-- raid's before one Forever has not opened, then the likeliest (ns.Drops is sorted so).
+local function JumpOf(id)
+	if ns.CurrentTab() == "dungeons" or type(id) ~= "number" then
+		return nil
+	end
+	local first
+	for _, w in ipairs(ns.Drops(id)) do
+		if not w.inst.closed then
+			return w
+		end
+		first = first or w
+	end
+	return first
+end
+
+local function JumpText(w)
+	local src = w.inst.list[w.n]
+	local name = ns.SourceName(w.inst, src)
+	return (src.kind == "trash" or src.kind == "zone") and name or (name .. ", " .. w.inst.name)
+end
+
 -- Our lines under a row's item tooltip: its own (cost, standing, source, gain), the chance, the clicks.
 local function RowLines(row)
 	local e = row.entry
@@ -272,8 +297,11 @@ local function RowLines(row)
 	if e and e.owned then
 		GameTooltip:AddLine("You have this.", 0.2, 1, 0.6)
 	end
+	local jump = not (e and e.hint) and JumpOf(row.itemID)
 	if e and e.hint then
 		GameTooltip:AddLine(e.hint, 0.4, 0.8, 1, true)
+	elseif jump then
+		GameTooltip:AddLine("Click to open " .. JumpText(jump) .. ".", 0.4, 0.8, 1, true)
 	end
 	GameTooltip:AddLine(Dressable(row.itemID) and "Shift-click to link, Ctrl-click to try it on" or "Shift-click to link", 0.7, 0.7, 0.7)
 end
@@ -307,11 +335,21 @@ local function Modified()
 	return (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or false
 end
 
-local function ItemClick(row)
+local JumpTo -- below: opens a boss on the Dungeons tab
+
+local function ItemClick(row, button)
+	if not Modified() then
+		-- A plain click on another tab opens the boss that drops it; on Dungeons it does nothing.
+		local w = button ~= "RightButton" and JumpOf(row.itemID)
+		if w then
+			JumpTo(w.inst, w.n)
+		end
+		return
+	end
 	local ok, _, link = pcall(C_Item.GetItemInfo, row.itemID)
 	if ok and type(link) == "string" and type(HandleModifiedItemClick) == "function" then
-		pcall(HandleModifiedItemClick, link) -- shift links it, ctrl tries it on; a plain click does nothing
-	elseif Modified() then
+		pcall(HandleModifiedItemClick, link) -- shift links it, ctrl tries it on
+	else
 		-- The client has not cached the item: ask for it, and the next click links it.
 		if C_Item and C_Item.RequestLoadItemDataByID then
 			pcall(C_Item.RequestLoadItemDataByID, row.itemID)
@@ -369,6 +407,25 @@ local function Pick(inst, n)
 	ns.RefreshWindow()
 end
 
+-- Opens a boss on the Dungeons tab (an item's click on another tab).
+JumpTo = function(inst, n)
+	ns.db.tab = "dungeons"
+	Pick(inst, n)
+end
+
+-- The door of a dungeon, when Dungeon Entrances is on: its entry, or nil.
+local function DoorOf(inst)
+	local E = root.features and root.features.entrances
+	if not (E and E.enabled and type(E.Mark) == "function" and type(E.Data) == "table" and type(E.Data.instances) == "table") then
+		return nil
+	end
+	for _, d in ipairs(E.Data.instances) do
+		if d.map == inst.map then
+			return d, E
+		end
+	end
+end
+
 -- The dungeons tab: instances, their bosses, a boss's drops.
 local function RefreshDungeons()
 	local inst, n, src = Selected()
@@ -400,13 +457,23 @@ local function RefreshDungeons()
 			text = i.closed and (DIM .. i.name .. "|r") or i.name,
 			right = DIM .. ns.Levels(i) .. "|r",
 			selected = i == inst,
-			onClick = function()
+			onClick = function(_, button)
+				local door, E = DoorOf(i)
+				if button == "RightButton" and door then
+					if root.Try(E, "mark", E.Mark, door) then
+						UI.Toast(frame, "Marked the door of " .. i.name .. " on your map")
+					end
+					return
+				end
 				Pick(i, 1)
 			end,
 			onEnter = function()
 				GameTooltip:SetText(i.name, 1, 0.82, 0)
 				for _, line in ipairs(ns.InstanceLines(i)) do
 					GameTooltip:AddLine(line, 1, 1, 1, true)
+				end
+				if DoorOf(i) then
+					GameTooltip:AddLine("Right-click to mark its door on your map.", 0.4, 0.8, 1)
 				end
 			end,
 		}
@@ -541,6 +608,9 @@ local function RefreshDungeons()
 				end
 			end
 			frame.right.title:SetText(ns.SourceName(inst, src))
+			if #right == 0 and #ns.Loot(src) > 0 then
+				emptyText = "Your options hide every drop here: Hide Unlikely Drops, Show World Drops On Bosses or Show Both Factions' Items (the gear below)."
+			end
 		else
 			frame.right.title:SetText("")
 		end
@@ -786,6 +856,7 @@ function ns.RefreshWindow()
 	frame.right.colHead:SetText(col)
 	frame.mid.colHead:SetText(key == "dungeons" and "Items" or "")
 	frame.note:SetText((Footer(key)))
+	frame.both:SetChecked(ns.db.bothFactions and true or false)
 
 	local mid, right, emptyText
 	frame.right.subW = SubW()
@@ -954,7 +1025,18 @@ local function Build()
 		root.OpenSettings(ns)
 	end)
 	frame.gear:SetPoint("BOTTOMRIGHT", -26, 6)
-	frame.note:SetPoint("RIGHT", frame.gear, "LEFT", -8, 0)
+	-- Show Both Factions' Items in the window too: five tabs hide the other side's lists without it.
+	frame.both = UI.Check(frame, 22, function(_, on)
+		root.SetOption(ns, "bothFactions", on)
+	end)
+	frame.both:SetPoint("RIGHT", frame.gear, "LEFT", -92, 0)
+	frame.bothText = UI.Text(frame, "GameFontHighlightSmall")
+	frame.bothText:SetPoint("LEFT", frame.both, "RIGHT", 0, 1)
+	frame.bothText:SetText("Both Factions")
+	UI.Tip(frame.both, function()
+		return "Show Both Factions' Items", { "List the other faction's items and lists too. The same switch as in the settings." }
+	end)
+	frame.note:SetPoint("RIGHT", frame.both, "LEFT", -8, 0)
 	-- The sources and their credits, as a tooltip on the note.
 	frame.noteTip = CreateFrame("Frame", nil, frame)
 	frame.noteTip:SetAllPoints(frame.note)
