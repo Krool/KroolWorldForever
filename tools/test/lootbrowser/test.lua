@@ -1029,6 +1029,20 @@ do
 	check("...and leaves the lists where they were", f.mid.scroll.vscroll, 40)
 	rowWith(f.left, "Alpha Group").scripts.OnClick(rowWith(f.left, "Alpha Group"))
 	check("a new group sends its lists to the top", f.mid.scroll.vscroll, 0)
+	f.mid.scroll.vscroll, f.right.scroll.vscroll = 30, 60
+	ns.ShowTab("dungeons")
+	check("another tab starts at the top", f.right.scroll.vscroll, 0)
+	ns.ShowTab("zztest")
+	check("coming back finds the tab where it was", f.mid.scroll.vscroll .. " " .. f.right.scroll.vscroll, "30 60")
+	f.right.scroll.vscroll = 45
+	ns.ShowTab("dungeons")
+	rowWith(f.left, "Deadmines").scripts.OnClick(rowWith(f.left, "Deadmines"))
+	ns.ShowTab("zztest")
+	check("...a choice made elsewhere does not move it", f.right.scroll.vscroll, 45)
+	ns.ShowTab("dungeons")
+	ns.CatalogSelect("zztest", 3)
+	ns.ShowTab("zztest")
+	check("...but a new choice on it starts at the top", f.right.scroll.vscroll, 0)
 	f.GetPoint = function()
 		return "TOPLEFT", UIParent, "TOPLEFT", 120, -80
 	end

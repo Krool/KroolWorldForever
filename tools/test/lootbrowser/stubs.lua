@@ -103,6 +103,9 @@ function CreateFrame(...)
 	f.SetVerticalScroll = function(self, v)
 		self.vscroll = v
 	end
+	f.GetVerticalScroll = function(self)
+		return self.vscroll or 0
+	end
 	f.Instructions = { SetText = function(self, t)
 		self.text = t
 	end }

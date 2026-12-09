@@ -40,6 +40,27 @@ local function Top(p)
 	end
 end
 
+-- Each tab's scroll when the player left it, this session: tab -> { choice, left, mid, right }. Coming back
+-- to the same choice finds the panes where they were; a new choice starts at the top.
+local tabScroll = {}
+local function ScrollOf(p)
+	local v = p and p.scroll and p.scroll.GetVerticalScroll and p.scroll:GetVerticalScroll()
+	return type(v) == "number" and v or 0
+end
+local function ScrollTo(p, v)
+	if not (p and p.scroll and p.scroll.SetVerticalScroll) or type(v) ~= "number" or v <= 0 then
+		return
+	end
+	if p.scroll.UpdateScrollChildRect then
+		p.scroll:UpdateScrollChildRect() -- the new rows' height first, or the offset is cut to the old range
+	end
+	p.scroll:SetVerticalScroll(v)
+end
+-- What a tab is showing, to tell a return to it from a new choice (Upgrades keeps its own).
+local function ChoiceOf(tab)
+	return tab == "upgrades" and "upgrades" or lastKey
+end
+
 -- A scrolling list in an inset, with a title above it and, over its right column, a header.
 local function Pane(f, colW, colTitle, colTip)
 	local p = CreateFrame("Frame", nil, f, "InsetFrameTemplate")
@@ -838,8 +859,14 @@ function ns.RefreshWindow()
 	end
 	local key = ns.CurrentTab()
 	MarkTab(key)
+	local restore
 	if frame.shownTab ~= key then
-		-- A new tab: its own words in the search box's hint, the panes back at their first row.
+		-- A new tab: its own words in the search box's hint, the panes back at their first row, or where
+		-- they were when the player left it.
+		if frame.shownTab then
+			tabScroll[frame.shownTab] = { ChoiceOf(frame.shownTab), ScrollOf(frame.left), ScrollOf(frame.mid), ScrollOf(frame.right) }
+		end
+		restore = tabScroll[key]
 		frame.shownTab = key
 		local hint = key == "dungeons" and "Search bosses and items" or (ns.TabData[key] and ns.TabData[key].search) or "Search"
 		if type(frame.search.Instructions) == "table" and frame.search.Instructions.SetText then
@@ -875,6 +902,11 @@ function ns.RefreshWindow()
 	end
 	Fill(frame.mid, mid)
 	Fill(frame.right, right)
+	if restore and not query and restore[1] == ChoiceOf(key) then
+		ScrollTo(frame.left, restore[2])
+		ScrollTo(frame.mid, restore[3])
+		ScrollTo(frame.right, restore[4])
+	end
 
 	local rows = 0
 	for _, e in ipairs(right) do
