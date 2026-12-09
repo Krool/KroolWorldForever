@@ -27,6 +27,27 @@ install only until the hold is lifted.
 - The footer says "Forever-measured chances where there are enough kills, else Classic data."; its
   tooltip lists the sources' credits.
 
+## Tabs (owner, 2026-12-09)
+
+"sounds like for atlas loot we need more tabs like pvp, rep, crafting, sets/world epics, etc." and
+"maybe another tab for searching for upgrade? like level bands around your current level and you select
+slot and stats you want. could guess based on the stats they are wearing."
+
+- Tabs hang under the window (`PanelTabButtonTemplate`, Forever's SharedXML), in the order Dungeons,
+  Crafting, Factions, PvP, Sets, World Drops, Upgrades. A tab shows only when its data loaded, so the
+  bar grows as the generators land. The choice is `ns.db.tab`; a catalog's group and list are saved by
+  name in `ns.db.sel[key]`.
+- Every tab but Dungeons and Upgrades is a catalog: `Catalog.lua`'s header is the contract its data
+  file fills (`ns.TabData[key]`: groups on the left, a group's lists in the middle, a list's items
+  `id:col[:flags]` on the right, with the column header, footer, credits and search hint per tab).
+  Search on such a tab finds its lists and items. Show Both Factions' Items applies (`a`, `h`).
+- Data files are `Features/LootBrowser/Tab<Name>.lua`, one generator each
+  (`tools/lootbrowser-data/gen-<key>.js <build>`). Until one runs, its file is a placeholder that sets no
+  tab; run.js checks the build of every one that does.
+- Upgrades (`Upgrades.lua`, `TabUpgrades.lua`) fills the panes itself through `ns.RefreshUpgrades(frame,
+  query)`, with `ns.WindowKit()` for the window's row helpers; `ns.UpgradesVisible(frame, shown)` shows
+  or hides its own controls.
+
 ## Data (`tools/lootbrowser-data/gen-data.js <build>`)
 
 The generator reads text only (`luatext.js` parses ATT's Lua as data, nothing is executed) and throws

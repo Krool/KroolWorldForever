@@ -2,6 +2,8 @@
 -- the middle, and what the chosen boss drops on the right with the chance per kill. A search box in the
 -- top band lists matching bosses and items across every instance instead. Hover an item for its
 -- tooltip; shift-click links it and ctrl-click tries it on (the game's own modified click).
+-- Tabs along the bottom switch to the other catalogs (Catalog.lua: crafting, factions, PvP, sets, world
+-- drops), shown in the same three panes, and to Upgrades when its code is there.
 -- Built on first open, never at file scope. Read only.
 
 local _, root = ...
@@ -181,6 +183,16 @@ end
 local function ItemTip(row)
 	local e = row.entry
 	GameTooltip:SetItemByID(row.itemID)
+	if e and e.lines and #e.lines > 0 then
+		GameTooltip:AddLine(" ")
+		for _, l in ipairs(e.lines) do
+			if type(l) == "table" then
+				GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
+			else
+				GameTooltip:AddLine(l, 1, 0.82, 0, true)
+			end
+		end
+	end
 	if e and e.from then
 		GameTooltip:AddLine(" ")
 		local ch = e.drop and e.drop.unknown and "?" or ns.Chance(e.pct)
@@ -271,10 +283,8 @@ local function Pick(inst, n)
 	ns.RefreshWindow()
 end
 
-function ns.RefreshWindow()
-	if not (frame and frame:IsShown()) then
-		return
-	end
+-- The dungeons tab: instances, their bosses, a boss's drops.
+local function RefreshDungeons()
 	local inst, n, src = Selected()
 	local trashOn = ns.db.trash ~= false
 	local picked = newerPick and not query
@@ -427,6 +437,207 @@ function ns.RefreshWindow()
 		end
 	end
 	frame.trashSel = trashSel
+	frame.left.title:SetText("Dungeons and Raids")
+	return mid, right, emptyText
+end
+
+-- ---------------------------------------------------------------- the other tabs (Catalog.lua)
+
+local function CatalogRow(key, e, list, group, sub)
+	local owned = ns.Owned(e.id)
+	local lines = {}
+	for _, l in ipairs(ns.TipLines(list and list.tip)) do
+		lines[#lines + 1] = l
+	end
+	for _, l in ipairs(ns.CatalogTips(key, e.id)) do
+		lines[#lines + 1] = l
+	end
+	if e.faction then
+		lines[#lines + 1] = { e.faction .. " only.", 0.7, 0.7, 0.7 }
+	end
+	return {
+		icon = ns.ItemIconFile(e.id),
+		text = ns.Colored(e.id),
+		sub = sub or ns.Slot(e.id),
+		right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. "|cffffd100" .. (e.col or "") .. "|r",
+		item = e.id,
+		lines = lines,
+		owned = owned,
+		onEnter = ItemTip,
+		onClick = ItemClick,
+	}
+end
+
+local function TipOf(name, tip, extra)
+	return function()
+		GameTooltip:SetText(name, 1, 0.82, 0)
+		for _, line in ipairs(ns.TipLines(tip)) do
+			GameTooltip:AddLine(line, 1, 1, 1, true)
+		end
+		if extra then
+			GameTooltip:AddLine(extra, 0.7, 0.7, 0.7, true)
+		end
+	end
+end
+
+local function PickList(key, gi, li)
+	ns.CatalogSelect(key, gi, li)
+	ClearSearch()
+	UI.Sound("click")
+	ns.RefreshWindow()
+end
+
+local function RefreshCatalog(key)
+	local d = ns.TabData[key]
+	local g, gi, l, li = ns.CatalogPick(key)
+	local left, mid, right = {}, {}, {}
+	local emptyText = "Nothing listed."
+	for i, grp in ipairs(d.groups) do
+		if grp.head then
+			left[#left + 1] = { head = grp.head }
+		else
+			left[#left + 1] = {
+				text = grp.name,
+				right = DIM .. (grp.right or "") .. "|r",
+				selected = i == gi and not query,
+				onClick = function()
+					PickList(key, i)
+				end,
+				onEnter = TipOf(grp.name, grp.tip),
+			}
+		end
+	end
+	if query then
+		local words = {}
+		for w in query:gmatch("%S+") do
+			words[#words + 1] = w
+		end
+		local lists, items = ns.CatalogFind(key, words, MAX_FOUND)
+		for _, m in ipairs(lists) do
+			local grp = d.groups[m.gi]
+			local lst = grp.lists[m.li]
+			mid[#mid + 1] = {
+				text = lst.name .. DIM .. ", " .. grp.name .. "|r",
+				right = DIM .. #ns.CatalogShown(lst) .. "|r",
+				onClick = function()
+					PickList(key, m.gi, m.li)
+				end,
+				onEnter = TipOf(lst.name, lst.tip, grp.name),
+			}
+		end
+		for _, m in ipairs(items) do
+			local grp = d.groups[m.gi]
+			local lst = grp.lists[m.li]
+			local e = CatalogRow(key, m.e, lst, grp, lst.name .. ", " .. grp.name)
+			e.onClick = function(row)
+				if Modified() then
+					ItemClick(row)
+				else
+					PickList(key, m.gi, m.li)
+				end
+			end
+			right[#right + 1] = e
+		end
+		frame.mid.title:SetText("Lists matching \"" .. query .. "\"")
+		frame.right.title:SetText("Items matching \"" .. query .. "\"")
+		emptyText = "Nothing matches."
+	else
+		for i, lst in ipairs(g and g.lists or {}) do
+			if lst.head then
+				mid[#mid + 1] = { head = lst.head }
+			else
+				local count = #ns.CatalogShown(lst)
+				mid[#mid + 1] = {
+					text = lst.name,
+					right = DIM .. (lst.right or (count == 1 and "1 item" or (count .. " items"))) .. "|r",
+					selected = i == li,
+					onClick = function()
+						PickList(key, gi, i)
+					end,
+					onEnter = TipOf(lst.name, lst.tip),
+				}
+			end
+		end
+		for _, e in ipairs(l and ns.CatalogShown(l) or {}) do
+			right[#right + 1] = CatalogRow(key, e, l, g)
+		end
+		frame.mid.title:SetText(g and g.name or "")
+		frame.right.title:SetText(l and l.name or "")
+	end
+	Fill(frame.left, left)
+	frame.left.title:SetText(d.title or d.label or key)
+	return mid, right, emptyText
+end
+
+-- What the right pane's column says on this tab, and its tooltip.
+local function ColumnHead(key)
+	if key == "dungeons" then
+		return "Chance", frame.trashSel and "Best chance from any one creature here." or "Chance per kill. A boss drops several items, so its chances add up past 100%."
+	end
+	local d = ns.TabData[key]
+	return d and d.col or "", d and d.colTip or ""
+end
+
+local function Footer(key)
+	if key == "dungeons" then
+		return ns.NOTE, ns.CREDITS
+	end
+	if key == "upgrades" then
+		return ns.UPGRADES_NOTE or "", ns.UPGRADES_CREDITS or {}
+	end
+	local d = ns.TabData[key]
+	return d and d.note or "", d and d.credits or {}
+end
+
+-- Marks the chosen tab in the tab bar.
+local function MarkTab(key)
+	for i, t in ipairs(frame.tabs or {}) do
+		if t.key == key and type(PanelTemplates_SetTab) == "function" then
+			pcall(PanelTemplates_SetTab, frame, i)
+		end
+	end
+end
+
+function ns.RefreshWindow()
+	if not (frame and frame:IsShown()) then
+		return
+	end
+	local key = ns.CurrentTab()
+	MarkTab(key)
+	if frame.shownTab ~= key then
+		-- A new tab: its own words in the search box's hint, the panes back at their first row.
+		frame.shownTab = key
+		local hint = key == "dungeons" and "Search bosses and items" or (ns.TabData[key] and ns.TabData[key].search) or "Search"
+		if type(frame.search.Instructions) == "table" and frame.search.Instructions.SetText then
+			frame.search.Instructions:SetText(hint)
+		end
+		for _, p in ipairs({ frame.left, frame.mid, frame.right }) do
+			Top(p)
+		end
+		if type(ns.UpgradesVisible) == "function" then
+			root.TryQuiet(ns, "upgrades", ns.UpgradesVisible, frame, key == "upgrades")
+		end
+	end
+	local col = ColumnHead(key)
+	frame.right.colHead:SetText(col)
+	frame.mid.colHead:SetText(key == "dungeons" and "Items" or "")
+	frame.note:SetText((Footer(key)))
+
+	if key == "upgrades" then
+		-- Upgrades fills the panes itself (its own file).
+		local ok = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
+		if not ok then
+			Fill(frame.mid, {})
+			Fill(frame.right, {})
+		end
+		return
+	end
+	local mid, right, emptyText
+	if key == "dungeons" then
+		mid, right, emptyText = RefreshDungeons()
+	else
+		mid, right, emptyText = RefreshCatalog(key)
+	end
 	frame.right.subW = frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
 	Fill(frame.mid, mid)
 	Fill(frame.right, right)
@@ -438,6 +649,23 @@ function ns.RefreshWindow()
 	frame.empty:SetText(emptyText)
 	Vis(frame.empty, rows == 0)
 	Vis(frame.empty.art, rows == 0)
+end
+
+-- Switches the window to a tab (a key ns.TabKeys gives), clearing the search.
+function ns.ShowTab(key)
+	if not ns.TabAvailable(key) or not ns.db then
+		return
+	end
+	ns.db.tab = key
+	newerPick = nil
+	ClearSearch()
+	UI.Sound("click")
+	ns.RefreshWindow()
+end
+
+-- The window's pieces an Upgrades file uses to fill the panes the same way.
+function ns.WindowKit()
+	return { Fill = Fill, ItemTip = ItemTip, ItemClick = ItemClick, Modified = Modified, Top = Top, DIM = DIM }
 end
 
 local function Layout(f)
@@ -479,12 +707,50 @@ local function Build()
 	end
 	frame.left = Pane(frame, COL_LEFT)
 	frame.mid = Pane(frame, COL_MID, "Items", function()
+		if ns.CurrentTab() ~= "dungeons" then
+			return nil
+		end
 		return "Items", { "How many items the boss can drop." }
 	end)
 	frame.right = Pane(frame, COL_RIGHT, "Chance", function()
-		return "Chance", { frame.trashSel and "Best chance from any one creature here." or "Chance per kill. A boss drops several items, so its chances add up past 100%." }
+		local col, tip = ColumnHead(ns.CurrentTab())
+		if col == "" then
+			return nil
+		end
+		return col, { tip }
 	end)
 	frame.left.title:SetText("Dungeons and Raids")
+
+	-- The tabs, under the window like the character pane's, when there is more than one.
+	frame.tabs = {}
+	local keys = ns.TabKeys()
+	if #keys > 1 then
+		local prev
+		for i, key in ipairs(keys) do
+			local t = CreateFrame("Button", root.ID.prefix .. "LootBrowserFrameTab" .. i, frame, "PanelTabButtonTemplate")
+			t.key = key
+			if t.SetID then
+				t:SetID(i)
+			end
+			t:SetText(ns.TabLabel(key))
+			if type(PanelTemplates_TabResize) == "function" then
+				pcall(PanelTemplates_TabResize, t, 0)
+			end
+			if prev then
+				t:SetPoint("TOPLEFT", prev, "TOPRIGHT", 3, 0)
+			else
+				t:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
+			end
+			t:SetScript("OnClick", UI.Safe(function()
+				ns.ShowTab(key)
+			end, ns))
+			frame.tabs[i] = t
+			prev = t
+		end
+		if type(PanelTemplates_SetNumTabs) == "function" then
+			pcall(PanelTemplates_SetNumTabs, frame, #keys)
+		end
+	end
 
 	-- The search box takes the band right of the portrait, like the hub's.
 	frame.search = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
@@ -519,7 +785,8 @@ local function Build()
 	frame.noteTip:SetAllPoints(frame.note)
 	frame.noteTip:EnableMouse(true)
 	UI.Tip(frame.noteTip, function()
-		return "Sources", ns.CREDITS
+		local _, credits = Footer(ns.CurrentTab())
+		return "Sources", credits
 	end)
 	UI.Tip(frame.gear, function()
 		return "Settings", { "Loot Browser's settings." }

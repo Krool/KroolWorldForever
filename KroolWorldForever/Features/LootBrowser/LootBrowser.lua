@@ -84,9 +84,17 @@ end
 
 -- ---------------------------------------------------------------- data
 
--- name, quality of an item from the data ("" and 1 when it is not there).
+-- name, quality of an item from the data, the dungeons' or any tab's ("" and 1 when it is not there).
 function ns.Item(id)
 	local s = D().items[id]
+	if type(s) ~= "string" then
+		for _, t in pairs(ns.TabData or {}) do
+			s = type(t) == "table" and type(t.items) == "table" and t.items[id] or nil
+			if type(s) == "string" then
+				break
+			end
+		end
+	end
 	if type(s) ~= "string" then
 		return "", 1
 	end

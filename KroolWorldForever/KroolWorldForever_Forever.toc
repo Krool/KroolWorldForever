@@ -82,7 +82,15 @@ Features\Entrances\Data.lua
 Features\Entrances\Entrances.lua
 
 Features\LootBrowser\Data.lua
+Features\LootBrowser\TabCrafting.lua
+Features\LootBrowser\TabFactions.lua
+Features\LootBrowser\TabPvP.lua
+Features\LootBrowser\TabSets.lua
+Features\LootBrowser\TabWorld.lua
+Features\LootBrowser\TabUpgrades.lua
 Features\LootBrowser\LootBrowser.lua
+Features\LootBrowser\Catalog.lua
+Features\LootBrowser\Upgrades.lua
 Features\LootBrowser\Window.lua
 
 # Bindings.xml (Rare Alert's key) loads by itself; it is not listed here.

@@ -51,6 +51,29 @@ check("enabled after login", ns.enabled, true)
 check("slash registered", type(SlashCmdList.KROOLWORLDFOREVER_LOOTBROWSER), "function")
 check("/kwloot alias", SLASH_KROOLWORLDFOREVER_LOOTBROWSER1, "/kwloot")
 
+-- A stand-in catalog tab (Catalog.lua's contract), there before the window is first built so it gets a tab.
+ns.TabData.zztest = {
+	build = "test",
+	label = "Test Tab",
+	title = "Test Groups",
+	col = "Cost",
+	colTip = "What it costs.",
+	search = "Search the test tab",
+	note = "Test note.",
+	credits = { "Test credit." },
+	groups = {
+		{ head = "First Part" },
+		{ name = "Alpha Group", right = "1-60", tip = "Alpha tip.", lists = {
+			{ head = "Armor" },
+			{ name = "Honored", tip = "Sold by Someone.", items = "7230:12g,2874:3g:a,3637::h" },
+			{ name = "Exalted", right = "late", items = "5193:1g" },
+		} },
+		{ name = "Beta Group", lists = { { name = "Only List", items = "10399:5" } } },
+	},
+	items = { [5193] = "2Cape of the Brotherhood" },
+	tips = { [7230] = "Costs 12 gold.\nNeeds Honored." },
+}
+
 -- ---------------------------------------------------------------- shipped data sentinels
 do
 	local D = ns.Data
@@ -817,6 +840,71 @@ do
 	check("a feature that is off leaves the hint", win.pane.box.Instructions.text:find("dungeons, bosses", 1, true), nil)
 	ns.enabled = true
 	win:Hide()
+
+	-- ---------------------------------------------------------------- the tabs (Catalog.lua)
+	reopen()
+	check("tabs: one per tab with data, Dungeons first", f.tabs[1] and f.tabs[1].key, "dungeons")
+	check("...the stand-in tab is last", f.tabs[#f.tabs].key, "zztest")
+	check("...labeled from its data", f.tabs[#f.tabs].text, "Test Tab")
+	check("...a tab without data is not shown (no Sets data here)", ns.TabAvailable("sets") == (type(ns.TabData.sets) == "table" and ns.TabData.sets.groups ~= nil), true)
+	check("the window opens on Dungeons", ns.CurrentTab(), "dungeons")
+	f.search:SetText("smite")
+	f.search.scripts.OnTextChanged(f.search)
+	f.tabs[#f.tabs].scripts.OnClick(f.tabs[#f.tabs])
+	check("a tab click shows it and saves it", ns.db.tab, "zztest")
+	check("...and clears the search", f.search:GetText(), "")
+	check("the left pane lists the groups under their header", rowWith(f.left, "Alpha Group") ~= nil and has(headsOf(f.left), "First Part"), true)
+	check("...titled from the data", f.left.title.text, "Test Groups")
+	check("...the group's dim right text", rowWith(f.left, "Alpha Group").right.text, "|cffaaaaaa1-60|r")
+	check("the first group is chosen", rowWith(f.left, "Alpha Group").sel.shown, true)
+	check("the middle pane lists its lists, under their header", rowWith(f.mid, "Honored") ~= nil and has(headsOf(f.mid), "Armor"), true)
+	check("...a list shows its item count", plain(rowWith(f.mid, "Honored").right.text), "2 items")
+	check("...or its own right text", plain(rowWith(f.mid, "Exalted").right.text), "late")
+	check("the other faction's item is hidden (Alliance player)", rowWith(f.right, "Head of VanCleef"), nil)
+	local cape = rowWith(f.right, "Smite's Mighty Hammer")
+	check("the right pane lists the first list's items, the column in gold", cape and cape.right.text, "|cffffd100" .. "12g" .. "|r")
+	check("the column header comes from the data", f.right.colHead.text, "Cost")
+	check("...the middle one is blank", f.mid.colHead.text, "")
+	check("the footer comes from the data", f.note.text, "Test note.")
+	check("the search hint comes from the data", f.search.Instructions.text, "Search the test tab")
+	GameTooltip:Reset()
+	cape.scripts.OnEnter(cape)
+	local tipText = table.concat(GameTooltip.left, "|")
+	check("an item's tooltip carries the list's tip and its own lines", tipText:find("Sold by Someone.", 1, true) ~= nil and tipText:find("Needs Honored.", 1, true) ~= nil, true)
+	local letterRow = rowWith(f.right, "An Unsent Letter")
+	GameTooltip:Reset()
+	letterRow.scripts.OnEnter(letterRow)
+	check("...and says a faction's item is that faction's", table.concat(GameTooltip.left, "|"):find("Alliance only.", 1, true) ~= nil, true)
+	rowWith(f.mid, "Exalted").scripts.OnClick(rowWith(f.mid, "Exalted"))
+	check("a list click shows its items", rowWith(f.right, "Cape of the Brotherhood") ~= nil, true)
+	check("...the name from the tab's own items table", ns.Item(5193), "Cape of the Brotherhood")
+	check("...and saves the choice by name", ns.db.sel.zztest.g == "Alpha Group" and ns.db.sel.zztest.l, "Exalted")
+	rowWith(f.left, "Beta Group").scripts.OnClick(rowWith(f.left, "Beta Group"))
+	check("a group click shows its first list", f.right.title.text, "Only List")
+	ns.db.bothFactions = true
+	ns.CatalogSelect("zztest", 2)
+	ns.CatalogSelect("zztest", 2, 2)
+	ns.RefreshWindow()
+	check("Show Both Factions' Items lists the other faction's too", rowWith(f.right, "Head of VanCleef") ~= nil, true)
+	ns.db.bothFactions = false
+	f.search:SetText("cape")
+	f.search.scripts.OnTextChanged(f.search)
+	check("search on a tab finds its items", rowWith(f.right, "Cape of the Brotherhood") ~= nil, true)
+	check("...with where it is beside it", plain(rowWith(f.right, "Cape of the Brotherhood").sub.text), "Exalted, Alpha Group")
+	f.search:SetText("only")
+	f.search.scripts.OnTextChanged(f.search)
+	check("...and its lists", rowWith(f.mid, "Only List, Beta Group") ~= nil, true)
+	f.search:SetText("")
+	f.search.scripts.OnTextChanged(f.search)
+	f:Hide()
+	reopen()
+	check("the window reopens on the saved tab", ns.CurrentTab(), "zztest")
+	f.tabs[1].scripts.OnClick(f.tabs[1])
+	check("Dungeons again: its own titles and column", f.left.title.text == "Dungeons and Raids" and f.right.colHead.text, "Chance")
+	ns.db.tab = "nosuchtab"
+	check("a saved tab that is gone falls back to Dungeons", ns.CurrentTab(), "dungeons")
+	ns.db.tab = nil
+	f:Hide()
 
 	capture(function()
 		SlashCmdList.KROOLWORLDFOREVER("lootbrowser off")

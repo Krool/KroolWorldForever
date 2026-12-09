@@ -1,0 +1,257 @@
+-- Loot Browser's other tabs (owner, 2026-12-09: "we need more tabs like pvp, rep, crafting, sets/world
+-- epics"): each is a catalog that a generated data file fills, shown in the same three panes as the
+-- dungeons: groups on the left, a group's lists in the middle, a list's items on the right. A tab shows
+-- only when its data file loaded. Read only, like the rest of the feature.
+--
+-- A data file (tools/lootbrowser-data/gen-<key>.js writes it) sets:
+--   ns.TabData = ns.TabData or {}
+--   ns.TabData[key] = {
+--     build = "1.60.1.71309",          -- the build its generator read (run.js checks it against the allowlist)
+--     label = "Factions",              -- the tab's text
+--     title = "Factions",              -- the left pane's title
+--     col = "Cost", colTip = "...",    -- the right pane's column header and its tooltip line
+--     search = "Search factions and items", -- the search box's hint on this tab
+--     note = "...",                    -- the footer line on this tab
+--     credits = { "...", ... },        -- the footer's tooltip: the sources and their credit lines
+--     groups = {                       -- the left pane, in order
+--       { head = "Kalimdor" },         -- a section header
+--       { name = "Argent Dawn", right = "short dim text", tip = "line\nline", lists = { -- the middle pane, in order
+--         { head = "Armor" },          -- a section header
+--         { name = "Honored", right = "", tip = "line\nline", items = "id:col[:flags],..." },
+--       } },
+--     },
+--     items = { [id] = "<quality digit><name>" }, -- names for items the client has not loaded yet
+--     tips = { [id] = "line\nline" },  -- extra tooltip lines for an item (what it costs, who sells it, ...)
+--   }
+-- An item is "id:col[:flags]": col is the right column's short text (no "," or ":", may be empty); flags
+-- are letters: a Alliance only, h Horde only. Lists keep the generator's order. A group's or list's
+-- `right` is optional: a list without one shows its item count.
+
+local _, root = ...
+local ns = root.Feature("lootbrowser")
+
+ns.TabData = ns.TabData or {}
+
+-- The order the tabs come in. Dungeons is always there; any other key a data file adds comes after these.
+local ORDER = { "dungeons", "crafting", "factions", "pvp", "sets", "world", "upgrades" }
+
+local function Rank(key)
+	for i, k in ipairs(ORDER) do
+		if k == key then
+			return i
+		end
+	end
+	return #ORDER + 1
+end
+
+-- Whether a tab has something to show: Dungeons always, Upgrades when its code loaded, the rest when
+-- their data did.
+function ns.TabAvailable(key)
+	if key == "dungeons" then
+		return true
+	elseif key == "upgrades" then
+		return type(ns.RefreshUpgrades) == "function"
+	end
+	local d = ns.TabData[key]
+	return type(d) == "table" and type(d.groups) == "table" and #d.groups > 0
+end
+
+-- The keys of the tabs to show, in order.
+function ns.TabKeys()
+	local keys = {}
+	for _, k in ipairs(ORDER) do
+		if ns.TabAvailable(k) then
+			keys[#keys + 1] = k
+		end
+	end
+	local extra = {}
+	for k in pairs(ns.TabData) do
+		if Rank(k) > #ORDER and ns.TabAvailable(k) then
+			extra[#extra + 1] = k
+		end
+	end
+	table.sort(extra)
+	for _, k in ipairs(extra) do
+		keys[#keys + 1] = k
+	end
+	return keys
+end
+
+function ns.TabLabel(key)
+	if key == "dungeons" then
+		return "Dungeons"
+	elseif key == "upgrades" then
+		return "Upgrades"
+	end
+	local d = ns.TabData[key]
+	return d and d.label or key
+end
+
+-- The tab the window shows: the saved one while it is available, else Dungeons.
+function ns.CurrentTab()
+	local key = ns.db and ns.db.tab
+	if type(key) == "string" and ns.TabAvailable(key) then
+		return key
+	end
+	return "dungeons"
+end
+
+-- ---------------------------------------------------------------- one catalog
+
+local parsed = setmetatable({}, { __mode = "k" })
+
+-- A list's items, parsed once: { { id, col, faction }, ... }.
+function ns.CatalogItems(list)
+	if type(list) ~= "table" then
+		return {}
+	end
+	if parsed[list] then
+		return parsed[list]
+	end
+	local out = {}
+	for seg in tostring(list.items or ""):gmatch("[^,]+") do
+		local id, col, flags = seg:match("^(%d+):?([^:]*):?(%a*)$")
+		if id then
+			out[#out + 1] = {
+				id = tonumber(id),
+				col = col or "",
+				faction = flags:find("a", 1, true) and "Alliance" or (flags:find("h", 1, true) and "Horde" or nil),
+			}
+		end
+	end
+	parsed[list] = out
+	return out
+end
+
+-- A list's items with the options applied (Show Both Factions' Items).
+function ns.CatalogShown(list)
+	local out = {}
+	for _, e in ipairs(ns.CatalogItems(list)) do
+		if not ns.Hidden(e) then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
+-- "line\nline" -> { "line", "line" } (nothing for a missing text).
+function ns.TipLines(s)
+	local out = {}
+	if type(s) == "string" then
+		for line in s:gmatch("[^\n]+") do
+			out[#out + 1] = line
+		end
+	end
+	return out
+end
+
+-- A catalog's extra tooltip lines for an item: { "line", ... }.
+function ns.CatalogTips(key, id)
+	local d = ns.TabData[key]
+	return ns.TipLines(d and type(d.tips) == "table" and d.tips[id] or nil)
+end
+
+-- The first group with lists, and the first list in a group (headers skipped).
+local function FirstGroup(d)
+	for i, g in ipairs(d.groups) do
+		if not g.head then
+			return i
+		end
+	end
+end
+local function FirstList(g)
+	for i, l in ipairs(g and g.lists or {}) do
+		if not l.head then
+			return i
+		end
+	end
+end
+
+-- What the catalog shows: the group and list saved by name (they hold across builds), else the first ones.
+-- Returns group, its index, list, its index (any may be nil when the data has none).
+function ns.CatalogPick(key)
+	local d = ns.TabData[key]
+	if not (d and d.groups) then
+		return nil
+	end
+	local sel = ns.db and type(ns.db.sel) == "table" and ns.db.sel[key] or nil
+	local gi
+	if type(sel) == "table" then
+		for i, g in ipairs(d.groups) do
+			if not g.head and g.name == sel.g then
+				gi = i
+				break
+			end
+		end
+	end
+	gi = gi or FirstGroup(d)
+	local g = gi and d.groups[gi]
+	local li
+	if g and type(sel) == "table" and sel.g == g.name then
+		for i, l in ipairs(g.lists or {}) do
+			if not l.head and l.name == sel.l then
+				li = i
+				break
+			end
+		end
+	end
+	li = li or FirstList(g)
+	return g, gi, g and li and g.lists[li], li
+end
+
+-- Saves the catalog's choice: a group and one of its lists (the first by default).
+function ns.CatalogSelect(key, gi, li)
+	local d = ns.TabData[key]
+	local g = d and d.groups and d.groups[gi]
+	if not (g and ns.db) then
+		return
+	end
+	li = li or FirstList(g)
+	local l = li and g.lists[li]
+	if type(ns.db.sel) ~= "table" then
+		ns.db.sel = {}
+	end
+	ns.db.sel[key] = { g = g.name, l = l and l.name or nil }
+end
+
+local function Matches(text, words)
+	for _, w in ipairs(words) do
+		if not text:find(w, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Lists whose name (or their group's) holds every word, and items whose name does, across one catalog:
+-- { { gi, li }, ... }, { { gi, li, e }, ... } (an item once, at its first list), each capped at max.
+function ns.CatalogFind(key, words, max)
+	local d = ns.TabData[key]
+	local lists, items, seen = {}, {}, {}
+	if not (d and d.groups) or #words == 0 then
+		return lists, items
+	end
+	max = max or 1000
+	for gi, g in ipairs(d.groups) do
+		if not g.head then
+			local gname = tostring(g.name or ""):lower()
+			for li, l in ipairs(g.lists or {}) do
+				if not l.head then
+					if #lists < max and Matches(tostring(l.name or ""):lower() .. " " .. gname, words) then
+						lists[#lists + 1] = { gi = gi, li = li }
+					end
+					for _, e in ipairs(ns.CatalogShown(l)) do
+						if #items < max and not seen[e.id] then
+							local name = ns.Item(e.id)
+							if name ~= "" and Matches(name:lower(), words) then
+								seen[e.id] = true
+								items[#items + 1] = { gi = gi, li = li, e = e }
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return lists, items
+end

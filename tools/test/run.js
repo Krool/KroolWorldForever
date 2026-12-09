@@ -106,6 +106,17 @@ if (sources["Features/LootBrowser/Data.lua"] !== undefined) {
   }
   console.log(`data ok: Loot Browser instances match build ${apiBuild}`);
 }
+// And Loot Browser's other tabs (Features/LootBrowser/Tab*.lua, each from tools/lootbrowser-data/gen-<tab>.js).
+for (const file of Object.keys(sources).filter((f) => /^Features\/LootBrowser\/Tab\w+\.lua$/.test(f)).sort()) {
+  if (!/^\s*ns\.TabData\.\w+ = \{/m.test(sources[file])) continue; // not generated yet: the tab stays hidden
+  const tabBuild = (sources[file].match(/build = "([^"]+)"/) || [])[1];
+  if (tabBuild !== apiBuild) {
+    console.log(`DATA STALE: ${file} is build ${tabBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it with its generator in tools/lootbrowser-data (named in the file's first line).");
+    process.exit(1);
+  }
+  console.log(`data ok: Loot Browser ${file.match(/Tab(\w+)\.lua$/)[1]} matches build ${apiBuild}`);
+}
 // And Skill-Up's trainers: a new build can move a rank to a book or a quest.
 if (sources["Features/SkillUp/Trainers.lua"] !== undefined) {
   const trainersBuild = (sources["Features/SkillUp/Trainers.lua"].match(/build = "([^"]+)"/) || [])[1];
