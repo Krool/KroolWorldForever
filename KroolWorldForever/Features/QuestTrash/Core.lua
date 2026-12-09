@@ -355,10 +355,13 @@ end
 -- -------------------------------------------------------------------- verdict
 
 local logItems -- [lowercase item name] = questID, from the player's quest log; nil = rebuild
+-- { { questID, lowercase objectives text }, ... }: a quest that asks you to carry an item somewhere
+-- ("Deliver Friz's Secret Stash to Tazzik", Forever's own) names it only there, not in an objective.
+local logTexts
 
 function FQT.ClearCache()
 	wipe(cache)
-	logItems = nil -- QUEST_LOG_UPDATE comes through here
+	logItems, logTexts = nil, nil -- QUEST_LOG_UPDATE comes through here
 end
 
 -- The player's own quest log, read through the client: the items its objectives ask for, by name
@@ -366,18 +369,21 @@ end
 -- is seen here and nowhere else. Built once per log change, not per tooltip.
 local function LogItems()
 	if logItems then
-		return logItems
+		return logItems, logTexts
 	end
-	local found = {}
-	logItems = found
+	local found, texts = {}, {}
+	logItems, logTexts = found, texts
 	local Q = C_QuestLog
 	if type(Q) ~= "table" or type(Q.GetNumQuestLogEntries) ~= "function" or type(Q.GetQuestObjectives) ~= "function" then
-		return found
+		return found, texts
 	end
 	local okN, n = pcall(Q.GetNumQuestLogEntries)
 	if not okN or Secret(n) or type(n) ~= "number" then
-		return found
+		return found, texts
 	end
+	-- A global, not a C_ call: the quest's description and objectives text by log index, without
+	-- selecting the quest (ForeverDB's Companion reads it in Forever the same way).
+	local questText = rawget(_G, "GetQuestLogQuestText")
 	for i = 1, n do
 		local qid
 		if type(Q.GetInfo) == "function" then
@@ -406,31 +412,48 @@ local function LogItems()
 					end
 				end
 			end
+			if type(questText) == "function" then
+				local okT, _, objText = pcall(questText, i)
+				if okT and not Secret(objText) and type(objText) == "string" and objText ~= "" then
+					texts[#texts + 1] = { qid, objText:lower() }
+				end
+			end
 		end
 	end
-	return found
+	return found, texts
 end
 
 -- The log quest that wants this item, by the name its objective carries: questID, or nil. The
 -- second result is true when the log has item objectives but the client has not named the item
 -- yet, so it cannot be told apart (keep for now).
 function FQT.LogNeeds(itemID)
-	local items = LogItems()
-	if next(items) == nil then
+	local items, texts = LogItems()
+	if next(items) == nil and #texts == 0 then
 		return nil, false
 	end
+	local waits = next(items) ~= nil -- only an item objective makes an unnamed item wait
 	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
 	if name == nil and type(C_Item) == "table" and type(C_Item.GetItemInfo) == "function" then
 		local ok, n = pcall(C_Item.GetItemInfo, itemID)
 		name = ok and n or nil
 	end
 	if name == nil then
-		return nil, true
+		return nil, waits
 	end
 	if Secret(name) or type(name) ~= "string" then
-		return nil, true
+		return nil, waits
 	end
-	local qid = items[name:lower()]
+	local low = name:lower()
+	local qid = items[low]
+	if not qid and #low >= 4 then
+		-- Named in a quest's objectives text: a delivery. Only ever keeps an item, never frees one.
+		for _, t in ipairs(texts) do
+			if t[2]:find(low, 1, true) then
+				qid = t[1]
+				break
+			end
+		end
+	end
 	return qid, false
 end
 

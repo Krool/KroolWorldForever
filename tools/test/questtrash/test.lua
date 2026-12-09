@@ -265,6 +265,21 @@ check("log: a secret objective text is skipped", (function()
 	FQT.ClearCache()
 	return ok and v
 end)(), "safe")
+-- A delivery (Forever's "Deliver Friz's Secret Stash to Tazzik"): no item objective, the item named only
+-- in the quest's objectives text, read by log index.
+check("log: before, an item no quest links has no data", FQT.GetVerdict(5016), "unknown")
+LogEntries[1] = { 90006, {} }
+QuestText = { [1] = { "Friz has a package.", "Deliver Item5016 to Tazzik in Steamwheedle Port." } }
+FQT.ClearCache()
+check("log: a quest that asks you to deliver it keeps it", FQT.GetVerdict(5016), "active")
+check("...and the tooltip says it is for an active quest", has(HoverItem(5016), "active quest"), true)
+check("...other items stay as they were", FQT.GetVerdict(5018), "safe")
+QuestText = { [1] = { "x", Secret("Deliver Item5016 to Tazzik.") } }
+FQT.ClearCache()
+check("log: a secret objectives text is skipped", select(2, pcall(FQT.GetVerdict, 5016)), "unknown")
+LogEntries[1], QuestText = nil, {}
+FQT.ClearCache()
+check("log: delivered, it has no data again", FQT.GetVerdict(5016), "unknown")
 check("relatedQuests link counts", FQT.GetVerdict(5018), "safe")
 check("spell objective item is linked", FQT.GetVerdict(5019), "maybe")
 check("never-delete list wins", FQT.GetVerdict(16309), "keep")

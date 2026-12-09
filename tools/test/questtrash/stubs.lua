@@ -334,6 +334,14 @@ C_QuestLog = {
 	end,
 }
 
+QuestText = {} -- [log index] = { description, objectives }, for GetQuestLogQuestText
+function GetQuestLogQuestText(index)
+	local e = QuestText[index]
+	if e then
+		return e[1], e[2]
+	end
+end
+
 ItemClass = {} -- [itemID] = classID; missing = not cached
 ItemBind = {} -- [itemID] = Enum.ItemBind value (default 0, none; 1 binds when picked up, 4 quest)
 SellPrice = {} -- [itemID] = what a vendor pays, in copper (default 0)
