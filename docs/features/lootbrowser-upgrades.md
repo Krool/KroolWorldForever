@@ -1,4 +1,4 @@
-# Loot Browser: Upgrades tab (2026-12-09, held with the feature)
+# Loot Browser: Upgrades tab (2026-12-09, released with the feature in 0.43.0)
 
 Owner, 2026-12-09: "maybe another tab for searching for upgrade? like level bands around your current
 level and you select slot and stats you want. could guess based on the stats they are wearing."

@@ -1,6 +1,6 @@
 # Loot Browser: Crafting tab
 
-Held with Loot Browser (owner-only until the owner lifts the hold). Owner's request, 2026-12-09: "we need more
+Owner's request, 2026-12-09: "we need more
 tabs like pvp, rep, crafting, sets/world epics". This is the Crafting tab: what each profession makes.
 The tab shows when `KroolWorldForever/Features/LootBrowser/TabCrafting.lua` loads (contract: `Catalog.lua`).
 

@@ -1,9 +1,9 @@
-# Loot Browser (feature `lootbrowser`, started 2026-12-08, held)
+# Loot Browser (feature `lootbrowser`, started 2026-12-08, released 0.43.0 on 2026-12-09)
 
 Owner, 2026-12-08: "can we just rebuild atlas?" An AtlasLoot Classic Forever fork could not take the
 best Forever data (AtlasLoot is GPLv2-only), so the bundle was relicensed GPL-3.0 (0.41.1) and the
-browser is written here from scratch. No AtlasLoot code or tables are used. Held: on the owner's
-install only until the hold is lifted.
+browser is written here from scratch. No AtlasLoot code or tables are used. Held on the owner's
+install until 0.43.0 (2026-12-09), when the owner lifted the hold.
 
 ## What it shows
 

@@ -8,7 +8,7 @@ own on/off switch, so you keep what you want and turn off the rest.
 
 `/kw` (or the addon button on the minimap) opens the **Krool World hub**: one card per feature with
 what it is doing right now, its on/off switch, and the way in (its window or its settings). The
-search box at its top finds features, recipes and materials, and the window resizes from its
+search box at its top finds features, recipes, materials, items and bosses, and the window resizes from its
 bottom-right corner (right-click the corner for the normal size).
 
 | Feature | What you get | Needs |
@@ -29,8 +29,9 @@ bottom-right corner (right-click the corner for the normal size).
 | **Boats And Zeppelins** | A pin on the world map at every boat dock and zeppelin tower. Hover it for the town the boat or zeppelin goes to, whose town that is, how long a round trip takes and how long it waits at the dock. Click it to open the map where it goes. The routes come from Forever's own data, so the new ones (Stormwind to Darkshore) are there with the classic ones. Zone maps show their docks; continent maps and the world map can too. Two that leave from one place share a pin. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. `/kwb` names the nearest dock and `/kwb go` puts the game's map pin on it. It shows every route in the game's data: it cannot tell when the next boat arrives, or whether a route is running yet. On the OpenMap addon's map these pins step aside, as OpenMap draws its own, unless you turn on Show On OpenMap's Map (also a switch in OpenMap's menu). `/kwb` | Nothing |
 | **Food Reminder** | After a kill that gives you experience, when you have no food buff, a small card fades in with a soft chime and names the best buff food in your bags. Only kill experience counts: quest and exploration experience never bring it. It waits for combat to end and reminds at most once every 15 minutes (5 to 60, your choice). In Forever most cooked food and fish make you Well Fed, and it knows them all from the game's own data. Hover the card to keep it, click to hide it, shift-drag to move it. It never eats for you. Inside dungeons the game hides your buffs, so it stays quiet there, and at max level kills give no experience. `/kwfood` | Nothing |
 | **Dungeon Entrances** | A pin on the world map at the door of every dungeon and raid, which Forever's own map does not show. Hover it for the name, dungeon or raid, and the zone. The doors come from Forever's own data, for the 19 dungeons and 4 raids its dungeon finder lists; Blackrock Mountain's four doors share one pin. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. Forever's new dungeons have no door in the game's data yet, so they have no pin. `/kwe go <name>` puts the game's map pin on a door. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own. `/kwe` | Nothing |
+| **Loot Browser** | `/kwloot` opens a window with every dungeon and raid, by level: the chosen one's bosses in order, then its rares, its trash and its zone drops, and what each drops, best first, with the chance per kill. Chances are measured in Forever where ForeverDB.net's players recorded 10 or more looted kills (a green star), else Classic's. Forever's nine new dungeons have their own lists; raids Forever has not opened sit last. Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on; a check mark shows one you have. More tabs: Crafting (what each profession makes and how its recipes are learned), Factions (what each reputation sells, by standing), PvP, Sets (where each piece comes from), World Drops, and Upgrades: pick a slot and a level range and it lists what beats your gear for the stats you choose or the ones it reads from your gear, with where each comes from. The search box (and the hub's) finds an item, a boss or a dungeon by name. With Dungeon Entrances on, right-click a dungeon to mark its door on your map. `/kwloot` | Nothing |
 
-All sixteen are on by default.
+All seventeen are on by default.
 
 **Your characters.** Reagent Uses, Sayge's Fortune and Setups list your other characters. Every
 character is included by default. To leave out bank or mule alts, untick them in `/kw chars` (or
@@ -90,7 +91,7 @@ small grey icons and the yellow quest marks are Questie's.
 
 ## How it behaves
 
-- **Advice only.** Quest Trash, Kill Value, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value, Reagent Uses, Market Movers, Boats And Zeppelins, Food Reminder and Dungeon Entrances never delete, sell, buy,
+- **Advice only.** Quest Trash, Kill Value, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value, Reagent Uses, Market Movers, Boats And Zeppelins, Food Reminder, Dungeon Entrances and Loot Browser never delete, sell, buy,
   loot, craft or click anything for you. Rare Alert's marker comes from your own click or key press: the game does not let an
   addon place one by itself. One-Button Fishing works the same way: it only points your key at the
   cast or the bobber, out of combat, and puts back the interact settings it borrows when the line is in.
@@ -137,7 +138,7 @@ Optional companions:
 | `/kw search [words]` | Open the hub with its search box, searching those words |
 | `/kw list` | List the features and whether each is on |
 | `/kw errors` | List the errors the addon caught (`/kw errors clear` empties the list) |
-| `/kw <feature>` | Open that feature's window, or its settings (`questtrash`, `killvalue`, `setups`, `rares`, `disenchant`, `camp`, `skillup`, `fortune`, `leastvaluable`, `rewardvalue`, `fishing`, `reagents`, `movers`, `transports`) |
+| `/kw <feature>` | Open that feature's window, or its settings (`questtrash`, `killvalue`, `setups`, `rares`, `disenchant`, `camp`, `skillup`, `fortune`, `leastvaluable`, `rewardvalue`, `fishing`, `reagents`, `movers`, `transports`, `lootbrowser`) |
 | `/kw <feature> on` / `off` | Turn one feature on or off |
 | `/kw chars` | Your characters, with a Track box each (untracked ones are left out of every character list) |
 | `/kw untrack [name]` / `track [name]` | Leave a character out of the lists, or bring it back (no name: the one you are on) |
@@ -169,12 +170,13 @@ Optional companions:
 | `/ru` | Reagent Uses' settings (`/ru chars` opens the character list, `/ru search [words]` the recipe search) |
 | `/kwb` | The boats and zeppelins of the zone you are in, or the nearest dock (`/kwb <place>` lists what goes there, `/kwb go [place]` marks the nearest on your map, `/kwb all` lists every dock) |
 | `/kwe` | The dungeons and raids of the zone you are in, or the nearest door (`/kwe <name>` finds one, `/kwe go [name]` marks its door on your map, `/kwe all` lists every one) |
+| `/kwloot` | Open the Loot Browser (`/kwloot <name>` opens that dungeon, raid or boss, or searches for it) |
 | `/kwm` | Open the Market Movers window (`/kwm bargains` and `/kwm bags` open those tabs, `/kwm print` puts the top moves in chat, `/kwm reset` puts the window and the price history back beside the auction house) |
 
 The mark key and the fishing key are under **Key Bindings > AddOns > Krool World** (in a KW addon, under its own name). `/kwf` and `/kroolworld` work like
 `/kw`; `/questtrash`, `/killvalue`, `/kwsetups`, `/rarealert`, `/disenchantvalue`, `/campguide`,
-`/skillup`, `/kwsayge`, `/leastvaluable`, `/reagentuses`, `/marketmovers`, `/kwboats` and `/kwentrances` are long forms of `/fqt`, `/fkv`, `/kws`,
-`/kwr`, `/kwd`, `/kwc`, `/kwu`, `/sayge`, `/kwl`, `/ru`, `/kwm`, `/kwb` and `/kwe`.
+`/skillup`, `/kwsayge`, `/leastvaluable`, `/reagentuses`, `/marketmovers`, `/kwboats`, `/kwentrances` and `/lootbrowser` are long forms of `/fqt`, `/fkv`, `/kws`,
+`/kwr`, `/kwd`, `/kwc`, `/kwu`, `/sayge`, `/kwl`, `/ru`, `/kwm`, `/kwb`, `/kwe` and `/kwloot`.
 
 A single KW addon answers its own command (for example `/fqt` in KW Quest Trash), and also takes
 `settings`, `errors`, `chars`, `track`, `untrack` and `forget` after it (`/fqt settings`).
@@ -527,7 +529,7 @@ cd tools\test; npm install; npm test                                       # all
 ## License
 
 [GPL-3.0](LICENSE), by Krool, since 0.41.1 (0.41.0 and earlier were MIT). Every zip carries the
-license as `LICENSE.txt`.
+license as `LICENSE.txt`, and the data sources below with their terms as `NOTICE.txt` (since 0.43.0).
 
 Data from [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0), credited to the
 cmangos project: Kill Value's loot, herb, vein and fishing pool baseline, Disenchant Value's tables,
@@ -540,7 +542,11 @@ Forever's trainers ask. Quest data is read at runtime from [QuestieDB](https://g
 Loot Browser's data also comes from:
 
 - Data from [ForeverDB.net](https://foreverdb.net) (GPL-3.0 with an attribution term): the drops its
-  players recorded in WoW: Forever and their measured chances.
+  players recorded in WoW: Forever and their measured chances, the vendors, prices and standings they
+  saw, item sets, how recipes are learned, and its gear finder's sources.
+- cmangos classic-db (above): bosses, rares, trash, Classic's chances, sellers and quest rewards.
+- [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0): quest titles ForeverDB lacks, for
+  Upgrades' quest rewards, through ForeverDB's copy.
 - Data from [Efficient Games](https://efficient.games) (EG Link), licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: joined with other sources
   (boss names for the dungeons Forever added).

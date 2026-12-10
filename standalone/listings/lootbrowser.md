@@ -1,0 +1,43 @@
+# KW Loot Browser
+
+- **Folder:** KW_LootBrowser
+- **CurseForge:** not created yet.
+- **Main category:** Boss Encounters.
+- **Relations:** none.
+- **Logo:** `standalone/logos/lootbrowser.png`
+- **Status:** released with 0.43.0 (2026-12-09).
+
+## Summary
+
+What every dungeon and raid boss in WoW Forever drops, with chances measured in Forever where players recorded enough kills. Tabs for crafting, factions, PvP, sets, world drops, and upgrades for your level and stats.
+
+## Description
+
+- `/kwloot` opens a window: every dungeon and raid on the left, by level; the chosen one's bosses in order, then its rares, its trash and its zone drops; and on the right what each drops, best first, with the chance per kill.
+- Chances are measured in Forever where ForeverDB.net's players recorded 10 or more looted kills of that boss, marked with a green star. Elsewhere the chance is Classic's, which Forever may have changed. An item Forever added to a classic boss says so.
+- Forever's nine new dungeons have their own lists. For five of them no drop chances are known yet.
+- Raids Forever has not opened yet sit last, under Not Open Yet, and say so.
+- Hover an item for its tooltip. Shift-click links it in chat, Ctrl-click tries it on. A check mark shows an item you already have.
+- More tabs under the window:
+  - **Crafting:** what each profession makes, and how each recipe is learned.
+  - **Factions:** what each reputation's vendors sell, by standing.
+  - **PvP:** battleground reputation gear, gear bought with Marks of Honor, and rank gear.
+  - **Sets:** every item set, its bonuses, and where each piece comes from.
+  - **World Drops:** gear by level, recipes, and what Forever added.
+  - **Upgrades:** pick a slot and a level range, such as your next 3 levels, and it lists the items that beat what you wear for the stats you choose (or the stats it reads from your gear), best first, with where each comes from. Click one a boss drops to open that boss.
+- The search box finds an item, a boss or a dungeon by name; on the other tabs, their lists and items. `/kwloot <name>` opens that dungeon, raid or boss.
+- The first time, it opens on the dungeon you are in, or one for your level; after that, where you left it. Drag the corner to resize it: the window keeps its size and place, and each tab keeps its scroll.
+- Settings: show trash drops, hide unlikely drops, show both factions' items, and show world drops on bosses.
+- It only shows: it never equips, buys or uses anything.
+
+Settings: Esc > Options > AddOns > KW Loot Browser.
+
+Data from [ForeverDB.net](https://foreverdb.net): the drops its players recorded in WoW Forever and their measured chances, vendors, item sets and recipe sources. Data from [Efficient Games](https://efficient.games) (EG Link), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), joined with the other sources. Bosses, trash and Classic's chances from [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0). The dungeons and items Forever added from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT). Some quest titles from [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0).
+
+Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.
+
+**Found a bug, or want something added?** Comment on this page, or open an issue on [GitHub](https://github.com/Krool/KroolWorldForever/issues). For a bug, type `/kwloot errors` in game and include what it prints.
+
+Open source (GPL-3.0): https://github.com/Krool/KroolWorldForever
+
+[Donate](https://ko-fi.com/kroolworld)

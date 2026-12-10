@@ -1,4 +1,4 @@
-# Loot Browser: Factions tab (2026-12-09, held with the feature)
+# Loot Browser: Factions tab (2026-12-09, released with the feature in 0.43.0)
 
 Owner, 2026-12-09: "we need more tabs like pvp, rep, crafting, sets/world epics". This is the rep tab.
 Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Data file

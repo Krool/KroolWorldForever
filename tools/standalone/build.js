@@ -162,9 +162,12 @@ function build(opts) {
     }
     fs.writeFileSync(path.join(dest, e.folder + "_Forever.toc"), tocText(e, meta, version));
     if (e.bindings.length) fs.writeFileSync(path.join(dest, "Bindings.xml"), bindingsXml(e));
-    // The GPL-3.0 text ships in every zip (release builds read it from the tagged commit).
-    const license = path.join(opts.src, "LICENSE");
-    if (fs.existsSync(license)) fs.copyFileSync(license, path.join(dest, "LICENSE.txt"));
+    // The GPL-3.0 text and the data sources' terms ship in every zip (release builds read them
+    // from the tagged commit). NOTICE is where the ForeverDB data lines' "see NOTICE.txt" points.
+    for (const [from, to] of [["LICENSE", "LICENSE.txt"], ["NOTICE", "NOTICE.txt"]]) {
+      const file = path.join(opts.src, from);
+      if (fs.existsSync(file)) fs.copyFileSync(file, path.join(dest, to));
+    }
     built.push(e.folder);
   }
   if (opts.only && !built.length) throw new Error("no manifest entry with key " + opts.only);

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.43.0
+
+- **Loot Browser (new, also as KW Loot Browser):** what every dungeon and raid boss in WoW Forever
+  drops. `/kwloot` opens a window: dungeons and raids by level on the left, the chosen one's bosses
+  in order, then its rares, its trash and its zone drops, and on the right what each drops, best
+  first, with the chance per kill.
+  - Chances are measured in Forever where ForeverDB.net's players recorded 10 or more looted kills
+    (a green star); elsewhere they are Classic's, which Forever may have changed. An item Forever
+    added to a classic boss says so.
+  - Forever's nine new dungeons have their own lists. Raids Forever has not opened yet sit last,
+    under Not Open Yet.
+  - Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. A check mark
+    shows an item you already have.
+  - Tabs: Crafting (what each profession makes, and how each recipe is learned), Factions (what
+    each reputation sells, by standing), PvP, Sets (where each piece comes from), World Drops, and
+    Upgrades: pick a slot and a level range and it lists the items that beat what you wear, for the
+    stats you choose or the ones it reads from your gear, with where each comes from.
+  - The search box, and the hub's, finds an item, a boss or a dungeon by name. `/kwloot <name>`
+    opens that dungeon, raid or boss.
+  - With Dungeon Entrances on, right-click a dungeon to mark its door on your map.
+  - Data from ForeverDB.net, Efficient Games (EG Link, CC BY 4.0), cmangos classic-db,
+    AllTheThings and QuestieDB: README's License section.
+- **All addons:** every zip now carries NOTICE.txt beside LICENSE.txt: where the data comes from and
+  under which terms. The ForeverDB data files' notices point to it.
+
 ## 0.42.6
 
 - **Quest Trash: items you are delivering.** A quest that asks you to carry an item somewhere

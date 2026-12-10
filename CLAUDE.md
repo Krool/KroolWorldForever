@@ -123,7 +123,7 @@ before writing addon code.
   checks), a listing and logo, and a CurseForge project. Details: `standalone/CLAUDE.md`.
 - **License: GPL-3.0 since 0.41.1** (owner, 2026-12-08; MIT before). Data may come from GPL-3.0,
   MIT, CC BY and CC BY-SA 4.0 sources, credited in README's License section; never Wowhead or Icy
-  Veins (their terms forbid bulk copying). Every zip carries `LICENSE.txt` (build.ps1, build.js).
+  Veins (their terms forbid bulk copying). Every zip carries `LICENSE.txt` and `NOTICE.txt` (the repo's `NOTICE`: each data source and its terms, where the ForeverDB lines' "see NOTICE.txt" points; add a new source there too) (build.ps1, build.js).
 - **Characters:** `Core/Characters.lua` is the only roster (`<db>.chars`, keyed by
   `root.CharKey()`, normalized realm). Every character is tracked by default, level 1s included;
   the owner opts bank and mule alts out (owner, 2026-11-14: `/kw chars`, `/kw untrack`, the hub
@@ -177,7 +177,7 @@ before writing addon code.
   (`dist\<Folder>-x.y.z.zip`, attached too); versions are lockstep.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
   game only, through the dev junction to this tree. Nothing is held now (Market Movers, Boats And
-  Zeppelins and Dungeon Entrances were, until 0.21.0, 0.22.0 and 0.40.0).
+  Zeppelins, Dungeon Entrances and Loot Browser were, until 0.21.0, 0.22.0, 0.40.0 and 0.43.0).
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
     bundle zip, `build.js --release` skips the standalone, `publish.ps1` never uploads it, and
     `settings-doc.js` keeps it out of the README.

@@ -14,6 +14,7 @@ ns.title = "Loot Browser"
 ns.description = "Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops "
 	.. "with the chance per kill. /kwloot opens it; search finds an item, a boss or a dungeon by name. "
 	.. "Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. "
+	.. "Tabs under it: Crafting, Factions, PvP, Sets, World Drops, and Upgrades (what beats your gear in your next few levels). "
 	.. "Chances are measured in Forever where enough kills were recorded, else Classic data: "
 	.. "Forever may have changed some drops."
 ns.icon = 134344 -- the lockboxes' icon (Item.csv IconFileDataID of Ornate Bronze Lockbox, build 1.60.1.71309)

@@ -1,0 +1,79 @@
+Krool World Forever: where its data comes from, and under which terms
+======================================================================
+
+The addon is free software under the GNU General Public License, version 3
+(GPL-3.0): LICENSE.txt. Copyright (C) 2026 Krool. The data it carries comes from
+the sources below. Each generated data file names its sources in its header; keep
+those headers when you reuse a file.
+
+1. Data from ForeverDB.net (https://foreverdb.net)
+   GPL-3.0 with an additional attribution term (GPL-3.0 section 7(b)), Copyright
+   (C) 2026 ForeverDB.net: what ForeverDB players recorded in WoW Forever (drops
+   and their measured chances, vendors, prices and standings, trainer fees, how
+   recipes are learned) and ForeverDB.net's own work (item sets, its gear
+   finder's sources).
+   Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/SkillUp/Trainers.lua.
+   The term asks anyone who copies or conveys these files, or data taken from
+   them, to:
+     1. keep the line that starts "-- Data: ForeverDB.net (https://foreverdb.net)"
+        and the other copyright and license notices in every file taken, and
+     2. show this attribution, with the link, where the work lists its
+        credits, licenses and sources:
+            Data from ForeverDB.net (https://foreverdb.net)
+   The "see NOTICE.txt" in those lines means this file.
+
+2. cmangos classic-db (GPL-3.0)
+   https://github.com/cmangos/classic-db, Full_DB/ClassicDB_1_12_1_z2815, the
+   World of Warcraft Classic 1.12 world database, Copyright (C) the CMaNGOS
+   project and its contributors. Kill Value's loot, herbs, veins and fishing
+   pools; Disenchant Value's tables; Skill-Up Odds' trainers and recipe sellers;
+   Reagent Uses' trainer levels and recipe sources; Quest Trash's repeatable
+   quests; Loot Browser's bosses, rares, trash, Classic chances, sellers and
+   quest rewards.
+
+3. Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
+   (https://creativecommons.org/licenses/by/4.0/)
+   EG Link's output (https://github.com/JIVESCORP/eg-link-output-wowf). Changed:
+   joined with other sources (boss names for the dungeons Forever added).
+   File: Features/LootBrowser/Data.lua.
+
+4. AllTheThings (MIT License)
+   https://github.com/ATTWoWAddon/AllTheThings, its WoW Forever database: the
+   dungeons, items, vendors and costs Forever added, and outdoor drops.
+   Files: Features/LootBrowser/Data.lua and Tab*.lua.
+
+   MIT License
+
+   Copyright (c) 2026 AllTheThings WoW Addon
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+5. QuestieDB (GPL-3.0)
+   https://github.com/Questie/QuestieDB, Copyright (C) the Questie and QuestieDB
+   contributors. Quest titles ForeverDB's own data lacks, for Loot Browser's
+   Upgrades tab, taken through ForeverDB's copy (Features/LootBrowser/TabUpgrades.lua).
+   Quest Trash, Skill-Up Odds and Kill Value read QuestieDB at runtime from its own
+   addon, which is not bundled.
+
+6. The WoW Forever client
+   Names and numbers read from the game's own tables through wago.tools
+   (https://wago.tools): recipes, items, maps, boat routes, dungeon doors, food
+   buffs. These are Blizzard Entertainment's. World of Warcraft and WoW Forever
+   are trademarks of Blizzard Entertainment, Inc. Krool World Forever is not
+   affiliated with or endorsed by Blizzard Entertainment.

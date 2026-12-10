@@ -1,4 +1,4 @@
-# Loot Browser, Sets tab (key `sets`, 2026-12-09, held)
+# Loot Browser, Sets tab (key `sets`, 2026-12-09, released in 0.43.0)
 
 Owner, 2026-12-09: "sounds like for atlas loot we need more tabs like pvp, rep, crafting, sets/world epics, etc."
 The tab follows `Catalog.lua`'s contract (docs/features/lootbrowser.md, "Tabs"). Data file:

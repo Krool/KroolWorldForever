@@ -1,4 +1,4 @@
-# Loot Browser, World Drops tab (key `world`, 2026-12-09, held)
+# Loot Browser, World Drops tab (key `world`, 2026-12-09, released in 0.43.0)
 
 Owner, 2026-12-09: "sounds like for atlas loot we need more tabs like pvp, rep, crafting, sets/world epics, etc."
 AtlasLoot calls this World Epics. The tab follows `Catalog.lua`'s contract (docs/features/lootbrowser.md, "Tabs").
