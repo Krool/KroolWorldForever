@@ -1,11 +1,13 @@
 # KW Loot Browser
 
 - **Folder:** KW_LootBrowser
-- **CurseForge:** not created yet.
+- **CurseForge:** project 1864507, https://www.curseforge.com/wow/addons/kw-loot-browser (created 2026-12-09)
 - **Main category:** Boss Encounters.
 - **Relations:** none.
 - **Logo:** `standalone/logos/lootbrowser.png`
 - **Status:** released with 0.43.0 (2026-12-09).
+- **Media:** `docs/media/lootbrowser/`, stills from the owner's screen recording (2026-12-09): `dungeons-tooltip.png`
+  ("A boss's drops"), `upgrades.png`, `crafting.png`, `factions.png`, `world-drops.png` (titled by tab).
 
 ## Summary
 
