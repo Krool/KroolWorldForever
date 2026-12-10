@@ -46,14 +46,44 @@ well with Questie, OpenMap and other popular addons.
   its menu (`RegisterMenuToggle`) and glides its map (`ShowWorld`). It cannot read or change
   OpenMap's own switches, so the player turns off OpenMap's matching kinds. In a fight it hides
   Blizzard's canvas under a view of its own and carries only HereBeDragons' pins onto it, so pins
-  placed the way Boats And Zeppelins' are vanish on its map until the fight ends (0.42.1). Weigh
-  HereBeDragons-Pins (which Questie embeds, and which the minimap needs anyway) for Map Icons:
-  check its license before embedding it.
+  placed the way Boats And Zeppelins' are vanish on its map until the fight ends (0.42.1).
+  HereBeDragons-Pins was weighed for that and for the minimap: BSD, but Map Icons draws its own
+  minimap pins (below) and stays free of a library; OpenMap's fight view is the one thing lost.
 - **HandyNotes: MapNotes Forever** draws the same kinds: say so on the page, nothing more.
 
-## How the bundle and the standalone share the boats
+## How the three addons share the code (step 2 design, 2026-12-10)
 
-KW Boats And Zeppelins is built from `Features/Transports`. In the bundle, Map Icons draws the
-boats, so Transports there must stop drawing its own (an embedded provider, as Disenchant is for
-Least Valuable, or a feature Map Icons switches off) without changing the standalone. Settle this
-at step 2, with a migration of the bundle's Boats And Zeppelins and Dungeon Entrances settings.
+**Parts.** Dungeon Entrances and Boats And Zeppelins stay whole features, with their own files,
+options, saved slices, slash words and suites. Where Map Icons is loaded (the bundle and KW Map
+Icons), they are its *parts*: `root.ID.parts = { entrances = "mapicons", transports = "mapicons" }`
+(the bundle's Identity.lua; build.js writes it for a standalone from the manifest's `parts`). A part:
+
+- has no hub card and no settings page of its own: its Enabled box and options show on Map Icons'
+  page, under its title. Its search, slash words (`/kwe`, `/kwb`) and public functions stay.
+- is on only while Map Icons is on and its own Enabled box is ticked, so Map Icons' switch turns
+  every map icon off, and `/kwf entrances off` still works.
+- keeps its saved slice, so nothing migrates: a bundle player's dungeon and boat settings are
+  already Map Icons' settings. Setups keeps saving them as before.
+
+So the bundle has one Map Icons card where Dungeon Entrances and Boats And Zeppelins were, and
+nothing is drawn twice. In KW Boats And Zeppelins and KW Dungeon Entrances nothing changes, except
+that they also yield to KW Map Icons (manifest `yieldTo`, checked at PLAYER_LOGIN beside the
+bundle).
+
+**Map Icons' own code** (Features/MapIcons): the page, the hub card, `/kwmap` (it names `/kwe` and
+`/kwb`), and the minimap. A part hands it what to draw (`F.MinimapPins()`: world spot, icon, size,
+opacity, tooltip lines), and Map Icons' options say which kinds show there (Dungeons, Raids, Boats
+And Zeppelins On The Minimap) and how big. Townsfolk (step 3) come as a third part.
+
+**The minimap** is drawn by our own code, with the same math as HereBeDragons-Pins (BSD,
+`X-License: BSD` in Questie's copy, not embedded): the player's spot and the pin's, divided by
+`C_Minimap.GetViewRadius()`, turned by `GetPlayerFacing()` when `rotateMinimap` is on, placed from
+the minimap's center. East is the drop in the world's second coordinate, north the rise in its
+first (the corpse points' order). One ticker while a minimap kind is on and the minimap shows; none
+inside an instance (the game hides the position there).
+
+**Not in step 2:** the grid. The Settings panel lays a page out in one column; the kinds are
+sections down that column instead. A real grid would need a custom control in Blizzard's panel.
+
+**OpenMap, per kind:** Boats And Zeppelins already has Show On OpenMap's Map (off by default).
+Dungeon Entrances gets the same option (off: OpenMap's own dungeons stand in), in its standalone too.
