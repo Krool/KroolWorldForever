@@ -34,8 +34,8 @@ well with Questie, OpenMap and other popular addons.
    dungeons, which have level ranges and 7 of Forever's 9 new dungeons; our boats). Minimap pins
    as Questie's copy of HereBeDragons-Pins does them (`C_Minimap.GetViewRadius`, `GetPlayerFacing`).
 3. **Townsfolk:** flight masters, innkeepers, class and profession trainers, bankers, auctioneers,
-   repair, mailboxes and spirit healers from QuestieDB's NPC data (`LibQuestieDB`, as Skill-Up Odds
-   reads its vendors). The player turns off the same Townsfolk types in Questie; Questie keeps its
+   repair, mailboxes and spirit healers from QuestieDB's NPC data (`root.QuestieDB()`, then `lib.Npc`, as Skill-Up
+   Odds reads its vendors; never the globals, root CLAUDE.md). The player turns off the same Townsfolk types in Questie; Questie keeps its
    quest icons. Without QuestieDB, travel and dungeons still work.
 
 ## Working with the others

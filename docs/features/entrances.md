@@ -103,8 +103,8 @@ client.
   `OpenMap_StitchedChanged` (`root.Map.WatchOpenMap`) brings them back. OpenMap loads after us,
   so the watch is tried again at each ADDON_LOADED.
 - So the comment's whole ask (NPCs by type, a switch per map level including the minimap, size and
-  opacity per type, no HandyNotes) is in none of them. QuestieDB's public API (`LibQuestieDB`,
-  `Enum.npcFlags`, Forever NPC corrections) has the NPC data; Skill-Up Odds already reads its
+  opacity per type, no HandyNotes) is in none of them. QuestieDB's public API (`GetLibQuestieDB`, read through
+  `root.QuestieDB()` since 0.44.3; `Enum.npcFlags`, Forever NPC corrections) has the NPC data; Skill-Up Odds already reads its
   vendors. The minimap is workable in Forever: Questie's copy of HereBeDragons-Pins uses
   `C_Minimap.GetViewRadius`, and `GetPlayerFacing` is in the API list.
 
