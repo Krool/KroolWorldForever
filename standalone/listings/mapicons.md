@@ -3,26 +3,32 @@
 - **Folder:** KW_MapIcons
 - **CurseForge:** not created yet (held, 2026-12-10).
 - **Main category:** Map & Minimap.
-- **Relations:** none.
+- **Relations:** QuestieDB (optional dependency).
 - **Logo:** `standalone/logos/mapicons.png`
 - **Status:** held: on the owner's game only (docs/features/mapicons.md).
 - **Media:** none yet.
 
 ## Summary
 
-Dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram on your world map and minimap in WoW Forever. Each kind has its own switches and size. It holds KW Dungeon Entrances and KW Boats And Zeppelins.
+Dungeons, raids, boats, zeppelins and portals, and with QuestieDB the townsfolk and vendors, on your world map and minimap in WoW Forever. Each kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity.
 
 ## Description
 
 - Every dungeon and raid door, boat dock, zeppelin tower and portal, and the Deeprun Tram, gets an icon on the world map, and on the minimap when one is near.
+- With the [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) addon, the townsfolk too: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, repair, your class's trainers, profession trainers, weapon masters, battlemasters, barbers, spirit healers, forges and anvils, meeting stones, and for hunters stable masters, for mages portal trainers. And vendors: food and drink, your class's reagents, poisons (rogues), arrows and shot (hunters, warriors and rogues), and trade supplies.
+- One grid sets them all: a row per kind, with switches for zone maps, continent maps and the minimap, a size and an opacity. Open it with `/kwmap` or the button in the world map's corner. Flight masters, innkeepers, bankers, auctioneers, mailboxes and transmogrifiers start on for zone maps; the other townsfolk and the vendors start off.
+- Hover a townsfolk icon for its name, title, zone and how far it is; click it to put the game's map pin on it. `/kwmap bank` names the nearest banker, and `/kwmap go mailbox` puts the map pin on the nearest mailbox.
+- On continent maps, a town's townsfolk share one icon whose tooltip lists who is there; a click opens the town's map. A setting gives them an icon each instead.
+- Only your faction's townsfolk show, and only your class's trainers. Profession trainers can be limited to your own professions.
+- On the minimap, the nearest of each townsfolk kind can wait on the edge when none is in sight (a setting, off at first).
+- QuestieDB is read, never changed. Without it, the dungeon, raid and travel icons still work. Questie shows townsfolk too: where you see one twice, turn that kind off in either.
 - Hover a dungeon for its name, whether it is a dungeon or a raid, and its zone. Hover a dock for the town the boat or zeppelin goes to, whose town that is, how long a round trip takes and how long it waits. Click a dock on the world map to show where it goes.
 - Forever's own map shows no entrances. The doors come from the game's own data, for the 28 dungeons and 4 raids Forever's dungeon finder lists. Forever's nine new dungeons have no door in the game's data: their icons are placed from the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map data (MIT License).
 - The boat and zeppelin routes come from the game's own data too, so the new ones, such as Stormwind to Darkshore, are there with the classic ones. On the new routes the round trip is an estimate. It cannot tell when the next boat arrives, or whether a route is running yet.
-- One settings page, a section per kind. Dungeons and raids: zone maps, continent maps, icon size and opacity, each set on its own. Boats and zeppelins: continent maps, pin size, and OpenMap's map. The minimap: dungeons, raids, and boats and zeppelins each on or off, and one icon size.
 - Minimap icons show only inside the minimap's range, and turn with it when Rotate Minimap is on.
 - Turning Map Icons off takes every icon off. Dungeon Entrances and Boats And Zeppelins can each be turned off on their own.
-- `/kwe` names the nearest dungeon door, and `/kwe go <name>` puts the game's map pin on one. `/kwb` names the nearest dock, and `/kwb go` puts the pin on it. `/kwmap settings` opens the settings.
-- With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, the dungeon icons step aside, as OpenMap draws its own. So do the boats, unless Show On OpenMap's Map is on.
+- `/kwe` names the nearest dungeon door, and `/kwe go <name>` puts the game's map pin on one. `/kwb` names the nearest dock, and `/kwb go` puts the pin on it. `/kwmap help` lists the commands, and `/kwmap settings` opens the settings.
+- With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, the dungeon icons and the townsfolk step aside, as OpenMap draws its own. So do the boats, unless Show On OpenMap's Map is on.
 - It holds [KW Dungeon Entrances](https://www.curseforge.com/wow/addons/kw-dungeon-entrances) and [KW Boats And Zeppelins](https://www.curseforge.com/wow/addons/kw-boats-and-zeppelins): install this one or either of those. Next to this one, they switch themselves off. Its settings are its own: they start from the defaults.
 
 Settings: Esc > Options > AddOns > KW Map Icons.

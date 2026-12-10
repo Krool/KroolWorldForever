@@ -8,8 +8,11 @@
 --   made here (<key>Zone, <key>Continent, <key>Minimap, <key>Size, <key>Alpha), kept off Blizzard's
 --   page (hidden) and set in the grid. How each is found: flag (an NPC flag in QuestieDB's
 --   Enum.npcFlags), title (an NPC's exact English subtitle), trainer ("class": the player's class's
---   trainers; "profession": a profession's), or objects (exact English object names). class: only
---   that class sees the row.
+--   trainers; "profession": a profession's), objects (exact English object names), or sells (a
+--   vendor: an NPC QuestieDB lists as a seller of one of these items, lib.Item.vendors; byClass: a
+--   list per class, the player's own). class: only that class (or, a set, those classes) sees the row.
+--   The item lists are the game's standard vendor goods, each checked against QuestieDB's Forever
+--   data with tools/mapicons-data/probe-questiedb.js (2026-12-10: every id has 18 or more sellers).
 --
 -- Atlases: all on the minimap icon sheet (UiTextureAtlas 647, build 71309, the forever atlas list:
 -- tools/killvalue-data/cache/<build>/UiTextureAtlasMember.csv), the sheet of Boats And Zeppelins'
@@ -19,7 +22,38 @@
 local _, root = ...
 local ns = root.Feature("mapicons")
 
-ns.GROUPS = { "Dungeons And Travel", "Townsfolk" }
+ns.GROUPS = { "Dungeons And Travel", "Townsfolk", "Vendors" }
+
+-- Vendor goods (item ids).
+ns.SELLS = {
+	-- Food and drink: water, milk and juice; breads, cheeses, meats, fish, fruit and mushrooms.
+	food = {
+		159, 1179, 1205, 1708, 1645, 8766,
+		4540, 4541, 4542, 4544, 4601, 8950, 2070, 414, 422, 1707, 3927, 8932,
+		117, 2287, 3770, 3771, 4599, 8952, 787, 4592, 4593, 4594, 21552, 8957,
+		4536, 4537, 4538, 4539, 4602, 8953, 4604, 4605, 4606, 4607, 4608, 8948,
+	},
+	-- Each class's spell reagents.
+	reagent = {
+		MAGE = { 17020, 17031, 17032 }, -- Arcane Powder, Runes of Teleportation and Portals
+		PRIEST = { 17028, 17029 }, -- Holy and Sacred Candles
+		PALADIN = { 21177, 17033 }, -- Symbols of Kings and Divinity
+		SHAMAN = { 17030 }, -- Ankh
+		DRUID = { 17034, 17035, 17036, 17037, 17038, 17026, 17021 }, -- seeds, Wild Thornroot, Wild Berries
+		WARLOCK = { 5565, 16583 }, -- Infernal Stone, Demonic Figurine
+		ROGUE = { 5140 }, -- Flash Powder
+	},
+	-- Poison makings: Dust of Decay, Essence of Pain, Deathweed, Essence of Agony, Dust of Deterioration
+	-- (not the vials, which every trade vendor sells).
+	poison = { 2928, 2930, 5173, 8923, 8924 },
+	-- Arrows and shot.
+	ammo = { 2512, 2515, 3030, 11285, 2516, 2519, 3033, 11284 },
+	-- Thread, dyes, flux, salt and spices, vials, rods, wood and stocks.
+	trade = {
+		2320, 2321, 4291, 8343, 14341, 2324, 2325, 2604, 4340, 6260, 2880, 3466, 4289,
+		2678, 2692, 3713, 3371, 3372, 8925, 18256, 6217, 4470, 4471, 4399, 4400,
+	},
+}
 
 ns.KINDS = {
 	-- Dungeons And Travel: the parts' kinds.
@@ -85,6 +119,35 @@ ns.KINDS = {
 	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" } },
 	{ key = "stable", label = "Stable Masters", atlas = "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER" },
 	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE" },
+	-- Vendors: by what they sell.
+	{ key = "food", label = "Food And Drink", atlas = "food", group = 3, sells = "food" },
+	{
+		key = "reagent",
+		label = "Reagents",
+		atlas = "reagents",
+		group = 3,
+		sells = "reagent",
+		byClass = true,
+		class = { MAGE = true, PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true, WARLOCK = true, ROGUE = true },
+		tip = "Vendors of your class's reagents.",
+	},
+	{ key = "poison", label = "Poisons", atlas = "poisons", group = 3, sells = "poison", class = "ROGUE", tip = "Vendors of poison makings." },
+	{
+		key = "ammo",
+		label = "Arrows And Shot",
+		atlas = "ammunition",
+		group = 3,
+		sells = "ammo",
+		class = { HUNTER = true, WARRIOR = true, ROGUE = true },
+	},
+	{
+		key = "trade",
+		label = "Trade Supplies",
+		atlas = "professions-crafting-orders-icon",
+		group = 3,
+		sells = "trade",
+		tip = "Vendors of thread, dyes, flux, spices, vials and the like.",
+	},
 }
 
 ns.KIND = {}
@@ -122,7 +185,32 @@ function ns.ForMyClass(kind)
 		return false
 	end
 	local ok, _, token = pcall(UnitClass, "player")
-	return ok and token == kind.class
+	if not ok or (issecretvalue and issecretvalue(token)) or type(token) ~= "string" then
+		return false
+	end
+	if type(kind.class) == "table" then
+		return kind.class[token] == true
+	end
+	return token == kind.class
+end
+
+-- The items a vendor kind is found by, for this character: a list of item ids, or nil.
+function ns.SellsFor(kind)
+	local list = kind.sells and ns.SELLS[kind.sells]
+	if type(list) ~= "table" then
+		return nil
+	end
+	if kind.byClass then
+		if type(UnitClass) ~= "function" then
+			return nil
+		end
+		local ok, _, token = pcall(UnitClass, "player")
+		if not ok or (issecretvalue and issecretvalue(token)) or type(token) ~= "string" then
+			return nil
+		end
+		return list[token]
+	end
+	return list
 end
 
 -- Map Icons' options for the townsfolk: five per kind, none on Blizzard's page (the grid sets them).

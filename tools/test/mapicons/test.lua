@@ -463,6 +463,21 @@ local NPCS = {
 	[18] = { "Cobbler", "Fishing Trainer", F.TRAINER, "A", { [SW] = { { 49, 40 } } } },
 	[19] = { "Stylist", "Barber", F.BARBER, "A", { [SW] = { { 35, 35 } } } },
 	[20] = { "Battle Herald", "Battlemaster", F.BATTLEMASTER, "A", { [SW] = { { 36, 35 } } } },
+	[21] = { "Thomas Miller", "Baker", F.VENDOR, "A", { [SW] = { { 60, 60 } } } },
+	[22] = { "Tannysa", "Reagent Vendor", F.VENDOR, "A", { [SW] = { { 61, 60 } } } },
+	[23] = { "Shady Steve", "Poison Vendor", F.VENDOR, "A", { [SW] = { { 62, 60 } } } },
+	[24] = { "Thurman Grant", "Bowyer", F.VENDOR, "A", { [SW] = { { 63, 60 } } } },
+	[25] = { "Brother Kristoff", "Trade Supplies", F.VENDOR, "A", { [SW] = { { 64, 60 } } } },
+}
+-- Who sells what: QuestieDB's lib.Item.vendors.
+local SOLD = {
+	[159] = { 2, 21 }, -- Refreshing Spring Water: the innkeeper and the baker
+	[4540] = { 21 }, -- Tough Hunk of Bread
+	[17020] = { 22 }, -- Arcane Powder (a mage's)
+	[5565] = { 22 }, -- Infernal Stone (a warlock's)
+	[2928] = { 23 }, -- Dust of Decay
+	[2512] = { 24 }, -- Rough Arrow
+	[2320] = { 25, 9 }, -- Coarse Thread: the trade vendor and the blacksmith
 }
 local OBJECTS = {
 	[101] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } } } },
@@ -528,7 +543,12 @@ local Object = {
 		return key == "name" and OBJECTS[id] and OBJECTS[id][1] or nil
 	end,
 }
-FakeQuestieDB = { Npc = Npc, Object = Object, Enum = { npcFlags = F } }
+local Item = {
+	vendors = function(id)
+		return SOLD[id]
+	end,
+}
+FakeQuestieDB = { Npc = Npc, Object = Object, Item = Item, Enum = { npcFlags = F } }
 GetLibQuestieDB = function()
 	return FakeQuestieDB
 end
@@ -559,6 +579,15 @@ check("found: the meeting stone", found.meeting and #found.meeting, 1)
 check("found: the spirit healer, twice", found.spirit and #found.spirit, 2)
 check("found: the blacksmith repairs too", found.repair and #found.repair, 1)
 check("found: no plain vendor kind", found.vendor, nil)
+check("vendors: food and drink, the innkeeper's water too", found.food and #found.food, 2)
+check("vendors: a mage's reagents", found.reagent and #found.reagent, 1)
+check("vendors: the poison vendor", found.poison and #found.poison, 1)
+check("vendors: the bowyer", found.ammo and #found.ammo, 1)
+check("vendors: thread, the blacksmith's too", found.trade and #found.trade, 2)
+check("a vendor of only another class's goods is no reagent vendor", ns.SellsFor(ns.KIND.reagent)[1], 17020)
+check("poisons are a rogue's: not a mage's", ns.Wants("poison"), false)
+check("arrows and shot: not a mage's", ns.ForMyClass(ns.KIND.ammo), false)
+check("reagents: a mage's", ns.ForMyClass(ns.KIND.reagent), true)
 local mage
 for _, spot in ipairs(found.classTrainer) do
 	if spot.name == "Jennea Cannon" then
@@ -625,6 +654,35 @@ shown, n = FolkShown()
 check("Flight Masters On Continent Maps: Stormwind's shows", shown["Dungar Longdrink"] ~= nil, true)
 check("not the Horde's, on Kalimdor", shown["Doras"], nil)
 check("only flight masters", n, 1)
+-- Towns: on a continent map the townsfolk of a town share one icon.
+set("innContinent", true)
+set("bankContinent", true)
+local town
+for _, p in ipairs(ns.FolkPins()) do
+	if p:IsShown() and type(rawget(p, "town")) == "table" then
+		town = p
+	end
+end
+check("towns: Stormwind's flight master, innkeeper and banker share one icon", town ~= nil, true)
+check("towns: and nothing else shows", select(2, FolkShown()), 0)
+if town then
+	check("towns: the town marker", town.icon.atlas, "poi-town")
+	check("towns: three in it", #town.town.spots, 3)
+	GameTooltip:Reset()
+	GameTooltip.title = nil
+	town.scripts.OnEnter(town)
+	check("towns: the tooltip names the zone", GameTooltip.title, "Stormwind City")
+	check("towns: and lists the bankers", has(GameTooltip.left, "Bankers"), true)
+	check("towns: and the flight masters", has(GameTooltip.left, "Flight Masters"), true)
+	town.scripts.OnClick(town, "LeftButton")
+	check("towns: a click opens the town's zone map", WorldMapFrame:GetMapID(), 1453)
+	OpenMap(1415)
+end
+set("folkTowns", false)
+check("Townsfolk As Towns off: an icon each", select(2, FolkShown()), 3)
+set("folkTowns", true)
+set("innContinent", false)
+set("bankContinent", false)
 set("flightContinent", false)
 
 -- Each kind's own switch.
@@ -644,6 +702,11 @@ check("the alchemist goes", shown["Lilyssia Nightbreeze"], nil)
 check("so does the fishing trainer", shown["Cobbler"], nil)
 set("folkProfessions", false)
 set("profTrainerZone", false)
+set("tradeZone", true)
+shown = FolkShown()
+check("Trade Supplies On Zone Maps: the trade vendor", shown["Brother Kristoff"] ~= nil, true)
+check("its icon", shown["Brother Kristoff"] and shown["Brother Kristoff"].icon.atlas, "professions-crafting-orders-icon")
+set("tradeZone", false)
 set("classTrainerZone", false)
 set("bankZone", false)
 check("Bankers On Zone Maps off: the banker goes", FolkShown()["Olivia Burgess"], nil)
@@ -686,6 +749,29 @@ if bank then
 	check("its tooltip", tip.title, "Olivia Burgess")
 	check("no click line on the minimap", has(tip.lines, "Click"), false)
 end
+-- Far away, the nearest banker waits on the edge, when asked for.
+PlayerPos = { x = -10700, y = 820, continent = 0 } -- 2000 yards south of the banker
+RunTickers()
+local function EdgeBank()
+	for _, p in ipairs(Shown()) do
+		if p.icon.atlas == "banker" then
+			return p
+		end
+	end
+	return nil
+end
+check("far: no banker on the minimap", EdgeBank(), nil)
+set("minimapEdge", true)
+RunTickers()
+local edge = EdgeBank()
+check("Nearest Townsfolk On The Minimap's Edge: the banker waits there", edge ~= nil and edge.edge, true)
+near("on the edge, to the north", edge and edge.py, 0.9 * 70)
+near("fainter", edge and edge.alpha, 0.6)
+PlayerPos = { x = -8800, y = 820, continent = 0 }
+RunTickers()
+edge = EdgeBank()
+check("near again: in place, not on the edge", edge ~= nil and edge.edge, false)
+set("minimapEdge", false)
 set("bankMinimap", false)
 RunTickers()
 bank = nil
@@ -709,6 +795,10 @@ capture(function()
 end)
 check("/kwmap go mailbox: the map pin", Waypoint and Waypoint.uiMapID, 1453)
 out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("food")
+end)
+check("/kwmap food: the nearest food and drink", has(out, "Innkeeper Allison") or has(out, "Thomas Miller"), true)
+out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("ah")
 end)
 check("/kwmap ah: the auctioneer", has(out, "Auctioneer Jaxon"), true)
@@ -723,6 +813,43 @@ end)
 check("/kwmap on another continent: none here", has(out, "No transmogrifiers"), true)
 PlayerPos = { x = -11307.8, y = 1681.2, continent = 0 }
 check("hub status: the townsfolk count", ns.HubStatus():find("townsfolk", 1, true) ~= nil, true)
+
+-- The hub's search: a kind by its name or a word for it, and townsfolk by name.
+local results = ns.Search({ "transmog" })
+check("search transmog: the kind", results[1] and results[1].key, "transmog")
+check("search transmog: where the nearest is", results[1] and results[1].right:find("Stormwind City", 1, true) ~= nil, true)
+local page = ns.SearchPage("transmog")
+check("its page: the nearest", page and page.title, "Transmogrifiers")
+check("its page: a header and the one", page and #page.rows, 2)
+Waypoint = nil
+page.rows[2].open()
+check("a row's click: the map pin on it", Waypoint and Waypoint.uiMapID, 1453)
+results = ns.Search({ "olivia" })
+check("search a name: the banker", results[1] and results[1].name, "Olivia Burgess")
+check("search: the poison vendor stays a rogue's", #ns.Search({ "poisons" }), 0)
+check("search: nothing for a word no kind has", #ns.Search({ "zzzz" }), 0)
+PlayerPos = { x = 0, y = 0, continent = 1 }
+page = ns.SearchPage("transmog")
+check("on another continent: none here", page.rows[1].note ~= nil, true)
+PlayerPos = { x = -11307.8, y = 1681.2, continent = 0 }
+
+-- Beside Questie: one note, once.
+local LoadedAddOns = { Questie = true }
+C_AddOns = C_AddOns or {}
+local hadLoaded = C_AddOns.IsAddOnLoaded
+C_AddOns.IsAddOnLoaded = function(name)
+	return LoadedAddOns[name] == true
+end
+db.questieNoted = nil
+out = kw("mapicons off")
+out = kw("mapicons on")
+check("beside Questie: a note that some kinds show twice", has(out, "Questie shows townsfolk"), true)
+out = kw("mapicons off")
+out = kw("mapicons on")
+check("only once", has(out, "Questie shows townsfolk"), false)
+LoadedAddOns.Questie = nil
+C_AddOns.IsAddOnLoaded = hadLoaded
+RunTickers(10) -- (the scan, begun again by the switch, ends)
 
 -- ---------------------------------------------------------------- the grid
 
@@ -742,7 +869,10 @@ local rows = {}
 for _, r in ipairs(grid.rows) do
 	rows[r.kind.key] = r
 end
-check("a mage's grid: every kind but the stable masters", #grid.rows, #ns.KINDS - 1)
+check("a mage's grid: every kind but the stable masters, poisons and arrows", #grid.rows, #ns.KINDS - 3)
+check("no poisons row", rows.poison, nil)
+check("the reagents row", rows.reagent ~= nil, true)
+check("the vendors' group says where they come from", grid.headers[3].note.text, "from QuestieDB")
 check("no stable masters row", rows.stable, nil)
 check("the portal trainers row", rows.portalTrainer ~= nil, true)
 check("portals have no continent cell", rows.portal.cells.continent, nil)

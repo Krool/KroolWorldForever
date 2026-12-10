@@ -43,14 +43,23 @@ well with Questie, OpenMap and other popular addons.
      there on a host's page), in the Registry contract. Setups saves them like any other.
    - `Grid.lua`: the window (`/kwmap`, the settings page's button, a button in the world map's
      corner), the parts' own switches heading the first group.
-   - `Townsfolk.lua`: the QuestieDB scan (400 ids a frame on one ticker, once per session, only
+   - `Townsfolk.lua`: the QuestieDB scan (250 ids a frame on one ticker, once per session, only
      once a townsfolk kind is on), world map pins (zone and continent), the minimap's, tooltips, a
      click for the game's map pin, `/kwmap <kind>` and `/kwmap go <kind>`.
    - `Zones.lua` from `tools/mapicons-data/gen-zones.js <build>`: each area's map rectangle, so a
      spawn reaches the world with no client call. The minimap files its icons in 500-yard squares.
    - Boats: Show On Zone Maps, Show Portals And The Tram, Pin Opacity; portals their own row.
-   - Still to build: vendors, towns grouped on continent maps, minimap rim arrows, the hub search,
-     the note about kinds Questie also shows.
+   - Vendors by what they sell: a short list of the standard vendor goods per row (`ns.SELLS` in
+     Kinds.lua), their sellers read from QuestieDB's `lib.Item.vendors`, not a scan of every item.
+     On 71309 data: 290 food and drink vendors, 324 trade suppliers, 127 for arrows and shot, 53
+     for poisons, 40 for each class's reagents.
+   - Towns on continent maps (a zone's townsfolk within 500 yards share a `poi-town` icon), the
+     nearest of each minimap kind on the minimap's edge (a setting, off), the hub search ("transmog",
+     a name), and one chat note beside Questie.
+   - The real scan (`probe-questiedb.js` with the bundle's own Townsfolk.lua): 2,530 spots placed,
+     2.9 s in fengari for every NPC, object and vendor item, a small part of that in the client.
+   - To check in the game: the grid's columns line up, the world map button's corner is free, and
+     the scan does not hitch.
 
 ## The full plan (owner, 2026-12-10)
 

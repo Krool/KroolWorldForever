@@ -13,11 +13,11 @@ local ns = root.Feature("mapicons")
 
 ns.title = "Map Icons"
 ns.description = "Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, "
-	.. "and with the QuestieDB addon the townsfolk: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers and more. "
+	.. "and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. "
 	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or the button on the world map). "
-	.. "Click a townsfolk icon to put a waypoint on it. Turning Map Icons off takes every icon off."
+	.. "Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Turning Map Icons off takes every icon off."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
-ns.blurb = "Dungeons, travel and townsfolk on your maps"
+ns.blurb = "Dungeons, travel, townsfolk and vendors on your maps"
 ns.options = {
 	{
 		key = "minimapSize",
@@ -41,6 +41,20 @@ ns.options = {
 		type = "toggle",
 		label = "Only Trainers Of My Professions",
 		tooltip = "Profession Trainers shows only the trainers of the professions this character has. Off: every profession's.",
+		default = false,
+	},
+	{
+		key = "folkTowns",
+		type = "toggle",
+		label = "Townsfolk As Towns On Continent Maps",
+		tooltip = "On continent maps, the townsfolk of a town share one icon, its tooltip listing who is there; a click opens the town's zone map. Off: an icon each.",
+		default = true,
+	},
+	{
+		key = "minimapEdge",
+		type = "toggle",
+		label = "Nearest Townsfolk On The Minimap's Edge",
+		tooltip = "When none of a townsfolk kind you show on the minimap is in sight, its nearest one waits on the minimap's edge, the way to go.",
 		default = false,
 	},
 	{
@@ -189,6 +203,24 @@ function ns.OnPartChanged()
 	end
 end
 
+-- Questie draws townsfolk on the map too. Said once, when Map Icons first shows townsfolk beside it:
+-- Questie's choices are its own, never read or changed here.
+function ns.NoteQuestie()
+	if ns.db.questieNoted or not ns.AnyFolkOn() then
+		return
+	end
+	local api = type(C_AddOns) == "table" and C_AddOns or nil
+	if not api or type(api.IsAddOnLoaded) ~= "function" then
+		return
+	end
+	local ok, loaded = pcall(api.IsAddOnLoaded, "Questie")
+	if not ok or loaded ~= true then
+		return
+	end
+	ns.db.questieNoted = true
+	ns:Print("Questie shows townsfolk on the map too. Where you see one twice, turn that kind off in Questie's map menu or in Map Icons' grid (" .. ns.slash[1] .. ").")
+end
+
 -- The settings page's button: the grid.
 function ns.OnOpen()
 	ns.OpenGrid()
@@ -207,6 +239,7 @@ function ns.OnEnable()
 	if ns.RefreshMapButton then
 		ns.RefreshMapButton()
 	end
+	ns.NoteQuestie()
 end
 
 function ns.OnDisable()

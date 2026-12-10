@@ -272,8 +272,8 @@ function ns.RefreshGrid()
 			p.cb:SetChecked(type(p.P.db) == "table" and p.P.db.enabled and true or false)
 		end
 	end
-	local folk = frame.headers[2]
-	if folk then
+	for g = 2, #frame.headers do -- (the townsfolk and the vendors: QuestieDB's)
+		local folk = frame.headers[g]
 		if ns.folkMissing then
 			folk.note:SetText("|cffff8080needs the QuestieDB addon|r")
 		elseif ns.FolkScanning() then

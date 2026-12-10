@@ -30,6 +30,7 @@ end
 
 local pins = {}
 local items -- the icons, by continent and square: { [continent] = { [cx] = { [cy] = { item, ... } } } }
+local kinds -- the townsfolk icons by continent and kind, for the edge: { [continent] = { [kind] = { item, ... } } }
 local ticks = 0
 
 local function Mini()
@@ -84,11 +85,17 @@ local function File(it)
 	c[cx] = c[cx] or {}
 	c[cx][cy] = c[cx][cy] or {}
 	table.insert(c[cx][cy], it)
+	if it.kind then
+		local k = kinds[it.continent] or {}
+		kinds[it.continent] = k
+		k[it.kind] = k[it.kind] or {}
+		table.insert(k[it.kind], it)
+	end
 end
 
 -- Asks each part that is on, and the townsfolk, for their icons, filed by continent and square.
 local function Build()
-	items = {}
+	items, kinds = {}, {}
 	for _, P in ipairs(root.PartsOf(ns)) do
 		if P.enabled and type(P.MinimapPins) == "function" then
 			local ok, list = root.TryQuiet(P, "minimap", P.MinimapPins, ns.Wants)
@@ -153,6 +160,21 @@ function ns.Offset(px, py, ix, iy, radius, facing)
 	return dx, dy
 end
 
+-- Where an icon out of sight waits on the minimap's edge: its direction, at ns.EDGE of the radius.
+function ns.EdgeOffset(px, py, ix, iy, facing)
+	local dx, dy = py - iy, ix - px -- east, north
+	local d = math.sqrt(dx * dx + dy * dy)
+	if d <= 0 then
+		return nil
+	end
+	dx, dy = dx / d * ns.EDGE, dy / d * ns.EDGE
+	if facing then
+		local c, s = math.cos(facing), math.sin(facing)
+		dx, dy = dx * c + dy * s, dy * c - dx * s
+	end
+	return dx, dy
+end
+
 -- Puts the icons near the player on the minimap, and hides the rest.
 function ns.UpdateMinimap()
 	local mini = Mini()
@@ -179,6 +201,20 @@ function ns.UpdateMinimap()
 	local size = tonumber(ns.db.minimapSize) or 16
 	local level = (mini:GetFrameLevel() or 0) + 5
 	local n = 0
+	local seen = {} -- the townsfolk kinds in sight
+	local function Put(it, dx, dy, alpha, edge)
+		n = n + 1
+		local pin = pins[n] or NewPin(mini)
+		pins[n] = pin
+		pin.item, pin.edge = it, edge
+		pin:SetSize(size, size)
+		pin:SetAlpha(alpha)
+		pin:SetFrameLevel(level + (it.level or 0))
+		pin.icon:SetAtlas(it.atlas)
+		pin:ClearAllPoints()
+		pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
+		pin:Show()
+	end
 	local c = items[continent]
 	if c then
 		local reach = math.ceil(radius / ns.CELL)
@@ -190,18 +226,31 @@ function ns.UpdateMinimap()
 					for _, it in ipairs(col[cy] or {}) do
 						local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing)
 						if dx then
-							n = n + 1
-							local pin = pins[n] or NewPin(mini)
-							pins[n] = pin
-							pin.item = it
-							pin:SetSize(size, size)
-							pin:SetAlpha(it.alpha or 1)
-							pin:SetFrameLevel(level + (it.level or 0))
-							pin.icon:SetAtlas(it.atlas)
-							pin:ClearAllPoints()
-							pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
-							pin:Show()
+							Put(it, dx, dy, it.alpha or 1, false)
+							if it.kind then
+								seen[it.kind] = true
+							end
 						end
+					end
+				end
+			end
+		end
+	end
+	-- The nearest of each townsfolk kind none of which is in sight, on the edge, fainter.
+	if ns.db.minimapEdge == true then
+		for key, list in pairs(kinds[continent] or {}) do
+			if not seen[key] then
+				local best, bestD
+				for _, it in ipairs(list) do
+					local d = (it.x - px) ^ 2 + (it.y - py) ^ 2
+					if not bestD or d < bestD then
+						best, bestD = it, d
+					end
+				end
+				if best then
+					local dx, dy = ns.EdgeOffset(px, py, best.x, best.y, facing)
+					if dx then
+						Put(best, dx, dy, (best.alpha or 1) * 0.6, true)
 					end
 				end
 			end

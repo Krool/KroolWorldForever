@@ -18,7 +18,7 @@
 local _, root = ...
 local ns = root.Feature("mapicons")
 
-ns.FOLK_SLICE = 400 -- QuestieDB ids read per frame of the scan
+ns.FOLK_SLICE = 250 -- QuestieDB ids read per frame of the scan (about 2 ms in the client)
 ns.FOLK_LEVEL = 2050 -- world map frame level: over the map's own points (2000), under the parts' (2100)
 
 local GREY = "|cffaaaaaa"
@@ -215,6 +215,14 @@ local function NpcStep(s, id)
 	end
 	local title = Raw(lib.Npc, id, "subName")
 	local kinds, prof = ns.FolkKindsOf(flags, type(title) == "string" and title or nil, s.enum)
+	local sells = s.sellers[id]
+	if sells then
+		for _, k in ipairs(ns.KINDS) do
+			if sells[k.key] then
+				kinds[#kinds + 1] = k.key
+			end
+		end
+	end
 	if #kinds == 0 then
 		return
 	end
@@ -287,6 +295,29 @@ local function Tick()
 	end
 end
 
+-- Who sells each vendor kind's goods: { [npc id] = { [kind key] = true } }, from QuestieDB's item
+-- sellers (a few dozen items: read at once).
+local function Sellers(lib)
+	local out = {}
+	if type(lib.Item) ~= "table" or type(lib.Item.vendors) ~= "function" then
+		return out
+	end
+	for _, kind in ipairs(ns.KINDS) do
+		for _, item in ipairs(ns.SellsFor(kind) or {}) do
+			local list = Read(lib.Item.vendors, item)
+			if type(list) == "table" then
+				for _, npc in ipairs(list) do
+					if Num(npc) then
+						out[npc] = out[npc] or {}
+						out[npc][kind.key] = true
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
 -- Begins the scan, or notes that QuestieDB is not there to read.
 local function Begin()
 	local lib = root.QuestieDB()
@@ -298,7 +329,7 @@ local function Begin()
 	end
 	ns.folkMissing = nil
 	local ok, ids = pcall(lib.Npc.GetAllIds)
-	scan = { lib = lib, enum = flags, ids = ok and type(ids) == "table" and ids or {}, i = 0, phase = "npc", out = {}, objects = ObjectKinds() }
+	scan = { lib = lib, enum = flags, ids = ok and type(ids) == "table" and ids or {}, i = 0, phase = "npc", out = {}, objects = ObjectKinds(), sellers = Sellers(lib) }
 	if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
 		scan.ticker = C_Timer.NewTicker(0.01, Tick)
 	else
@@ -429,6 +460,7 @@ function ns.FolkMinimapPins(want)
 						y = spot.y,
 						atlas = atlas,
 						alpha = alpha,
+						kind = kind.key, -- (its nearest can wait on the edge)
 						level = -1, -- (under the parts' icons)
 						tip = function(owner)
 							ns.FolkTip(owner, spot, false)
@@ -558,6 +590,29 @@ function ns.FolkOn(uiMapID)
 		return out
 	end
 	local here = kindOf ~= Maps.Kind("World") and ContinentOf(uiMapID) or nil
+	if wide and ns.db.folkTowns ~= false then
+		for _, town in ipairs(ns.Towns()) do
+			if not here or here == town.continent then
+				if #town.spots == 1 then
+					local x, y = PlaceOn(uiMapID, town.spots[1])
+					if x then
+						out[#out + 1] = { spot = town.spots[1], x = x, y = y }
+					end
+				else
+					local at = town.at[uiMapID]
+					if at == nil then
+						local x, y = Maps.OnMap(town.continent, town.x, town.y, uiMapID)
+						at = x and { x, y } or false
+						town.at[uiMapID] = at
+					end
+					if at then
+						out[#out + 1] = { town = town, x = at[1], y = at[2] }
+					end
+				end
+			end
+		end
+		return out
+	end
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and ns.CellOn(kind, wide and "continent" or "zone") then
 			for _, spot in ipairs(found[kind.key] or {}) do
@@ -571,6 +626,91 @@ function ns.FolkOn(uiMapID)
 		end
 	end
 	return out
+end
+
+-- ---------------------------------------------------------------- towns
+
+ns.TOWN_YARDS = 500 -- a town: the townsfolk of one zone within this of its first one
+
+-- What decides the towns: which kinds are on for continent maps, and who shows.
+local function TownSig()
+	local bits = { tostring(found), tostring(ns.db.folkFaction), tostring(ns.db.folkProfessions) }
+	for _, kind in ipairs(ns.KINDS) do
+		if not kind.part and ns.CellOn(kind, "continent") then
+			bits[#bits + 1] = kind.key
+		end
+	end
+	return table.concat(bits, ",")
+end
+
+local towns -- { sig =, list = { town, ... } }
+
+-- The townsfolk on continent maps, gathered into towns: { continent, area, x, y (their middle),
+-- spots = { spot, ... }, at = { [uiMapID] = { x, y } or false } }. Kept until what decides them changes.
+function ns.Towns()
+	local sig = TownSig()
+	if towns and towns.sig == sig then
+		return towns.list
+	end
+	local list = {}
+	local reach = ns.TOWN_YARDS * ns.TOWN_YARDS
+	for _, kind in ipairs(ns.KINDS) do
+		if not kind.part and ns.CellOn(kind, "continent") then
+			for _, spot in ipairs(found and found[kind.key] or {}) do
+				if ns.FolkShows(spot) then
+					local home
+					for _, t in ipairs(list) do
+						if t.continent == spot.continent and t.area == spot.area and (t.x0 - spot.x) ^ 2 + (t.y0 - spot.y) ^ 2 <= reach then
+							home = t
+							break
+						end
+					end
+					if not home then
+						home = { continent = spot.continent, area = spot.area, x0 = spot.x, y0 = spot.y, sx = 0, sy = 0, spots = {}, at = {} }
+						list[#list + 1] = home
+					end
+					home.spots[#home.spots + 1] = spot
+					home.sx, home.sy = home.sx + spot.x, home.sy + spot.y
+				end
+			end
+		end
+	end
+	for _, t in ipairs(list) do
+		t.x, t.y = t.sx / #t.spots, t.sy / #t.spots
+	end
+	towns = { sig = sig, list = list }
+	return list
+end
+
+-- A town's look: the town marker, as big and as solid as the biggest and most solid of its kinds.
+local function TownStyle(town)
+	local size, alpha = 0, 0
+	for _, spot in ipairs(town.spots) do
+		local _, s, a = ns.FolkStyle(ns.KIND[spot.kind])
+		size, alpha = math.max(size, s), math.max(alpha, a)
+	end
+	return "poi-town", size, alpha
+end
+
+function ns.TownTip(owner, town)
+	if type(GameTooltip) ~= "table" or not town then
+		return
+	end
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+	GameTooltip:SetText(ZoneName(town.spots[1]) or "Town")
+	for _, kind in ipairs(ns.KINDS) do
+		local names = {}
+		for _, spot in ipairs(town.spots) do
+			if spot.kind == kind.key then
+				names[#names + 1] = spot.name or kind.label
+			end
+		end
+		if #names > 0 then
+			GameTooltip:AddDoubleLine(root.UI.InlineAtlas(kind.atlas, 14) .. " " .. kind.label, #names == 1 and names[1] or tostring(#names), 1, 1, 1, 0.67, 0.67, 0.67)
+		end
+	end
+	GameTooltip:AddLine("Click: open its map.", 0.5, 0.8, 1)
+	GameTooltip:Show()
 end
 
 local function Place(map, pin)
@@ -594,7 +734,22 @@ local function Click(pin, button)
 		end
 		return
 	end
+	if type(pin.town) == "table" then
+		local z = type(ns.Zones) == "table" and ns.Zones[pin.town.area]
+		if z then
+			Maps.ShowMap(z.ui)
+		end
+		return
+	end
 	ns.PinSpot(pin.spot)
+end
+
+local function Tip(pin)
+	if type(pin.town) == "table" then
+		ns.TownTip(pin, pin.town)
+	else
+		ns.FolkTip(pin, pin.spot, true)
+	end
 end
 
 local function NewPin(canvas)
@@ -606,7 +761,7 @@ local function NewPin(canvas)
 		root.TryQuiet(ns, "townsfolk click", Click, self, button)
 	end)
 	pin:SetScript("OnEnter", function(self)
-		root.TryQuiet(ns, "townsfolk tooltip", ns.FolkTip, self, self.spot, true)
+		root.TryQuiet(ns, "townsfolk tooltip", Tip, self)
 	end)
 	pin:SetScript("OnLeave", function()
 		if type(GameTooltip) == "table" then
@@ -618,7 +773,7 @@ end
 
 function ns.HideFolkPins(from)
 	for i = from or 1, #pins do
-		pins[i].spot = nil
+		pins[i].spot, pins[i].town = nil, nil
 		pins[i]:Hide()
 	end
 end
@@ -643,8 +798,13 @@ function ns.RefreshFolk()
 	for i, at in ipairs(list) do
 		local pin = pins[i] or NewPin(canvas)
 		pins[i] = pin
-		pin.spot, pin.x, pin.y = at.spot, at.x, at.y
-		local atlas, size, alpha = ns.FolkStyle(ns.KIND[at.spot.kind])
+		pin.spot, pin.town, pin.x, pin.y = at.spot, at.town, at.x, at.y
+		local atlas, size, alpha
+		if at.town then
+			atlas, size, alpha = TownStyle(at.town)
+		else
+			atlas, size, alpha = ns.FolkStyle(ns.KIND[at.spot.kind])
+		end
 		pin:SetSize(size, size)
 		pin:SetAlpha(alpha)
 		pin:SetFrameLevel(ns.FOLK_LEVEL)
@@ -661,7 +821,7 @@ local function Replace()
 		return
 	end
 	for _, pin in ipairs(pins) do
-		if pin.spot then
+		if type(pin.spot) == "table" or type(pin.town) == "table" then
 			Place(map, pin)
 		end
 	end
@@ -712,6 +872,11 @@ local WORDS = {
 	meeting = { "meeting", "meeting stone", "stone", "summon" },
 	stable = { "stable", "stable master" },
 	portalTrainer = { "portal trainer" },
+	food = { "food", "drink", "water" },
+	reagent = { "reagent", "reagents" },
+	poison = { "poison", "poisons" },
+	ammo = { "ammo", "arrows", "bullets", "shot" },
+	trade = { "trade", "thread", "supplies" },
 }
 
 -- The townsfolk kind a word names, or nil.
@@ -816,4 +981,113 @@ function ns.FolkStatus()
 		end
 	end
 	return n .. " townsfolk"
+end
+
+-- ---------------------------------------------------------------- the hub's search
+
+ns.searchWhat = "townsfolk and vendors"
+local DIM = "|cff8c8c8c"
+
+local function Holds(text, words)
+	for _, w in ipairs(words) do
+		if not text:find(w, 1, true) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Where a spot is, for a search row: "Stormwind City, 320 yards".
+local function WhereText(spot)
+	local zone, yards = ZoneName(spot), ns.YardsTo(spot)
+	return DIM .. (zone or "") .. (zone and yards and ", " or "") .. (yards and Maps.Yards(yards) or "") .. "|r"
+end
+
+local function SpotEntry(spot)
+	local kind = ns.KIND[spot.kind]
+	return {
+		name = spot.name or kind.label,
+		text = root.UI.InlineAtlas(kind.atlas, 14) .. " " .. (spot.name or kind.label) .. (spot.title and (DIM .. " <" .. spot.title .. ">|r") or ""),
+		right = WhereText(spot),
+		tip = { spot.name or kind.label, { kind.label, "Click: put the map pin on it." } },
+		open = function()
+			ns.PinSpot(spot)
+		end,
+	}
+end
+
+-- The kinds of townsfolk on the player's continent, nearest first: { spot, ... } (at most n).
+local function NearestOf(kind, n)
+	local continent, px, py = ns.PlayerWorld()
+	local list = {}
+	for _, spot in ipairs(found and found[kind.key] or {}) do
+		if ns.FolkShows(spot) and (not continent or spot.continent == continent) then
+			list[#list + 1] = spot
+		end
+	end
+	if continent then
+		table.sort(list, function(a, b)
+			return (a.x - px) ^ 2 + (a.y - py) ^ 2 < (b.x - px) ^ 2 + (b.y - py) ^ 2
+		end)
+	end
+	local out = {}
+	for i = 1, math.min(n, #list) do
+		out[i] = list[i]
+	end
+	return out, #list
+end
+
+-- F.Search: a kind whose name holds the words ("transmog", "bank"), and townsfolk by name.
+function ns.Search(words)
+	local out = {}
+	if not found then
+		if ns.enabled and not scan then
+			ns.StartFolkNow() -- (ready for the next keystroke)
+		end
+		return out
+	end
+	for _, kind in ipairs(ns.KINDS) do
+		if not kind.part and ns.ForMyClass(kind) then
+			local text = (kind.label .. " " .. table.concat(WORDS[kind.key] or {}, " ")):lower()
+			if Holds(text, words) then
+				local near, n = NearestOf(kind, 1)
+				out[#out + 1] = {
+					key = kind.key,
+					name = kind.label,
+					text = root.UI.InlineAtlas(kind.atlas, 14) .. " " .. kind.label,
+					right = near[1] and WhereText(near[1]) or (DIM .. n .. " in the world|r"),
+					tip = { kind.label, { "The nearest " .. kind.label:lower() .. " on this continent." } },
+				}
+			end
+		end
+	end
+	local named = 0
+	for _, kind in ipairs(ns.KINDS) do
+		for _, spot in ipairs(not kind.part and ns.ForMyClass(kind) and found[kind.key] or {}) do
+			if named < 20 and spot.name and Holds(spot.name:lower(), words) and ns.FolkShows(spot) then
+				named = named + 1
+				out[#out + 1] = SpotEntry(spot)
+			end
+		end
+	end
+	return out
+end
+
+-- F.SearchPage: a kind's ten nearest on this continent, a click for the map pin on one.
+function ns.SearchPage(key)
+	local kind = ns.KIND[key]
+	if not kind or kind.part or not found then
+		return nil
+	end
+	local near, n = NearestOf(kind, 10)
+	local rows = {}
+	if #near == 0 then
+		rows[1] = { note = "None on this continent." }
+	else
+		rows[1] = { header = ("The nearest %d of %d"):format(#near, n) }
+		for _, spot in ipairs(near) do
+			rows[#rows + 1] = SpotEntry(spot)
+		end
+	end
+	return { title = kind.label, rows = rows }
 end
