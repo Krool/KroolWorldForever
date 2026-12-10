@@ -1,11 +1,11 @@
 # KW Dungeon Entrances
 
 - **Folder:** KW_DungeonEntrances
-- **CurseForge:** none: the owner chose not to create one (2026-12-08); this feature folds into the bundle's Map Icons (docs/features/mapicons.md)
+- **CurseForge:** project 1865837, https://www.curseforge.com/wow/addons/kw-dungeon-entrances (created 2026-12-10; the 2026-12-08 call that gave it no page was reversed, docs/features/mapicons.md)
 - **Main category:** Map & Minimap.
 - **Relations:** none.
 - **Logo:** `standalone/logos/entrances.png`
-- **Status:** first released with 0.40.0 (2026-12-08).
+- **Status:** first released with 0.40.0 (2026-12-08), on GitHub only until its CurseForge project (2026-12-10).
 - **Media:** none yet.
 
 ## Summary

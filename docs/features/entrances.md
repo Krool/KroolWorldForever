@@ -6,8 +6,9 @@ icons with a switch per map and a size and opacity per kind. The owner uses Ques
 icons for the NPCs and chose to build only what Questie does not do: dungeon and raid doors. After
 the comparison below (OpenMap already draws most of the ask), the owner first dropped a wider map
 icons addon and shipped this one alone, then the same day chose to build it after all, in the
-bundle: this feature folds into Map Icons, and KW Dungeon Entrances gets no CurseForge page
-(docs/features/mapicons.md, 2026-12-08).
+bundle: this feature folds into Map Icons. KW Dungeon Entrances first had no CurseForge page
+(2026-12-08); on 2026-12-10 the owner kept it as its own addon beside Map Icons, and its page is
+project 1865837 (docs/features/mapicons.md).
 
 **A pin on the world map at the door of every dungeon and raid.** Hover a pin for its name, whether
 it is a dungeon or a raid, and its zone.

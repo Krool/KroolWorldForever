@@ -5,8 +5,7 @@
 - **Relations:** none to the KW addons. CurseForge's relation types (required, optional, embedded
   library, tool, incompatible) all misdescribe "the same feature, packaged alone", so the links live
   in the descriptions instead. Each feature name below links its KW addon, and every KW
-  addon's description links back here. Dungeon Entrances is the exception: no KW page (owner,
-  2026-12-08; it folds into the bundle's Map Icons, docs/features/mapicons.md).
+  addon's description links back here.
 
 ## Summary
 
@@ -32,7 +31,7 @@ Krool World Forever is seventeen small addons for WoW Forever in one. Hover an e
 - [Boats And Zeppelins](https://www.curseforge.com/wow/addons/kw-boats-and-zeppelins): a pin on the world map at every boat dock and zeppelin tower, saying which town it goes to, whose town that is, how long a round trip takes and how long the boat waits. Click a pin to open the map where it goes. The routes come from the game's own data, so Forever's new boats are there too. The Deeprun Tram and Darnassus' portal have pins as well. /kwb
 - [Food Reminder](https://www.curseforge.com/wow/addons/kw-food-reminder): after a kill that gives you experience, a gentle card when you have no food buff, naming the best buff food in your bags. At most once every 15 minutes, and you set how often. /kwfood
 - [Loot Browser](https://www.curseforge.com/wow/addons/kw-loot-browser): what every dungeon and raid boss drops, with the chance per kill, measured in Forever where players recorded enough kills (Data from ForeverDB.net). Tabs for crafting, factions, PvP, sets, world drops, upgrades (the items that beat your gear in your next few levels, for the stats you choose) and a wishlist. Every item tooltip says where the item drops. Right-click a dungeon to mark its door (with Dungeon Entrances). /kwloot
-- **Dungeon Entrances** (in this bundle only): a pin on the world map at the door of every dungeon and raid, which Forever's own map does not show, with switches for zone and continent maps, an icon size and an opacity for each. /kwe
+- [Dungeon Entrances](https://www.curseforge.com/wow/addons/kw-dungeon-entrances): a pin on the world map at the door of every dungeon and raid, which Forever's own map does not show, with switches for zone and continent maps, an icon size and an opacity for each. /kwe
 
 **Only want one or two?** Every linked feature above is also its own addon, named "KW" plus the feature: click a name to get just that one. Install the bundle or the single ones, not both. Next to the bundle, a single one switches itself off and says so in chat.
 
