@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.44.3
+
+- **QuestieDB: asked for its data the new way.** Quest Trash, Kill Value's search and Skill-Up
+  Odds' recipe sellers ask QuestieDB 1.1.12 and later for its data by name, as QuestieDB's
+  maintainer asked. When QuestieDB changes, it can tell you this addon needs an update instead of
+  breaking it. Nothing changes in game, and an older QuestieDB still works.
+
 ## 0.44.2
 
 - **Every window: an Opacity slider.** The hub, Search, Characters, Loot Browser, Market Movers,
