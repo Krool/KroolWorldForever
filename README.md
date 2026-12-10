@@ -427,7 +427,6 @@ On by default: yes. Toggle: `/kwf lootbrowser on|off`. Commands: `/kwloot, /loot
 | Show Both Factions' Items | Off | Some bosses drop one item for the Alliance and another for the Horde. Off lists only your faction's; on lists both. |
 | Show Where Items Drop On Tooltips | On | Every item's tooltip (your bags, chat links, the auction house) lists the bosses, trash and zones that drop it with their chances, and for gear its quests, vendors and other sources. Three lines; hold Shift for more. |
 | Show World Drops On Bosses | Off | A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way. |
-| Window Opacity | 100 (30 to 100) | 100 is solid. Lower lets the world show through the window, so you can see what is coming. The slider at the bottom of the window sets it too. |
 <!-- settings:end -->
 
 ## FAQ
