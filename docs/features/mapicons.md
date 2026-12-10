@@ -1,4 +1,4 @@
-# Map Icons (held: step 2 built 2026-12-10, in the owner's test)
+# Map Icons (released in 0.45.0, 2026-12-10; KW Map Icons is CurseForge project 1866210)
 
 The owner's decision (2026-12-08), after comparing Questie, OpenMap and the HandyNotes plugins
 (docs/features/entrances.md, "Other addons"): they like controlling which icons show where, find

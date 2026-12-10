@@ -1,11 +1,11 @@
 # KW Map Icons
 
 - **Folder:** KW_MapIcons
-- **CurseForge:** not created yet (held, 2026-12-10).
+- **CurseForge:** project 1866210, https://www.curseforge.com/wow/addons/kw-map-icons (created 2026-12-10; description, summary, Ko-fi, GitHub source and GPLv3 set in the console).
 - **Main category:** Map & Minimap.
 - **Relations:** QuestieDB (optional dependency).
 - **Logo:** `standalone/logos/mapicons.png`
-- **Status:** held: on the owner's game only (docs/features/mapicons.md).
+- **Status:** first released with 0.45.0 (2026-12-10); on the owner's game only before that (docs/features/mapicons.md).
 - **Media:** none yet.
 
 ## Summary
