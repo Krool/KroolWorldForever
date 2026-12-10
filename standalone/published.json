@@ -7,6 +7,10 @@
                        "hash":  "ce2c4f509c19a14f3c9819b9dda69eb0b3670731fee9344da1cf9dbdc85c3f66",
                        "version":  "0.44.2"
                    },
+    "entrances":  {
+                      "hash":  "321c97fee214d7f31b626728732d5e2960e5e25ecdc15b7df4e6777e6ca468c4",
+                      "version":  "0.44.2"
+                  },
     "fishing":  {
                     "hash":  "0bcd0dc944a1eb267b880ee0285a61930b76c2fe0962944a5fb30b947693272f",
                     "version":  "0.44.2"
