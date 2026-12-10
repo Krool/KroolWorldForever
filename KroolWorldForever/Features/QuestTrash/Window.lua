@@ -8,7 +8,7 @@ local ns = root.Feature("questtrash")
 local FQT = ns.FQT
 local UI = root.UI
 
-local W, H, ROW_H, HEAD_H = 420, 470, 24, 26
+local W, H, ROW_H, HEAD_H = 460, 470, 24, 26 -- 460 (0.44.2): room for the Opacity slider
 local frame -- built on first open
 
 -- The coin on a junk item's bag slot: atlas member 2713 (build 71139), used by Blizzard's own
@@ -150,6 +150,10 @@ local function Build()
 	UI.Tip(frame.gear, function()
 		return "Settings", { "Quest Trash's options." }
 	end)
+	frame.opacity, frame.opacityText = UI.OpacitySlider(frame)
+	frame.opacity:SetPoint("RIGHT", frame.gear, "LEFT", -12, 0)
+	frame.note:SetPoint("RIGHT", frame.opacityText, "LEFT", -10, 0)
+	frame.note:SetWordWrap(false)
 end
 
 -- Rebuilds the list. Skipped while the window is closed unless forced.

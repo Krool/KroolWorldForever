@@ -962,6 +962,7 @@ do
 	-- Core's standalone search window: hint and idle line come from what is on.
 	root.OpenSearchWindow("")
 	local win = root.SearchFrame()
+	CheckOpacitySlider(check, win, "Search")
 	check("search window hint names Loot Browser's things", win.pane.box.Instructions.text:find("dungeons, bosses and their loot", 1, true) ~= nil, true)
 	check("search window idle line too", win.pane.opts.idle:find("dungeons, bosses and their loot", 1, true) ~= nil, true)
 	win.pane.SetText("zzqqxx")

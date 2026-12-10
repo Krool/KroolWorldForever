@@ -105,6 +105,8 @@ local function Build()
 	frame.empty:SetText("No characters yet.\n\nThey are added as you log in.")
 	frame.count = UI.Text(frame, "GameFontDisableSmall")
 	frame.count:SetPoint("BOTTOMLEFT", 14, 10)
+	frame.opacity, frame.opacityText = UI.OpacitySlider(frame)
+	frame.opacity:SetPoint("BOTTOMRIGHT", -14, 5)
 	root.OnCharsChanged(Refresh)
 end
 

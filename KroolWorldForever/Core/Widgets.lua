@@ -735,6 +735,66 @@ function UI.Resizable(frame, key, minW, minH, onSize)
 	return grip
 end
 
+-- How see-through each window is, account-wide: <saved table>.opacity[frame name] = 30 to 95; a
+-- solid window has no entry (0.44.2).
+local OPACITY_MIN = 30
+local function Opacities()
+	local sv = _G[root.ID.db]
+	if type(sv) ~= "table" then
+		return nil
+	end
+	if type(sv.opacity) ~= "table" then
+		sv.opacity = {}
+	end
+	return sv.opacity
+end
+
+local function KeepOpacity(name, pct)
+	local list = Opacities()
+	if list and type(name) == "string" then
+		list[name] = pct < 100 and pct or nil
+	end
+end
+
+-- An "Opacity" label and slider for a window (UI.Window's, or one with UI.Polish), so the player can
+-- let the world show through it: drag it, or turn the mouse wheel over it. Kept per window, by its
+-- name, and put back now. `start`: the opacity to keep when the window has none saved yet (Loot
+-- Browser's 0.44.1 setting). Place it by the slider; the label sits to its left. Returns slider, label.
+function UI.OpacitySlider(frame, start)
+	local name = frame:GetName()
+	local sl
+	sl = UI.Slider(frame, 64, OPACITY_MIN, 100, 5, function(pct)
+		pct = math.floor(pct + 0.5)
+		KeepOpacity(name, pct)
+		UI.Opacity(frame, pct)
+		-- Its tooltip says the new value while it is up.
+		if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == sl and GameTooltip:IsShown() then
+			local enter = sl:GetScript("OnEnter")
+			if type(enter) == "function" then
+				enter(sl)
+			end
+		end
+	end)
+	local label = UI.Text(frame, "GameFontHighlightSmall")
+	label:SetPoint("RIGHT", sl, "LEFT", -6, 1)
+	label:SetText("Opacity")
+	UI.Tip(sl, function()
+		local pct = math.floor((State(frame).alpha or 1) * 100 + 0.5)
+		return "Window Opacity", {
+			("%d%%. Drag, or turn the mouse wheel over it, to let the world show through this window."):format(pct),
+		}
+	end)
+	local list = Opacities()
+	if start ~= nil and list and type(name) == "string" and list[name] == nil then
+		KeepOpacity(name, math.min(100, math.max(OPACITY_MIN, tonumber(start) or 100)))
+	end
+	local pct = list and type(name) == "string" and tonumber(list[name]) or 100
+	pct = math.min(100, math.max(OPACITY_MIN, pct))
+	UI.SliderSet(sl, pct)
+	UI.Opacity(frame, pct)
+	return sl, label
+end
+
 -- A vertical scroll list filling the window's inset; returns the scroll child.
 function UI.ScrollList(f, top, bottom)
 	local inset = f.Inset

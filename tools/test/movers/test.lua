@@ -302,6 +302,7 @@ House().now.items[HERB] = nil
 -- It opened by itself: the first full scan of this visit, and something moved.
 local win = ns.WindowFrame()
 check("the window opened after the scan", win ~= nil and win:IsShown(), true)
+CheckOpacitySlider(check, win, "Market Movers")
 check("with no auction house frame to sit beside: the middle", ns.placed, "center")
 local function rowsShown()
 	local out = {}

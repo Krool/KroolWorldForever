@@ -713,6 +713,9 @@ local function Build()
 			("Saves %s's bars, keybindings, macros, layout and settings as a new setup."):format(UnitName("player") or "this character"),
 		}
 	end)
+	-- Right of New Setup; its label takes the gap between them.
+	frame.opacity, frame.opacityText = UI.OpacitySlider(frame)
+	frame.opacity:SetPoint("LEFT", frame.saveNew, "RIGHT", 70, 0)
 
 	frame.apply = Button(frame, "Apply", 190, DoApply)
 	frame.apply:SetPoint("BOTTOMRIGHT", -8, 4)

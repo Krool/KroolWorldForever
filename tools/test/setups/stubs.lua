@@ -52,6 +52,7 @@ local function NewWidget(kind, name)
 	if name then
 		_G[name] = w
 		w.name = name
+		w.globalName = name -- GetName's: a feature may set its own .name (Setups' label)
 	end
 	return w
 end
@@ -125,7 +126,7 @@ function Widget:IsEnabled()
 	return self.enabled
 end
 function Widget:GetName()
-	return self.name
+	return self.globalName
 end
 function Widget:CreateFontString()
 	return NewWidget("FontString")

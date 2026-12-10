@@ -487,6 +487,7 @@ Stacks[5001] = 3
 SlashCmdList.KROOLWORLDFOREVER_QUESTTRASH("")
 local win = QT.WindowFrame()
 check("/fqt opens the window", win ~= nil and win:IsShown(), true)
+CheckOpacitySlider(check, win, "Quest Trash")
 local function rowsShown()
 	local out = {}
 	for _, r in ipairs(win.rows) do

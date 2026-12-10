@@ -31,7 +31,7 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 - Every item tooltip, in your bags, chat links and the auction house, says where the item drops: the bosses, trash and zones, with the chance, and for gear its quests, vendors and other sources. Hold Shift for more than three. It also says whose wishlist the item is on. A setting turns the drop lines off.
 - The search box finds an item, a boss or a dungeon by name; on the other tabs, their lists and items. `/kwloot <name>` opens that dungeon, raid or boss.
 - The first time, it opens on the dungeon you are in, or one for your level; after that, where you left it. Drag the corner to resize it: the window keeps its size and place, and each tab keeps its scroll. The Opacity slider at the bottom lets the world show through it.
-- Settings: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, show world drops on bosses, and the window's opacity.
+- Settings: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, and show world drops on bosses.
 - It only shows: it never equips, buys or uses anything.
 
 Settings: Esc > Options > AddOns > KW Loot Browser.

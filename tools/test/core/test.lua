@@ -407,6 +407,7 @@ check("this suite has more features than fit one screen", n > 8, true)
 root.OpenHub()
 local hub = root.HubFrame()
 check("the hub opens", hub:IsShown(), true)
+CheckOpacitySlider(check, hub, "hub")
 check("one card per feature", #hub.cards, n)
 check("the hub shows a screen of cards and scrolls the rest", hub.visibleCards, 8)
 local card

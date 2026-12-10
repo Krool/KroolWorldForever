@@ -156,6 +156,7 @@ ns.db.autoDefault, ns.db.autoReload = false, false
 ns.Settle(true)
 check("picker opens on a new character", KroolWorldForeverSetupsFrame:IsShown(), true)
 local F = KroolWorldForeverSetupsFrame
+CheckOpacitySlider(check, F, "Setups")
 check("picker shows the new-character banner", F.banner.text:find("New character", 1, true) ~= nil, true)
 check("picker preselects the default setup", F.name.text, "Main")
 check("class mismatch warning", F.warning.text:find("Different class", 1, true) ~= nil, true)

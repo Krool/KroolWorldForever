@@ -313,6 +313,9 @@ local function Build()
 	UI.Tip(hub.track, function()
 		return "Tracking", { "Untracked characters are left out of Reagent Uses, Sayge's Fortune and the Setups character list. Nothing is deleted." }
 	end)
+	-- Right of the character buttons, level with them.
+	hub.opacity, hub.opacityText = UI.OpacitySlider(hub)
+	hub.opacity:SetPoint("BOTTOMRIGHT", -26, 36)
 	root.OnCharsChanged(Refresh) -- the Characters window and the slash commands change it too
 end
 

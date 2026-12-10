@@ -458,6 +458,10 @@ local function Build()
 	UI.Tip(frame.gear, function()
 		return "Settings", { "Market Movers' options: what counts as common, the smallest move, what counts as a bargain." }
 	end)
+	frame.opacity, frame.opacityText = UI.OpacitySlider(frame)
+	frame.opacity:SetPoint("RIGHT", frame.gear, "LEFT", -12, 0)
+	frame.note:SetPoint("RIGHT", frame.opacityText, "LEFT", -10, 0)
+	frame.note:SetWordWrap(false)
 end
 
 local function Empty(text, atlas)

@@ -349,6 +349,7 @@ end
 row2.check:SetChecked(true)
 row2.check:Click()
 check("checking Track tracks again", root.Tracked(key1), true)
+CheckOpacitySlider(check, win, "Characters")
 kw("chars")
 check("/kw chars again closes it", win:IsShown(), false)
 

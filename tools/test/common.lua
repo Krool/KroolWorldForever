@@ -42,3 +42,19 @@ end
 function issecretvalue(v)
 	return type(v) == "table" and secrets[v] == true
 end
+
+-- A window's Opacity slider (Core/Widgets.lua, UI.OpacitySlider): there, labeled, and a drag keeps
+-- the value for that window by its name. Call after the window is built; `check` is the suite's.
+function CheckOpacitySlider(check, frame, what)
+	local sl = frame.opacity
+	check(what .. ": an Opacity slider", type(sl), "table")
+	check(what .. ": labeled", type(frame.opacityText) == "table" and frame.opacityText.text, "Opacity")
+	if type(sl) ~= "table" or type(sl.scripts) ~= "table" or type(sl.scripts.OnValueChanged) ~= "function" then
+		return
+	end
+	local sv = _G[__ns.ID.db]
+	sl.scripts.OnValueChanged(sl, 60)
+	check(what .. ": a drag keeps the opacity for this window", (sv.opacity or {})[frame:GetName()], 60)
+	sl.scripts.OnValueChanged(sl, 100)
+	check(what .. ": solid keeps nothing", (sv.opacity or {})[frame:GetName()], nil)
+end

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.44.2
+
+- **Every window: an Opacity slider.** The hub, Search, Characters, Loot Browser, Market Movers,
+  Quest Trash and Setups windows each have one at the bottom. Drag it, or turn the mouse wheel over
+  it, to let the world show through, down to 30%. Each window keeps its own, like its size and place.
+- **Loot Browser: opacity moves into the window.** 0.44.1's Window Opacity setting is gone from the
+  settings page; the slider in the window keeps it now, and what you set carries over.
+- **Market Movers: an Opacity slider** at the bottom of its window, beside the settings button.
+- **Quest Trash: an Opacity slider** at the bottom of its window, which is a little wider to fit it.
+- **Setups: an Opacity slider** at the bottom of its window, beside New Setup.
+
 ## 0.44.1
 
 - **Loot Browser: Window Opacity.** A slider at the bottom of the window, beside Both Factions,

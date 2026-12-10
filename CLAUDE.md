@@ -63,7 +63,9 @@ before writing addon code.
   The hub's search box takes results from any feature that defines `F.Search`/`F.SearchPage`
   (contract atop `Core/Search.lua`; Reagent Uses and Kill Value's drop search so far). A resizable window calls
   `UI.Resizable(frame, key, minW, minH, onSize)`, which saves the size in `<db>.sizes`; `UI.Window` keeps
-  where it was dragged in `<db>.positions` (a window with its own OnDragStop keeps its own).
+  where it was dragged in `<db>.positions` (a window with its own OnDragStop keeps its own). Every
+  window has an Opacity slider in its footer: `UI.OpacitySlider(frame)`, kept in `<db>.opacity` by
+  window name (0.44.2; not the Bags Full card or windows docked to Blizzard's). Give a new one the same.
 - **Polish comes from the kit** (0.12.0): `UI.Window`/`UI.Polish` (open animation and sounds),
   `UI.Toast` for "done", `UI.Hover`/`UI.Selected`/`UI.Divider`/`UI.Empty`, `UI.FadeIn`/`Flash`/
   `Pop`/`Pulse`, `UI.Sound`, inline `UI.ItemIcon`/`InlineAtlas`. Animations are AnimationGroups

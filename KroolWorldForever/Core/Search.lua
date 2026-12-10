@@ -411,9 +411,11 @@ function root.OpenSearchWindow(text)
 		pane.box:SetPoint("TOPLEFT", 68, -33)
 		pane.box:SetPoint("RIGHT", win, "RIGHT", -14, 0)
 		pane.list:SetPoint("TOPLEFT", 8, -62)
-		pane.list:SetPoint("BOTTOMRIGHT", -8, 22)
+		pane.list:SetPoint("BOTTOMRIGHT", -8, 28)
 		win.pane = pane
 		UI.Resizable(win, "search", 380, 300)
+		win.opacity, win.opacityText = UI.OpacitySlider(win)
+		win.opacity:SetPoint("BOTTOMRIGHT", -26, 5) -- clear of the resize grip
 	end
 	win.pane.opts.idle = idle -- a feature switched on or off since the last open changes both
 	if type(win.pane.box.Instructions) == "table" and win.pane.box.Instructions.SetText then

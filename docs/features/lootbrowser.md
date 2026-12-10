@@ -23,8 +23,8 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
   these each run." on Ring of Law's six and Edge of Madness's four).
 - **Options**: Show Trash Drops (also Zone Drops), Hide Unlikely Drops, Show Both Factions' Items (off:
   the other faction's version of an item is hidden, `UnitFactionGroup("player")`), Show Where Items
-  Drop On Tooltips (on), Show World Drops On Bosses (off; the World Drops tab is not affected), Window Opacity (30 to 100, also the footer's
-  slider and the mouse wheel over it; `UI.Opacity` keeps the open animation from fading past it).
+  Drop On Tooltips (on), Show World Drops On Bosses (off; the World Drops tab is not affected). The footer's Opacity slider is the kit's
+  (`UI.OpacitySlider`, kept in `<db>.opacity` by window name since 0.44.2; 0.44.1 had it as a setting, taken over once).
 - **Not open yet** (2026-12-09): raids Forever has not opened (`common.js` CLOSED_MAPS: Zul'Gurub, Molten Core,
   Blackwing Lair, the Ahn'Qiraj raids, Naxxramas; ForeverDB's raid list says the first are The Barrow Deeps, Hyjal
   Summit and Onyxia's Lair) are filed last under "Not Open Yet", dimmed, and say so in every tooltip. Catalogs mark a
