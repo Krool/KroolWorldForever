@@ -154,9 +154,13 @@ before writing addon code.
 - Most suites' stub widgets return a no-op function for ANY unset key, so `frame.myField` reads
   truthy under test. Check fields with `type(x) == "table"`, or use a stub that returns nil for
   lowercase keys (the skillup suite does).
-- Quest data comes from QuestieDB's public `LibQuestieDB`/`QuestDB`/`ItemDB` globals
-  (github.com/Questie/QuestieDB docs/api.md). Numeric fields read 0, not nil. Race masks exceed
-  32 bits: use arithmetic, not `bit.band`.
+- Quest data comes from QuestieDB through `root.QuestieDB()` (`Core/QuestieDB.lua`): read
+  `lib.Quest/Npc/Item/Object`, never the `LibQuestieDB`/`QuestDB`/`NpcDB`/`ItemDB`/`ObjectDB`
+  globals. Since 0.44.3 it asks `GetLibQuestieDB(6, addonName)` (QuestieDB 1.1.12, contract 6;
+  its maintainer asked in KroolWorldForever issue #1), so QuestieDB can name the addon to update,
+  and reads the global only from a QuestieDB older than that. Tests stub `GetLibQuestieDB` and call
+  `root._ForgetQuestieDB()` when they add or remove it (github.com/Questie/QuestieDB docs/api.md).
+  Numeric fields read 0, not nil. Race masks exceed 32 bits: use arithmetic, not `bit.band`.
 - **In-game errors:** the dev install (`_forever_\Interface\AddOns`) has !BugGrabber and BugSack.
   After the owner `/reload`s, `node tools\bugs.js [filter]` prints the latest session's errors with
   stacks (`--all` for every session, `--locals` for locals). Read it before guessing at a bug report.

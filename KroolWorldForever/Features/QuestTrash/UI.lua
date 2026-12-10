@@ -278,7 +278,8 @@ function FQT.Collect()
 					local verdict, links = FQT.GetVerdict(itemID)
 					e = false
 					if verdict then
-						local name = C_Item.GetItemNameByID(itemID) or ItemDB.name(itemID) or ("item #" .. itemID)
+						local lib = root.QuestieDB()
+						local name = C_Item.GetItemNameByID(itemID) or (lib and lib.Item.name(itemID)) or ("item #" .. itemID)
 						e = { id = itemID, verdict = verdict, links = links, count = 0, name = name }
 						if verdict == "safe" or verdict == "notyours" then
 							e.advice, e.price = FQT.Advice(itemID)

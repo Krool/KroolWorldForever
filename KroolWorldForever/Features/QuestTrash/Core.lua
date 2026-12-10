@@ -1,17 +1,18 @@
 -- Quest Trash: tells you when a quest item can be safely deleted.
 -- Built for WoW Forever (Mainline client, Interface 16001).
 --
--- Data: QuestieDB (LibQuestieDB / QuestDB / ItemDB globals) for item-to-quest links and quest
--- facts; the client itself (C_QuestLog.IsQuestFlaggedCompleted) for completion. The native
--- completion flag is authoritative, so there is no history to backfill or repair.
+-- Data: QuestieDB (its Quest and Item tables, from root.QuestieDB in Core/QuestieDB.lua) for
+-- item-to-quest links and quest facts; the client itself (C_QuestLog.IsQuestFlaggedCompleted) for
+-- completion. The native completion flag is authoritative, so there is no history to backfill or
+-- repair.
 --
 -- Item links (role):
---   ItemDB.startQuest            "start"  item begins the quest
---   ItemDB.relatedQuests         "related" any quest QuestieDB ties to the item
---   QuestDB.objectives[3]        "obj"    collect objective
---   QuestDB.objectives[6][3]     "use"    item used for a spell objective
---   QuestDB.requiredSourceItems  "req"    carried, not an objective
---   QuestDB.sourceItemId         "prov"   handed out when the quest is accepted
+--   Item.startQuest              "start"  item begins the quest
+--   Item.relatedQuests           "related" any quest QuestieDB ties to the item
+--   Quest.objectives[3]          "obj"    collect objective
+--   Quest.objectives[6][3]       "use"    item used for a spell objective
+--   Quest.requiredSourceItems    "req"    carried, not an objective
+--   Quest.sourceItemId           "prov"   handed out when the quest is accepted
 --   C_Container.GetContainerItemQuestInfo "start" the quest a bag item starts, as the client
 --                                reports it (the "!" on its slot); learned from the bags
 -- The quest-side links need a full quest scan, which runs in slices after login. Until it
@@ -36,7 +37,9 @@ local FQT = {}
 root.public.QuestTrash = FQT -- for bag addons: KroolWorldForever.QuestTrash.GetVerdict(itemID)
 ns.FQT = FQT
 
-local QUESTIEDB_CONTRACT = 4 -- Enum.raceMaskById (3) and Enum.classKeys (4)
+-- Enum.raceMaskById (3) and Enum.classKeys (4). Checked here only on a QuestieDB from before
+-- 1.1.12; a newer one checks contract 6, which has both, in GetLibQuestieDB.
+local QUESTIEDB_CONTRACT = 4
 local SCAN_SLICE = 250 -- quests indexed per frame during the background scan
 
 -- Items never to advise deleting even if the data links them to completed quests:
@@ -94,17 +97,20 @@ end
 FQT._HasBit = HasBit
 
 local function Provider()
-	return LibQuestieDB
+	return (root.QuestieDB())
 end
 
 function FQT.ProviderStatus()
-	local lib = Provider()
+	local lib, checked = root.QuestieDB()
 	if not lib then
-		return false, "QuestieDB is not loaded."
+		-- checked: QuestieDB refused contract 6 and said why in chat
+		return false, checked and "QuestieDB needs a newer version of this addon." or "QuestieDB is not loaded."
 	end
-	local ok, message = lib.RequireContract(QUESTIEDB_CONTRACT)
-	if not ok then
-		return false, message or "QuestieDB is too old."
+	if not checked then
+		local ok, message = lib.RequireContract(QUESTIEDB_CONTRACT)
+		if not ok then
+			return false, message or "QuestieDB is too old."
+		end
 	end
 	return true, lib.readMode
 end
@@ -142,7 +148,7 @@ end
 local QUEST_SCAN_FIELDS = { "objectives", "requiredSourceItems", "sourceItemId" }
 
 local function IndexQuest(qid)
-	local v = QuestDB.GetAll(qid, QUEST_SCAN_FIELDS)
+	local v = Provider().Quest.GetAll(qid, QUEST_SCAN_FIELDS)
 	if not v then
 		return
 	end
@@ -167,7 +173,7 @@ function FQT.ScanStep(sliceSize)
 		return true
 	end
 	if not scan.ids then
-		scan.ids = QuestDB.GetAllIds() -- shared, read-only list
+		scan.ids = Provider().Quest.GetAllIds() -- shared, read-only list
 		scan.total = #scan.ids
 	end
 	local last = math.min(scan.position + (sliceSize or SCAN_SLICE), scan.total)
@@ -212,12 +218,13 @@ end
 
 local function LinksFor(itemID)
 	local links = {}
-	AddLink(links, ItemDB.startQuest(itemID), "start")
+	local Item = Provider().Item
+	AddLink(links, Item.startQuest(itemID), "start")
 	AddLink(links, clientStarts[itemID], "start")
 	for _, l in ipairs(reverseIndex[itemID] or {}) do
 		AddLink(links, l[1], l[2])
 	end
-	for _, qid in ipairs(ItemDB.relatedQuests(itemID) or {}) do
+	for _, qid in ipairs(Item.relatedQuests(itemID) or {}) do
 		AddLink(links, qid, "related")
 	end
 	return links
@@ -228,7 +235,7 @@ end
 local player = {}
 
 function FQT.InitPlayer()
-	local enum = LibQuestieDB.Enum
+	local enum = Provider().Enum
 	local _, _, raceID = UnitRace("player")
 	local _, classFile = UnitClass("player")
 	player.raceMask = (raceID and not UNVERIFIED_RACE_IDS[raceID]) and enum.raceMaskById[raceID] or nil
@@ -272,7 +279,7 @@ local function StateOf(qid, depth, seen)
 	if IsActive(qid) then
 		return "active"
 	end
-	local v = QuestDB.GetAll(qid, QUEST_STATE_FIELDS)
+	local v = Provider().Quest.GetAll(qid, QUEST_STATE_FIELDS)
 	if not v then
 		return "nodata" -- not in the database: assume it still matters
 	end
@@ -613,7 +620,7 @@ end
 
 function FQT.QuestNotes(qid)
 	local notes = {}
-	local v = QuestDB.GetAll(qid, QUEST_NOTE_FIELDS)
+	local v = Provider().Quest.GetAll(qid, QUEST_NOTE_FIELDS)
 	if not v then
 		return notes
 	end
@@ -721,7 +728,8 @@ function FQT.GetVerdict(itemID)
 end
 
 function FQT.QuestName(qid)
-	local name = QuestDB.name(qid)
+	local lib = Provider()
+	local name = lib and lib.Quest.name(qid)
 	if not name or name == "" then
 		name = C_QuestLog.GetTitleForQuestID(qid)
 	end

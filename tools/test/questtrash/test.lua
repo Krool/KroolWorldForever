@@ -452,14 +452,14 @@ local otherTip = { lines = {}, AddLine = GameTooltip.AddLine }
 TooltipCallbacks[Enum.TooltipDataType.Item](otherTip, { id = 5001 })
 check("other tooltip frames ignored", #otherTip.lines, 0)
 
-local realGetAll = QuestDB.GetAll
-QuestDB.GetAll = function()
+local realGetAll = QuestieLib.Quest.GetAll
+QuestieLib.Quest.GetAll = function()
 	error("provider blew up")
 end
 FQT.ClearCache()
 local okHover = pcall(HoverItem, 5001)
 check("provider error degrades silently", okHover, true)
-QuestDB.GetAll = realGetAll
+QuestieLib.Quest.GetAll = realGetAll
 FQT.ClearCache()
 
 DB.tooltip = false
@@ -653,13 +653,42 @@ Completed[1050], Completed[1060] = nil, nil
 Bags[0] = { 5001, 5002, 5017 }
 FQT.ClearCache()
 
-local realLib = LibQuestieDB
-LibQuestieDB = nil
+-- QuestieDB 1.1.12+ (KroolWorldForever issue #1): asked once, for contract 6, by the addon's name.
+check("QuestieDB asked once", #QuestieAsked, 1)
+check("...for contract 6", QuestieAsked[1][1], 6)
+check("...by the addon's name", QuestieAsked[1][2], "KroolWorldForever")
+check("...and the old global never set", rawget(_G, "LibQuestieDB"), nil)
+
+local realGet = GetLibQuestieDB
+GetLibQuestieDB = nil
+__ns._ForgetQuestieDB()
 check("missing provider reported", select(1, FQT.ProviderStatus()), false)
-LibQuestieDB = realLib
-realLib.contractVersion = 3
+check("...as not loaded", select(2, FQT.ProviderStatus()), "QuestieDB is not loaded.")
+
+-- a QuestieDB from before 1.1.12: no GetLibQuestieDB, the global, and our own contract check
+LibQuestieDB = QuestieLib
+QuestieLib.contractVersion = 4
+check("an older QuestieDB through its global", select(1, FQT.ProviderStatus()), true)
+FQT.ClearCache()
+check("...still gives verdicts", FQT.GetVerdict(5001) ~= nil, true)
+QuestieLib.contractVersion = 3
 check("old contract rejected", select(1, FQT.ProviderStatus()), false)
-realLib.contractVersion = 4
+LibQuestieDB = nil
+
+-- a QuestieDB that refuses contract 6 says why in chat; the status points at this addon
+QuestieLib.contractVersion = 5
+GetLibQuestieDB = realGet
+__ns._ForgetQuestieDB()
+local refused, why = FQT.ProviderStatus()
+check("refused contract reported", refused, false)
+check("...as this addon needing an update", why, "QuestieDB needs a newer version of this addon.")
+FQT.ProviderStatus()
+check("...and asked only once", #QuestieAsked, 2)
+
+QuestieLib.contractVersion = 6
+__ns._ForgetQuestieDB()
+check("back to normal", select(1, FQT.ProviderStatus()), true)
+FQT.ClearCache()
 
 -- ---------------------------------------------------------------- bundle on/off switch
 

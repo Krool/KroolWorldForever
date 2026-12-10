@@ -16,6 +16,7 @@ Core\Registry.lua
 Core\Settings.lua
 Core\Widgets.lua
 Core\Prices.lua
+Core\QuestieDB.lua
 Core\Map.lua
 Core\Characters.lua
 Core\CharactersWindow.lua

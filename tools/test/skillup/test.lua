@@ -1468,13 +1468,14 @@ do
 		[2819] = { "Tunkk", "H", { [45] = { { 74, 33 } } } }, -- a zone with no map in this world
 		[9999] = { "Hostile Peddler", nil, { [1657] = { { 10, 10 } } } }, -- hostile to both
 	}
-	LibQuestieDB = {}
-	ItemDB = {
+	-- QuestieDB as GetLibQuestieDB hands it over (Core/QuestieDB.lua); no entity globals.
+	local lib = {}
+	lib.Item = {
 		vendors = function(id)
 			return Vendors[id]
 		end,
 	}
-	NpcDB = {
+	lib.Npc = {
 		name = function(id)
 			return Npcs[id] and Npcs[id][1]
 		end,
@@ -1485,6 +1486,10 @@ do
 			return Npcs[id] and Npcs[id][3]
 		end,
 	}
+	GetLibQuestieDB = function(contract, addon)
+		return contract == 6 and type(addon) == "string" and lib or nil
+	end
+	__ns._ForgetQuestieDB()
 	PlayerFaction = "Alliance"
 	PlayerMapID, PlayerPos = 1457, { 0.5, 0.52 } -- in Darnassus, beside Saenorion
 	ns.ForgetSellers()
@@ -1555,14 +1560,15 @@ do
 	PlayerFaction = "Alliance"
 
 	-- QuestieDB that errors, or names nothing: no sellers, no error.
-	ItemDB.vendors = function()
+	lib.Item.vendors = function()
 		error("questiedb broke")
 	end
 	ns.ForgetSellers()
 	check("QuestieDB errors: no sellers", ns.WhereToBuy(KIT), nil)
 	check("...the tag falls back to the letters", tostring(ns.UnknownTag(kit)):find(": recipe", 1, true) ~= nil, true)
 	check("...and the tooltip says nothing of QuestieDB", #ns.SellerLines(kit), 0)
-	LibQuestieDB, ItemDB, NpcDB, AreaNames = nil, nil, nil, nil
+	GetLibQuestieDB, AreaNames = nil, nil
+	__ns._ForgetQuestieDB()
 	C_Map.GetAreaInfo = nil
 	ns.ForgetSellers()
 	PlayerMapID, PlayerPos = 1439, nil

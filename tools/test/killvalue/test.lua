@@ -1737,12 +1737,13 @@ do
 		end
 		return n
 	end
-	-- QuestieDB as the addon exposes it: names and zones for a few creatures and items.
+	-- QuestieDB as GetLibQuestieDB hands it over (Core/QuestieDB.lua): names and zones for a few
+	-- creatures and items. No entity globals, so code that reads them finds nothing.
 	local function fakeQuestie()
-		LibQuestieDB = {}
 		local names = { [3] = "Test Worm", [6109] = "Test Warlord", [1748] = "Test Warden", [900] = "Test Vendor" }
 		local zones = { [3] = 12, [6109] = 1377, [1748] = 1377, [900] = 12 }
-		NpcDB = {
+		local lib = {}
+		lib.Npc = {
 			name = function(id)
 				return names[id]
 			end,
@@ -1753,7 +1754,7 @@ do
 				return id == 900 and "A" or nil
 			end,
 		}
-		ItemDB = {
+		lib.Item = {
 			name = function(id)
 				return ({ [2592] = "Wool Cloth", [887] = "Test Club", [18704] = "Test Mantle", [22890] = "Test Tome", [3944] = "Test Gem" })[id]
 			end,
@@ -1767,11 +1768,15 @@ do
 				return id == 887 and { 900, 901 } or nil
 			end,
 		}
-		ObjectDB = {
+		lib.Object = {
 			name = function()
 				return "Test Chest"
 			end,
 		}
+		GetLibQuestieDB = function(contract, addon)
+			return contract == 6 and type(addon) == "string" and lib or nil
+		end
+		root._ForgetQuestieDB()
 		C_Map = {
 			GetAreaInfo = function(a)
 				return ({ [12] = "Elwynn Test", [1377] = "Silithus Test" })[a]
@@ -1779,7 +1784,8 @@ do
 		}
 	end
 	local function noQuestie()
-		LibQuestieDB, NpcDB, ItemDB, ObjectDB, C_Map = nil, nil, nil, nil, nil
+		GetLibQuestieDB, C_Map = nil, nil
+		root._ForgetQuestieDB()
 	end
 
 	fresh()

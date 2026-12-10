@@ -480,13 +480,13 @@ local function Entity(store)
 	return E
 end
 
-QuestDB = Entity(Quests)
-ItemDB = Entity(Items)
-LibQuestieDB = {
+-- QuestieDB 1.1.12 and later: the library comes from GetLibQuestieDB (Core/QuestieDB.lua), which
+-- records who asked. No QuestDB / ItemDB / LibQuestieDB globals, so code that reads them fails.
+QuestieLib = {
 	readMode = "source",
-	contractVersion = 4,
+	contractVersion = 6,
 	RequireContract = function(v)
-		if v <= LibQuestieDB.contractVersion then
+		if v <= QuestieLib.contractVersion then
 			return true
 		end
 		return false, "QuestieDB contract too old"
@@ -495,6 +495,14 @@ LibQuestieDB = {
 		raceMaskById = { [1] = 1, [2] = 2, [95] = 4294967296, [96] = 8589934592 },
 		classKeys = { WARRIOR = 1, MAGE = 128 },
 	},
-	Quest = QuestDB,
-	Item = ItemDB,
+	Quest = Entity(Quests),
+	Item = Entity(Items),
 }
+QuestieAsked = {}
+GetLibQuestieDB = function(contract, addon)
+	QuestieAsked[#QuestieAsked + 1] = { contract, addon }
+	if contract > QuestieLib.contractVersion then
+		return nil, "QuestieDB contract too old"
+	end
+	return QuestieLib
+end

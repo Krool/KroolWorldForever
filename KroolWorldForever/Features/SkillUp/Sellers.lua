@@ -2,9 +2,9 @@
 -- rapter hide harness on my night elf in darnassus, how can we clarify where to learn it").
 --
 -- The data's source letters said "vendor" and no more, and Forever's new recipes only "recipe".
--- The vendors come from QuestieDB when it is installed: its public ItemDB.vendors for each recipe
--- item that teaches the recipe (Reagent Uses' Data.teaches), and NpcDB for each vendor's name,
--- spawns and side. QuestieDB's Forever data lists Forever's new patterns too (Pattern: Forceful
+-- The vendors come from QuestieDB when it is installed (root.QuestieDB, Core/QuestieDB.lua): its
+-- Item.vendors for each recipe item that teaches the recipe (Reagent Uses' Data.teaches), and Npc
+-- for each vendor's name, spawns and side. QuestieDB's Forever data lists Forever's new patterns too (Pattern: Forceful
 -- Medium Armor Kit: the eight vendors Wowhead's Forever page shows, read 2026-12-06).
 --
 -- A spawn is a zone (an AreaTable id) and x, y in percent of its map. The client names the zone
@@ -31,15 +31,17 @@ local function Text(v)
 	return type(v) == "string" and not Secret(v) and v ~= "" and v or nil
 end
 
--- QuestieDB's entity globals, or nil when it is not installed (or is a version without them).
+-- QuestieDB's library (Core/QuestieDB.lua), or nil when it is not installed (or is a version
+-- without the item and creature fields this reads).
 local function Lib()
-	if type(LibQuestieDB) ~= "table" or type(ItemDB) ~= "table" or type(NpcDB) ~= "table" then
+	local lib = root.QuestieDB()
+	if not lib or type(lib.Item) ~= "table" or type(lib.Npc) ~= "table" then
 		return nil
 	end
-	if type(ItemDB.vendors) ~= "function" or type(NpcDB.spawns) ~= "function" or type(NpcDB.name) ~= "function" then
+	if type(lib.Item.vendors) ~= "function" or type(lib.Npc.spawns) ~= "function" or type(lib.Npc.name) ~= "function" then
 		return nil
 	end
-	return LibQuestieDB
+	return lib
 end
 
 function ns.HasSellerData()
@@ -143,15 +145,15 @@ local npcs = {}
 
 local SIDES = { A = "A", H = "H", AH = true }
 
-local function Npc(id)
+local function Npc(id, npcDB)
 	if npcs[id] ~= nil then
 		return npcs[id] or nil
 	end
-	local side = SIDES[Read(NpcDB.friendlyToFaction or function() end, id) or ""]
+	local side = SIDES[Read(npcDB.friendlyToFaction or function() end, id) or ""]
 	local rec = false
 	if side then
-		rec = { name = Text(Read(NpcDB.name, id)) or ("#" .. id), side = side ~= true and side or nil, spots = {} }
-		local spawns = Read(NpcDB.spawns, id)
+		rec = { name = Text(Read(npcDB.name, id)) or ("#" .. id), side = side ~= true and side or nil, spots = {} }
+		local spawns = Read(npcDB.spawns, id)
 		for area, list in pairs(type(spawns) == "table" and spawns or {}) do
 			local uiMap, zone = Zone(area)
 			for _, p in ipairs(type(list) == "table" and list or {}) do
@@ -178,14 +180,18 @@ local sellers = {}
 
 local function Vendors(spell)
 	if sellers[spell] == nil then
+		local lib = Lib()
+		if not lib then
+			return {} -- not kept: QuestieDB may yet answer
+		end
 		local list, seen = {}, {}
 		for _, item in ipairs(RecipeItems(spell) or {}) do
-			local vendors = Read(ItemDB.vendors, item)
+			local vendors = Read(lib.Item.vendors, item)
 			for _, npc in ipairs(type(vendors) == "table" and vendors or {}) do
 				local id = Num(npc)
 				if id and not seen[id] then
 					seen[id] = true
-					local rec = Npc(id)
+					local rec = Npc(id, lib.Npc)
 					if rec then
 						list[#list + 1] = { npc = id, item = item, rec = rec }
 					end

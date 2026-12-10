@@ -60,15 +60,17 @@ local function Now()
 	return GetTime and GetTime() or 0
 end
 
--- QuestieDB's entity globals, or nil when it is not installed (or is a version without them).
+-- QuestieDB's library (Core/QuestieDB.lua), or nil when it is not installed (or is a version
+-- without the item and creature tables).
 local function Lib()
-	if type(LibQuestieDB) ~= "table" or type(ItemDB) ~= "table" or type(NpcDB) ~= "table" then
+	local lib = root.QuestieDB()
+	if not lib or type(lib.Item) ~= "table" or type(lib.Npc) ~= "table" then
 		return nil
 	end
-	if type(ItemDB.name) ~= "function" or type(NpcDB.name) ~= "function" then
+	if type(lib.Item.name) ~= "function" or type(lib.Npc.name) ~= "function" then
 		return nil
 	end
-	return LibQuestieDB
+	return lib
 end
 
 local function Read(fn, id)
@@ -223,8 +225,9 @@ end
 
 -- The name QuestieDB, else the client, gives an item (the client may not have loaded it).
 local function NameOf(item)
-	if Lib() then
-		local n = Text(Read(ItemDB.name, item))
+	local lib = Lib()
+	if lib then
+		local n = Text(Read(lib.Item.name, item))
 		if n then
 			return n
 		end
@@ -251,13 +254,14 @@ end
 local function BuildZones()
 	zones, zoneName, zoneHay, zoneNpcs = {}, {}, {}, {}
 	local api = root.Map and root.Map.API()
-	if not (Lib() and api and type(api.GetAreaInfo) == "function" and type(NpcDB.zoneID) == "function") then
+	local lib = Lib()
+	if not (lib and api and type(api.GetAreaInfo) == "function" and type(lib.Npc.zoneID) == "function") then
 		return
 	end
 	for _, npc in ipairs(creatures) do
 		local rk = rank[npc]
 		if rk == 2 or rk == 3 or rk == 4 then
-			local area = Num(Read(NpcDB.zoneID, npc))
+			local area = Num(Read(lib.Npc.zoneID, npc))
 			if area and area > 0 then
 				if zoneName[area] == nil then
 					local n = Text(Read(api.GetAreaInfo, area))
@@ -281,7 +285,7 @@ end
 -- Names, once; the ones the client lacked are tried again after a minute.
 local function BuildNames()
 	local fresh = namesAt == nil
-	local lib = Lib() ~= nil
+	local lib = Lib()
 	unnamed = 0
 	for _, item in ipairs(items) do
 		if not itemHay[item] then
@@ -297,7 +301,7 @@ local function BuildNames()
 		for _, npc in ipairs(creatures) do
 			if not creatureTried[npc] then
 				creatureTried[npc] = true
-				local n = Text(Read(NpcDB.name, npc))
+				local n = Text(Read(lib.Npc.name, npc))
 				if n then
 					creatureName[npc], creatureHay[npc], fromLearned[npc] = n, n:lower(), nil
 				end
@@ -384,10 +388,11 @@ local function AreaName(area)
 end
 
 local function ZoneOf(npc)
-	if not Lib() then
+	local lib = Lib()
+	if not lib then
 		return nil
 	end
-	return AreaName(Read(NpcDB.zoneID, npc))
+	return AreaName(Read(lib.Npc.zoneID, npc))
 end
 
 -- ------------------------------------------------------------------ search
@@ -627,17 +632,17 @@ local function ItemPage(item)
 		rows[#rows + 1] = { note = DIM .. "No creature in the classic data drops it.|r" }
 	end
 	if lib then
-		local objs, held = Read(ItemDB.objectDrops, item), Read(ItemDB.itemDrops, item)
+		local objs, held = Read(lib.Item.objectDrops, item), Read(lib.Item.itemDrops, item)
 		local shown = 0
 		local contained = {}
 		for _, id in ipairs(type(objs) == "table" and objs or {}) do
-			local n = type(ObjectDB) == "table" and Text(Read(ObjectDB.name, id))
+			local n = type(lib.Object) == "table" and Text(Read(lib.Object.name, id))
 			if n then
 				contained[#contained + 1] = { text = WHITE .. n .. "|r", right = DIM .. "object|r" }
 			end
 		end
 		for _, id in ipairs(type(held) == "table" and held or {}) do
-			local n = Text(Read(ItemDB.name, id))
+			local n = Text(Read(lib.Item.name, id))
 			if n then
 				local c = { text = WHITE .. n .. "|r", right = DIM .. "item|r", item = id, icon = ItemIcon(id) }
 				if direct[id] or viaRef[id] then
@@ -658,13 +663,13 @@ local function ItemPage(item)
 				rows[#rows + 1] = c
 			end
 		end
-		local vendors = Read(ItemDB.vendors, item)
+		local vendors = Read(lib.Item.vendors, item)
 		local sold = {}
 		for _, id in ipairs(type(vendors) == "table" and vendors or {}) do
-			local n = Text(Read(NpcDB.name, id))
+			local n = Text(Read(lib.Npc.name, id))
 			if n then
-				local side = Read(NpcDB.friendlyToFaction, id)
-				local zone = AreaName(Read(NpcDB.zoneID, id))
+				local side = Read(lib.Npc.friendlyToFaction, id)
+				local zone = AreaName(Read(lib.Npc.zoneID, id))
 				sold[#sold + 1] = {
 					indent = true,
 					icon = ICON_CREATURE,

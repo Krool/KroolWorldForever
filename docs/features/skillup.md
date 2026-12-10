@@ -345,8 +345,8 @@ where to learn it", then "same with forceful armor kit". `Sellers.lua`.
 - **Source: QuestieDB, read in game.** Its Forever data (1.1.7) carries `vendors` (item field 14)
   for these patterns, Forever's new ones included: Forceful Medium's eight match Wowhead's; Forceful
   Heavy's has three of the four (no Nioma). Nothing is baked from it: the addon reads its public
-  `ItemDB.vendors(item)` and `NpcDB.name / spawns / friendlyToFaction(npc)` (QuestieDB is GPL-3.0;
-  Quest Trash reads it the same way). Without QuestieDB the panel shows the source letters as
+  `Item.vendors(item)` and `Npc.name / spawns / friendlyToFaction(npc)`, from the library
+  `root.QuestieDB()` gets (QuestieDB is GPL-3.0; Quest Trash reads it the same way). Without QuestieDB the panel shows the source letters as
   before, and the tooltip says QuestieDB would name the vendors. The standalone lists QuestieDB as
   an optional dependency (TOC OptionalDeps and the CurseForge relation).
 - **Which items:** Reagent Uses' `Data.teaches`, turned around (recipe -> its recipe items).
@@ -373,7 +373,7 @@ where to learn it", then "same with forceful armor kit". `Sellers.lua`.
   where QuestieDB names a vendor and the data had only "R".
 - **Cost:** each recipe's vendors and each NPC's spots are read once a session (`ForgetSellers`
   clears them); the distance is worked out on each panel fill, from one `PlayerSpot`.
-- **Unseen in game:** that QuestieDB's `ItemDB` and `NpcDB` globals answer these fields as Quest
+- **Unseen in game:** that QuestieDB's `Item` and `Npc` tables answer these fields as Quest
   Trash's do, that `GetAreaInfo` and the map names agree for every zone, and Forever's map tree
   under 947.
 
