@@ -416,7 +416,7 @@ On by default: yes. Toggle: `/kwf entrances on|off`. Commands: `/kwe, /kwentranc
 
 ### Loot Browser
 
-Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops with the chance per kill. /kwloot opens it; search finds an item, a boss or a dungeon by name. Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. Tabs under it: Crafting, Factions, PvP, Sets, World Drops, and Upgrades (what beats your gear in your next few levels). Chances are measured in Forever where enough kills were recorded, else Classic data: Forever may have changed some drops.
+Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops with the chance per kill. /kwloot opens it; search finds an item, a boss or a dungeon by name. Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. Tabs under it: Crafting, Factions, PvP, Sets, World Drops, Upgrades (what beats your gear in your next few levels) and Wishlist. Alt-click any item to put it on your wishlist: its tab lists them by the dungeon or raid that drops them. Every item tooltip (your bags, chat links, the auction house) says where the item drops, and whose wishlist it is on. Chances are measured in Forever where enough kills were recorded, else Classic data: Forever may have changed some drops.
 
 On by default: yes. Toggle: `/kwf lootbrowser on|off`. Commands: `/kwloot, /lootbrowser`.
 
@@ -425,6 +425,7 @@ On by default: yes. Toggle: `/kwf lootbrowser on|off`. Commands: `/kwloot, /loot
 | Show Trash Drops | On | List what the ordinary creatures of each dungeon and raid drop, at the best chance of any one of them, under the bosses, and the Zone Drops any creature there can give. |
 | Hide Unlikely Drops | Off (one of Off, Under 1%, Under 5%) | Leave out drops below this chance per kill from the window's boss lists. Off lists every drop, down to the 0.05% ones. |
 | Show Both Factions' Items | Off | Some bosses drop one item for the Alliance and another for the Horde. Off lists only your faction's; on lists both. |
+| Show Where Items Drop On Tooltips | On | Every item's tooltip (your bags, chat links, the auction house) lists the bosses, trash and zones that drop it with their chances, and for gear its quests, vendors and other sources. Three lines; hold Shift for more. |
 | Show World Drops On Bosses | Off | A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way. |
 <!-- settings:end -->
 
