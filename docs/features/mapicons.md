@@ -15,8 +15,8 @@ well with Questie, OpenMap and other popular addons.
   replacing the 2026-12-08 call that folded it into Map Icons with no page). Three addons, then:
   the full one, dungeons only, and boats and zeppelins only.
 - **KW Map Icons ships as its own addon too** (owner, 2026-12-08), like every feature, with its own
-  CurseForge page (Map & Minimap; QuestieDB an optional relation, for the townsfolk). The owner
-  calls it Map Pins (2026-12-10); the name is not settled.
+  CurseForge page (Map & Minimap; QuestieDB an optional relation, for the townsfolk). The name
+  stays Map Icons (owner, 2026-12-10, asked between it and Map Pins).
 - **No doubles:** KW Boats And Zeppelins and KW Dungeon Entrances yield to KW Map Icons as every
   standalone yields to the bundle (Startup in standalone/CLAUDE.md: today it checks only for the
   bundle), with one chat line saying so. KW Map Icons' page names the two as the lighter options,
