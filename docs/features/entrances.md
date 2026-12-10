@@ -42,11 +42,14 @@ it is a dungeon or a raid, and its zone.
   table also holds test maps, an unused Scarlet Monastery, Season of Discovery's maps and both
   Ahn'Qiraj instances and Naxxramas, which the finder does not list at 71309. When a build adds one
   to the finder, regenerating picks it up.
-- **Missing:** the finder's nine new Forever dungeons have no corpse point: Alcaz Prison, Blackmaw
-  Hold, City of Dalaran, Excavation Site: Wetlands, Hall of Thanes, Krol'dok Stronghold, Ruins of
-  Lordaeron, The Drowned City, The Shaper's Terrace. They are in `Data.missing`, and `/kwe all`
-  names them. A door for one could be added by hand from a position read in the game, as Boats
-  And Zeppelins' Dalaran portal was.
+- **Forever's nine new dungeons have no corpse point:** Alcaz Prison, Blackmaw Hold, City of
+  Dalaran, Excavation Site: Wetlands, Hall of Thanes, Krol'dok Stronghold, Ruins of Lordaeron, The
+  Drowned City, The Shaper's Terrace. Since 2026-12-10 (owner's OK) their doors come from OpenMap's
+  `Data/Forever/Places.lua` (v0.8.17, MIT, credited in NOTICE and README): a spot on the zone's map,
+  placed in the world with that zone's `UiMapAssignment` row (`BY_HAND` in the generator; the rows
+  carry `hand = true`). A build that gives one a corpse point wins. Loot Browser's generator still
+  counts the `hand` rows as its "new dungeons", as it did when they sat in `Data.missing`, which is
+  empty now (`/kwe all` names anything left in it). Not yet checked in the game: the owner's test.
 - `tools/entrances-data/gen-data.js <build>` writes `Data.lua`; `run.js` fails when its build
   differs from the API allowlist's.
 
@@ -91,7 +94,7 @@ client.
   All Rights Reserved: its coordinates cannot be copied.
 - **OpenMap** (v0.8.17 in the owner's install, CurseForge 1735937, MIT; no HandyNotes): one stitched
   world map. It already draws dungeon and raid entrances with level ranges (Data/Forever/Places.lua,
-  the same corpse points, plus seven of Forever's new dungeons placed by hand on their zone maps),
+  the same corpse points, plus Forever's new dungeons placed by hand on their zone maps: all nine in v0.8.17),
   boats, zeppelins, flight masters, and townsfolk from Questie's NPC database (each kind a switch,
   each shown only from its own zoom, so none at continent zoom; overlapping ones decluttered). One
   icon size for all of it, and no minimap icons. It keeps Questie's icons on its map and honors

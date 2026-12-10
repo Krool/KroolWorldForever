@@ -71,7 +71,36 @@ those headers when you reuse a file.
    Quest Trash, Skill-Up Odds and Kill Value read QuestieDB at runtime from its own
    addon, which is not bundled.
 
-6. The WoW Forever client
+6. OpenMap (MIT License)
+   https://www.curseforge.com/wow/addons/openmap, v0.8.17, its Data/Forever/Places.lua:
+   where on its zone's map each of the nine dungeons Forever added has its door
+   (Forever's own tables give them none). Changed: placed in world coordinates
+   with each zone's UiMapAssignment row. File: Features/Entrances/Data.lua (the
+   rows with hand = true).
+
+   MIT License
+
+   Copyright (c) 2026 OpenMap contributors
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+7. The WoW Forever client
    Names and numbers read from the game's own tables through wago.tools
    (https://wago.tools): recipes, items, maps, boat routes, dungeon doors, food
    buffs. These are Blizzard Entertainment's. World of Warcraft and WoW Forever

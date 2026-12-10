@@ -109,7 +109,7 @@ check("no pins before the map opens", #Shown(), 0)
 -- ---------------------------------------------------------------- data
 
 check("data: build", type(ns.Data.build), "string")
-check("data: 23 instances", #ns.Data.instances, 23)
+check("data: 32 instances", #ns.Data.instances, 32)
 local raids, doors, names = 0, 0, {}
 for _, inst in ipairs(ns.Data.instances) do
 	raids = raids + (inst.raid and 1 or 0)
@@ -118,18 +118,23 @@ for _, inst in ipairs(ns.Data.instances) do
 	names[#names + 1] = inst.name
 end
 check("data: 4 raids", raids, 4)
-check("data: every instance has its door", doors, 23)
+check("data: every instance has its door", doors, 32)
 check("data: the Deadmines", has(names, "Deadmines"), true)
 check("data: Molten Core", has(names, "Molten Core"), true)
 check("data: no Ahn'Qiraj, which Forever's finder does not list", has(names, "Ahn'Qiraj"), false)
 check("data: no unused map", has(names, "<unused>"), false)
-check("data: Forever's new dungeons are named as missing", has(ns.Data.missing, "City of Dalaran"), true)
-check("data: nine missing", #ns.Data.missing, 9)
+check("data: Forever's new dungeons have doors", has(names, "City of Dalaran"), true)
+local hand = 0
+for _, inst in ipairs(ns.Data.instances) do
+	hand = hand + (inst.hand and 1 or 0)
+end
+check("data: nine doors placed from OpenMap's map", hand, 9)
+check("data: none missing", #ns.Data.missing, 0)
 
 -- ---------------------------------------------------------------- entrances
 
 local list = ns.Entrances()
-check("20 entrances: Blackrock Mountain's four doors share one", #list, 20)
+check("29 entrances: Blackrock Mountain's four doors share one", #list, 29)
 check("built once", ns.Entrances(), list)
 local brm
 for _, e in ipairs(list) do
@@ -167,7 +172,9 @@ near("zoomed in: its place is counted in its own scale", pin.px, 610.36)
 ZoomMap(1)
 
 OpenMap(1434)
-check("Stranglethorn: Zul'Gurub, and the Deadmines at the map's edge", #Shown(), 2)
+check("Stranglethorn: Zul'Gurub, the Drowned City, and the Deadmines at the map's edge", #Shown(), 3)
+check("Stranglethorn: Forever's new dungeon has its pin", PinOf("The Drowned City") ~= nil, true)
+check("a new dungeon's tooltip: its zone", has(Tip(PinOf("The Drowned City")).lines, "Stranglethorn Vale"), true)
 
 OpenMap(1427)
 check("Searing Gorge: Blackrock Mountain's one pin", #Shown(), 1)
@@ -182,7 +189,7 @@ OpenMap(1428)
 check("Burning Steppes: the same mountain", #Shown(), 1)
 
 OpenMap(1445)
-check("Dustwallow Marsh: Onyxia's Lair, and Razorfen Downs at the map's edge", #Shown(), 2)
+check("Dustwallow Marsh: Onyxia's Lair, Alcaz Prison, and Razorfen Downs at the map's edge", #Shown(), 3)
 check("a raid's icon", PinOf("Onyxia's Lair").icon.atlas, "raid")
 check("tooltip: a raid", has(Tip(PinOf("Onyxia's Lair")).lines, "Raid"), true)
 
@@ -194,11 +201,11 @@ check("a cave's map shows none", #Shown(), 0)
 -- ---------------------------------------------------------------- continent and world maps
 
 OpenMap(1415)
-check("Eastern Kingdoms: 11 entrances", #Shown(), 11)
+check("Eastern Kingdoms: 17 entrances", #Shown(), 17)
 OpenMap(1414)
-check("Kalimdor: 9 entrances, none of the other continent's", #Shown(), 9)
+check("Kalimdor: 12 entrances, none of the other continent's", #Shown(), 12)
 OpenMap(947)
-check("the world map: all 20", #Shown(), 20)
+check("the world map: all 29", #Shown(), 29)
 
 -- ---------------------------------------------------------------- switches
 
@@ -211,9 +218,9 @@ check("raids off on zone maps: the tooltip names the dungeons only", tip.title, 
 check("raids off on zone maps: two lines", #tip.left, 2)
 OpenMap(1445)
 check("raids off on zone maps: Onyxia's Lair goes", PinOf("Onyxia's Lair"), nil)
-check("raids off on zone maps: the dungeon stays", #Shown(), 1)
+check("raids off on zone maps: the dungeons stay", #Shown(), 2)
 OpenMap(1414)
-check("raids off on zone maps: continents keep them", #Shown(), 9)
+check("raids off on zone maps: continents keep them", #Shown(), 12)
 set("raidZone", true)
 
 OpenMap(1427)
@@ -236,7 +243,7 @@ set("raidContinent", false)
 check("both off on continent maps: the world map shows none", #Shown(), 0)
 set("dungeonContinent", true)
 set("raidContinent", true)
-check("both back on: the world map at once", #Shown(), 20)
+check("both back on: the world map at once", #Shown(), 29)
 
 OpenMap(1445)
 set("raidSize", 30)
@@ -277,12 +284,13 @@ PlayerPos = { 0.5, 0.5 }
 out = slash("")
 check("/kwe in a zone with none says so", has(out, "No dungeon or raid door in Darkshore"), true)
 check("/kwe names the nearest on the continent", has(out, "Nearest: Blackfathom Deeps |cffaaaaaa(Dungeon)|r, Ashenvale |cffaaaaaa(2,111 yards)|r"), true)
-check("hub: how many", ns.HubStatus(), "23 dungeons and raids on the map")
+check("hub: how many", ns.HubStatus(), "32 dungeons and raids on the map")
 
 out = slash("all")
-check("/kwe all: the count", has(out, "19 dungeons and 4 raids (game data " .. ns.Data.build .. "):"), true)
+check("/kwe all: the count", has(out, "28 dungeons and 4 raids (game data " .. ns.Data.build .. "):"), true)
 check("/kwe all: a raid's line", has(out, "Molten Core |cffaaaaaa(Raid)|r, Searing Gorge"), true)
-check("/kwe all: the ones with no door", has(out, "No door in the game's data yet, so no pin: Alcaz Prison"), true)
+check("/kwe all: a new dungeon's line", has(out, "City of Dalaran |cffaaaaaa(Dungeon)|r"), true)
+check("/kwe all: no line for doors it lacks", has(out, "No door"), false)
 
 out = slash("molten")
 check("/kwe <name>: where it is", has(out, "Molten Core |cffaaaaaa(Raid)|r, Searing Gorge"), true)
@@ -348,7 +356,7 @@ capture(function()
 	SlashCmdList.KROOLWORLDFOREVER("entrances on")
 end)
 check("/kwf entrances on", ns.enabled, true)
-check("on again: the open map gets its pins", #Shown(), 20)
+check("on again: the open map gets its pins", #Shown(), 29)
 
 -- OpenMap (another addon) swaps in its own stitched map with its own icons: the pins stand aside
 -- while it is on and come back when it goes off.

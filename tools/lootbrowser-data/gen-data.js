@@ -44,10 +44,13 @@ if (!SOURCE_NAME.includes("ClassicDB_1_12_1_z2815")) {
 const ent = fs.readFileSync(path.join(REPO, "KroolWorldForever", "Features", "Entrances", "Data.lua"), "utf8");
 const entBuild = (ent.match(/build = "([\d.]+)"/) || [])[1];
 if (entBuild !== build) throw new Error(`Dungeon Entrances' Data.lua is for ${entBuild}; regenerate it for ${build} first`);
-const instances = [...ent.matchAll(/\{ map = (\d+), name = "([^"]+)"(, raid = true)?/g)].map((m) => ({ map: +m[1], name: m[2], raid: !!m[3] }));
+// A door with hand = true is one of Forever's new dungeons (its door placed from OpenMap's map): it counts with
+// `missing` here, as before Dungeon Entrances had a door for them.
+const doors = [...ent.matchAll(/\{ map = (\d+), name = "([^"]+)"(, raid = true)?[^\n]*/g)].map((m) => ({ map: +m[1], name: m[2], raid: !!m[3], hand: /hand = true/.test(m[0]) }));
+const instances = doors.filter((d) => !d.hand).map(({ map, name, raid }) => ({ map, name, raid }));
 if (instances.length < 20) throw new Error("expected 20+ instances in Dungeon Entrances' Data.lua, found " + instances.length);
 const missing = ((ent.match(/missing = \{([^}]*)\}/) || [])[1] || "").match(/"[^"]+"/g) || [];
-const missingNames = missing.map((s) => s.slice(1, -1));
+const missingNames = missing.map((s) => s.slice(1, -1)).concat(doors.filter((d) => d.hand).map((d) => d.name));
 
 // ---------------------------------------------------------------- Forever's tables (wago.tools CSVs, fetched when missing)
 const csv = (name, file) => C.csv(build, name, file, true);

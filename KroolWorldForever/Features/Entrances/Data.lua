@@ -4,7 +4,9 @@
 --   in game), raid = true for a raid, continent, x, y = its door in world coordinates }
 -- The door is the map's corpse point: where the game puts a player's body when they die inside.
 -- Only instances Forever's dungeon finder lists are here. missing = the finder's dungeons that
--- have no corpse point (Forever's new ones), so they have no pin.
+-- have no door at all, so they have no pin. hand = true: a new dungeon with no corpse point, its
+-- door placed from OpenMap's map data (Data/Forever/Places.lua v0.8.17, MIT License, Copyright (c)
+-- 2026 OpenMap contributors; see NOTICE.txt).
 
 local _, root = ...
 local ns = root.Feature("entrances")
@@ -35,6 +37,15 @@ ns.Data = {
 		{ map = 409, name = "Molten Core", raid = true, continent = 0, x = -7510.6, y = -1036.7 },
 		{ map = 429, name = "Dire Maul", continent = 1, x = -3908, y = 1130 },
 		{ map = 469, name = "Blackwing Lair", raid = true, continent = 0, x = -7663.4, y = -1218.7 },
+		{ map = 2959, name = "City of Dalaran", continent = 0, x = 393.1, y = 545.3, hand = true },
+		{ map = 2970, name = "The Drowned City", continent = 0, x = -12351.4, y = 861.6, hand = true },
+		{ map = 2974, name = "Blackmaw Hold", continent = 1, x = 4219.1, y = -5234.4, hand = true },
+		{ map = 2994, name = "Alcaz Prison", continent = 1, x = -2526.8, y = -4928.2, hand = true },
+		{ map = 2998, name = "Excavation Site: Wetlands", continent = 0, x = -3696.9, y = -2366.3, hand = true },
+		{ map = 2999, name = "Ruins of Lordaeron", continent = 0, x = 1805, y = 177.6, hand = true },
+		{ map = 3001, name = "The Shaper's Terrace", continent = 1, x = -6117.1, y = -1246.4, hand = true },
+		{ map = 3039, name = "Krol'dok Stronghold", continent = 0, x = -7672.7, y = -3710.4, hand = true },
+		{ map = 3065, name = "Hall of Thanes", continent = 0, x = -4822, y = -932.6, hand = true },
 	},
-	missing = { "Alcaz Prison", "Blackmaw Hold", "City of Dalaran", "Excavation Site: Wetlands", "Hall of Thanes", "Krol'dok Stronghold", "Ruins of Lordaeron", "The Drowned City", "The Shaper's Terrace" },
+	missing = {  },
 }

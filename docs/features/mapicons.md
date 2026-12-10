@@ -31,7 +31,7 @@ well with Questie, OpenMap and other popular addons.
 2. **Map Icons:** Dungeon Entrances and the boats in one feature, with one settings grid: a row per
    kind, a column each for continent maps, zone maps and the minimap, and a size and an opacity per
    kind. On OpenMap's map, per kind, whose icons show: ours or OpenMap's (defaults: OpenMap's
-   dungeons, which have level ranges and 7 of Forever's 9 new dungeons; our boats). Minimap pins
+   dungeons, which have level ranges; our boats). Minimap pins
    as Questie's copy of HereBeDragons-Pins does them (`C_Minimap.GetViewRadius`, `GetPlayerFacing`).
 3. **Townsfolk:** flight masters, innkeepers, class and profession trainers, bankers, auctioneers,
    repair, mailboxes and spirit healers from QuestieDB's NPC data (`root.QuestieDB()`, then `lib.Npc`, as Skill-Up
