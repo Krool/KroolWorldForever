@@ -429,7 +429,8 @@ C_SkillInfo = {
 }
 
 -- QuestieDB: a few NPCs and objects, read as QuestieDB hands them over (lib.Npc, lib.Object, flags in
--- lib.Enum.npcFlags). subName answers in the player's language; GetRaw in English.
+-- lib.Enum.npcFlags). subName answers in QuestieDB's language (l10n.currentLocale: Spanish here
+-- until the end), corrections included; GetRaw gives the English base row.
 local F = {
 	VENDOR = 128,
 	TRAINER = 16,
@@ -508,6 +509,12 @@ local function Ids(t)
 	return ids
 end
 NpcReads = 0
+RawReads = 0
+local CORRECTED = {} -- (what QuestieDB's corrections say, through the getters only)
+local L10N = { currentLocale = "esES", onLocaleChanged = {} }
+local function English()
+	return L10N.currentLocale == "enUS"
+end
 local Npc = {
 	GetAllIds = function()
 		return Ids(NPCS)
@@ -516,7 +523,8 @@ local Npc = {
 		return NPCS[id] and NPCS[id][1]
 	end,
 	subName = function(id)
-		return NPCS[id] and (NPCS[id][6] or NPCS[id][2])
+		local n = NPCS[id]
+		return n and (not English() and n[6] or CORRECTED[id] or n[2])
 	end,
 	npcFlags = function(id)
 		NpcReads = NpcReads + 1
@@ -529,6 +537,7 @@ local Npc = {
 		return NPCS[id] and NPCS[id][5]
 	end,
 	GetRaw = function(id, key)
+		RawReads = RawReads + 1
 		local n = NPCS[id]
 		if not n then
 			return nil
@@ -553,6 +562,7 @@ local Object = {
 		return OBJECTS[id] and OBJECTS[id][2]
 	end,
 	GetRaw = function(id, key)
+		RawReads = RawReads + 1
 		return key == "name" and OBJECTS[id] and OBJECTS[id][1] or nil
 	end,
 }
@@ -561,7 +571,14 @@ local Item = {
 		return SOLD[id]
 	end,
 }
-FakeQuestieDB = { Npc = Npc, Object = Object, Item = Item, Enum = { npcFlags = F } }
+FakeQuestieDB = { Npc = Npc, Object = Object, Item = Item, Enum = { npcFlags = F }, l10n = L10N }
+-- Questie sets QuestieDB's language at login: QuestieDB calls its listeners bare, no pcall.
+local function SetQuestieLocale(locale)
+	L10N.currentLocale = locale
+	for _, listener in ipairs(L10N.onLocaleChanged) do
+		listener(locale)
+	end
+end
 GetLibQuestieDB = function()
 	return FakeQuestieDB
 end
@@ -660,6 +677,8 @@ for _, spot in ipairs(found.classTrainer) do
 end
 check("matched by the English title, whatever the player's language", mage ~= nil, true)
 check("the tooltip's title is the player's language", mage and mage.title, "Entrenadora de magos")
+check("not English: matched on the base row", RawReads > 0, true)
+check("Map Icons listens for QuestieDB's language", #L10N.onLocaleChanged, 1)
 check("a class trainer's class", mage and mage.classOf, "Mage")
 check("a profession trainer's profession", found.profTrainer[1].prof ~= nil, true)
 
@@ -1073,6 +1092,35 @@ check("off: /kwmap says it is off", has(out, "is off"), true)
 kw("mapicons on")
 RunTickers()
 check("/kwf mapicons on: back", #Shown() >= 1, true)
+
+-- QuestieDB turns English: Map Icons reads again, matching on the getters as they stand
+-- (corrections included), with no base-row reads.
+CORRECTED[8] = "Mage Trainer" -- (the getter says so; the base row says Warrior Trainer)
+RawReads = 0
+SetQuestieLocale("enUS")
+RunTickers(10)
+local again = ns.FolkFound()
+local function Named(list, name)
+	for _, spot in ipairs(list or {}) do
+		if spot.name == name then
+			return spot
+		end
+	end
+end
+check("a language change: read again", again ~= nil and again ~= found, true)
+check("English: no base-row reads", RawReads, 0)
+check("English: a corrected title counts", Named(again.classTrainer, "Ander Germaine") and Named(again.classTrainer, "Ander Germaine").classOf, "Mage")
+check("English: the tooltip's title too", Named(again.classTrainer, "Jennea Cannon") and Named(again.classTrainer, "Jennea Cannon").title, "Mage Trainer")
+check("English: every class trainer still", #again.classTrainer, 6)
+check("English: the mailboxes still", again.mail and #again.mail, 3)
+check("still one listener", #L10N.onLocaleChanged, 1)
+local forget = ns.ForgetFolk
+ns.ForgetFolk = function()
+	error("boom")
+end
+check("an error in Map Icons' listener stays out of Questie's start-up", pcall(SetQuestieLocale, "deDE"), true)
+ns.ForgetFolk = forget
+CORRECTED[8] = nil
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

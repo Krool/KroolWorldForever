@@ -165,6 +165,9 @@ before writing addon code.
   and reads the global only from a QuestieDB older than that. Tests stub `GetLibQuestieDB` and call
   `root._ForgetQuestieDB()` when they add or remove it (github.com/Questie/QuestieDB docs/api.md).
   Numeric fields read 0, not nil. Race masks exceed 32 bits: use arithmetic, not `bit.band`.
+  Read the field getters: they answer in QuestieDB's language (`l10n.currentLocale`, set by
+  Questie at login), and its docs keep `GetRaw` for tooling. Map Icons reads `GetRaw` only to
+  match an English title while that language is not English (docs/features/mapicons.md).
 - **In-game errors:** the dev install (`_forever_\Interface\AddOns`) has !BugGrabber and BugSack.
   After the owner `/reload`s, `node tools\bugs.js [filter]` prints the latest session's errors with
   stacks (`--all` for every session, `--locals` for locals). Read it before guessing at a bug report.

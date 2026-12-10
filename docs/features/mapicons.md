@@ -65,6 +65,12 @@ well with Questie, OpenMap and other popular addons.
        tooltip naming the rest. 57 NPCs were arrows, food and trade at once.
      - Zone maps show only their own zone's townsfolk (Questie's way): a city's are on the city.
      - Objects (mailboxes, forges) have no side; in the six capitals they take the city's.
+     - QuestieDB's language (0.45.1; its API doc keeps `GetRaw` for tooling, uncached and without
+       corrections): titles and object names are matched with the getters while
+       `l10n.currentLocale` is English, with `GetRaw` only otherwise, and only the getter's text is
+       shown. Questie sets the language at login (`QuestieInit` stage 1), mostly mid-scan, so the
+       check is per read and a listener on `l10n.onLocaleChanged` reads again. QuestieDB calls
+       listeners bare: ours runs under `root.Try`. Real data: the same counts in English and German.
      - Bags and Potions added (Questie has both). Pet food is the food vendors. Not added, as not
        Forever's: Archaeology, Inscription, Jewelcrafting, Battle Pet Trainers, Arcane Reforgers.
    - Towns on continent maps (a zone's townsfolk chained within 250 yards share a `poi-town` icon:

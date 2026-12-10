@@ -216,14 +216,36 @@ local function Read(fn, id)
 	return nil
 end
 
-local function Raw(entity, id, key)
-	if type(entity.GetRaw) == "function" then
-		local ok, v = pcall(entity.GetRaw, id, key)
-		if ok and v ~= nil and not Secret(v) then
-			return v
-		end
+-- Titles and object names are matched in English. A getter answers in QuestieDB's language
+-- (l10n.currentLocale: Questie sets it at login, from the client or its own options), cached and
+-- with QuestieDB's corrections: when that language is English, match on what it gives. Only when
+-- it is not, match on the base row (GetRaw: English, uncached, no corrections; QuestieDB's docs
+-- keep it for tooling), and never show that. Asked at every read: the language can change mid-scan.
+local function GettersEnglish(lib)
+	local l10n = lib.l10n
+	local locale
+	if type(l10n) == "table" then
+		locale = l10n.currentLocale
+	elseif type(GetLocale) == "function" then
+		locale = GetLocale()
 	end
-	return Read(entity[key], id)
+	if Secret(locale) or type(locale) ~= "string" then
+		return true
+	end
+	return locale == "enUS" or locale == "enGB"
+end
+
+-- One field, in English for matching and as the getter gives it for showing: english, shown.
+local function EnglishAndShown(lib, entity, id, key)
+	local shown = Read(entity[key], id)
+	if GettersEnglish(lib) or type(entity.GetRaw) ~= "function" then
+		return shown, shown
+	end
+	local ok, v = pcall(entity.GetRaw, id, key)
+	if ok and not Secret(v) and v ~= nil then
+		return v, shown
+	end
+	return shown, shown -- (an NPC a correction added has no base row)
 end
 
 -- Every spawn of one NPC or object, as spots of each of its kinds. Two spawns in the same yard are
@@ -266,7 +288,7 @@ local function NpcStep(s, id)
 	if not Num(flags) or flags <= 0 then
 		return
 	end
-	local title = Raw(lib.Npc, id, "subName")
+	local title, shown = EnglishAndShown(lib, lib.Npc, id, "subName")
 	if ns.EVENT_TITLES[title] then
 		return
 	end
@@ -287,7 +309,7 @@ local function NpcStep(s, id)
 		id = id,
 		npc = true,
 		name = Read(lib.Npc.name, id),
-		title = Read(lib.Npc.subName, id), -- (in the player's language, for the tooltip)
+		title = shown, -- (in the player's language, for the tooltip)
 		side = type(side) == "string" and side or nil,
 		prof = prof,
 		classOf = ns.ClassOfTitle(title, Has(flags, s.enum.TRAINER)), -- (English: "Mage")
@@ -297,11 +319,12 @@ end
 
 local function ObjectStep(s, id)
 	local lib = s.lib
-	local key = s.objects[Raw(lib.Object, id, "name") or ""]
+	local name, shown = EnglishAndShown(lib, lib.Object, id, "name")
+	local key = s.objects[name or ""]
 	if not key then
 		return
 	end
-	AddSpots(s.out, { key }, { id = id, object = true, name = Read(lib.Object.name, id) }, Read(lib.Object.spawns, id))
+	AddSpots(s.out, { key }, { id = id, object = true, name = shown }, Read(lib.Object.spawns, id))
 end
 
 local function Finish()
@@ -374,6 +397,34 @@ local function Sellers(lib)
 	return out
 end
 
+-- QuestieDB changed language (Questie sets it at login, mostly after the scan began): read again,
+-- so the tooltips' titles are in the new one. Nothing happens until the next frame's slice.
+local function Relearn()
+	local again = scan ~= nil or found ~= nil
+	if scan and scan.ticker and type(scan.ticker.Cancel) == "function" then
+		scan.ticker:Cancel()
+	end
+	scan, found = nil, nil
+	ns.ForgetFolk()
+	if again then
+		ns.StartFolk()
+	end
+end
+
+-- QuestieDB calls its listeners bare, inside Questie's start-up: this one must never error.
+local hookedLib
+local function HookLocale(lib)
+	local l10n = lib.l10n
+	local listeners = type(l10n) == "table" and l10n.onLocaleChanged or nil
+	if hookedLib == lib or type(listeners) ~= "table" then
+		return
+	end
+	hookedLib = lib
+	listeners[#listeners + 1] = function()
+		root.Try(ns, "QuestieDB's language change", Relearn)
+	end
+end
+
 -- Begins the scan, or notes that QuestieDB is not there to read.
 local function Begin()
 	local lib = root.QuestieDB()
@@ -384,6 +435,7 @@ local function Begin()
 		return
 	end
 	ns.folkMissing = nil
+	HookLocale(lib)
 	local ok, ids = pcall(lib.Npc.GetAllIds)
 	scan = { lib = lib, enum = flags, ids = ok and type(ids) == "table" and ids or {}, i = 0, phase = "npc", out = {}, objects = ObjectKinds(), sellers = Sellers(lib) }
 	if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
