@@ -64,6 +64,16 @@ ns.options = {
 		tooltip = "A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way.",
 		default = false,
 	},
+	{
+		key = "opacity",
+		type = "range",
+		label = "Window Opacity",
+		tooltip = "100 is solid. Lower lets the world show through the window, so you can see what is coming. The slider at the bottom of the window sets it too.",
+		default = 100,
+		min = 30,
+		max = 100,
+		step = 5,
+	},
 }
 
 -- Item quality colors (Blizzard's ITEM_QUALITY_COLORS), so a name is colored before the item loads.
@@ -963,7 +973,13 @@ function ns.HubStatus()
 	return DIM .. ("%d dungeons and raids"):format(#D().instances) .. "|r"
 end
 
-function ns.OnOptionChanged()
+function ns.OnOptionChanged(key)
+	if key == "opacity" then
+		if ns.ApplyOpacity then
+			root.TryQuiet(ns, "opacity", ns.ApplyOpacity)
+		end
+		return -- nothing listed changes
+	end
 	if ns.WishChanged then
 		ns.WishChanged() -- Show Both Factions' Items changes what the wishlist's chances come from
 	end

@@ -28,6 +28,9 @@ end
 function GameTooltip:Hide()
 	self.shown = false
 end
+function GameTooltip:IsShown()
+	return self.shown
+end
 
 ModifiedClicks = {}
 function HandleModifiedItemClick(link)
@@ -99,6 +102,29 @@ function CreateFrame(...)
 	end
 	f.GetText = function(self)
 		return self.text
+	end
+	f.GetScript = function(self, which)
+		return self.scripts[which]
+	end
+	f.SetAlpha = function(self, a)
+		self.alpha = a
+	end
+	-- A slider, like the client's: the value stays in its range, and a change runs OnValueChanged.
+	f.SetMinMaxValues = function(self, lo, hi)
+		self.range = { lo, hi }
+	end
+	f.SetValue = function(self, v)
+		if self.range then
+			v = math.min(self.range[2], math.max(self.range[1], v))
+		end
+		local old = self.sliderValue
+		self.sliderValue = v
+		if v ~= old and self.scripts.OnValueChanged then
+			self.scripts.OnValueChanged(self, v, false)
+		end
+	end
+	f.GetValue = function(self)
+		return self.sliderValue
 	end
 	f.SetVerticalScroll = function(self, v)
 		self.vscroll = v

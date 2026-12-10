@@ -1054,6 +1054,29 @@ local function OnSearchText(box)
 	ns.RefreshWindow()
 end
 
+-- Window Opacity (the option), 30 to 100.
+local function Opacity()
+	local pct = tonumber(ns.db and ns.db.opacity) or 100
+	return math.min(100, math.max(30, pct))
+end
+
+-- Puts the window and its slider at the Window Opacity setting (the slider or the settings panel
+-- changed it). The slider's tooltip follows while it is dragged.
+function ns.ApplyOpacity()
+	if not frame then
+		return
+	end
+	local pct = Opacity()
+	UI.Opacity(frame, pct)
+	UI.SliderSet(frame.opacity, pct)
+	if GameTooltip and GameTooltip.GetOwner and GameTooltip:GetOwner() == frame.opacity and GameTooltip:IsShown() then
+		local enter = frame.opacity:GetScript("OnEnter")
+		if type(enter) == "function" then
+			enter(frame.opacity)
+		end
+	end
+end
+
 local function Build()
 	frame = UI.Window(root.ID.prefix .. "LootBrowserFrame", "Loot Browser", W, H, ns.icon)
 	if type(frame.Inset) == "table" then
@@ -1144,7 +1167,21 @@ local function Build()
 	UI.Tip(frame.both, function()
 		return "Show Both Factions' Items", { "List the other faction's items and lists too. The same switch as in the settings." }
 	end)
-	frame.note:SetPoint("RIGHT", frame.both, "LEFT", -8, 0)
+	-- Window Opacity, so the world shows through while the window is open.
+	frame.opacity = UI.Slider(frame, 64, 30, 100, 5, function(value)
+		root.SetOption(ns, "opacity", value)
+	end)
+	frame.opacity:SetPoint("RIGHT", frame.both, "LEFT", -12, 0)
+	frame.opacityText = UI.Text(frame, "GameFontHighlightSmall")
+	frame.opacityText:SetPoint("RIGHT", frame.opacity, "LEFT", -6, 1)
+	frame.opacityText:SetText("Opacity")
+	UI.Tip(frame.opacity, function()
+		return "Window Opacity", {
+			("%d%%. Drag, or turn the mouse wheel over it, to let the world show through the window."):format(Opacity()),
+			"The same setting as in the settings.",
+		}
+	end)
+	frame.note:SetPoint("RIGHT", frame.opacityText, "LEFT", -10, 0)
 	-- The sources and their credits, as a tooltip on the note.
 	frame.noteTip = CreateFrame("Frame", nil, frame)
 	frame.noteTip:SetAllPoints(frame.note)
@@ -1166,6 +1203,7 @@ local function Build()
 		return "Settings", { "Loot Browser's settings." }
 	end)
 	UI.Resizable(frame, "lootbrowser", MIN_W, 380, Layout)
+	ns.ApplyOpacity()
 
 	-- Where it was last dragged to: UI.Window keeps that (Core/Widgets.lua).
 

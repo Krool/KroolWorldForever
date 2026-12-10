@@ -797,11 +797,19 @@ do
 
 	-- The footer.
 	check("footer note", f.note.text, "Forever-measured chances where there are enough kills, else Classic data.")
-	local anchoredToBox = false
-	for _, p in ipairs(f.note.points) do
-		anchoredToBox = anchoredToBox or (p[1] == "RIGHT" and p[2] == f.both)
+	-- Left to right: the note, Opacity and its slider, Both Factions, the gear.
+	local function rightOn(region, other)
+		for _, p in ipairs(region.points) do
+			if p[1] == "RIGHT" and p[2] == other then
+				return true
+			end
+		end
+		return false
 	end
-	check("the footer's right edge is on the Both Factions box, left of the gear", anchoredToBox, true)
+	check("the footer's note ends at the Opacity label", rightOn(f.note, f.opacityText), true)
+	check("the Opacity label is left of its slider", rightOn(f.opacityText, f.opacity), true)
+	check("the slider is left of the Both Factions box", rightOn(f.opacity, f.both), true)
+	check("the Both Factions box is left of the gear", rightOn(f.both, f.gear), true)
 
 	-- Factions, world drops, zone drops, notes, flags, credits.
 	local onyx = ns.Instance(249)
@@ -1203,6 +1211,7 @@ for _, key in ipairs({ "crafting", "factions", "pvp", "sets", "world", "upgrades
 	__include("lootbrowser/tab_" .. key .. ".lua")
 end
 __include("lootbrowser/wishlist.lua") -- the wishlist and the item tooltips' lines
+__include("lootbrowser/opacity.lua") -- Window Opacity and its slider
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

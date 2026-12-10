@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.44.1
+
+- **Loot Browser: Window Opacity.** A slider at the bottom of the window, beside Both Factions,
+  lets the world show through it, down to 30%, so you can keep browsing and still see what is
+  walking up. Drag it or turn the mouse wheel over it. The same setting is in the addon's settings.
+
 ## 0.44.0
 
 - **Loot Browser: where an item drops, on every item tooltip.** Your bags, chat links and the

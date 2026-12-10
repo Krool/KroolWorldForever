@@ -173,12 +173,14 @@ local function Cached(region, key, build)
 	return ag or nil, s
 end
 
--- Fades a window in while it grows from 96% to full size: the open animation.
+-- Fades a window in while it grows from 96% to full size: the open animation. It fades up to the
+-- window's opacity (UI.Opacity), not past it.
 function UI.Intro(frame)
-	return Cached(frame, "intro", function(ag)
-		local fade = Fade(ag, 0, 1, 0.16)
+	return Cached(frame, "intro", function(ag, s)
+		local fade = Fade(ag, 0, s.alpha or 1, 0.16)
 		if fade then
 			fade:SetSmoothing("OUT")
+			s.fade = fade
 		end
 		local grow = Anim(ag, "Scale", 0.16)
 		if grow then
@@ -187,6 +189,18 @@ function UI.Intro(frame)
 			grow:SetSmoothing("OUT")
 		end
 	end)
+end
+
+-- How see-through a window is: pct 100 is solid; never under 10. The open animation ends there too.
+function UI.Opacity(frame, pct)
+	pct = tonumber(pct) or 100
+	local a = math.min(1, math.max(0.1, pct / 100))
+	local _, s = UI.Intro(frame) -- its state, even where there is no animation
+	s.alpha = a
+	if s.fade then
+		s.fade:SetToAlpha(a)
+	end
+	frame:SetAlpha(a)
 end
 
 -- Fades in after `delay` seconds: staggered rows and cards. The wait is part of the animation (held
@@ -356,6 +370,38 @@ function UI.Check(parent, size, onClick)
 		handler(self, on, ...)
 	end)
 	return cb
+end
+
+-- A small horizontal slider: Blizzard's MinimalSliderTemplate (Blizzard_SharedXML/Shared/Slider in
+-- the forever branch, the settings panel's). onChange(value) runs when the player drags it or turns
+-- the mouse wheel over it (a step a notch), never on UI.SliderSet.
+function UI.Slider(parent, width, min, max, step, onChange)
+	local sl = CreateFrame("Slider", nil, parent, "MinimalSliderTemplate")
+	sl:SetWidth(width)
+	sl:SetMinMaxValues(min, max)
+	sl:SetValueStep(step)
+	local handler = UI.Safe(onChange)
+	sl:SetScript("OnValueChanged", function(self, value)
+		if not State(self).quiet and type(value) == "number" then
+			handler(value)
+		end
+	end)
+	sl:EnableMouseWheel(true)
+	sl:SetScript("OnMouseWheel", function(self, delta)
+		local v = self:GetValue()
+		if type(v) == "number" and type(delta) == "number" then
+			self:SetValue(math.min(max, math.max(min, v + (delta > 0 and step or -step))))
+		end
+	end)
+	return sl
+end
+
+-- Moves a UI.Slider without running its onChange (the value came from elsewhere).
+function UI.SliderSet(sl, value)
+	local s = State(sl)
+	s.quiet = true
+	pcall(sl.SetValue, sl, value)
+	s.quiet = nil
 end
 
 -- The highlight for clickable rows: Blizzard's list hover ("row") or its larger list button
