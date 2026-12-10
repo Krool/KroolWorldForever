@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.45.1
+
+- **Map Icons: townsfolk titles in your language.** On a client in another language, a townsfolk
+  tooltip could show its title in English, when Questie set QuestieDB's language after Map Icons
+  had read it. Map Icons now reads the townsfolk again when that language changes.
+- **Map Icons: QuestieDB's corrections count.** In English, NPC titles and object names come
+  through QuestieDB's normal reads, its corrections included. Its raw data is read only in other
+  languages, to recognize an English title, and is never shown.
+
 ## 0.45.0
 
 - **Map Icons: new.** Icons on your world map and minimap for every dungeon and raid door, boat
