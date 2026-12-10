@@ -11,9 +11,9 @@ local _, root = ...
 local ns = root.Feature("mapicons")
 
 ns.title = "Map Icons"
-ns.description = "Icons on your maps: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram. "
-	.. "Each kind has its own switches for zone maps, continent maps and the minimap, with a size and an opacity. "
-	.. "Turning Map Icons off takes every one of them off."
+ns.description = "Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram. "
+	.. "Dungeons and raids each have switches for zone maps and continent maps, a size and an opacity; boats and zeppelins a continent map switch and a size. "
+	.. "Each kind can show on the minimap or not. Turning Map Icons off takes every one of them off."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
 ns.blurb = "Dungeon, raid, boat and zeppelin icons on your maps"
 ns.options = {

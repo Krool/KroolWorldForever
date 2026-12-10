@@ -1,4 +1,4 @@
-# Map Icons (planned)
+# Map Icons (held: step 2 built 2026-12-10, in the owner's test)
 
 The owner's decision (2026-12-08), after comparing Questie, OpenMap and the HandyNotes plugins
 (docs/features/entrances.md, "Other addons"): they like controlling which icons show where, find
@@ -28,7 +28,9 @@ well with Questie, OpenMap and other popular addons.
 
 1. **Boats (0.42.0, done):** a click shows where a pin goes, and Show On OpenMap's Map puts the
    pins on OpenMap's map (docs/features/transports.md).
-2. **Map Icons:** Dungeon Entrances and the boats in one feature, with one settings grid: a row per
+2. **Map Icons (built 2026-12-10, held; 599727d, and 5734db3 for the new dungeons' doors; as
+   built, see the next section: no grid, and the OpenMap dungeon option not yet):** Dungeon
+   Entrances and the boats in one feature, with one settings grid: a row per
    kind, a column each for continent maps, zone maps and the minimap, and a size and an opacity per
    kind. On OpenMap's map, per kind, whose icons show: ours or OpenMap's (defaults: OpenMap's
    dungeons, which have level ranges; our boats). Minimap pins
@@ -80,10 +82,12 @@ And Zeppelins On The Minimap) and how big. Townsfolk (step 3) come as a third pa
 `C_Minimap.GetViewRadius()`, turned by `GetPlayerFacing()` when `rotateMinimap` is on, placed from
 the minimap's center. East is the drop in the world's second coordinate, north the rise in its
 first (the corpse points' order). One ticker while a minimap kind is on and the minimap shows; none
-inside an instance (the game hides the position there).
+inside an instance (the game hides the position there). An icon past 0.9 of the radius hides: no
+arrow on the rim pointing the way (HereBeDragons' floatOnEdge), not built.
 
 **Not in step 2:** the grid. The Settings panel lays a page out in one column; the kinds are
 sections down that column instead. A real grid would need a custom control in Blizzard's panel.
 
 **OpenMap, per kind:** Boats And Zeppelins already has Show On OpenMap's Map (off by default).
 Dungeon Entrances gets the same option (off: OpenMap's own dungeons stand in), in its standalone too.
+Not built yet; asked the owner 2026-12-10 whether before or after Map Icons ships (no answer yet).
