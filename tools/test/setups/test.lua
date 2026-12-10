@@ -783,7 +783,7 @@ wipe(Sounds)
 SlashCmdList.KROOLWORLDFOREVER("")
 local hub = root.HubFrame()
 check("/kw opens the hub", hub ~= nil and hub:IsShown(), true)
-check("one card per feature", #hub.cards, #root.featureOrder)
+check("one card per feature, parts sharing their host's", #hub.cards, #root.CardOrder())
 check("polish: the hub opens with the open sound", HeardSound(839), true)
 local cardFade = AnimationsOn(hub.cards[3])[1]
 check("polish: the cards fade in one after another", cardFade ~= nil and cardFade.plays >= 1, true)

@@ -5,6 +5,7 @@
 // 3. Each standalone alone in a fresh Lua state (stubs from tools/test/<key>/stubs.lua), loaded by
 //    its generated TOC: single.lua.
 // 4. The bundle and all standalones in ONE state, both load orders: collision.lua.
+// 5. An addon others yield to (manifest yieldTo: KW Map Icons) with those others, no bundle: yieldto.lua.
 const fs = require("fs");
 const path = require("path");
 const testDir = path.join(__dirname, "..", "..", "test");
@@ -182,6 +183,22 @@ for (const order of ["bundle first", "bundle last"]) {
     st.setGlobal("__addons", addons);
     st.setGlobal("ORDER", order);
     ok = st.exec("collision.lua", fs.readFileSync(path.join(__dirname, "collision.lua"), "utf8"));
+  }
+  allOk = st.finish(ok) && allOk;
+}
+
+// ---------------------------------------------------------------------- yieldTo, without the bundle
+// Each manifest entry with yieldTo, loaded with the addons it yields to: it stays off and says so.
+for (const host of manifest.addons.filter((a) => manifest.addons.some((b) => (b.yieldTo || []).includes(a.folder)))) {
+  const st = newState(`yieldTo ${host.folder}`);
+  let ok = loadStubs(st, "setups");
+  if (ok) {
+    const addons = manifest.addons
+      .filter((a) => (a.yieldTo || []).includes(host.folder))
+      .concat([host])
+      .map((a) => ({ folder: a.folder, dir: path.join(outDir, a.folder), files: tocFiles(path.join(outDir, a.folder), a.folder) }));
+    st.setGlobal("__addons", addons);
+    ok = st.exec("yieldto.lua", fs.readFileSync(path.join(__dirname, "yieldto.lua"), "utf8"));
   }
   allOk = st.finish(ok) && allOk;
 }

@@ -138,13 +138,9 @@ for _, name in ipairs(Cats) do
 end
 check("bundle registers one top-level category", topLevel, 1)
 check("only the bundle registered a category", #Cats, 1)
-local pages = 0
-for _, key in ipairs(bundle.ns.featureOrder) do
-	if not bundle.ns.features[key].embedded then
-		pages = pages + 1
-	end
-end
-check("bundle has one page per feature", #Subcats, pages)
+local pages = #bundle.ns.CardOrder() -- (a part, Map Icons' dungeons and boats, shows on its host's page)
+check("bundle has one page per feature, parts on their host's", #Subcats, pages)
+check("the bundle's Map Icons has its parts", #bundle.ns.PartsOf(bundle.ns.features.mapicons), 2)
 check("bundle's slash is registered", type(SlashCmdList.KROOLWORLDFOREVER), "function")
 check("bundle's saved variables exist", type(KroolWorldForeverDB), "table")
 for _, key in ipairs(bundle.ns.featureOrder) do

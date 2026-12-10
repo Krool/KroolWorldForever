@@ -82,6 +82,9 @@ Features\FoodReminder\FoodReminder.lua
 Features\Entrances\Data.lua
 Features\Entrances\Entrances.lua
 
+Features\MapIcons\MapIcons.lua
+Features\MapIcons\Minimap.lua
+
 Features\LootBrowser\Data.lua
 Features\LootBrowser\TabCrafting.lua
 Features\LootBrowser\TabFactions.lua

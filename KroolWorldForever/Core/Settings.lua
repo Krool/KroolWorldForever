@@ -111,19 +111,34 @@ local function FillCategory(category, F)
 	end
 end
 
+-- A feature's page, then each of its parts (root.ID.parts) under a header with the part's title:
+-- the part's own Enabled box, buttons and options. A part opens to its host's page.
+local function FillHost(category, F)
+	FillCategory(category, F)
+	for _, P in ipairs(root.PartsOf(F)) do
+		root.Try(P, "settings", function()
+			P.category = category
+			if CreateSettingsListSectionHeaderInitializer and SettingsPanel then
+				SettingsPanel:GetLayout(category):AddInitializer(CreateSettingsListSectionHeaderInitializer(P.title or P.key, P.description))
+			end
+			FillCategory(category, P)
+		end)
+	end
+end
+
 -- The bundle: a parent category with a hub button and one subcategory per feature. A standalone
--- (one feature, plus embedded providers that have no page): a single top-level category named for
--- the addon, holding that feature's page.
+-- (one feature, plus embedded providers that have no page, and parts that share its page): a
+-- single top-level category named for the addon, holding that feature's page.
 function root.BuildSettings()
 	if root.ID.standalone then
 		for _, key in ipairs(root.featureOrder) do
 			local F = root.features[key]
-			if not F.embedded then
+			if not F.embedded and not root.HostOf(F) then
 				root.Try(F, "settings", function()
 					local category = Settings.RegisterVerticalLayoutCategory(root.ID.title)
 					F.category = category
 					root.category = category
-					FillCategory(category, F)
+					FillHost(category, F)
 					Settings.RegisterAddOnCategory(category)
 				end)
 				return
@@ -141,15 +156,13 @@ function root.BuildSettings()
 			end, "Every feature with its switch and the way in. Also /kw.", true))
 		end)
 	end
-	for _, key in ipairs(root.featureOrder) do
+	for _, key in ipairs(root.CardOrder()) do
 		local F = root.features[key]
-		if not F.embedded then
-			root.Try(F, "settings", function()
-				local category = Settings.RegisterVerticalLayoutSubcategory(parent, F.title or key)
-				F.category = category
-				FillCategory(category, F)
-			end)
-		end
+		root.Try(F, "settings", function()
+			local category = Settings.RegisterVerticalLayoutSubcategory(parent, F.title or key)
+			F.category = category
+			FillHost(category, F)
+		end)
 	end
 	Settings.RegisterAddOnCategory(parent)
 end

@@ -31,6 +31,14 @@ function parseArgs(argv) {
 
 const lua = (s) => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 const luaList = (a) => "{ " + a.map(lua).join(", ") + " }";
+const luaMap = (o) => "{ " + Object.keys(o).sort().map((k) => k + " = " + lua(o[k])).join(", ") + " }";
+
+// The title players see for a sibling folder (yieldTo's chat line).
+function titleOf(manifest, folder) {
+  const a = manifest.addons.find((x) => x.folder === folder);
+  if (!a) throw new Error("yieldTo names " + folder + ", which is not in the manifest");
+  return a.title;
+}
 
 function readToc(addonDir) {
   const text = fs.readFileSync(path.join(addonDir, BUNDLE + "_Forever.toc"), "utf8");
@@ -67,6 +75,8 @@ function identityLua(e, manifest) {
     "\tfamily = " + luaList(family) + ",",
     "\tstandalone = true,",
     "\tembedded = " + luaList(e.embeddedKeys) + ",",
+    "\tparts = " + luaMap(e.partKeys) + ",",
+    "\tyieldTo = { " + e.yieldTo.map((f) => "{ folder = " + lua(f) + ", title = " + lua(titleOf(manifest, f)) + " }").join(", ") + " },",
     "}",
     "",
   ].join("\n");
@@ -133,7 +143,7 @@ function build(opts) {
     if (opts.only && a.key !== opts.only) continue;
     if (opts.release && a.held) continue; // not shipped yet
 
-    const e = Object.assign({ embedded: [], optionalDeps: [], bindings: [], relations: [], curseId: "" }, a);
+    const e = Object.assign({ embedded: [], parts: [], yieldTo: [], optionalDeps: [], bindings: [], relations: [], curseId: "" }, a);
     e.db = a.db || a.folder + "DB";
     const wanted = new Set([...e.features, ...e.embedded]);
     for (const folder of wanted) {
@@ -142,6 +152,13 @@ function build(opts) {
     const own = e.features.some((f) => keysOf[f].has(e.key));
     if (!own) throw new Error(e.folder + ": no feature file declares key " + e.key);
     e.embeddedKeys = e.embedded.flatMap((f) => [...keysOf[f]]);
+    // parts: feature folders that show on this one's page and run only while it is on (Map Icons')
+    e.partKeys = {};
+    for (const f of e.parts) {
+      if (!e.features.includes(f)) throw new Error(e.folder + ": part " + f + " is not in its features");
+      for (const k of keysOf[f]) e.partKeys[k] = e.key;
+    }
+    for (const f of e.yieldTo) titleOf(manifest, f);
 
     // Core in TOC order minus the hub, then the wanted feature files; Init stays last as in the bundle.
     const core = files.filter((f) => /^Core[\\/]/.test(f) && !/Hub\.lua$/.test(f) && !/Init\.lua$/.test(f));

@@ -66,6 +66,10 @@ before writing addon code.
   where it was dragged in `<db>.positions` (a window with its own OnDragStop keeps its own). Every
   window has an Opacity slider in its footer: `UI.OpacitySlider(frame)`, kept in `<db>.opacity` by
   window name (0.44.2; not the Bags Full card or windows docked to Blizzard's). Give a new one the same.
+  A feature can be another's *part* (`root.ID.parts`; Map Icons' Dungeon Entrances and Boats And
+  Zeppelins): no hub card or page of its own, its switch and options on the host's page, on only
+  while the host is (`root.HostOf`, `root.PartsOf`, `root.CardOrder`). Loop over
+  `root.CardOrder()`, not `featureOrder`, for anything per card or per page.
 - **Polish comes from the kit** (0.12.0): `UI.Window`/`UI.Polish` (open animation and sounds),
   `UI.Toast` for "done", `UI.Hover`/`UI.Selected`/`UI.Divider`/`UI.Empty`, `UI.FadeIn`/`Flash`/
   `Pop`/`Pulse`, `UI.Sound`, inline `UI.ItemIcon`/`InlineAtlas`. Animations are AnimationGroups
@@ -182,8 +186,9 @@ before writing addon code.
   under one version. The same run builds every standalone from the tag
   (`dist\<Folder>-x.y.z.zip`, attached too); versions are lockstep.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
-  game only, through the dev junction to this tree. Nothing is held now (Market Movers, Boats And
-  Zeppelins, Dungeon Entrances and Loot Browser were, until 0.21.0, 0.22.0, 0.40.0 and 0.43.0).
+  game only, through the dev junction to this tree. Map Icons is held (2026-12-10, while it is
+  built; docs/features/mapicons.md). Market Movers, Boats And Zeppelins, Dungeon Entrances and Loot
+  Browser were, until 0.21.0, 0.22.0, 0.40.0 and 0.43.0.
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
     bundle zip, `build.js --release` skips the standalone, `publish.ps1` never uploads it, and
     `settings-doc.js` keeps it out of the README.

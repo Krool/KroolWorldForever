@@ -520,12 +520,13 @@ local function Map()
 	return type(map) == "table" and map or nil
 end
 
-local function ShowTip(pin)
-	local dock = pin.dock
+-- A dock's tooltip: where it goes, its town, the wait, and (clickable, on the world map) what a
+-- click shows. Map Icons' minimap pins use it too, without the click line.
+function ns.Tip(owner, dock, clickable)
 	if not dock or type(GameTooltip) ~= "table" then
 		return
 	end
-	GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 	GameTooltip:SetText(ns.Kind(dock))
 	for _, place in ipairs(dock.to) do
 		local line = "To " .. (ns.Place(place) or "?") .. ns.SideTag(place)
@@ -545,7 +546,7 @@ local function ShowTip(pin)
 	end
 	-- (no hint in combat: a click does nothing then)
 	local place, after = ns.NextPlace(dock)
-	if place and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then
+	if clickable and place and not (type(InCombatLockdown) == "function" and InCombatLockdown()) then
 		local hint = "Click: show " .. (ns.Short(place) or "?") .. "."
 		if after then
 			hint = hint .. "  Again: " .. (ns.Short(after) or "?") .. "."
@@ -553,6 +554,37 @@ local function ShowTip(pin)
 		GameTooltip:AddLine(hint, 0.7, 0.7, 0.7, true)
 	end
 	GameTooltip:Show()
+end
+
+local function ShowTip(pin)
+	ns.Tip(pin, pin.dock, true)
+end
+
+-- A dock's icon: its kind's (portal, tram), else a zeppelin's or a boat's.
+function ns.Atlas(dock)
+	return ns.ATLAS[dock.kind] or dock.zeppelin and ns.ATLAS.zeppelin or ns.ATLAS.boat
+end
+
+-- For Map Icons' minimap (docs/features/mapicons.md): every dock, portal and tram stop when
+-- want("boat") takes them, as { continent, x, y (world), atlas, alpha, tip = fn(owner) }.
+function ns.MinimapPins(want)
+	local out = {}
+	if not want("boat") then
+		return out
+	end
+	for _, dock in ipairs(ns.Docks()) do
+		out[#out + 1] = {
+			continent = dock.continent,
+			x = dock.x,
+			y = dock.y,
+			atlas = ns.Atlas(dock),
+			alpha = 1,
+			tip = function(owner)
+				ns.Tip(owner, dock, false)
+			end,
+		}
+	end
+	return out
 end
 
 -- A click on a pin shows the place it goes to (ns.NextPlace: the next one each click); a right-click
@@ -666,7 +698,7 @@ function ns.Refresh()
 		pin.dock, pin.x, pin.y = at.dock, at.x, at.y
 		pin:SetSize(size, size)
 		pin:SetFrameLevel(level)
-		local atlas = ns.ATLAS[at.dock.kind] or at.dock.zeppelin and ns.ATLAS.zeppelin or ns.ATLAS.boat
+		local atlas = ns.Atlas(at.dock)
 		pin.icon:SetAtlas(atlas)
 		pin.glow:SetAtlas(atlas)
 		pin.glow:SetShown(pin:IsMouseOver() == true) -- (a reused pin keeps no lift from its last dock)

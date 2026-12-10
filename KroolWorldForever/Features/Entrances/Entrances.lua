@@ -200,12 +200,13 @@ local function Map()
 	return type(map) == "table" and map or nil
 end
 
-local function ShowTip(pin)
-	local shown = pin.inside
-	if not shown or type(GameTooltip) ~= "table" then
+-- The tooltip of an entrance's pin (the world map's, or Map Icons' on the minimap): its instances
+-- shown there and its zone.
+function ns.Tip(owner, shown, entrance)
+	if not shown or not entrance or type(GameTooltip) ~= "table" then
 		return
 	end
-	GameTooltip:SetOwner(pin, "ANCHOR_RIGHT")
+	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 	if #shown == 1 then
 		GameTooltip:SetText(ns.Name(shown[1]))
 		GameTooltip:AddLine(ns.Kind(shown[1]), 0.67, 0.67, 0.67)
@@ -219,11 +220,44 @@ local function ShowTip(pin)
 			GameTooltip:AddDoubleLine(ns.Name(m), ns.Kind(m), 1, 1, 1, 0.67, 0.67, 0.67)
 		end
 	end
-	local zone = ns.Zone(pin.entrance)
+	local zone = ns.Zone(entrance)
 	if zone then
 		GameTooltip:AddLine(zone, 0.67, 0.67, 0.67)
 	end
 	GameTooltip:Show()
+end
+
+local function ShowTip(pin)
+	ns.Tip(pin, pin.inside, pin.entrance)
+end
+
+-- For Map Icons' minimap (docs/features/mapicons.md): every entrance holding an instance whose kind
+-- want("dungeon" or "raid") takes, as { continent, x, y (world), atlas, alpha, tip = fn(owner) }.
+-- The look follows ns.Style, as on the world map.
+function ns.MinimapPins(want)
+	local out = {}
+	for _, e in ipairs(ns.Entrances()) do
+		local shown = {}
+		for _, m in ipairs(e.members) do
+			if want(m.raid and "raid" or "dungeon") then
+				shown[#shown + 1] = m
+			end
+		end
+		if #shown > 0 then
+			local atlas, _, alpha = ns.Style(shown)
+			out[#out + 1] = {
+				continent = e.continent,
+				x = e.x,
+				y = e.y,
+				atlas = atlas,
+				alpha = alpha,
+				tip = function(owner)
+					ns.Tip(owner, shown, e)
+				end,
+			}
+		end
+	end
+	return out
 end
 
 local function NewPin(canvas)

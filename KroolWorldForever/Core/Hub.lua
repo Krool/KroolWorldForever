@@ -244,7 +244,8 @@ local function Build()
 	-- The cards sit in a scroll frame, so the hub never grows past the screen: with more features
 	-- than fit, the list scrolls (mouse wheel or the bar). It opens a screenful tall; the player can
 	-- resize it from the corner, and it keeps that size (UI.Resizable).
-	local n = #root.featureOrder
+	local order = root.CardOrder() -- a part (Map Icons' dungeons and boats) has no card of its own
+	local n = #order
 	local visible = math.min(n, root.HubRows(UIParent and UIParent.GetHeight and UIParent:GetHeight()))
 	hub:SetSize(n > visible and W + SCROLLBAR or W, -TOP + 30 + visible * (CARD_H + GAP) + BOTTOM)
 	local scroll = CreateFrame("ScrollFrame", nil, hub, "UIPanelScrollFrameTemplate")
@@ -253,7 +254,7 @@ local function Build()
 	scroll:SetScrollChild(content)
 	hub.scroll, hub.content, hub.visibleCards = scroll, content, visible
 	hub.cards = {}
-	for i, key in ipairs(root.featureOrder) do
+	for i, key in ipairs(order) do
 		hub.cards[i] = Card(content, root.features[key], i)
 	end
 

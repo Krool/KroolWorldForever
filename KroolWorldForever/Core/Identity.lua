@@ -15,6 +15,11 @@
 --   family     every addon folder this code ships as (Setups never toggles them)
 --   standalone true in a generated standalone
 --   embedded   feature keys carried only as a data provider (loaded, never enabled, no UI)
+--   parts      [feature key] = its host's key: a part has no card or page of its own, shows on
+--              its host's page, and is on only while its host is (Map Icons' Dungeon Entrances and
+--              Boats And Zeppelins, docs/features/mapicons.md). Ignored when the host is not loaded.
+--   yieldTo    { {folder=, title=}, ... } other addons that already carry this one: like the bundle,
+--              any of them loaded keeps it off (a standalone only)
 --
 -- Keep `family` equal to the bundle plus every folder in standalone/addons.json (a test checks).
 
@@ -48,8 +53,11 @@ root.ID = {
 		"KW_BoatsAndZeppelins",
 		"KW_FoodReminder",
 		"KW_DungeonEntrances",
+		"KW_MapIcons",
 		"KW_LootBrowser",
 	},
 	standalone = false,
 	embedded = {},
+	parts = { entrances = "mapicons", transports = "mapicons" },
+	yieldTo = {},
 }

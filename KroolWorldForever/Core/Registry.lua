@@ -14,6 +14,7 @@
 --   ns.OnLoad()                       saved variables ready (ns.db is the feature's slice)
 --   ns.OnEnable() / ns.OnDisable()    after login, whenever the feature turns on/off
 --   ns.OnOptionChanged(key, value)
+--   ns.OnPartChanged(P)               optional, on a host (root.ID.parts): its part P turned on or off
 --   ns.MigrateSaved(sv)               optional: runs before the slices are made, with the whole saved
 --                                     table, to carry over what an older standalone build saved there
 --   ns:RegisterEvent(event, fn)       fn(event, ...) runs only while the feature is enabled
@@ -39,7 +40,7 @@ _G[root.ID.addon] = root.public -- public API: KroolWorldForever.QuestTrash, .Ki
 local PREFIX = "|TInterface\\Icons\\INV_Misc_Bag_10:0:0:0:0:64:64:5:59:5:59|t " .. root.ID.chat
 
 local function Print(self, msg)
-	if root.ID.standalone and not self.embedded then
+	if root.ID.standalone and not self.embedded and not root.HostOf(self) then
 		print(PREFIX .. ": " .. msg) -- the addon is the feature: its title is already the prefix
 		return
 	end
@@ -64,6 +65,40 @@ function root.Feature(key)
 	return F
 end
 
+-- The feature F is a part of (root.ID.parts), when that host is loaded; else nil.
+function root.HostOf(F)
+	local hostKey = F and root.ID.parts and root.ID.parts[F.key]
+	local H = hostKey and root.features[hostKey]
+	if H and H ~= F and not H.embedded then
+		return H
+	end
+	return nil
+end
+
+-- F's parts, in feature order.
+function root.PartsOf(F)
+	local out = {}
+	for _, key in ipairs(root.featureOrder) do
+		local P = root.features[key]
+		if root.HostOf(P) == F then
+			out[#out + 1] = P
+		end
+	end
+	return out
+end
+
+-- The features that get a hub card and their own settings page: neither embedded nor a part.
+function root.CardOrder()
+	local out = {}
+	for _, key in ipairs(root.featureOrder) do
+		local F = root.features[key]
+		if not F.embedded and not root.HostOf(F) then
+			out[#out + 1] = key
+		end
+	end
+	return out
+end
+
 function root.Print(msg)
 	print(PREFIX .. ": " .. msg)
 end
@@ -76,7 +111,7 @@ root.cmd = "/kw"
 function root.OpenHub()
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
-		if not F.embedded then
+		if not F.embedded and not root.HostOf(F) then
 			if F.OnOpen and F.enabled then
 				root.Try(F, "opening", F.OnOpen)
 			elseif root.OpenSettings then
@@ -280,14 +315,25 @@ function root.SetEnabled(F, on)
 	end
 	on = on and true or false
 	F.db.enabled = on
-	if F.enabled == on or not root.loggedIn then
-		F.enabled = on and root.loggedIn or false
-		return
+	-- A part runs only while its host is on too; its own switch is kept either way.
+	local H = root.HostOf(F)
+	local live = on and (not H or (type(H.db) == "table" and H.db.enabled and true or false))
+	if F.enabled == live or not root.loggedIn then
+		F.enabled = live and root.loggedIn or false
+	else
+		F.enabled = live
+		local hook = live and F.OnEnable or F.OnDisable
+		if hook then
+			root.Try(F, live and "turning on" or "turning off", hook)
+		end
+		if H and H.OnPartChanged then
+			root.Try(H, "a part turning on or off", H.OnPartChanged, F) -- (Map Icons asks its parts again)
+		end
 	end
-	F.enabled = on
-	local hook = on and F.OnEnable or F.OnDisable
-	if hook then
-		root.Try(F, on and "turning on" or "turning off", hook)
+	for _, P in ipairs(root.PartsOf(F)) do
+		if type(P.db) == "table" then
+			root.SetEnabled(P, P.db.enabled) -- the host's switch reaches its parts
+		end
 	end
 	if root.RefreshHub then
 		pcall(root.RefreshHub) -- an open hub shows the new state

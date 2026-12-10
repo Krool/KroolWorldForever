@@ -72,6 +72,14 @@ end
 
 -- How to turn a feature on again, for the "is off" line.
 local function HowOn(F)
+	local H = root.HostOf(F)
+	if H and type(H.db) == "table" and not H.db.enabled then
+		-- a part whose own switch is on: its host is what is off
+		if ID.standalone then
+			return (H.title or H.key) .. " is off. Turn it on in Options > AddOns > " .. ID.title .. "."
+		end
+		return (H.title or H.key) .. " is off. Turn it on with /kw " .. H.key .. " on"
+	end
 	if ID.standalone then
 		return "Turn it on in Options > AddOns > " .. ID.title .. "."
 	end
@@ -140,13 +148,23 @@ local function RegisterSlash()
 	if ID.standalone then
 		for _, key in ipairs(root.featureOrder) do
 			local F = root.features[key]
-			if not F.embedded then
+			if not F.embedded and not root.HostOf(F) then
 				local words = F.slash or ID.slash
 				for i, cmd in ipairs(words) do
 					_G["SLASH_" .. ID.slashId .. i] = cmd
 				end
 				root.cmd = words[1]
 				SlashCmdList[ID.slashId] = StandaloneSlash(F)
+				-- its parts keep their own words (KW Map Icons: /kwe, /kwb)
+				for _, P in ipairs(root.PartsOf(F)) do
+					if P.slash and P.OnSlash then
+						local id = ID.slashId .. "_" .. P.key:upper()
+						for i, cmd in ipairs(P.slash) do
+							_G["SLASH_" .. id .. i] = cmd
+						end
+						SlashCmdList[id] = StandaloneSlash(P)
+					end
+				end
 				return
 			end
 		end
@@ -186,10 +204,25 @@ end
 
 -- A standalone next to the bundle: the bundle already has this feature, so stay fully off (no
 -- settings, slash, hooks or frames) and say why once.
-local function Yield()
+local function Yield(by)
 	root.yielded = true
 	root.frame:UnregisterAllEvents()
-	print(ID.chat .. " is off: Krool World Forever already includes it. Disable one of them in the AddOns list.")
+	print(ID.chat .. " is off: " .. (by or "Krool World Forever") .. " already includes it. Disable one of them in the AddOns list.")
+end
+
+-- The addon (bundle, or one of ID.yieldTo) that already carries this standalone, by title; else nil.
+local function CarriedBy()
+	local ok, bundleLoaded = pcall(C_AddOns.IsAddOnLoaded, ID.bundle)
+	if ok and bundleLoaded then
+		return "Krool World Forever"
+	end
+	for _, other in ipairs(ID.yieldTo or {}) do
+		local okO, loaded = pcall(C_AddOns.IsAddOnLoaded, other.folder)
+		if okO and loaded then
+			return other.title or other.folder
+		end
+	end
+	return nil
 end
 
 local frame = CreateFrame("Frame")
@@ -215,9 +248,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
 		end
 	elseif event == "PLAYER_LOGIN" then
 		if ID.standalone then
-			local ok, bundleLoaded = pcall(C_AddOns.IsAddOnLoaded, ID.bundle)
-			if ok and bundleLoaded then
-				Yield()
+			local by = CarriedBy()
+			if by then
+				Yield(by)
 				return
 			end
 			root.Try(nil, "startup", Load)
