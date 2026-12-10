@@ -26,12 +26,13 @@ bottom-right corner (right-click the corner for the normal size).
 | **One-Button Fishing** | One key casts your line and, while it is out, reels in the bite. Set it under Key Bindings > AddOns > Krool World. With a fishing pole in your main hand, a double right-click does the same. Or pick a Pole Key, such as Space Bar, that fishes only while a pole is equipped and keeps its usual job otherwise, so Space still jumps. Every cast and reel is your own key press or click. | Nothing |
 | **Reagent Uses** | Hold Ctrl (or the key you choose) over a crafting material and its tooltip lists every recipe that uses it, grouped by profession, yours first. Each recipe is colored by your skill, with how many of the material it takes, how many more recipes use what it makes, and who knows it (you, and each other character once it has opened its profession window) or where it is learned (Trainer 175, Vendor, Drop...). The hub's search box (or `/ru search`) finds any recipe or material in every profession: click one for its reagents, which profession makes each of them (click on through to that recipe), and what uses it. Built from Forever's own recipe data, including the recipes Forever added. | Nothing |
 | **Market Movers** | After Auctionator scans the auction house, a window beside it shows what is priced unusually, in four tabs: materials and other items that rose or fell against their usual price (the middle price of up to a week), bargains listed under the vendor price or far under usual, and how the items in your bags stand. Each row has a small trend line. Click a row to search the item in Auctionator. Gear is left out. It keeps its own daily record of the scans, so the first comparison comes the day after your first scan. When you look at one item to buy or sell, a graph beside the auction house shows its price on each recorded day. It never buys, bids, posts or cancels. `/kwm` | Auctionator |
-| **Boats And Zeppelins** | A pin on the world map at every boat dock and zeppelin tower. Hover it for the town the boat or zeppelin goes to, whose town that is, how long a round trip takes and how long it waits at the dock. Click it to open the map where it goes. The routes come from Forever's own data, so the new ones (Stormwind to Darkshore) are there with the classic ones. Zone maps show their docks; continent maps and the world map can too. Two that leave from one place share a pin. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. `/kwb` names the nearest dock and `/kwb go` puts the game's map pin on it. It shows every route in the game's data: it cannot tell when the next boat arrives, or whether a route is running yet. On the OpenMap addon's map these pins step aside, as OpenMap draws its own, unless you turn on Show On OpenMap's Map (also a switch in OpenMap's menu). `/kwb` | Nothing |
+| **Boats And Zeppelins** | Part of Map Icons. A pin on the world map at every boat dock and zeppelin tower. Hover it for the town the boat or zeppelin goes to, whose town that is, how long a round trip takes and how long it waits at the dock. Click it to open the map where it goes. The routes come from Forever's own data, so the new ones (Stormwind to Darkshore) are there with the classic ones. Zone maps show their docks; continent maps and the world map can too. Two that leave from one place share a pin. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. `/kwb` names the nearest dock and `/kwb go` puts the game's map pin on it. It shows every route in the game's data: it cannot tell when the next boat arrives, or whether a route is running yet. On the OpenMap addon's map these pins step aside, as OpenMap draws its own, unless you turn on Show On OpenMap's Map (also a switch in OpenMap's menu). `/kwb` | Nothing |
 | **Food Reminder** | After a kill that gives you experience, when you have no food buff, a small card fades in with a soft chime and names the best buff food in your bags. Only kill experience counts: quest and exploration experience never bring it. It waits for combat to end and reminds at most once every 15 minutes (5 to 60, your choice). In Forever most cooked food and fish make you Well Fed, and it knows them all from the game's own data. Hover the card to keep it, click to hide it, shift-drag to move it. It never eats for you. Inside dungeons the game hides your buffs, so it stays quiet there, and at max level kills give no experience. `/kwfood` | Nothing |
-| **Dungeon Entrances** | A pin on the world map at the door of every dungeon and raid, which Forever's own map does not show. Hover it for the name, dungeon or raid, and the zone. The doors come from Forever's own data, for the 28 dungeons and 4 raids its dungeon finder lists; Blackrock Mountain's four doors share one pin. Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. `/kwe go <name>` puts the game's map pin on a door. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own. `/kwe` | Nothing |
+| **Dungeon Entrances** | Part of Map Icons. A pin on the world map at the door of every dungeon and raid, which Forever's own map does not show. Hover it for the name, dungeon or raid, and the zone. The doors come from Forever's own data, for the 28 dungeons and 4 raids its dungeon finder lists; Blackrock Mountain's four doors share one pin. Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. `/kwe go <name>` puts the game's map pin on a door. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own. `/kwe` | Nothing |
 | **Loot Browser** | `/kwloot` opens a window with every dungeon and raid, by level: the chosen one's bosses in order, then its rares, its trash and its zone drops, and what each drops, best first, with the chance per kill. Chances are measured in Forever where ForeverDB.net's players recorded 10 or more looted kills (a green star), else Classic's. Forever's nine new dungeons have their own lists; raids Forever has not opened sit last. Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on; a check mark shows one you have. More tabs: Crafting (what each profession makes and how its recipes are learned), Factions (what each reputation sells, by standing), PvP, Sets (where each piece comes from), World Drops, Upgrades: pick a slot and a level range and it lists what beats your gear for the stats you choose or the ones it reads from your gear, with where each comes from; and Wishlist: alt-click any item to put it there (a star marks it), listed by the dungeon or raid that drops it, each character its own. Every item tooltip (your bags, chat links, the auction house) says where the item drops, with chances, for gear its quests and vendors too, and whose wishlist it is on; hold Shift for more than three. The search box (and the hub's) finds an item, a boss or a dungeon by name. With Dungeon Entrances on, right-click a dungeon to mark its door on your map. `/kwloot` | Nothing |
+| **Map Icons** | Icons on your world map and minimap for every dungeon and raid door, boat dock, zeppelin tower and portal (Dungeon Entrances and Boats And Zeppelins are its parts), and with QuestieDB the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, repair, your class's trainers, profession and riding trainers, weapon masters, battlemasters, barbers, spirit healers, forges and anvils, meeting stones, stable masters (hunters), portal trainers (mages), and vendors of food and drink, your class's reagents, poisons, arrows and shot, trade supplies, bags and potions. One grid (`/kwmap`, or the button in the world map's corner) gives every kind its own switches for zone maps, continent maps and the minimap, a size and an opacity. Flight masters, innkeepers, bankers, auctioneers, mailboxes and transmogrifiers start on for zone maps; the other townsfolk and the vendors start off. Only your faction's townsfolk and your class's trainers show. Hover a townsfolk icon for its name, title, zone and distance; click it for the game's map pin. On continent maps a town's townsfolk share one icon. `/kwmap bank` names the nearest banker and `/kwmap go mailbox` marks the nearest mailbox. Questie draws townsfolk too: where you see one twice, turn that kind off in either. `/kwmap` | Nothing (QuestieDB for the townsfolk and vendors) |
 
-All seventeen are on by default.
+All eighteen are on by default.
 
 **Your characters.** Reagent Uses, Sayge's Fortune and Setups list your other characters. Every
 character is included by default. To leave out bank or mule alts, untick them in `/kw chars` (or
@@ -91,7 +92,7 @@ small grey icons and the yellow quest marks are Questie's.
 
 ## How it behaves
 
-- **Advice only.** Quest Trash, Kill Value, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value, Reagent Uses, Market Movers, Boats And Zeppelins, Food Reminder, Dungeon Entrances and Loot Browser never delete, sell, buy,
+- **Advice only.** Quest Trash, Kill Value, Rare Alert, Disenchant Value, Camp Guide, Skill-Up Odds, Sayge's Fortune, Least Valuable, Quest Reward Value, Reagent Uses, Market Movers, Boats And Zeppelins, Food Reminder, Dungeon Entrances, Loot Browser and Map Icons never delete, sell, buy,
   loot, craft or click anything for you. Rare Alert's marker comes from your own click or key press: the game does not let an
   addon place one by itself. One-Button Fishing works the same way: it only points your key at the
   cast or the bobber, out of combat, and puts back the interact settings it borrows when the line is in.
@@ -121,7 +122,8 @@ Optional companions:
 
 - **QuestieDB** (the CurseForge app installs it with Questie; by hand it is its own download): required for Quest Trash. Without it Quest Trash says so at login
   and the other features work normally. Skill-Up Odds uses it to name who sells a recipe, and Kill Value's
-  drop search to name creatures and zones; without it they leave those out.
+  drop search to name creatures and zones; without it they leave those out. Map Icons draws the
+  townsfolk and vendors from it; without it, only its dungeon, raid and travel icons show.
 - **Auctionator**: auction house prices for Kill Value, Disenchant Value, Skill-Up Odds and Least
   Valuable. Without it Kill Value uses vendor prices, Disenchant Value names the materials without
   prices, Skill-Up Odds prices only the reagents it has seen at a vendor, and Least Valuable goes by
@@ -170,13 +172,14 @@ Optional companions:
 | `/ru` | Reagent Uses' settings (`/ru chars` opens the character list, `/ru search [words]` the recipe search) |
 | `/kwb` | The boats and zeppelins of the zone you are in, or the nearest dock (`/kwb <place>` lists what goes there, `/kwb go [place]` marks the nearest on your map, `/kwb all` lists every dock) |
 | `/kwe` | The dungeons and raids of the zone you are in, or the nearest door (`/kwe <name>` finds one, `/kwe go [name]` marks its door on your map, `/kwe all` lists every one) |
+| `/kwmap` | Open the Map Icons grid (`/kwmap <kind>` names the nearest, such as `/kwmap bank`; `/kwmap go <kind>` marks it on your map; `/kwmap help` lists the rest) |
 | `/kwloot` | Open the Loot Browser (`/kwloot <name>` opens that dungeon, raid or boss, or searches for it) |
 | `/kwm` | Open the Market Movers window (`/kwm bargains` and `/kwm bags` open those tabs, `/kwm print` puts the top moves in chat, `/kwm reset` puts the window and the price history back beside the auction house) |
 
 The mark key and the fishing key are under **Key Bindings > AddOns > Krool World** (in a KW addon, under its own name). `/kwf` and `/kroolworld` work like
 `/kw`; `/questtrash`, `/killvalue`, `/kwsetups`, `/rarealert`, `/disenchantvalue`, `/campguide`,
-`/skillup`, `/kwsayge`, `/leastvaluable`, `/reagentuses`, `/marketmovers`, `/kwboats`, `/kwentrances` and `/lootbrowser` are long forms of `/fqt`, `/fkv`, `/kws`,
-`/kwr`, `/kwd`, `/kwc`, `/kwu`, `/sayge`, `/kwl`, `/ru`, `/kwm`, `/kwb`, `/kwe` and `/kwloot`.
+`/skillup`, `/kwsayge`, `/leastvaluable`, `/reagentuses`, `/marketmovers`, `/kwboats`, `/kwentrances`, `/kwmapicons` and `/lootbrowser` are long forms of `/fqt`, `/fkv`, `/kws`,
+`/kwr`, `/kwd`, `/kwc`, `/kwu`, `/sayge`, `/kwl`, `/ru`, `/kwm`, `/kwb`, `/kwe`, `/kwmap` and `/kwloot`.
 
 A single KW addon answers its own command (for example `/fqt` in KW Quest Trash), and also takes
 `settings`, `errors`, `chars`, `track`, `untrack` and `forget` after it (`/fqt settings`).
@@ -376,12 +379,15 @@ On by default: yes. Toggle: `/kwf movers on|off`. Commands: `/kwm, /marketmovers
 
 Puts a pin on the world map at every boat dock and zeppelin tower. Hover a pin for the town it goes to, whose town that is, how long a round trip takes and how long the boat waits at the dock. Click it to show where it goes. The routes come from the game's own data, so the new ones are there too. It cannot tell when the next one arrives. Zone maps also show the Deeprun Tram, the portal between Rut'theran Village and Darnassus, and for High Order Skyborne Dalaran's portal to Stormwind. On the OpenMap addon's map these pins step aside, as OpenMap draws its own, unless Show On OpenMap's Map is on.
 
-On by default: yes. Toggle: `/kwf transports on|off`. Commands: `/kwb, /kwboats`.
+On by default: yes. Part of Map Icons: on only while Map Icons is, its switch and settings on Map Icons' page. Toggle: `/kwf transports on|off`. Commands: `/kwb, /kwboats`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Show On Continent Maps | On | Also shows the pins on the continent maps and the world map. Off: zone maps only. |
-| Pin Size | 22 (12 to 36) | How big a pin is on the map. |
+| Show On Zone Maps | On | Shows the boat, zeppelin and airship pins on zone maps. Set in Map Icons' grid (`/kwmap`). |
+| Show On Continent Maps | On | Also shows the boat, zeppelin and airship pins on the continent maps and the world map. Set in Map Icons' grid (`/kwmap`). |
+| Show Portals And The Tram | On | Shows the portals and the Deeprun Tram's stops on zone maps. Set in Map Icons' grid (`/kwmap`). |
+| Pin Size | 22 (12 to 36) | How big a pin is on the map. Set in Map Icons' grid (`/kwmap`). |
+| Pin Opacity | 100 (10 to 100) | How solid the pins are, in percent. Set in Map Icons' grid (`/kwmap`). |
 | Show On OpenMap's Map | Off | With the OpenMap addon: shows these pins on its map too, all of it at once. Turn off Boats and Zeppelins in OpenMap's menu, or both show. This switch is also in OpenMap's menu. Off: OpenMap's own icons stand in there. |
 
 ### Food Reminder
@@ -401,18 +407,33 @@ On by default: yes. Toggle: `/kwf food on|off`. Commands: `/kwfood, /foodreminde
 
 Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name and the zone it is in. Forever's own map shows no entrances; the doors come from the game's own data. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own.
 
-On by default: yes. Toggle: `/kwf entrances on|off`. Commands: `/kwe, /kwentrances`.
+On by default: yes. Part of Map Icons: on only while Map Icons is, its switch and settings on Map Icons' page. Toggle: `/kwf entrances on|off`. Commands: `/kwe, /kwentrances`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Dungeons On Zone Maps | On | Shows dungeon entrances on zone maps. |
-| Dungeons On Continent Maps | On | Shows dungeon entrances on the continent maps and the world map. |
-| Raids On Zone Maps | On | Shows raid entrances on zone maps. |
-| Raids On Continent Maps | On | Shows raid entrances on the continent maps and the world map. |
-| Dungeon Icon Size | 24 (12 to 40) | How big a dungeon's icon is on the map. A pin that holds a dungeon and a raid takes the dungeon's look. |
-| Raid Icon Size | 24 (12 to 40) | How big a raid's icon is on the map. |
-| Dungeon Icon Opacity | 100 (20 to 100) | 100 is solid. Lower lets the map show through a dungeon's icon. |
-| Raid Icon Opacity | 100 (20 to 100) | 100 is solid. Lower lets the map show through a raid's icon. |
+| Dungeons On Zone Maps | On | Shows dungeon entrances on zone maps. Set in Map Icons' grid (`/kwmap`). |
+| Dungeons On Continent Maps | On | Shows dungeon entrances on the continent maps and the world map. Set in Map Icons' grid (`/kwmap`). |
+| Raids On Zone Maps | On | Shows raid entrances on zone maps. Set in Map Icons' grid (`/kwmap`). |
+| Raids On Continent Maps | On | Shows raid entrances on the continent maps and the world map. Set in Map Icons' grid (`/kwmap`). |
+| Dungeon Icon Size | 24 (12 to 40) | How big a dungeon's icon is on the map. A pin that holds a dungeon and a raid takes the dungeon's look. Set in Map Icons' grid (`/kwmap`). |
+| Raid Icon Size | 24 (12 to 40) | How big a raid's icon is on the map. Set in Map Icons' grid (`/kwmap`). |
+| Dungeon Icon Opacity | 100 (20 to 100) | 100 is solid. Lower lets the map show through a dungeon's icon. Set in Map Icons' grid (`/kwmap`). |
+| Raid Icon Opacity | 100 (20 to 100) | 100 is solid. Lower lets the map show through a raid's icon. Set in Map Icons' grid (`/kwmap`). |
+
+### Map Icons
+
+Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or the button on the world map). Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Turning Map Icons off takes every icon off.
+
+On by default: yes. Toggle: `/kwf mapicons on|off`. Commands: `/kwmap, /kwmapicons`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Minimap Icon Size | 16 (10 to 28) | How big the icons are on the minimap. |
+| Only Your Faction's Townsfolk | On | Leaves out the townsfolk of the other faction. Off: they show too, their faction named in red. |
+| Only Trainers Of My Professions | Off | Profession Trainers shows only the trainers of the professions this character has, and the riding trainers. Off: every profession's. A character with no profession yet sees them all. |
+| Townsfolk As Towns On Continent Maps | On | On continent maps, the townsfolk of a town share one icon, its tooltip listing who is there; a click opens the town's zone map. Off: an icon each. |
+| Nearest Townsfolk On The Minimap's Edge | Off | When none of a townsfolk kind you show on the minimap is in sight, its nearest one waits on the minimap's edge, the way to go. |
+| Button On The World Map | On | A small button in the world map's corner that opens the grid. |
 
 ### Loot Browser
 

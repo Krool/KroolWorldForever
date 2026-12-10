@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.45.0
+
+- **Map Icons: new.** Icons on your world map and minimap for every dungeon and raid door, boat
+  dock, zeppelin tower and portal, and with the QuestieDB addon the townsfolk and vendors: flight
+  masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, repair, your class's
+  trainers, profession and riding trainers, weapon masters, battlemasters, barbers, spirit healers,
+  forges and anvils, meeting stones, stable masters (hunters) and portal trainers (mages), and
+  vendors of food and drink, your class's reagents, poisons, arrows and shot, trade supplies, bags
+  and potions. Without QuestieDB the dungeon, raid and travel icons still work.
+- **Map Icons: one grid sets every kind.** `/kwmap`, or the button in the world map's corner,
+  opens it: a row per kind with switches for zone maps, continent maps and the minimap, a size and
+  an opacity. Flight masters, innkeepers, bankers, auctioneers, mailboxes and transmogrifiers start
+  on for zone maps; the other townsfolk and the vendors start off. Only your faction's townsfolk
+  and your class's trainers show.
+- **Map Icons: find the nearest.** Hover a townsfolk icon for its name, title, zone and how far it
+  is; click it for the game's map pin. `/kwmap bank` names the nearest banker and `/kwmap go
+  mailbox` marks the nearest mailbox. On continent maps a town's townsfolk share one icon that
+  lists who is there. The hub's search finds a kind or a name. Questie draws townsfolk too: where
+  you see one twice, turn that kind off in either.
+- **Map Icons: Dungeon Entrances and Boats And Zeppelins are part of it now.** They lose their own
+  hub cards: their switches and settings are on Map Icons' page and in its grid, and they run while
+  Map Icons is on. Your settings for them carry over. Their icons now show on the minimap too when
+  a door or dock is near; the grid's Minimap column turns that off.
+- **Dungeon Entrances: Forever's nine new dungeons have doors,** such as the City of Dalaran and
+  Blackmaw Hold. The game's data has none, so they are placed from the OpenMap addon's map data
+  (MIT License).
+- **Dungeon Entrances: steps aside for KW Map Icons.** The single addon KW Dungeon Entrances
+  switches itself off next to KW Map Icons, which holds it, and says so in chat.
+- **Boats And Zeppelins: new settings.** Show On Zone Maps, Show Portals And The Tram (the portals
+  and the Deeprun Tram's stops) and Pin Opacity.
+- **Boats And Zeppelins: steps aside for KW Map Icons.** The single addon KW Boats And Zeppelins
+  switches itself off next to KW Map Icons, which holds it, and says so in chat.
+
 ## 0.44.3
 
 - **QuestieDB: asked for its data the new way.** Quest Trash, Kill Value's search and Skill-Up

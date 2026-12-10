@@ -27,8 +27,9 @@ A pin on the world map at every boat dock and zeppelin tower in WoW Forever, say
 - High Order Skyborne also get a pin at Dalaran's portal to Stormwind, on zone maps. Other characters do not see it.
 - `/kwb` lists the boats and zeppelins of the zone you are in, or names the nearest dock. `/kwb <place>` lists what goes to a place. `/kwb go` puts the game's map pin on the nearest dock. `/kwb all` lists every dock.
 - It shows every route in the game's data. It cannot tell when the next boat arrives, or whether a route is running yet.
-- Settings: show on continent maps, the pin size, and show on OpenMap's map.
+- Settings: show on zone maps, show on continent maps, show the portals and the tram, the pin size and opacity, and show on OpenMap's map.
 - With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon, its map shows its own boats and zeppelins, and these pins step aside there. Prefer these? Turn on Show On OpenMap's Map (in these settings or OpenMap's menu) and turn off Boats and Zeppelins in OpenMap's menu: the pins then cover all of OpenMap's map, and a click glides it to the destination.
+- Want them on the minimap too, with dungeon doors, flight masters, innkeepers, trainers and vendors? [KW Map Icons](https://www.curseforge.com/wow/addons/kw-map-icons) holds this addon and more. Next to it, this one switches itself off.
 
 Settings: Esc > Options > AddOns > KW Boats And Zeppelins.
 

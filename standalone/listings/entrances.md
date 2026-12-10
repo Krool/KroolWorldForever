@@ -22,6 +22,7 @@ A pin on the world map at the door of every dungeon and raid in WoW Forever, who
 - Forever's nine new dungeons, such as the City of Dalaran and Blackmaw Hold, have no door in the game's data: their pins are placed from the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map data (MIT License).
 - With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, these pins step aside: OpenMap draws its own dungeon entrances.
 - Map pins only: no minimap icons.
+- Want them on the minimap too, with the boats and zeppelins, flight masters, innkeepers, trainers and vendors? [KW Map Icons](https://www.curseforge.com/wow/addons/kw-map-icons) holds this addon and more. Next to it, this one switches itself off.
 
 Settings: Esc > Options > AddOns > KW Dungeon Entrances.
 

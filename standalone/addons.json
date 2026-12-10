@@ -227,8 +227,7 @@
       "embedded": [],
       "optionalDeps": ["QuestieDB"],
       "relations": [{ "slug": "questiedb", "type": "optionalDependency" }],
-      "curseId": "",
-      "held": true
+      "curseId": ""
     },
     {
       "key": "lootbrowser",

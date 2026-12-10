@@ -35,14 +35,16 @@ lua.lua_setglobal(L, to_luastring("__ns"));
 for (const f of files) run(f, fs.readFileSync(path.join(addonDir, f), "utf8"), true);
 
 // Serialize the declarations as tab-separated lines: F <key> <title> <description> <slash>
-// and O <type> <label> <default> <range> <tooltip>.
+// <on by default> <host title>, and O <type> <label> <default> <range> <tooltip> <host title>. A
+// part (root.ID.parts: Map Icons' dungeons and boats) names its host, which sets its grid options.
 run(
   "collect",
   `local out = {}
   local function s(v) return (tostring(v == nil and "" or v):gsub("[\\t\\n]", " ")) end
   for _, key in ipairs(__ns.featureOrder) do
     local F = __ns.features[key]
-    out[#out + 1] = table.concat({ "F", key, s(F.title or key), s(F.description), s(table.concat(F.slash or {}, ", ")), s(F.defaultEnabled ~= false) }, "\\t")
+    local H = __ns.HostOf and __ns.HostOf(F)
+    out[#out + 1] = table.concat({ "F", key, s(F.title or key), s(F.description), s(table.concat(F.slash or {}, ", ")), s(F.defaultEnabled ~= false), s(H and (H.title or H.key)) }, "\\t")
     for _, o in ipairs(F.options) do
       if not o.hidden then
       local range, default = o.type == "range" and (o.min .. " to " .. o.max) or "", o.default
@@ -56,7 +58,7 @@ run(
         end
         range = "one of " .. table.concat(labels, ", ")
       end
-      out[#out + 1] = table.concat({ "O", s(o.type), s(o.label), s(default), s(range), s(o.tooltip) }, "\\t")
+      out[#out + 1] = table.concat({ "O", s(o.type), s(o.label), s(default), s(range), s(o.tooltip), s(H and o.grid and (H.title or H.key)) }, "\\t")
       end
     end
   end
@@ -71,6 +73,8 @@ const held = new Set(
     .map((a) => a.key)
 );
 
+// "Map Icons'", "Setups'", "Rare Alert's".
+const poss = (n) => (n.endsWith("s") ? n + "'" : n + "'s");
 const md = [];
 let skipping = false;
 for (const line of lines) {
@@ -78,12 +82,15 @@ for (const line of lines) {
   if (p[0] === "F") skipping = held.has(p[1]);
   if (skipping) continue;
   if (p[0] === "F") {
+    const host = p[6] || "";
+    const part = host ? ` Part of ${host}: on only while ${host} is, its switch and settings on ${poss(host)} page.` : "";
     md.push("", `### ${p[2]}`, "", p[3], "");
-    md.push(`On by default: ${p[5] === "true" ? "yes" : "no"}. Toggle: \`/kwf ${p[1]} on|off\`.${p[4] ? ` Commands: \`${p[4]}\`.` : ""}`, "");
+    md.push(`On by default: ${p[5] === "true" ? "yes" : "no"}.${part} Toggle: \`/kwf ${p[1]} on|off\`.${p[4] ? ` Commands: \`${p[4]}\`.` : ""}`, "");
     md.push("| Setting | Default | What it does |", "|---|---|---|");
   } else if (p[0] === "O") {
     const def = p[1] === "toggle" ? (p[3] === "true" ? "On" : "Off") : `${p[3]} (${p[4]})`;
-    md.push(`| ${p[2]} | ${def} | ${p[5]} |`);
+    const where = p[6] ? ` Set in ${poss(p[6])} grid (\`/kwmap\`).` : "";
+    md.push(`| ${p[2]} | ${def} | ${p[5]}${where} |`);
   }
 }
 
