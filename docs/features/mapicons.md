@@ -36,7 +36,21 @@ well with Questie, OpenMap and other popular addons.
    dungeons, which have level ranges; our boats). Minimap pins
    as Questie's copy of HereBeDragons-Pins does them (`C_Minimap.GetViewRadius`, `GetPlayerFacing`).
 3. **Townsfolk, the grid and the rest:** see "The full plan" below. The owner wants it all before
-   Map Icons ships (2026-12-10).
+   Map Icons ships (2026-12-10). Built the same day (held, in the owner's test):
+   - `Kinds.lua`: every row and how it is found (an NPC flag, an English subtitle, a trainer's
+     class or profession, object names), its atlas, which feature's option each cell is.
+   - Options the grid sets are kept off Blizzard's page: `hidden` (never there) and `grid` (not
+     there on a host's page), in the Registry contract. Setups saves them like any other.
+   - `Grid.lua`: the window (`/kwmap`, the settings page's button, a button in the world map's
+     corner), the parts' own switches heading the first group.
+   - `Townsfolk.lua`: the QuestieDB scan (400 ids a frame on one ticker, once per session, only
+     once a townsfolk kind is on), world map pins (zone and continent), the minimap's, tooltips, a
+     click for the game's map pin, `/kwmap <kind>` and `/kwmap go <kind>`.
+   - `Zones.lua` from `tools/mapicons-data/gen-zones.js <build>`: each area's map rectangle, so a
+     spawn reaches the world with no client call. The minimap files its icons in 500-yard squares.
+   - Boats: Show On Zone Maps, Show Portals And The Tram, Pin Opacity; portals their own row.
+   - Still to build: vendors, towns grouped on continent maps, minimap rim arrows, the hub search,
+     the note about kinds Questie also shows.
 
 ## The full plan (owner, 2026-12-10)
 
@@ -122,13 +136,14 @@ still takes everything off; a part's switch takes its rows off.
 6. Ship: listings (KW Map Icons, and the bundle's, KW Dungeon Entrances' and KW Boats And
    Zeppelins' pointing to it), CHANGELOG, the hold lifted, the CurseForge project, a release.
 
-**The owner's calls (open).**
+**The owner's calls.**
 
-- Which rows start on. Proposed: flight master, innkeeper, banker, auctioneer, mailbox and
-  transmogrifier on zone maps; nothing on the minimap; the rest off.
-- One release with everything, or dungeons and boats first.
-- Vendors in the first townsfolk release, or after.
-- The quick menu's button: on the world map (proposed), the minimap, or both.
+- Three store pages (2026-12-10): KW Boats And Zeppelins, KW Dungeon Entrances, and KW Map Icons
+  with everything, which is what the bundle carries. One release with everything, vendors in it.
+- Which rows start on: the proposal stands (flight master, innkeeper, banker, auctioneer, mailbox
+  and transmogrifier on zone maps; nothing of the townsfolk on the minimap; the rest off).
+- The quick menu: a button in the world map's corner that opens the grid (a setting hides it).
+  Profession trainers are one row, with Only Trainers Of My Professions, not a row each.
 
 ## Working with the others
 

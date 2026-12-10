@@ -387,6 +387,7 @@ ns.blurb = "Map pins at every dungeon and raid door"
 ns.options = {
 	{
 		key = "dungeonZone",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "toggle",
 		label = "Dungeons On Zone Maps",
 		tooltip = "Shows dungeon entrances on zone maps.",
@@ -394,6 +395,7 @@ ns.options = {
 	},
 	{
 		key = "dungeonContinent",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "toggle",
 		label = "Dungeons On Continent Maps",
 		tooltip = "Shows dungeon entrances on the continent maps and the world map.",
@@ -401,6 +403,7 @@ ns.options = {
 	},
 	{
 		key = "raidZone",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "toggle",
 		label = "Raids On Zone Maps",
 		tooltip = "Shows raid entrances on zone maps.",
@@ -408,6 +411,7 @@ ns.options = {
 	},
 	{
 		key = "raidContinent",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "toggle",
 		label = "Raids On Continent Maps",
 		tooltip = "Shows raid entrances on the continent maps and the world map.",
@@ -415,6 +419,7 @@ ns.options = {
 	},
 	{
 		key = "dungeonSize",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "range",
 		label = "Dungeon Icon Size",
 		tooltip = "How big a dungeon's icon is on the map. A pin that holds a dungeon and a raid takes the dungeon's look.",
@@ -425,6 +430,7 @@ ns.options = {
 	},
 	{
 		key = "raidSize",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "range",
 		label = "Raid Icon Size",
 		tooltip = "How big a raid's icon is on the map.",
@@ -435,6 +441,7 @@ ns.options = {
 	},
 	{
 		key = "dungeonAlpha",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "range",
 		label = "Dungeon Icon Opacity",
 		tooltip = "100 is solid. Lower lets the map show through a dungeon's icon.",
@@ -445,6 +452,7 @@ ns.options = {
 	},
 	{
 		key = "raidAlpha",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "range",
 		label = "Raid Icon Opacity",
 		tooltip = "100 is solid. Lower lets the map show through a raid's icon.",

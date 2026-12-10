@@ -42,6 +42,17 @@ end
 local root = __ns
 local ns = root.features.transports
 
+-- Sets an option as the player would: its control on the settings page, or, for one Map Icons' grid
+-- sets (kept off the page while Boats And Zeppelins is its part), through root.SetOption as the grid does.
+local function SetOpt(key, value)
+	local setting = RegisteredSettings["KroolWorldForever_transports_" .. key]
+	if setting then
+		setting:SetValue(value)
+	else
+		root.SetOption(ns, key, value)
+	end
+end
+
 -- The pins the map shows now.
 local function Shown()
 	local out = {}
@@ -284,7 +295,7 @@ OpenMap(947)
 check("the world map: every dock of both continents", #Shown(), 20)
 
 capture(function()
-	RegisteredSettings["KroolWorldForever_transports_continent"]:SetValue(false)
+	SetOpt("continent", false)
 end)
 check("continent maps off: the option is saved", db.continent, false)
 check("continent maps off: the world map clears at once", #Shown(), 0)
@@ -293,8 +304,8 @@ check("continent maps off: Kalimdor shows none", #Shown(), 0)
 OpenMap(1439)
 check("continent maps off: a zone still shows its docks", #Shown(), 3)
 capture(function()
-	RegisteredSettings["KroolWorldForever_transports_continent"]:SetValue(true)
-	RegisteredSettings["KroolWorldForever_transports_size"]:SetValue(30)
+	SetOpt("continent", true)
+	SetOpt("size", 30)
 end)
 check("pin size changes at once", Shown()[1].width, 30)
 
@@ -389,6 +400,30 @@ portal.scripts.OnEnter(portal)
 check("portal tooltip: what it is", GameTooltip.title, "Portal")
 check("portal tooltip: where it goes", has(GameTooltip.lines, "To Stormwind City"), true)
 check("portal tooltip: where it is", has(GameTooltip.lines, "Alterac Mountains"), true)
+-- Map Icons' grid: zone maps, portals and opacity, each its own switch.
+capture(function()
+	SetOpt("portals", false)
+end)
+check("Show Portals And The Tram off: the portal goes", PinFor("Portal to Stormwind City"), nil)
+check("the airship stop stays", PinFor("Zeppelin to Zephras Isle") ~= nil, true)
+capture(function()
+	SetOpt("portals", true)
+	SetOpt("zone", false)
+end)
+check("Show On Zone Maps off: the zone's docks go", PinFor("Zeppelin to Zephras Isle"), nil)
+check("the portal is a zone map's only: it stays", PinFor("Portal to Stormwind City") ~= nil, true)
+OpenMap(1414)
+check("continent maps keep their docks", #Shown(), 11)
+OpenMap(1416)
+capture(function()
+	SetOpt("zone", true)
+	SetOpt("alpha", 40)
+end)
+near("Pin Opacity", PinFor("Zeppelin to Zephras Isle").alpha, 0.4)
+capture(function()
+	SetOpt("alpha", 100)
+end)
+near("and back", PinFor("Zeppelin to Zephras Isle").alpha, 1)
 OpenMap(1415)
 check("the continent map: no portal pin", PinFor("Portal to Stormwind City"), nil)
 check("the continent map: the airship stop still shows", PinFor("Zeppelin to Zephras Isle") ~= nil, true)
@@ -790,14 +825,14 @@ check("OpenMap: over its art", sw.level, 2401)
 OpenMap(1439)
 check("OpenMap's map on a zone: every dock, portals and tram stops too", #Shown(), placeable)
 capture(function()
-	RegisteredSettings["KroolWorldForever_transports_continent"]:SetValue(false)
+	SetOpt("continent", false)
 end)
 OpenMap(1414)
 check("OpenMap's map, continent maps off: none on a continent", #Shown(), 0)
 OpenMap(1439)
 check("OpenMap's map, continent maps off: a zone still shows them", #Shown(), placeable)
 capture(function()
-	RegisteredSettings["KroolWorldForever_transports_continent"]:SetValue(true)
+	SetOpt("continent", true)
 end)
 
 OpenMap(1414)
@@ -869,12 +904,12 @@ OpenMapAPI = nil
 OpenMap(here)
 check("no OpenMap: the pins show", #Shown(), before)
 local alone = capture(function()
-	RegisteredSettings["KroolWorldForever_transports_openMap"]:SetValue(true)
+	SetOpt("openMap", true)
 end)
 check("turned on without OpenMap: says it waits for OpenMap", has(alone, "OpenMap addon is not loaded"), true)
 check("turned on without OpenMap: Blizzard's map unchanged", #Shown(), before)
 capture(function()
-	RegisteredSettings["KroolWorldForever_transports_openMap"]:SetValue(false)
+	SetOpt("openMap", false)
 end)
 
 local mine = 0

@@ -43,6 +43,9 @@ function CreateFrame(kind, name, parent)
 	function f:SetMouseClickEnabled(on)
 		self.clicks = on
 	end
+	function f:SetAlpha(a)
+		self.alpha = a
+	end
 	return f
 end
 

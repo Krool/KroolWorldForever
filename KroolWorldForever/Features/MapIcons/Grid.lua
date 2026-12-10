@@ -1,0 +1,369 @@
+-- Map Icons' grid: every kind (Kinds.lua) on a row, with its switches for zone maps, continent maps
+-- and the minimap, and its size and opacity (docs/features/mapicons.md, "The full plan"). Each cell is
+-- an option of Map Icons or of the part that draws the kind, set through root.SetOption, so Setups
+-- saves it like any other. A kind without a cell (portals on continent maps) shows a dash.
+--
+-- Opened by /kwmap, the settings page's button, and a small button on the world map.
+
+local _, root = ...
+local ns = root.Feature("mapicons")
+local UI = root.UI
+
+local W, H = 660, 560
+local ROW = 26
+local CHECKS = { "zone", "continent", "minimap" }
+local SLIDERS = { "size", "alpha" }
+-- Where each column's middle is, from the row's left edge.
+local X = { zone = 262, continent = 338, minimap = 414, size = 486, alpha = 572 }
+local HEAD = {
+	zone = "Zone Maps",
+	continent = "Continent\nMaps",
+	minimap = "Minimap",
+	size = "Size",
+	alpha = "Opacity",
+}
+local GREY = { 0.5, 0.5, 0.5 }
+
+local frame
+
+local function Option(F, key)
+	for _, o in ipairs(F and F.options or {}) do
+		if o.key == key then
+			return o
+		end
+	end
+	return nil
+end
+
+-- A size or opacity cell's range: min, max, step, default; nil for a kind without it.
+local function Range(kind, cell)
+	if kind.part then
+		local o = Option(ns.Cell(kind, cell))
+		if o and o.type == "range" then
+			return o.min, o.max, o.step or 1, o.default
+		end
+		return nil
+	end
+	local r = cell == "size" and ns.FOLK_SIZE or ns.FOLK_ALPHA
+	return r.min, r.max, r.step, r.default
+end
+
+local function Set(kind, cell, value)
+	local F, key = ns.Cell(kind, cell)
+	if not F then
+		return
+	end
+	root.SetOption(F, key, value)
+	if F ~= ns then
+		ns.Redraw() -- (a part's option: its own pins follow; the minimap and the grid are ours)
+	end
+end
+
+local WHERE = {
+	zone = "on zone maps (and city maps)",
+	continent = "on continent maps",
+	minimap = "on the minimap, when one is near",
+}
+
+local function CellTip(kind, cell)
+	if not kind then
+		return nil
+	end
+	if not ns.Cell(kind, cell) then
+		return kind.label, { "Not " .. WHERE[cell] .. "." .. (kind.tip and (" " .. kind.tip) or "") }
+	end
+	local lines = { "Shows " .. kind.label:lower() .. " " .. WHERE[cell] .. "." }
+	if kind.tip then
+		lines[#lines + 1] = kind.tip
+	end
+	if kind.part then
+		local P = root.features[kind.part]
+		if P and not P.enabled then
+			lines[#lines + 1] = "|cffff8080" .. (P.title or kind.part) .. " is off: its switch is at the top of this group.|r"
+		end
+	elseif ns.folkMissing then
+		lines[#lines + 1] = "|cffff8080Townsfolk need the QuestieDB addon.|r"
+	end
+	return kind.label, lines
+end
+
+local function Pct(cell, v)
+	return cell == "alpha" and (math.floor(v + 0.5) .. "%") or tostring(math.floor(v + 0.5))
+end
+
+local function NewRow(parent, kind)
+	local r = CreateFrame("Frame", nil, parent)
+	r:SetHeight(ROW)
+	r.kind = kind
+	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon:SetSize(18, 18)
+	r.icon:SetPoint("LEFT", 6, 0)
+	r.icon:SetAtlas(kind.atlas)
+	r.label = UI.Text(r, "GameFontHighlight")
+	r.label:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+	r.label:SetWidth(X.zone - 60)
+	r.label:SetWordWrap(false)
+	r.label:SetText(kind.label)
+	r.cells = {}
+	for _, cell in ipairs(CHECKS) do
+		if ns.Cell(kind, cell) then
+			local cb = UI.Check(r, 24, function(_, on)
+				Set(kind, cell, on)
+			end)
+			cb:SetPoint("CENTER", r, "LEFT", X[cell], 0)
+			UI.Tip(cb, function()
+				return CellTip(kind, cell)
+			end)
+			r.cells[cell] = cb
+		else
+			local dash = CreateFrame("Frame", nil, r)
+			dash:SetSize(24, 24)
+			dash:SetPoint("CENTER", r, "LEFT", X[cell], 0)
+			local t = UI.Text(dash, "GameFontDisable", "CENTER")
+			t:SetPoint("CENTER")
+			t:SetText("-")
+			UI.Tip(dash, function()
+				return CellTip(kind, cell)
+			end)
+		end
+	end
+	for _, cell in ipairs(SLIDERS) do
+		local min, max, step = Range(kind, cell)
+		if min then
+			local value
+			local sl = UI.Slider(r, 56, min, max, step, function(v)
+				v = math.floor(v + 0.5)
+				value:SetText(Pct(cell, v))
+				Set(kind, cell, v)
+			end)
+			sl:SetPoint("RIGHT", r, "LEFT", X[cell] + 22, 0)
+			value = UI.Text(r, "GameFontHighlightSmall", "LEFT")
+			value:SetPoint("LEFT", sl, "RIGHT", 4, 0)
+			sl.value = value
+			UI.Tip(sl, function()
+				local v = ns.CellValue(kind, cell)
+				return kind.label .. (cell == "size" and " Size" or " Opacity"), {
+					(cell == "size" and "How big their icons are on the world map" or "How solid their icons are on the world map, and on the minimap")
+						.. (v and (": " .. Pct(cell, v)) or "")
+						.. ". Drag, or turn the mouse wheel over it.",
+				}
+			end)
+			r.cells[cell] = sl
+		end
+	end
+	return r
+end
+
+-- A group's header: its name, and for Dungeons And Travel the parts' own switches.
+local function NewHeader(parent, g)
+	local h = CreateFrame("Frame", nil, parent)
+	h.tall = g == 1 and 50 or 30
+	h:SetHeight(h.tall)
+	h.text = UI.Text(h, "GameFontNormal")
+	h.text:SetPoint("TOPLEFT", 4, -8)
+	h.text:SetText(ns.GROUPS[g])
+	h.line = UI.Divider(h, W - 60)
+	h.line:SetPoint("TOPLEFT", h.text, "BOTTOMLEFT", 0, -3)
+	h.note = UI.Text(h, "GameFontDisableSmall")
+	h.note:SetPoint("LEFT", h.text, "RIGHT", 10, 0)
+	h.parts = {}
+	if g == 1 then
+		-- The parts in the order of their rows (Dungeon Entrances, then Boats And Zeppelins).
+		local list, seen = {}, {}
+		for _, kind in ipairs(ns.KINDS) do
+			local P = kind.part and root.features[kind.part]
+			if P and not seen[P] and root.HostOf(P) == ns then
+				seen[P] = true
+				list[#list + 1] = P
+			end
+		end
+		local x = 4
+		for _, P in ipairs(list) do
+			local cb = UI.Check(h, 22, function(_, on)
+				root.SetOption(P, "enabled", on)
+				ns.Redraw()
+			end)
+			cb:SetPoint("TOPLEFT", x, -26)
+			local label = UI.Text(h, "GameFontHighlightSmall")
+			label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+			label:SetText(P.title or P.key)
+			UI.Tip(cb, function()
+				return P.title or P.key, { P.description or "", "Off: none of its icons show, on any map." }
+			end)
+			h.parts[#h.parts + 1] = { cb = cb, P = P }
+			x = x + 34 + (label:GetStringWidth() or 120)
+		end
+	end
+	return h
+end
+
+local function Build()
+	frame = UI.Window(root.ID.prefix .. "MapIconsFrame", "Map Icons", W, H, ns.icon)
+	frame:SetFrameStrata("DIALOG") -- (over the world map it is opened from)
+	local top = -58
+	for cell, text in pairs(HEAD) do
+		local t = UI.Text(frame, "GameFontNormalSmall", "CENTER")
+		t:SetText(text) -- (placed by PlaceHeads)
+		frame["head_" .. cell] = t
+	end
+	frame.banner = UI.Text(frame, "GameFontHighlightSmall")
+	frame.banner:SetPoint("TOPLEFT", 68, -34)
+	frame.banner:SetWidth(W - 90)
+	frame.banner:SetWordWrap(false)
+	frame.banner:SetText("Which icons show where. Click one on a map to put the map pin on it.")
+	frame.content = UI.ScrollList(frame, top - 30, 28)
+	frame.content:SetWidth(W - 50)
+	frame.rows, frame.headers = {}, {}
+	local y = 0
+	for g = 1, #ns.GROUPS do
+		local h = NewHeader(frame.content, g)
+		h:SetPoint("TOPLEFT", 0, -y)
+		h:SetPoint("RIGHT", frame.content, "RIGHT")
+		y = y + h.tall
+		frame.headers[g] = h
+		for _, kind in ipairs(ns.KINDS) do
+			if kind.group == g and (kind.part or ns.ForMyClass(kind)) and (not kind.part or root.features[kind.part]) then
+				local r = NewRow(frame.content, kind)
+				r:SetPoint("TOPLEFT", 0, -y)
+				r:SetPoint("RIGHT", frame.content, "RIGHT")
+				y = y + ROW
+				frame.rows[#frame.rows + 1] = r
+			end
+		end
+		y = y + 6
+	end
+	frame.content:SetHeight(y)
+
+	frame.note = UI.Text(frame, "GameFontDisableSmall")
+	frame.note:SetPoint("BOTTOMLEFT", 14, 10)
+	frame.note:SetWordWrap(false)
+	frame.gear = UI.IconButton(frame, 18, UI.GEAR_ICON, function()
+		UI.HandOff(frame)
+		root.OpenSettings(ns)
+	end)
+	frame.gear:SetPoint("BOTTOMRIGHT", -12, 6)
+	UI.Tip(frame.gear, function()
+		return "Settings", { "Map Icons' other options: the minimap's icon size, whose townsfolk show, the world map button." }
+	end)
+	frame.opacity, frame.opacityText = UI.OpacitySlider(frame)
+	frame.opacity:SetPoint("RIGHT", frame.gear, "LEFT", -12, 0)
+	frame.note:SetPoint("RIGHT", frame.opacityText, "LEFT", -10, 0)
+	frame:HookScript("OnShow", function()
+		ns.RefreshGrid()
+	end)
+end
+
+-- The column headers sit over each column's middle (the sliders' middle for Size and Opacity).
+local function PlaceHeads()
+	for cell in pairs(HEAD) do
+		local t = frame["head_" .. cell]
+		t:ClearAllPoints()
+		local mid = X[cell] + ((cell == "size" or cell == "alpha") and 6 or 0)
+		t:SetPoint("BOTTOM", frame, "TOPLEFT", 10 + mid, -84)
+	end
+end
+
+function ns.RefreshGrid()
+	if not frame or not frame:IsShown() then
+		return
+	end
+	for _, h in ipairs(frame.headers) do
+		for _, p in ipairs(h.parts) do
+			p.cb:SetChecked(type(p.P.db) == "table" and p.P.db.enabled and true or false)
+		end
+	end
+	local folk = frame.headers[2]
+	if folk then
+		if ns.folkMissing then
+			folk.note:SetText("|cffff8080needs the QuestieDB addon|r")
+		elseif ns.FolkScanning() then
+			folk.note:SetText("reading QuestieDB...")
+		elseif ns.FolkFound() then
+			folk.note:SetText("from QuestieDB")
+		else
+			folk.note:SetText("from QuestieDB, once one is on")
+		end
+	end
+	for _, r in ipairs(frame.rows) do
+		local kind = r.kind
+		local off = kind.part and not (root.features[kind.part] and root.features[kind.part].enabled)
+		if off then
+			r.label:SetTextColor(GREY[1], GREY[2], GREY[3])
+			r.icon:SetDesaturated(true)
+		else
+			r.label:SetTextColor(1, 1, 1)
+			r.icon:SetDesaturated(false)
+		end
+		for _, cell in ipairs(CHECKS) do
+			local cb = r.cells[cell]
+			if cb then
+				cb:SetChecked(ns.CellOn(kind, cell))
+			end
+		end
+		for _, cell in ipairs(SLIDERS) do
+			local sl = r.cells[cell]
+			if sl then
+				local _, _, _, default = Range(kind, cell)
+				local v = ns.CellValue(kind, cell) or default
+				UI.SliderSet(sl, v)
+				sl.value:SetText(Pct(cell, v))
+			end
+		end
+	end
+	frame.note:SetText(ns.HubStatus())
+end
+
+function ns.OpenGrid()
+	if not frame then
+		Build()
+		PlaceHeads()
+	end
+	frame:Show()
+	frame:Raise()
+	ns.RefreshGrid()
+end
+
+function ns.HideGrid()
+	if frame then
+		frame:Hide()
+	end
+end
+
+function ns.ToggleGrid()
+	if frame and frame:IsShown() then
+		frame:Hide()
+	else
+		ns.OpenGrid()
+	end
+end
+
+function ns.GridFrame()
+	return frame
+end
+
+-- ---------------------------------------------------------------- the world map's button
+
+local button
+
+function ns.RefreshMapButton()
+	local map = WorldMapFrame
+	local want = ns.enabled and ns.db.mapButton ~= false
+	if not button then
+		if not want or type(map) ~= "table" or type(map.ScrollContainer) ~= "table" then
+			return
+		end
+		button = UI.IconButton(map.ScrollContainer, 24, ns.icon, function()
+			ns.ToggleGrid()
+		end)
+		button:SetPoint("BOTTOMRIGHT", map.ScrollContainer, "BOTTOMRIGHT", -8, 8)
+		button:SetFrameLevel((map.ScrollContainer:GetFrameLevel() or 0) + 200)
+		UI.Tip(button, function()
+			return "Map Icons", { "Which icons show where: " .. ns.slash[1] .. " opens it too.", "|cffaaaaaaHide this button in Map Icons' settings.|r" }
+		end)
+	end
+	button:SetShown(want and true or false)
+end
+
+function ns.MapButton()
+	return button
+end

@@ -1,4 +1,5 @@
--- Map Icons on the minimap: the parts' icons near the player (docs/features/mapicons.md).
+-- Map Icons on the minimap: the parts' icons and the townsfolk near the player
+-- (docs/features/mapicons.md).
 --
 -- Placed with the math of HereBeDragons-Pins (BSD; not embedded): the gap between the player and
 -- the icon in the world, over C_Minimap.GetViewRadius() yards, from the minimap's center. World x
@@ -8,7 +9,8 @@
 -- set to float on the edge.
 --
 -- One ticker, while Map Icons is on and a kind is set to show there. Inside an instance the client
--- keeps the player's position from addons, and nothing shows.
+-- keeps the player's position from addons, and nothing shows. The icons are filed by continent in
+-- squares of ns.CELL yards, and a tick looks only at the squares the minimap can reach.
 
 local _, root = ...
 local ns = root.Feature("mapicons")
@@ -16,6 +18,7 @@ local ns = root.Feature("mapicons")
 ns.TICK = 0.1 -- seconds between moves
 ns.REBUILD = 20 -- ticks between asking the parts again (their switches and looks)
 ns.EDGE = 0.9 -- of the radius: past it an icon is hidden
+ns.CELL = 500 -- yards: the side of a square the icons are filed in
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
@@ -26,7 +29,7 @@ local function Num(v)
 end
 
 local pins = {}
-local items -- the parts' icons, by continent: { [continent] = { item, ... } }
+local items -- the icons, by continent and square: { [continent] = { [cx] = { [cy] = { item, ... } } } }
 local ticks = 0
 
 local function Mini()
@@ -71,7 +74,19 @@ local function Radius()
 	return ok and Num(r) and r > 0 and r or nil
 end
 
--- Asks each part that is on for its icons, sorted by continent.
+local function File(it)
+	if not (Num(it.continent) and Num(it.x) and Num(it.y)) then
+		return
+	end
+	local cx, cy = math.floor(it.x / ns.CELL), math.floor(it.y / ns.CELL)
+	local c = items[it.continent] or {}
+	items[it.continent] = c
+	c[cx] = c[cx] or {}
+	c[cx][cy] = c[cx][cy] or {}
+	table.insert(c[cx][cy], it)
+end
+
+-- Asks each part that is on, and the townsfolk, for their icons, filed by continent and square.
 local function Build()
 	items = {}
 	for _, P in ipairs(root.PartsOf(ns)) do
@@ -79,11 +94,16 @@ local function Build()
 			local ok, list = root.TryQuiet(P, "minimap", P.MinimapPins, ns.Wants)
 			if ok and type(list) == "table" then
 				for _, it in ipairs(list) do
-					if Num(it.continent) and Num(it.x) and Num(it.y) then
-						items[it.continent] = items[it.continent] or {}
-						table.insert(items[it.continent], it)
-					end
+					File(it)
 				end
+			end
+		end
+	end
+	if ns.FolkMinimapPins then
+		local ok, list = root.TryQuiet(ns, "minimap townsfolk", ns.FolkMinimapPins, ns.Wants)
+		if ok and type(list) == "table" then
+			for _, it in ipairs(list) do
+				File(it)
 			end
 		end
 	end
@@ -159,20 +179,32 @@ function ns.UpdateMinimap()
 	local size = tonumber(ns.db.minimapSize) or 16
 	local level = (mini:GetFrameLevel() or 0) + 5
 	local n = 0
-	for _, it in ipairs(items[continent] or {}) do
-		local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing)
-		if dx then
-			n = n + 1
-			local pin = pins[n] or NewPin(mini)
-			pins[n] = pin
-			pin.item = it
-			pin:SetSize(size, size)
-			pin:SetAlpha(it.alpha or 1)
-			pin:SetFrameLevel(level)
-			pin.icon:SetAtlas(it.atlas)
-			pin:ClearAllPoints()
-			pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
-			pin:Show()
+	local c = items[continent]
+	if c then
+		local reach = math.ceil(radius / ns.CELL)
+		local pcx, pcy = math.floor(px / ns.CELL), math.floor(py / ns.CELL)
+		for cx = pcx - reach, pcx + reach do
+			local col = c[cx]
+			if col then
+				for cy = pcy - reach, pcy + reach do
+					for _, it in ipairs(col[cy] or {}) do
+						local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing)
+						if dx then
+							n = n + 1
+							local pin = pins[n] or NewPin(mini)
+							pins[n] = pin
+							pin.item = it
+							pin:SetSize(size, size)
+							pin:SetAlpha(it.alpha or 1)
+							pin:SetFrameLevel(level + (it.level or 0))
+							pin.icon:SetAtlas(it.atlas)
+							pin:ClearAllPoints()
+							pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
+							pin:Show()
+						end
+					end
+				end
+			end
 		end
 	end
 	HideFrom(n + 1)

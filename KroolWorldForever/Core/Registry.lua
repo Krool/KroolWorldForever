@@ -9,6 +9,9 @@
 --                   choices=}, ... }
 --                                     a "choice" is a dropdown of string values:
 --                                     choices = { {value="CTRL", label="Ctrl"}, ... }, default one of them
+--                                     hidden = true: never on Blizzard's page (the feature's own window
+--                                     sets it; Setups still saves it). grid = true: off the page only
+--                                     where the feature is a part, as its host's grid sets it (Map Icons)
 --   ns.slash = { "/fqt", "/questtrash" }; ns.OnSlash(msg)   (while the feature is off its commands
 --                                     only answer "is off" and how to turn it on)
 --   ns.OnLoad()                       saved variables ready (ns.db is the feature's slice)

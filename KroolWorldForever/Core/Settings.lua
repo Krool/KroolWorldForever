@@ -68,8 +68,10 @@ local function AddOption(category, F, opt)
 	end
 end
 
--- One feature's page: its Enabled checkbox, window button, actions, then its declared options.
-local function FillCategory(category, F)
+-- One feature's page: its Enabled checkbox, window button, actions, then its declared options. An
+-- option marked hidden is never here, and one marked grid is not here on a host's page (hosted): the
+-- host's own window sets those.
+local function FillCategory(category, F, hosted)
 	local key = F.key
 	local enabled = Settings.RegisterAddOnSetting(
 		category,
@@ -101,18 +103,21 @@ local function FillCategory(category, F)
 		end
 	end
 	for _, opt in ipairs(F.options) do
-		local setting = AddOption(category, F, opt)
-		F.settingObjects[opt.key] = setting
-		if setting and F.OnOptionChanged then
-			OnChange(setting, function(value)
-				F.OnOptionChanged(opt.key, value)
-			end)
+		if not opt.hidden and not (hosted and opt.grid) then
+			local setting = AddOption(category, F, opt)
+			F.settingObjects[opt.key] = setting
+			if setting and F.OnOptionChanged then
+				OnChange(setting, function(value)
+					F.OnOptionChanged(opt.key, value)
+				end)
+			end
 		end
 	end
 end
 
 -- A feature's page, then each of its parts (root.ID.parts) under a header with the part's title:
--- the part's own Enabled box, buttons and options. A part opens to its host's page.
+-- the part's own Enabled box, buttons and options (not those its host's grid sets). A part opens to
+-- its host's page.
 local function FillHost(category, F)
 	FillCategory(category, F)
 	for _, P in ipairs(root.PartsOf(F)) do
@@ -121,7 +126,7 @@ local function FillHost(category, F)
 			if CreateSettingsListSectionHeaderInitializer and SettingsPanel then
 				SettingsPanel:GetLayout(category):AddInitializer(CreateSettingsListSectionHeaderInitializer(P.title or P.key, P.description))
 			end
-			FillCategory(category, P)
+			FillCategory(category, P, true)
 		end)
 	end
 end

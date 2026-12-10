@@ -44,9 +44,19 @@ local function kw(msg)
 		SlashCmdList.KROOLWORLDFOREVER(msg)
 	end)
 end
+-- Sets an option as the player would: its control on the settings page, or (an option the grid
+-- sets, kept off the page) through root.SetOption, as the grid does.
 local function set(key, value, feature)
 	capture(function()
-		RegisteredSettings["KroolWorldForever_" .. (feature or "mapicons") .. "_" .. key]:SetValue(value)
+		local setting = RegisteredSettings["KroolWorldForever_" .. (feature or "mapicons") .. "_" .. key]
+		if setting then
+			setting:SetValue(value)
+		else
+			__ns.SetOption(__ns.features[feature or "mapicons"], key, value)
+			if feature and feature ~= "mapicons" then
+				__ns.features.mapicons.Redraw() -- (the grid does this after a part's option)
+			end
+		end
 	end)
 end
 
@@ -117,13 +127,18 @@ check("hub: no Dungeon Entrances card", cards:find("entrances", 1, true), nil)
 check("hub: no Boats And Zeppelins card", cards:find("transports", 1, true), nil)
 check("hub: the other features keep theirs", cards:find("lootbrowser", 1, true) ~= nil, true)
 
--- One page: Map Icons' own options, then each part under a header, with its Enabled box.
-local page = RegisteredSettings.KroolWorldForever_mapicons_minimapDungeons.category
+-- One page: Map Icons' own options, then each part under a header, with its Enabled box. What the
+-- grid sets (every kind's cells) is not on the page.
+local page = RegisteredSettings.KroolWorldForever_mapicons_minimapSize.category
 check("Map Icons has its page", page and page.name, "Map Icons")
 check("Dungeon Entrances' switch is on Map Icons' page", RegisteredSettings.KroolWorldForever_entrances_enabled.category, page)
-check("its options too", RegisteredSettings.KroolWorldForever_entrances_dungeonSize.category, page)
 check("Boats And Zeppelins' switch is on Map Icons' page", RegisteredSettings.KroolWorldForever_transports_enabled.category, page)
-check("its options too", RegisteredSettings.KroolWorldForever_transports_size.category, page)
+check("its options the grid does not set are too", RegisteredSettings.KroolWorldForever_transports_openMap.category, page)
+check("a part's grid option is off the page", RegisteredSettings.KroolWorldForever_entrances_dungeonSize, nil)
+check("so is the boats' size", RegisteredSettings.KroolWorldForever_transports_size, nil)
+check("a minimap switch is off the page", RegisteredSettings.KroolWorldForever_mapicons_minimapDungeons, nil)
+check("a townsfolk cell is off the page", RegisteredSettings.KroolWorldForever_mapicons_bankZone, nil)
+check("whose townsfolk show is on it", RegisteredSettings.KroolWorldForever_mapicons_folkFaction.category, page)
 check("a header names Dungeon Entrances", SettingsButtons["header: Dungeon Entrances"] ~= nil, true)
 check("a header names Boats And Zeppelins", SettingsButtons["header: Boats And Zeppelins"] ~= nil, true)
 check("a part opens Map Icons' page", E.category, page)
@@ -325,12 +340,15 @@ check("on again: back", #Shown() >= 1, true)
 set("minimapDungeons", false)
 set("minimapRaids", false)
 set("minimapBoats", false)
+check("portals still on: the ticker runs", LiveTickers(), 1)
+set("minimapPortals", false)
 check("no kind on the minimap: no ticker", LiveTickers(), 0)
 check("and no icons", #Shown(), 0)
 set("minimapBoats", true)
 check("a kind on: one ticker", LiveTickers(), 1)
 set("minimapDungeons", true)
 set("minimapRaids", true)
+set("minimapPortals", true)
 check("still one ticker", LiveTickers(), 1)
 
 -- The minimap hidden: nothing.
@@ -344,10 +362,10 @@ check("shown again: back", #Shown() >= 1, true)
 -- ---------------------------------------------------------------- commands and the hub
 
 out = capture(function()
-	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("")
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("help")
 end)
-check("/kwmap names /kwe", has(out, "/kwe"), true)
-check("/kwmap names /kwb", has(out, "/kwb"), true)
+check("/kwmap help names /kwe", has(out, "/kwe"), true)
+check("/kwmap help names /kwb", has(out, "/kwb"), true)
 OpenedCategory = nil
 capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("settings")
@@ -357,17 +375,437 @@ local status = ns.HubStatus()
 check("hub status: the dungeons", status:find("dungeons and raids", 1, true) ~= nil or status:find("Here:", 1, true) ~= nil, true)
 kw("entrances off")
 kw("transports off")
-check("hub status: no kind on", ns.HubStatus(), "No kind is on")
+check("hub status: both parts off, the townsfolk say what they need", ns.HubStatus(), "townsfolk need QuestieDB")
 kw("entrances on")
 kw("transports on")
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("bank")
+end)
+check("/kwmap bank without QuestieDB: says it needs it", has(out, "need the QuestieDB addon"), true)
+
+-- ---------------------------------------------------------------- the zone table
+
+local Z = ns.Zones
+check("zones: from the allowlist's build", type(Z.build), "string")
+check("zones: Stormwind City's area is its map", Z[1519] and Z[1519].ui, 1453)
+check("zones: Orgrimmar's", Z[1637] and Z[1637].ui, 1454)
+check("zones: a dungeon's own map is left out (the Deadmines, 1581)", Z[1581], nil)
+-- Alterac Mountains (area 36): OpenMap's spot for City of Dalaran's door, 8.5 by 59.3, is where
+-- Dungeon Entrances put it (393.1, 545.3).
+local zc, zx, zy = ns.WorldOf(36, 8.5, 59.3)
+check("zones: a spot to the world: the continent", zc, 0)
+check("zones: world x", math.abs(zx - 393.1) < 0.2, true)
+check("zones: world y", math.abs(zy - 545.3) < 0.2, true)
+check("zones: an area with no map: nothing", ns.WorldOf(99999, 50, 50), nil)
+
+-- ---------------------------------------------------------------- townsfolk
+
+-- The test world's maps (transports/world.lua) in place of the game's: Stormwind City, Ironforge,
+-- Durotar.
+ns.Zones = {
+	build = Z.build,
+	[1519] = { ui = 1453, continent = 0, top = -8100, bottom = -9300, left = 1700, right = 100 },
+	[1537] = { ui = 1455, continent = 0, top = -4600, bottom = -5100, left = -1000, right = -1700 },
+	[14] = { ui = 1411, continent = 1, top = 2000, bottom = -1500, left = -3700, right = -5600 },
+}
+-- Stormwind (50, 50) is world -8700, 900.
+local wc, wx, wy = ns.WorldOf(1519, 50, 50)
+check("a Stormwind spot: Eastern Kingdoms", wc, 0)
+near("its world x", wx, -8700)
+near("its world y", wy, 900)
+
+-- The player: an Alliance mage who knows Blacksmithing.
+function UnitClass()
+	return "Mage", "MAGE", 8
+end
+Skills = { [164] = 75 }
+C_SkillInfo = {
+	GetSkillLineInfoByID = function(id)
+		return { rank = Skills[id] or 0, modifier = 0 }
+	end,
+}
+
+-- QuestieDB: a few NPCs and objects, read as QuestieDB hands them over (lib.Npc, lib.Object, flags in
+-- lib.Enum.npcFlags). subName answers in the player's language; GetRaw in English.
+local F = {
+	VENDOR = 128,
+	TRAINER = 16,
+	REPAIR = 4096,
+	FLIGHT_MASTER = 8192,
+	SPIRIT_HEALER = 16384,
+	INNKEEPER = 65536,
+	BANKER = 131072,
+	BATTLEMASTER = 1048576,
+	AUCTIONEER = 2097152,
+	STABLEMASTER = 4194304,
+	BARBER = 268435456,
+	TRANSMOGRIFIER = 536870912,
+}
+local SW = 1519
+local NPCS = {
+	[1] = { "Dungar Longdrink", "Gryphon Master", F.FLIGHT_MASTER + 1, "A", { [SW] = { { 50, 50 } } } },
+	[2] = { "Innkeeper Allison", nil, F.INNKEEPER + F.VENDOR, "A", { [SW] = { { 52, 50 } } } },
+	[3] = { "Olivia Burgess", "Banker", F.BANKER, "A", { [SW] = { { 55, 50 } } } },
+	[4] = { "Auctioneer Jaxon", "Auctioneer", F.AUCTIONEER, "AH", { [SW] = { { 57, 50 } } } },
+	[5] = { "Spellweaver Thaldris", "Transmogrifier", F.TRANSMOGRIFIER, "A", { [SW] = { { 60, 50 } } } },
+	[6] = { "Doras", "Wind Rider Master", F.FLIGHT_MASTER, "H", { [14] = { { 50, 50 } } } },
+	[7] = { "Jennea Cannon", "Mage Trainer", F.TRAINER, "A", { [SW] = { { 40, 40 } } }, "Entrenadora de magos" },
+	[8] = { "Ander Germaine", "Warrior Trainer", F.TRAINER, "A", { [SW] = { { 41, 40 } } } },
+	[9] = { "Therum Deepforge", "Expert Blacksmith", F.TRAINER + F.REPAIR, "A", { [SW] = { { 42, 40 } } } },
+	[10] = { "Lilyssia Nightbreeze", "Journeyman Alchemist", F.TRAINER, "A", { [SW] = { { 43, 40 } } } },
+	[11] = { "Woo Ping", "Weapon Master", F.TRAINER, "A", { [SW] = { { 44, 40 } } } },
+	[12] = { "Larimaine Purdue", "Portal Trainer", F.TRAINER, "A", { [SW] = { { 45, 40 } } } },
+	[13] = { "Jenn Langston", "Stable Master", F.STABLEMASTER, "A", { [SW] = { { 46, 40 } } } },
+	[14] = { "A Peddler", "General Goods", F.VENDOR, "A", { [SW] = { { 47, 40 } } } },
+	[15] = { "A Townsperson", nil, 0, "A", { [SW] = { { 48, 40 } } } },
+	[16] = { "Spirit Healer", nil, F.SPIRIT_HEALER, "AH", { [SW] = { { 30, 30 } }, [1537] = { { 50, 50 } } } },
+	[17] = { "Banker In A Dungeon", "Banker", F.BANKER, "A", { [99999] = { { 50, 50 } } } },
+	[18] = { "Cobbler", "Fishing Trainer", F.TRAINER, "A", { [SW] = { { 49, 40 } } } },
+	[19] = { "Stylist", "Barber", F.BARBER, "A", { [SW] = { { 35, 35 } } } },
+	[20] = { "Battle Herald", "Battlemaster", F.BATTLEMASTER, "A", { [SW] = { { 36, 35 } } } },
+}
+local OBJECTS = {
+	[101] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } } } },
+	[102] = { "Forge", { [SW] = { { 42, 41 } } } },
+	[103] = { "Anvil", { [SW] = { { 42, 42 } } } },
+	[104] = { "Meeting Stone", { [1537] = { { 40, 40 } } } },
+	[105] = { "Barrel", { [SW] = { { 20, 20 } } } },
+}
+local function Ids(t)
+	local ids = {}
+	for id in pairs(t) do
+		ids[#ids + 1] = id
+	end
+	table.sort(ids)
+	return ids
+end
+NpcReads = 0
+local Npc = {
+	GetAllIds = function()
+		return Ids(NPCS)
+	end,
+	name = function(id)
+		return NPCS[id] and NPCS[id][1]
+	end,
+	subName = function(id)
+		return NPCS[id] and (NPCS[id][6] or NPCS[id][2])
+	end,
+	npcFlags = function(id)
+		NpcReads = NpcReads + 1
+		return NPCS[id] and NPCS[id][3] or 0
+	end,
+	friendlyToFaction = function(id)
+		return NPCS[id] and NPCS[id][4]
+	end,
+	spawns = function(id)
+		return NPCS[id] and NPCS[id][5]
+	end,
+	GetRaw = function(id, key)
+		local n = NPCS[id]
+		if not n then
+			return nil
+		end
+		if key == "subName" then
+			return n[2]
+		end
+		if key == "name" then
+			return n[1]
+		end
+		return nil
+	end,
+}
+local Object = {
+	GetAllIds = function()
+		return Ids(OBJECTS)
+	end,
+	name = function(id)
+		return OBJECTS[id] and OBJECTS[id][1]
+	end,
+	spawns = function(id)
+		return OBJECTS[id] and OBJECTS[id][2]
+	end,
+	GetRaw = function(id, key)
+		return key == "name" and OBJECTS[id] and OBJECTS[id][1] or nil
+	end,
+}
+FakeQuestieDB = { Npc = Npc, Object = Object, Enum = { npcFlags = F } }
+GetLibQuestieDB = function()
+	return FakeQuestieDB
+end
+root._ForgetQuestieDB()
+
+-- The scan: a slice a frame on its own ticker, started when Map Icons comes on.
+ns.FOLK_SLICE = 6
+kw("mapicons off")
+kw("mapicons on")
+check("townsfolk: the scan starts", ns.FolkScanning(), true)
+check("townsfolk: on its own ticker", LiveTickers(), 2)
+check("townsfolk: not all at once", NpcReads <= 6, true)
+RunTickers(10)
+check("townsfolk: the scan ends", ns.FolkScanning(), false)
+check("townsfolk: its ticker stops", LiveTickers(), 1)
+local found = ns.FolkFound()
+check("found: the flight master", found.flight and #found.flight, 2)
+check("found: the inn", found.inn and #found.inn, 1)
+check("found: a banker in a dungeon has no place", found.bank and #found.bank, 1)
+check("found: the mailboxes (objects, two spawns)", found.mail and #found.mail, 2)
+check("found: the transmogrifier (Forever's own flag)", found.transmog and #found.transmog, 1)
+check("found: both class trainers", found.classTrainer and #found.classTrainer, 2)
+check("found: three profession trainers", found.profTrainer and #found.profTrainer, 3)
+check("found: the weapon master (by title)", found.weapon and #found.weapon, 1)
+check("found: the portal trainer", found.portalTrainer and #found.portalTrainer, 1)
+check("found: a forge and an anvil", found.forge and #found.forge, 2)
+check("found: the meeting stone", found.meeting and #found.meeting, 1)
+check("found: the spirit healer, twice", found.spirit and #found.spirit, 2)
+check("found: the blacksmith repairs too", found.repair and #found.repair, 1)
+check("found: no plain vendor kind", found.vendor, nil)
+local mage
+for _, spot in ipairs(found.classTrainer) do
+	if spot.name == "Jennea Cannon" then
+		mage = spot
+	end
+end
+check("matched by the English title, whatever the player's language", mage ~= nil, true)
+check("the tooltip's title is the player's language", mage and mage.title, "Entrenadora de magos")
+check("a class trainer's class", mage and mage.classOf, "Mage")
+check("a profession trainer's profession", found.profTrainer[1].prof ~= nil, true)
+
+-- The world map: Stormwind City shows what is on by default (flight masters, innkeepers, bankers,
+-- auctioneers, mailboxes, transmogrifiers).
+local function FolkShown()
+	local names, n = {}, 0
+	for _, pin in ipairs(ns.FolkPins()) do
+		if pin:IsShown() and rawget(pin, "spot") then
+			names[pin.spot.name] = pin
+			n = n + 1
+		end
+	end
+	return names, n
+end
+OpenMap(1453)
+local shown, n = FolkShown()
+check("Stormwind: the default kinds", n, 6)
+check("Stormwind: the flight master", shown["Dungar Longdrink"] ~= nil, true)
+check("Stormwind: a mailbox", shown["Mailbox"] ~= nil, true)
+check("Stormwind: not the trainers (off by default)", shown["Jennea Cannon"], nil)
+check("Stormwind: not Ironforge's mailbox", n, 6)
+local pin = shown["Olivia Burgess"]
+check("a banker's icon", pin and pin.icon.atlas, "banker")
+check("its size", pin and pin.width, 16)
+check("on the map's canvas", pin and pin.anchor, MapCanvas)
+near("where the banker stands: across", pin and pin.px, 550)
+near("and down", pin and pin.py, -300)
+set("bankSize", 24)
+check("Bankers' size", shown["Olivia Burgess"].width, 24)
+set("bankAlpha", 50)
+near("Bankers' opacity", shown["Olivia Burgess"].alpha, 0.5)
+set("bankAlpha", 100)
+ZoomMap(2)
+near("zoomed: the pin keeps its size on screen", pin.scale, 0.5)
+near("zoomed: and its place", pin.px, 1100)
+ZoomMap(1)
+
+-- Its tooltip, and a click puts the game's map pin on it.
+GameTooltip:Reset()
+GameTooltip.title = nil
+pin.scripts.OnEnter(pin)
+check("tooltip: the name", GameTooltip.title, "Olivia Burgess")
+check("tooltip: the title", has(GameTooltip.lines, "<Banker>"), true)
+check("tooltip: the zone", has(GameTooltip.lines, "Stormwind City"), true)
+check("tooltip: the click", has(GameTooltip.lines, "Click"), true)
+Waypoint = nil
+pin.scripts.OnClick(pin, "LeftButton")
+check("a click: the map pin on Stormwind's map", Waypoint and Waypoint.uiMapID, 1453)
+near("at the banker", Waypoint and Waypoint.x, 0.55)
+pin.scripts.OnClick(pin, "RightButton")
+check("a right-click zooms out, as the map's own", WorldMapFrame:GetMapID(), 1415)
+check("the continent: no townsfolk (off by default)", select(2, FolkShown()), 0)
+set("flightContinent", true)
+shown, n = FolkShown()
+check("Flight Masters On Continent Maps: Stormwind's shows", shown["Dungar Longdrink"] ~= nil, true)
+check("not the Horde's, on Kalimdor", shown["Doras"], nil)
+check("only flight masters", n, 1)
+set("flightContinent", false)
+
+-- Each kind's own switch.
+OpenMap(1453)
+set("classTrainerZone", true)
+shown = FolkShown()
+check("Class Trainers: a mage sees the mage trainer", shown["Jennea Cannon"] ~= nil, true)
+check("not the warrior trainer", shown["Ander Germaine"], nil)
+set("profTrainerZone", true)
+shown = FolkShown()
+check("Profession Trainers: the blacksmith", shown["Therum Deepforge"] ~= nil, true)
+check("Profession Trainers: the alchemist", shown["Lilyssia Nightbreeze"] ~= nil, true)
+set("folkProfessions", true)
+shown = FolkShown()
+check("Only Trainers Of My Professions: the blacksmith stays", shown["Therum Deepforge"] ~= nil, true)
+check("the alchemist goes", shown["Lilyssia Nightbreeze"], nil)
+check("so does the fishing trainer", shown["Cobbler"], nil)
+set("folkProfessions", false)
+set("profTrainerZone", false)
+set("classTrainerZone", false)
+set("bankZone", false)
+check("Bankers On Zone Maps off: the banker goes", FolkShown()["Olivia Burgess"], nil)
+set("bankZone", true)
+check("stable masters are a hunter's: not a mage's", ns.Wants("stable"), false)
+set("stableMinimap", true)
+check("not even switched on", ns.Wants("stable"), false)
+set("stableMinimap", false)
+
+-- The other faction: off by default, shown in red when asked for.
+OpenMap(1411)
+check("Durotar: the Horde flight master is left out", FolkShown()["Doras"], nil)
+set("folkFaction", false)
+pin = FolkShown()["Doras"]
+check("Only Your Faction's Townsfolk off: he shows", pin ~= nil, true)
+if pin then
+	GameTooltip:Reset()
+	pin.scripts.OnEnter(pin)
+	check("his tooltip names his faction", has(GameTooltip.lines, "Horde"), true)
+end
+set("folkFaction", true)
+CloseMap()
+check("the map closed: no townsfolk pins", select(2, FolkShown()), 0)
+
+-- The minimap: a kind switched on there shows when near.
+set("bankMinimap", true)
+PlayerPos = { x = -8800, y = 820, continent = 0 } -- 100 yards south of the banker
+RunTickers()
+local bank
+for _, p in ipairs(Shown()) do
+	if p.icon.atlas == "banker" then
+		bank = p
+	end
+end
+check("Bankers On The Minimap: shown", bank ~= nil, true)
+near("north of the player", bank and bank.py, 70 / 3)
+check("under the parts' icons", bank and bank.level, Minimap:GetFrameLevel() + 4)
+if bank then
+	local tip = TipOf(bank)
+	check("its tooltip", tip.title, "Olivia Burgess")
+	check("no click line on the minimap", has(tip.lines, "Click"), false)
+end
+set("bankMinimap", false)
+RunTickers()
+bank = nil
+for _, p in ipairs(Shown()) do
+	if p.icon.atlas == "banker" then
+		bank = p
+	end
+end
+check("off again: gone", bank, nil)
+
+-- /kwmap <kind>: the nearest, and go: the map pin on it.
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("bank")
+end)
+check("/kwmap bank: the nearest banker", has(out, "Olivia Burgess"), true)
+check("/kwmap bank: how far", has(out, "100 yards"), true)
+check("/kwmap bank: the zone", has(out, "Stormwind City"), true)
+Waypoint = nil
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("go mailbox")
+end)
+check("/kwmap go mailbox: the map pin", Waypoint and Waypoint.uiMapID, 1453)
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("ah")
+end)
+check("/kwmap ah: the auctioneer", has(out, "Auctioneer Jaxon"), true)
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("wibble")
+end)
+check("/kwmap <no such kind>: says so", has(out, "No kind called"), true)
+PlayerPos = { x = 0, y = 0, continent = 1 }
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("transmog")
+end)
+check("/kwmap on another continent: none here", has(out, "No transmogrifiers"), true)
+PlayerPos = { x = -11307.8, y = 1681.2, continent = 0 }
+check("hub status: the townsfolk count", ns.HubStatus():find("townsfolk", 1, true) ~= nil, true)
+
+-- ---------------------------------------------------------------- the grid
+
+local function Click(cb, on)
+	cb.GetChecked = function()
+		return on
+	end
+	cb.scripts.OnClick(cb)
+end
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("")
+end)
+local grid = ns.GridFrame()
+check("/kwmap opens the grid", grid and grid:IsShown(), true)
+check("the grid's window name comes from the identity", grid and grid:GetName(), "KroolWorldForeverMapIconsFrame")
+local rows = {}
+for _, r in ipairs(grid.rows) do
+	rows[r.kind.key] = r
+end
+check("a mage's grid: every kind but the stable masters", #grid.rows, #ns.KINDS - 1)
+check("no stable masters row", rows.stable, nil)
+check("the portal trainers row", rows.portalTrainer ~= nil, true)
+check("portals have no continent cell", rows.portal.cells.continent, nil)
+check("nor a size of their own", rows.portal.cells.size, nil)
+check("a townsfolk row has all five", rows.bank.cells.zone ~= nil and rows.bank.cells.continent ~= nil and rows.bank.cells.minimap ~= nil and rows.bank.cells.size ~= nil and rows.bank.cells.alpha ~= nil, true)
+OpenMap(1453)
+Click(rows.bank.cells.zone, false)
+check("grid: Bankers' zone cell off", db.bankZone, false)
+check("grid: the banker leaves the open map", FolkShown()["Olivia Burgess"], nil)
+Click(rows.bank.cells.zone, true)
+check("grid: and back", FolkShown()["Olivia Burgess"] ~= nil, true)
+rows.bank.cells.size.scripts.OnValueChanged(rows.bank.cells.size, 20)
+check("grid: the size slider", db.bankSize, 20)
+check("grid: the size shows", rows.bank.cells.size.value.text, "20")
+rows.bank.cells.alpha.scripts.OnValueChanged(rows.bank.cells.alpha, 70)
+check("grid: the opacity slider", db.bankAlpha, 70)
+check("grid: shown as a percent", rows.bank.cells.alpha.value.text, "70%")
+Click(rows.dungeon.cells.zone, false)
+check("grid: a part's cell is the part's option", E.db.dungeonZone, false)
+Click(rows.dungeon.cells.zone, true)
+check("grid: and back", E.db.dungeonZone, true)
+Click(rows.raid.cells.minimap, false)
+check("grid: a part kind's minimap cell is Map Icons'", db.minimapRaids, false)
+Click(rows.raid.cells.minimap, true)
+rows.boat.cells.size.scripts.OnValueChanged(rows.boat.cells.size, 26)
+check("grid: the boats' size is Boats And Zeppelins'", T.db.size, 26)
+rows.boat.cells.size.scripts.OnValueChanged(rows.boat.cells.size, 20)
+local partSwitch = grid.headers[1].parts[1]
+check("grid: the parts' own switches head the first group", partSwitch and partSwitch.P, E)
+Click(partSwitch.cb, false)
+check("grid: a part's switch turns it off", E.enabled, false)
+Click(partSwitch.cb, true)
+check("grid: and on", E.enabled, true)
+check("grid: the townsfolk group says where they come from", grid.headers[2].note.text, "from QuestieDB")
+ns.HideGrid()
+
+-- The world map's button opens the grid.
+WorldMapFrame.ScrollContainer = CreateFrame("Frame")
+ns.RefreshMapButton()
+local button = ns.MapButton()
+check("the world map has the grid's button", button and button:IsShown(), true)
+button.scripts.OnClick(button)
+check("its click opens the grid", ns.GridFrame():IsShown(), true)
+button.scripts.OnClick(button)
+check("and closes it", ns.GridFrame():IsShown(), false)
+set("mapButton", false)
+check("Button On The World Map off: hidden", button:IsShown(), false)
+set("mapButton", true)
+check("on: back", button:IsShown(), true)
 
 -- ---------------------------------------------------------------- off
 
 RunTickers()
 check("on: icons shown", #Shown() >= 1, true)
+OpenMap(1453)
+check("on: townsfolk on the map", select(2, FolkShown()) > 0, true)
 kw("mapicons off")
 check("/kwf mapicons off", ns.enabled, false)
 check("off: the minimap icons go at once", #Shown(), 0)
+check("off: the townsfolk leave the map", select(2, FolkShown()), 0)
+check("off: so does the world map's button", button:IsShown(), false)
+WorldMapFrame:OnMapChanged()
+check("off: a new map brings none back", select(2, FolkShown()), 0)
 RunTickers()
 check("off: no ticker brings them back", #Shown(), 0)
 out = capture(function()

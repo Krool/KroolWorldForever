@@ -38,9 +38,16 @@ local function capture(fn)
 	end
 	return out
 end
+-- Sets an option as the player would: its control on the settings page, or, for one Map Icons' grid
+-- sets (kept off the page while Dungeon Entrances is its part), through root.SetOption as the grid does.
 local function set(key, value)
 	capture(function()
-		RegisteredSettings["KroolWorldForever_entrances_" .. key]:SetValue(value)
+		local setting = RegisteredSettings["KroolWorldForever_entrances_" .. key]
+		if setting then
+			setting:SetValue(value)
+		else
+			__ns.SetOption(__ns.features.entrances, key, value)
+		end
 	end)
 end
 local function slash(msg)

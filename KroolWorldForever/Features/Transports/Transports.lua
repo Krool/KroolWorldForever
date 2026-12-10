@@ -413,9 +413,22 @@ local function ContinentOf(uiMapID)
 	return continentOf[uiMapID]
 end
 
--- The docks a map shows: a list of { dock = , x = , y = }. Zone maps always; continent maps and
--- the world map by the option, without the portals and tram stops (they stand in cities, and
--- Dalaran's portal would cover the airship stop beside it). Never a dungeon's or a cave's map.
+-- Is a dock shown on a zone map (wide false) or a continent or world map (wide true)? Boats,
+-- zeppelins and airships by Show On Zone Maps and Show On Continent Maps; portals and tram stops by
+-- Show Portals And The Tram, on zone maps only (they stand in cities, and Dalaran's portal would
+-- cover the airship stop beside it).
+function ns.Wanted(dock, wide)
+	if dock.hand then
+		return not wide and ns.db.portals ~= false
+	end
+	if wide then
+		return ns.db.continent and true or false
+	end
+	return ns.db.zone ~= false
+end
+
+-- The docks a map shows: a list of { dock = , x = , y = }, by ns.Wanted. Never a dungeon's or a
+-- cave's map.
 function ns.DocksOn(uiMapID)
 	local out = {}
 	local info = MapInfo(uiMapID)
@@ -424,12 +437,12 @@ function ns.DocksOn(uiMapID)
 	end
 	local kind = info.mapType
 	local wide = kind == MapKind("Continent") or kind == MapKind("World")
-	if not (kind == MapKind("Zone") or (wide and ns.db.continent)) then
+	if not (kind == MapKind("Zone") or wide) then
 		return out
 	end
 	local here = kind ~= MapKind("World") and ContinentOf(uiMapID) or nil
 	for _, dock in ipairs(ns.Docks()) do
-		if not (dock.hand and wide) and (not here or here == dock.continent) then
+		if ns.Wanted(dock, wide) and (not here or here == dock.continent) then
 			local x, y = OnMap(dock.continent, dock.x, dock.y, uiMapID)
 			if x then
 				out[#out + 1] = { dock = dock, x = x, y = y }
@@ -440,18 +453,14 @@ function ns.DocksOn(uiMapID)
 end
 
 -- The docks on OpenMap's stitched map, whose view sits on uiMapID (the continent until zoomed in
--- on a zone): every dock it can place, wherever it is, by the same rule as DocksOn (a continent or
--- the world: by the option, and no portals or tram stops).
+-- on a zone): every dock it can place, wherever it is, by the same rule as DocksOn (ns.Wanted).
 function ns.DocksOnOpenMap(uiMapID)
 	local out = {}
 	local info = MapInfo(uiMapID)
 	local kind = info and info.mapType
 	local wide = kind == MapKind("Continent") or kind == MapKind("World")
-	if wide and not ns.db.continent then
-		return out
-	end
 	for _, dock in ipairs(ns.Docks()) do
-		if not (dock.hand and wide) then
+		if ns.Wanted(dock, wide) then
 			local x, y = Maps.OpenMapCanvas(dock.continent, dock.x, dock.y)
 			if x then
 				out[#out + 1] = { dock = dock, x = x, y = y }
@@ -565,26 +574,32 @@ function ns.Atlas(dock)
 	return ns.ATLAS[dock.kind] or dock.zeppelin and ns.ATLAS.zeppelin or ns.ATLAS.boat
 end
 
--- For Map Icons' minimap (docs/features/mapicons.md): every dock, portal and tram stop when
--- want("boat") takes them, as { continent, x, y (world), atlas, alpha, tip = fn(owner) }.
+-- For Map Icons' minimap (docs/features/mapicons.md): the docks when want("boat") takes them, the
+-- portals and tram stops when want("portal") does, as { continent, x, y (world), atlas, alpha,
+-- tip = fn(owner) }.
 function ns.MinimapPins(want)
 	local out = {}
-	if not want("boat") then
-		return out
-	end
+	local boats, portals = want("boat"), want("portal")
 	for _, dock in ipairs(ns.Docks()) do
-		out[#out + 1] = {
-			continent = dock.continent,
-			x = dock.x,
-			y = dock.y,
-			atlas = ns.Atlas(dock),
-			alpha = 1,
-			tip = function(owner)
-				ns.Tip(owner, dock, false)
-			end,
-		}
+		if (dock.hand and portals) or (not dock.hand and boats) then
+			out[#out + 1] = {
+				continent = dock.continent,
+				x = dock.x,
+				y = dock.y,
+				atlas = ns.Atlas(dock),
+				alpha = ns.Alpha(),
+				tip = function(owner)
+					ns.Tip(owner, dock, false)
+				end,
+			}
+		end
 	end
 	return out
+end
+
+-- The pins' opacity, 0 to 1 (Pin Opacity).
+function ns.Alpha()
+	return math.max(0.1, math.min(1, (tonumber(ns.db.alpha) or 100) / 100))
 end
 
 -- A click on a pin shows the place it goes to (ns.NextPlace: the next one each click); a right-click
@@ -697,6 +712,7 @@ function ns.Refresh()
 		pins[i] = pin
 		pin.dock, pin.x, pin.y = at.dock, at.x, at.y
 		pin:SetSize(size, size)
+		pin:SetAlpha(ns.Alpha())
 		pin:SetFrameLevel(level)
 		local atlas = ns.Atlas(at.dock)
 		pin.icon:SetAtlas(atlas)
@@ -797,14 +813,32 @@ ns.icon = "Interface\\Icons\\INV_Misc_Spyglass_02"
 ns.blurb = "Map pins for every boat and zeppelin"
 ns.options = {
 	{
+		key = "zone",
+		grid = true, -- (Map Icons' grid sets it there)
+		type = "toggle",
+		label = "Show On Zone Maps",
+		tooltip = "Shows the boat, zeppelin and airship pins on zone maps.",
+		default = true,
+	},
+	{
 		key = "continent",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "toggle",
 		label = "Show On Continent Maps",
-		tooltip = "Also shows the pins on the continent maps and the world map. Off: zone maps only.",
+		tooltip = "Also shows the boat, zeppelin and airship pins on the continent maps and the world map.",
+		default = true,
+	},
+	{
+		key = "portals",
+		grid = true, -- (Map Icons' grid sets it there)
+		type = "toggle",
+		label = "Show Portals And The Tram",
+		tooltip = "Shows the portals and the Deeprun Tram's stops on zone maps.",
 		default = true,
 	},
 	{
 		key = "size",
+		grid = true, -- (Map Icons' grid sets it there)
 		type = "range",
 		label = "Pin Size",
 		tooltip = "How big a pin is on the map.",
@@ -812,6 +846,17 @@ ns.options = {
 		min = 12,
 		max = 36,
 		step = 2,
+	},
+	{
+		key = "alpha",
+		grid = true, -- (Map Icons' grid sets it there)
+		type = "range",
+		label = "Pin Opacity",
+		tooltip = "How solid the pins are, in percent.",
+		default = 100,
+		min = 10,
+		max = 100,
+		step = 10,
 	},
 	{
 		key = "openMap",

@@ -96,6 +96,16 @@ if (sources["Features/Entrances/Data.lua"] !== undefined) {
   }
   console.log(`data ok: Dungeon Entrances doors match build ${apiBuild}`);
 }
+// And Map Icons' zone rectangles: a new build can move or add a zone map.
+if (sources["Features/MapIcons/Zones.lua"] !== undefined) {
+  const zonesBuild = (sources["Features/MapIcons/Zones.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (zonesBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/MapIcons/Zones.lua is build ${zonesBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it: node tools/mapicons-data/gen-zones.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Map Icons zones match build ${apiBuild}`);
+}
 // And Loot Browser's instances and item names, read from Dungeon Entrances' list and the build's items.
 if (sources["Features/LootBrowser/Data.lua"] !== undefined) {
   const lootBuild = (sources["Features/LootBrowser/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
