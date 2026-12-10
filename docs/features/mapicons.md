@@ -35,10 +35,100 @@ well with Questie, OpenMap and other popular addons.
    kind. On OpenMap's map, per kind, whose icons show: ours or OpenMap's (defaults: OpenMap's
    dungeons, which have level ranges; our boats). Minimap pins
    as Questie's copy of HereBeDragons-Pins does them (`C_Minimap.GetViewRadius`, `GetPlayerFacing`).
-3. **Townsfolk:** flight masters, innkeepers, class and profession trainers, bankers, auctioneers,
-   repair, mailboxes and spirit healers from QuestieDB's NPC data (`root.QuestieDB()`, then `lib.Npc`, as Skill-Up
-   Odds reads its vendors; never the globals, root CLAUDE.md). The player turns off the same Townsfolk types in Questie; Questie keeps its
-   quest icons. Without QuestieDB, travel and dungeons still work.
+3. **Townsfolk, the grid and the rest:** see "The full plan" below. The owner wants it all before
+   Map Icons ships (2026-12-10).
+
+## The full plan (owner, 2026-12-10)
+
+Asked after testing step 2: "didnt we want it all, with like toggles for on minimap vs on continent
+map vs on region map?", then for the final plan, what it needs, and how to be as complete as
+Questie. Questie's Townsfolk menu on Forever (the owner's screenshot) is the bar.
+
+**Goal.** Every icon a player looks for on a map, in one feature, each kind with its own switches
+for zone maps, continent maps and the minimap, and its own size and opacity.
+
+**Rows (the kinds).**
+
+- Built: Dungeons; Raids; Boats, Zeppelins and Airships; Portals and the Tram (now inside the boats'
+  switches: to become its own row).
+- Townsfolk, the rows of Questie's menu on Forever: Flight Master, Innkeeper, Banker, Auctioneer,
+  Mailbox, Repair, Class Trainer (the player's class), Weapon Master, Profession Trainers (a row per
+  profession), Battlemaster, Barber, Transmogrifier, Spirit Healer, Forge (and Anvil); for one class
+  only, Stable Master (hunters) and Portal Trainer (mages). Vendors: Food, Drink, Reagents, Poisons,
+  Ammo, Bags, Trade Goods, Potions, Pet Food.
+- Not ours: quest icons (Available Quest, Trivial Quest, Objective). Questie keeps them.
+
+**Columns.** Zone Maps, Continent Maps, Minimap, Size, Opacity, on every row. Map Icons' own switch
+still takes everything off; a part's switch takes its rows off.
+
+**Where the player sets them.**
+
+- A grid window (`/kwmap`, the hub card): one checkbox per cell, built with `root.UI`. Blizzard's
+  page is one column and 30 rows of five would not read there; it keeps the main switches and opens
+  the grid. Core needs options that Setups saves but Blizzard's page leaves out (a flag on the
+  option), and Setups' `Fit()` already knows toggles and ranges.
+- A quick menu from a button on the world map, as Questie's: tick a kind on or off everywhere, and
+  open the grid from it. Built with Blizzard's menu code in the forever branch (to check:
+  `MenuUtil` is FrameXML, outside the API lint).
+
+**Data.**
+
+- Townsfolk NPCs from QuestieDB at runtime (`root.QuestieDB()`; `lib.Npc.GetAllIds()`, then
+  `npcFlags` against `lib.Enum.npcFlags`, which has Forever's own TRANSMOGRIFIER bit, `spawns`,
+  `zoneID`, `friendlyToFaction`, `subName`, `name`). Read, never copied. KW Map Icons lists
+  QuestieDB as an optional dependency; without it the townsfolk rows say so and the rest works.
+- Spawns are percent on a zone (area id): an area id to uiMapID table generated from Forever's
+  UiMapAssignment (already cached for Dungeon Entrances), then `C_Map.GetWorldPosFromMapPos` (in
+  the API list) for the minimap's world spot.
+- Profession trainers: Skill-Up's `Trainers.lua` already holds who teaches each rank and where,
+  Forever's added teachers too, so a trainer's tooltip can say which ranks it teaches.
+- Mailboxes, forges and anvils are objects: QuestieDB's `lib.Object` if it holds them for Forever
+  (to check: Questie keeps its mailbox lists in its own code), else classic-db's gameobjects
+  (mailbox type 19, forge and anvil spell focus), which miss Forever's new towns.
+- Vendors by what they sell: QuestieDB items' vendor lists (Questie's way) or Loot Browser's
+  ForeverDB vendors, whichever is fuller for Forever (to check).
+
+**Better than Questie.**
+
+1. Switches per map, per kind. Questie has one switch per kind, and Hide Icons On Continents for
+   every icon at once, its quest icons too.
+2. Size and opacity per kind. Questie has one townsfolk scale for the map and one for the minimap.
+3. Towns on continent maps: one pin per town listing its services, not a stack of icons.
+4. Nearest: `/kwmap bank` names the nearest banker, `/kwmap go mailbox` puts the game's waypoint on
+   the nearest mailbox, and the hub's search finds "transmog".
+5. Filters: the player's faction (Skyborne included), class trainers for the player's class,
+   profession trainers for the player's professions (a switch), hunters' and mages' rows only for them.
+6. Tooltips: name, title, zone and distance; a trainer's ranks; a click puts the game's waypoint on
+   it (the player's click, as `/kwb go`).
+7. Minimap rim arrows for chosen kinds, as Questie floats its icons on the minimap's edge.
+8. OpenMap: per kind, ours on its stitched map or OpenMap's own.
+9. Fast and light: the scan runs once per session in the background, a slice per frame; icons are
+   pooled and made only for the map in view; the minimap reads a grid of nearby cells. Inside the
+   client's per-addon caps (10,000 frames, 5,000 FontStrings, 500 timers).
+10. Beside Questie: one note naming Questie's townsfolk types that now show twice (read from its
+    choices, never changed).
+
+**Work, in order.**
+
+1. Core: grid-only options; the grid window; the world map quick menu.
+2. Boats: a zone map switch and an opacity; Portals and the Tram their own row.
+3. The townsfolk engine: scan, positions, filters, world map pins (zone and continent), minimap
+   pins, tooltips, click to waypoint. Its own suite with a QuestieDB stub (flags, spawns, factions,
+   and a few thousand NPCs to time the scan).
+4. Rows, easiest first: flight master, innkeeper, banker, auctioneer, repair, transmogrifier,
+   barber, battlemaster, spirit healer; class trainer, weapon master, stable master, portal
+   trainer; profession trainers (Skill-Up's data); mailbox, forge and anvil; vendors.
+5. Towns on continent maps, nearest and waypoint, rim arrows.
+6. Ship: listings (KW Map Icons, and the bundle's, KW Dungeon Entrances' and KW Boats And
+   Zeppelins' pointing to it), CHANGELOG, the hold lifted, the CurseForge project, a release.
+
+**The owner's calls (open).**
+
+- Which rows start on. Proposed: flight master, innkeeper, banker, auctioneer, mailbox and
+  transmogrifier on zone maps; nothing on the minimap; the rest off.
+- One release with everything, or dungeons and boats first.
+- Vendors in the first townsfolk release, or after.
+- The quick menu's button: on the world map (proposed), the minimap, or both.
 
 ## Working with the others
 
