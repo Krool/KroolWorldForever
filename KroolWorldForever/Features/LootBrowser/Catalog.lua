@@ -35,7 +35,7 @@ local ns = root.Feature("lootbrowser")
 ns.TabData = ns.TabData or {}
 
 -- The order the tabs come in. Dungeons is always there; any other key a data file adds comes after these.
-local ORDER = { "dungeons", "crafting", "factions", "pvp", "sets", "world", "upgrades" }
+local ORDER = { "dungeons", "crafting", "factions", "pvp", "sets", "world", "upgrades", "wishlist" }
 
 local function Rank(key)
 	for i, k in ipairs(ORDER) do
@@ -46,13 +46,15 @@ local function Rank(key)
 	return #ORDER + 1
 end
 
--- Whether a tab has something to show: Dungeons always, Upgrades when its code loaded, the rest when
--- their data did.
+-- Whether a tab has something to show: Dungeons always, Upgrades and Wishlist when their code loaded (an
+-- empty wishlist says how to fill it), the rest when their data did.
 function ns.TabAvailable(key)
 	if key == "dungeons" then
 		return true
 	elseif key == "upgrades" then
 		return type(ns.RefreshUpgrades) == "function"
+	elseif key == "wishlist" then
+		return type(ns.WishTab) == "function" and ns.WishTab() ~= nil
 	end
 	local d = ns.TabData[key]
 	return type(d) == "table" and type(d.groups) == "table" and #d.groups > 0

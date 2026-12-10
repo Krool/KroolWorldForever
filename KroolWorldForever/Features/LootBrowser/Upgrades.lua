@@ -509,13 +509,14 @@ local function Source(s)
 	return { side = s:sub(1, 1), kind = s:sub(2, 2), text = text or "", map = tonumber(map) or 0, pct = tonumber(pct), k = k == "k" }
 end
 
--- Item records, parsed once: S.byInv[inventory type] = { rec, ... }, S.byId[id] = rec;
--- rec = { id, lv, band, inv, cls, sub, mask, bop, srcs = { source, ... } }.
+-- Item records, parsed once per data table (the tests swap in their own): S.byInv[inventory type] = { rec, ... },
+-- S.byId[id] = rec; rec = { id, lv, band, inv, cls, sub, mask, bop, srcs = { source, ... } }.
 local function Index()
-	if S.byInv then
+	local d = D()
+	if S.byInv and S.info == (d and d.info) then
 		return S.byInv
 	end
-	local d = D()
+	S.info = d and d.info
 	S.byInv, S.byId = {}, {}
 	local strings = d and type(d.src) == "table" and d.src or {}
 	local parsed = {}
@@ -630,29 +631,61 @@ local function Usable(s, rec)
 	return true
 end
 
+-- How a source reads: "Quest: Prayer to Elune, Ashenvale", "Drops from Fernfeather (rare) in Zephras Isle".
+local function SourceText(s)
+	local text
+	local zone = Zone(s.map)
+	if s.kind == "m" or s.kind == "R" then
+		text = "Drops from " .. (s.text ~= "" and s.text or (s.kind == "R" and "a rare creature" or "creatures")) .. (s.kind == "R" and s.text ~= "" and " (rare)" or "")
+		if zone ~= "" then
+			text = text .. " in " .. zone
+		end
+	else
+		text = s.text ~= "" and ((PREFIX[s.kind] or "") .. s.text) or NAMELESS[s.kind] or PREFIX[s.kind] or ""
+		if zone ~= "" and (s.kind == "q" or s.kind == "V") then
+			text = text .. ", " .. zone
+		end
+	end
+	return text
+end
+
 -- The sources you can use, as display text: { short, full, k, note }.
 local function SourceLines(rec)
 	local out = {}
 	for _, s in ipairs(rec.srcs) do
 		local ok, note = Usable(s, rec)
 		if ok then
-			local text
-			local zone = Zone(s.map)
-			if s.kind == "m" or s.kind == "R" then
-				-- "Drops from Fernfeather (rare) in Zephras Isle"
-				text = "Drops from " .. (s.text ~= "" and s.text or (s.kind == "R" and "a rare creature" or "creatures")) .. (s.kind == "R" and s.text ~= "" and " (rare)" or "")
-				if zone ~= "" then
-					text = text .. " in " .. zone
-				end
-			else
-				text = s.text ~= "" and ((PREFIX[s.kind] or "") .. s.text) or NAMELESS[s.kind] or PREFIX[s.kind] or ""
-				if zone ~= "" and (s.kind == "q" or s.kind == "V") then
-					text = text .. ", " .. zone
-				end
-			end
+			local text = SourceText(s)
 			local faction = s.side == "a" and "Alliance" or (s.side == "h" and "Horde" or nil)
 			local full = text .. (s.pct and s.pct > 0 and (" (" .. ns.Chance(s.pct) .. ")") or "") .. (faction and (" [" .. faction .. "]") or "")
 			out[#out + 1] = { short = text, full = full, k = s.k, note = note }
+		end
+	end
+	return out
+end
+
+-- Where a piece of gear comes from, for item tooltips (Tooltip.lua): { { text = , pct = , k = }, ... } in the
+-- data's order, or nil when the Upgrades data does not list the item. The other faction's sources are left out
+-- (unless Show Both Factions' Items), and so are dungeon and raid bosses: the Dungeons data gives those, with
+-- their chances. Crafted gear stays in whatever your professions: the tooltip says how it is made.
+-- Reads only this item's record: a bag full of hovers never builds the Upgrades tab's index.
+function ns.GearSources(id)
+	local d = D()
+	local info = d and d.info[id]
+	local list = type(info) == "string" and info:match(";([%d,]*)$")
+	if not list then
+		return nil
+	end
+	local hide = { a = ns.Hidden({ faction = "Alliance" }), h = ns.Hidden({ faction = "Horde" }) }
+	local out = {}
+	for n in list:gmatch("%d+") do
+		local str = type(d.src) == "table" and d.src[tonumber(n)]
+		local src = type(str) == "string" and #str >= 2 and Source(str) or nil
+		if src and src.kind ~= "d" and not hide[src.side] then
+			local text = SourceText(src)
+			if text ~= "" then
+				out[#out + 1] = { text = text, pct = src.pct, k = src.k }
+			end
 		end
 	end
 	return out
@@ -1029,7 +1062,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows)
 			icon = ns.ItemIconFile(id),
 			text = kit.DIM .. (e.rec.lv > 0 and e.rec.lv or e.rec.band) .. "|r " .. ns.Colored(id),
 			sub = srcs[1] and srcs[1].short or "",
-			right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. GREEN .. "+" .. Fmt(e.gain) .. "|r",
+			right = ns.Marks(id, owned) .. GREEN .. "+" .. Fmt(e.gain) .. "|r",
 			item = id,
 			owned = owned,
 			lines = all,

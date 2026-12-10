@@ -340,6 +340,9 @@ local function RowLines(row)
 	if e and e.owned then
 		GameTooltip:AddLine("You have this.", 0.2, 1, 0.6)
 	end
+	for _, l in ipairs(ns.WishLines(row.itemID)) do
+		GameTooltip:AddLine(l[1], l[2], l[3], l[4])
+	end
 	local jump = not (e and e.hint) and JumpOf(row.itemID)
 	if e and e.hint then
 		GameTooltip:AddLine(e.hint, 0.4, 0.8, 1, true)
@@ -347,6 +350,7 @@ local function RowLines(row)
 		GameTooltip:AddLine("Click to open " .. JumpText(jump) .. ".", 0.4, 0.8, 1, true)
 	end
 	GameTooltip:AddLine(Dressable(row.itemID) and "Shift-click to link, Ctrl-click to try it on" or "Shift-click to link", 0.7, 0.7, 0.7)
+	GameTooltip:AddLine(ns.Wished(row.itemID) and "Alt-click to take it off your wishlist" or "Alt-click to add it to your wishlist", 0.7, 0.7, 0.7)
 end
 
 -- The game redraws an item tooltip by itself (the item arriving from the server, another addon's
@@ -378,9 +382,29 @@ local function Modified()
 	return (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) or false
 end
 
+local function AltDown()
+	return (IsAltKeyDown and IsAltKeyDown()) or false
+end
+
 local JumpTo -- below: opens a boss on the Dungeons tab
 
+-- Alt-click: on the wishlist or off it. The rows get their star, and the tooltip under the mouse its line.
+local function Wish(row)
+	local on = ns.ToggleWish(row.itemID)
+	UI.Toast(frame, on and "On your wishlist" or "Off your wishlist", "ok")
+	UI.Sound("click")
+	ns.RefreshWindow()
+	local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+	if ok and owner == row and row.itemID and row:IsShown() then
+		ItemTip(row) -- on the Wishlist tab the row may hold the next item now: its tooltip, then
+	end
+end
+
 local function ItemClick(row, button)
+	if AltDown() then
+		Wish(row)
+		return
+	end
 	if not Modified() then
 		-- A plain click on another tab opens the boss that drops it; on Dungeons it does nothing.
 		local w = button ~= "RightButton" and JumpOf(row.itemID)
@@ -410,7 +434,7 @@ local function ItemRow(drop, from, sub)
 		icon = ns.ItemIconFile(id),
 		text = ns.Colored(id),
 		sub = sub or ns.Slot(id),
-		right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. ns.ChanceText(drop),
+		right = ns.Marks(id, owned) .. ns.ChanceText(drop),
 		item = id,
 		pct = pct,
 		drop = drop,
@@ -591,7 +615,7 @@ local function RefreshDungeons()
 			local e = ItemRow(it.e, from, where)
 			e.hint = "Click to open " .. where .. "."
 			e.onClick = function(row)
-				if Modified() then
+				if Modified() or AltDown() then
 					ItemClick(row)
 				else
 					Pick(it.inst, it.n)
@@ -607,12 +631,17 @@ local function RefreshDungeons()
 			if s.head then
 				mid[#mid + 1] = { head = s.head }
 			else
-				local count = #ns.WindowLoot(s.src)
+				local loot = ns.WindowLoot(s.src)
+				local count = #loot
+				local wished = 0
+				for _, e in ipairs(loot) do
+					wished = wished + (ns.Wished(e.id) and 1 or 0)
+				end
 				local isTrash = s.src.kind == "trash"
 				local isZone = s.src.kind == "zone"
 				mid[#mid + 1] = {
 					text = isTrash and "Trash Drops" or isZone and "Zone Drops" or (s.no and (s.no .. ". " .. s.src.name) or s.src.name),
-					right = DIM .. (count == 1 and "1 item" or (count .. " items")) .. "|r",
+					right = (wished > 0 and (UI.InlineIcon(ns.STAR, 12, true) .. " ") or "") .. DIM .. (count == 1 and "1 item" or (count .. " items")) .. "|r",
 					selected = s.n == n,
 					onClick = function()
 						Pick(inst, s.n)
@@ -620,6 +649,9 @@ local function RefreshDungeons()
 					onEnter = function()
 						GameTooltip:SetText(ns.SourceName(inst, s.src), 1, 0.82, 0)
 						GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
+						if wished > 0 then
+							GameTooltip:AddLine(("%d on your wishlist."):format(wished), 1, 0.82, 0)
+						end
 						if s.src.note then
 								GameTooltip:AddLine(s.src.note, 0.7, 0.7, 0.7, true)
 							end
@@ -687,7 +719,7 @@ local function CatalogRow(key, e, sub, closed)
 		icon = ns.ItemIconFile(e.id),
 		text = ns.Colored(e.id),
 		sub = sub or ns.Slot(e.id),
-		right = (owned and (UI.InlineAtlas(UI.ATLAS.ok, 12) .. " ") or "") .. "|cffffd100" .. (e.col or "") .. "|r",
+		right = ns.Marks(e.id, owned) .. "|cffffd100" .. (e.col or "") .. "|r",
 		item = e.id,
 		lines = lines,
 		owned = owned,
@@ -798,7 +830,7 @@ local function RefreshCatalog(key)
 			local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name, grp.closed or lst.closed)
 			e.hint = "Click to open " .. lst.name .. ", " .. grp.name .. "."
 			e.onClick = function(row)
-				if Modified() then
+				if Modified() or AltDown() then
 					ItemClick(row)
 				else
 					PickList(key, m.gi, m.li)
@@ -835,6 +867,9 @@ local function RefreshCatalog(key)
 		end
 		frame.mid.title:SetText(g and g.name or "")
 		frame.right.title:SetText(l and l.name or "")
+	end
+	if #d.groups == 0 and d.empty then
+		emptyText = d.empty -- an empty wishlist says how to fill it
 	end
 	Fill(frame.left, left)
 	frame.left.title:SetText(d.title or d.label or key)

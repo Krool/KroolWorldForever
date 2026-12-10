@@ -276,7 +276,11 @@ check("no Auctionator: Shift still lists materials", has(ShowItem(CHEST).left, "
 ShiftDown = false
 AuctionatorOn(true)
 
+-- Loot Browser says where this real ring comes from: its lines are not this feature's.
+local lb = __ns.features.lootbrowser
+__ns.SetOption(lb, "whereTip", false)
 check("classic item that cannot be disenchanted: nothing", #Lines(ShowItem(RING)), 0)
+__ns.SetOption(lb, "whereTip", true)
 check("white item: nothing", #Lines(ShowItem(900003)), 0)
 check("trade goods: nothing", #Lines(ShowItem(900004)), 0)
 check("uncached item: nothing", #Lines(ShowItem(123456)), 0)

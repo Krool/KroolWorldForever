@@ -40,7 +40,7 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
 slot and stats you want. could guess based on the stats they are wearing."
 
 - Tabs hang under the window (`PanelTabButtonTemplate`, Forever's SharedXML), in the order Dungeons,
-  Crafting, Factions, PvP, Sets, World Drops, Upgrades. A tab shows only when its data loaded, so the
+  Crafting, Factions, PvP, Sets, World Drops, Upgrades, Wishlist. A tab shows only when its data loaded, so the
   bar grows as the generators land. The choice is `ns.db.tab`; a catalog's group and list are saved by
   name in `ns.db.sel[key]`.
 - Every tab but Dungeons and Upgrades is a catalog: `Catalog.lua`'s header is the contract its data
@@ -55,6 +55,27 @@ slot and stats you want. could guess based on the stats they are wearing."
   `ns.WindowKit()` gives the item tooltip and click; `ns.UpgradesVisible(frame, shown)` shows or hides
   any control of its own. Its data sets `ns.TabData.upgrades` without `groups` (not a catalog).
 - Each tab's own notes: docs/features/lootbrowser-<key>.md.
+
+## Wishlist and tooltip lines (owner, 2026-12-09: "sure i like wishlist, and the where it drops")
+
+- **Wishlist** (`Wishlist.lua`, 0.44.0). Alt-click any item row in the window, on any tab, to toggle it
+  (`ns.ToggleWish`). Saved per character: `ns.db.wish[<roster key>] = { [item id] = time added }`; an
+  empty list is removed, and `root.OnForgetChar` drops a forgotten character's. A star (the raid star
+  file Rare Alert's markers use) goes before the right column of every row the player wishes for
+  (`ns.Marks`), and the row's tooltip says so and how to undo it.
+- The **Wishlist tab** is always in the bar (the bar is built once), and says how to fill it when empty
+  (`d.empty`). It is a catalog built at run time (`ns.WishTab()` sets `ns.TabData.wishlist`, rebuilt after a
+  wish, an option or a roster change): a group per character (you first as "You", then the other
+  tracked characters), each with All Items (best chance of an open instance), a list per dungeon or raid
+  that drops some of them (Dungeons' order; that instance's best chance), and Elsewhere for items no
+  boss drops. Its `tips` are the where-it-drops lines. The hub search leaves it out.
+- **Where it drops** (`Tooltip.lua`, 0.44.0): an item post-call on GameTooltip and ItemRefTooltip, never
+  on the window's own rows (they have their own lines). `ns.WhereLines(id)`: the Dungeons data's drops
+  (open instances first, likeliest first; world drops left out, or a lockbox would list every boss), then
+  `ns.GearSources(id)` from the Upgrades data (its quests, vendors, crafting, reputation, PvP and outdoor
+  creature sources, without its dungeon bosses, the other faction's hidden like the lists). Three lines,
+  twelve with Shift. The wishlist lines show even with Show Where Items Drop On Tooltips off.
+  `GearSources` reads one item's record, never the Upgrades index, so hovering bags costs little.
 
 ## Data (`tools/lootbrowser-data/gen-data.js <build>`)
 

@@ -217,7 +217,7 @@
       "key": "lootbrowser",
       "folder": "KW_LootBrowser",
       "title": "KW Loot Browser",
-      "notes": "Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops with the chance per kill. Tabs for crafting, factions, PvP, sets, world drops and upgrades for your level. Search any item, boss or dungeon by name.",
+      "notes": "Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops with the chance per kill. Tabs for crafting, factions, PvP, sets, world drops, upgrades for your level and a wishlist. Every item tooltip says where it drops. Search any item, boss or dungeon by name.",
       "iconTexture": "134344",
       "category": "Interface Enhancements",
       "features": ["LootBrowser"],

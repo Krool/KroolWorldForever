@@ -14,7 +14,9 @@ ns.title = "Loot Browser"
 ns.description = "Every dungeon and raid, its bosses in order, its rares and its trash, and what each drops "
 	.. "with the chance per kill. /kwloot opens it; search finds an item, a boss or a dungeon by name. "
 	.. "Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. "
-	.. "Tabs under it: Crafting, Factions, PvP, Sets, World Drops, and Upgrades (what beats your gear in your next few levels). "
+	.. "Tabs under it: Crafting, Factions, PvP, Sets, World Drops, Upgrades (what beats your gear in your next few levels) and Wishlist. "
+	.. "Alt-click any item to put it on your wishlist: its tab lists them by the dungeon or raid that drops them. "
+	.. "Every item tooltip (your bags, chat links, the auction house) says where the item drops, and whose wishlist it is on. "
 	.. "Chances are measured in Forever where enough kills were recorded, else Classic data: "
 	.. "Forever may have changed some drops."
 ns.icon = 134344 -- the lockboxes' icon (Item.csv IconFileDataID of Ornate Bronze Lockbox, build 1.60.1.71309)
@@ -47,6 +49,13 @@ ns.options = {
 		label = "Show Both Factions' Items",
 		tooltip = "Some bosses drop one item for the Alliance and another for the Horde. Off lists only your faction's; on lists both.",
 		default = false,
+	},
+	{
+		key = "whereTip",
+		type = "toggle",
+		label = "Show Where Items Drop On Tooltips",
+		tooltip = "Every item's tooltip (your bags, chat links, the auction house) lists the bosses, trash and zones that drop it with their chances, and for gear its quests, vendors and other sources. Three lines; hold Shift for more.",
+		default = true,
 	},
 	{
 		key = "world",
@@ -765,7 +774,7 @@ end
 -- opening the window there; a group that matches stands for its lists. Up to 8 a tab.
 local function CatalogResults(out, words)
 	for _, key in ipairs(ns.TabKeys()) do
-		local d = ns.TabData[key]
+		local d = key ~= "wishlist" and ns.TabData[key] or nil -- your own wishlist is not a search result
 		if type(d) == "table" and type(d.groups) == "table" then
 			local n, label = 0, ns.TabLabel(key)
 			local function Add(gi, li, name, where)
@@ -918,7 +927,7 @@ end
 
 local function Help()
 	local c = ns.slash[1]
-	ns:Print(("%s opens the window; %s <name> opens that dungeon, raid or boss, or searches for it; %s options opens the settings; %s errors shows what went wrong."):format(c, c, c, root.cmd))
+	ns:Print(("%s opens the window; %s <name> opens that dungeon, raid or boss, or searches for it; %s options opens the settings; %s errors shows what went wrong. Alt-click an item in the window to put it on your wishlist."):format(c, c, c, root.cmd))
 end
 
 function ns.OnSlash(msg)
@@ -955,6 +964,9 @@ function ns.HubStatus()
 end
 
 function ns.OnOptionChanged()
+	if ns.WishChanged then
+		ns.WishChanged() -- Show Both Factions' Items changes what the wishlist's chances come from
+	end
 	if ns.RefreshWindow then
 		root.TryQuiet(ns, "refresh", ns.RefreshWindow)
 	end

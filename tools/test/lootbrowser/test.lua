@@ -549,7 +549,8 @@ do
 	check("tooltip: measured in Forever, with its kills", GameTooltip.left[at + 1], "Measured in Forever: 41 kills.")
 	check("tooltip: you have it", GameTooltip.left[at + 2], "You have this.")
 	check("tooltip: the click hint", GameTooltip.left[at + 3], "Shift-click to link, Ctrl-click to try it on")
-	check("tooltip: our lines are last", #GameTooltip.left, at + 3)
+	check("tooltip: the wishlist hint", GameTooltip.left[at + 4], "Alt-click to add it to your wishlist")
+	check("tooltip: our lines are last", #GameTooltip.left, at + 4)
 	Owned[7230], Worn[7230] = nil, true
 	ns.RefreshWindow()
 	check("a worn item counts as owned", rowWith(f.right, "Smite's Mighty Hammer").right.text:find("common-icon-checkmark", 1, true) ~= nil, true)
@@ -1201,6 +1202,7 @@ LB = { check = check, ns = ns, root = root, plain = plain, capture = capture }
 for _, key in ipairs({ "crafting", "factions", "pvp", "sets", "world", "upgrades" }) do
 	__include("lootbrowser/tab_" .. key .. ".lua")
 end
+__include("lootbrowser/wishlist.lua") -- the wishlist and the item tooltips' lines
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

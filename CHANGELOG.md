@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.44.0
+
+- **Loot Browser: where an item drops, on every item tooltip.** Your bags, chat links and the
+  auction house now say where an item comes from: the dungeon and raid bosses, trash and zones that
+  drop it, likeliest first, with the chance per kill, and for gear its quests, vendors, crafting and
+  reputation sources. Three lines; hold Shift for up to twelve. Show Where Items Drop On Tooltips
+  (on by default) turns them off.
+- **Loot Browser: a wishlist.** Alt-click any item in the window to put it on your wishlist, and
+  again to take it off; a star marks it in every list and on the bosses that drop it. The new Wishlist tab lists it under each
+  dungeon or raid that drops it, with the chance, and under Elsewhere when no boss does. Each
+  character keeps its own list, and the tab and the item's tooltip show your other tracked
+  characters' wishes too.
+
 ## 0.43.0
 
 - **Loot Browser (new, also as KW Loot Browser):** what every dungeon and raid boss in WoW Forever
