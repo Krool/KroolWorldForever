@@ -14,7 +14,8 @@ local ROW = 26
 local CHECKS = { "zone", "continent", "minimap" }
 local SLIDERS = { "size", "alpha" }
 -- Where each column's middle is, from the row's left edge.
-local X = { zone = 262, continent = 338, minimap = 414, size = 486, alpha = 572 }
+-- (The scroll list shows 620 of the 660: the opacity's "100%" must end before that.)
+local X = { zone = 250, continent = 322, minimap = 394, size = 462, alpha = 548 }
 local HEAD = {
 	zone = "Zone Maps",
 	continent = "Continent\nMaps",
@@ -98,7 +99,7 @@ local function NewRow(parent, kind)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(18, 18)
 	r.icon:SetPoint("LEFT", 6, 0)
-	r.icon:SetAtlas(kind.atlas)
+	ns.SetArt(r.icon, kind.atlas)
 	r.label = UI.Text(r, "GameFontHighlight")
 	r.label:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
 	r.label:SetWidth(X.zone - 60)
@@ -367,3 +368,12 @@ end
 function ns.MapButton()
 	return button
 end
+
+-- The world map loads with the game, but not before every addon: when it is late, the townsfolk's
+-- hooks and this button wait for it (events reach a feature only while it is on).
+ns:RegisterEvent("ADDON_LOADED", function()
+	if ns.HookFolkMap then
+		ns.HookFolkMap()
+	end
+	ns.RefreshMapButton()
+end)

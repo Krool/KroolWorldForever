@@ -53,21 +53,60 @@ local CLASS_NAME = {
 	DRUID = "Druid",
 }
 
--- Profession trainers by their English subtitle: { profession, skill line id, words }.
+-- A class trainer's class (English) from its English subtitle: "Mage Trainer", and the odd ones on
+-- Forever's data ("High Priest", "Grand Master Rogue", "Master Mage"); a hunter's "Pet Trainer"; a
+-- warlock's "Demon Trainer", who sells the grimoires and is not flagged a trainer. trainer: the NPC
+-- has the trainer flag. Checked against every trainer on QuestieDB's Forever data (2026-12-10).
+local CLASS_WORD = {}
+for _, name in pairs(CLASS_NAME) do
+	CLASS_WORD[name] = true
+end
+function ns.ClassOfTitle(title, trainer)
+	if type(title) ~= "string" then
+		return nil
+	end
+	if title == "Demon Trainer" then
+		return "Warlock"
+	end
+	if title == "Church of the Holy Light" and trainer then
+		return "Paladin" -- (Katherine the Pure, Stormwind)
+	end
+	if not trainer then
+		return nil
+	end
+	if title == "Pet Trainer" then
+		return "Hunter"
+	end
+	for w in title:gmatch("%a+") do
+		if CLASS_WORD[w] then
+			return w
+		end
+	end
+	return nil
+end
+
+-- Profession trainers by their English subtitle: name, its skill lines (the classic one and Forever's
+-- child line, which holds the rank: Skill-Up's Data.lua), the words. always: shown even with Only
+-- Trainers Of My Professions (riding is learned there, not had before).
 ns.PROFESSIONS = {
-	{ "Alchemy", 171, { "Alchemist", "Alchemy" } },
-	{ "Blacksmithing", 164, { "Blacksmith", "Armorsmith", "Armor Crafter", "Weapon Crafter" } },
-	{ "Enchanting", 333, { "Enchanter", "Enchanting" } },
-	{ "Engineering", 202, { "Engineer" } },
-	{ "Herbalism", 182, { "Herbalist", "Herbalism" } },
-	{ "Leatherworking", 165, { "Leatherworker", "Leatherworking" } },
-	{ "Mining", 186, { "Miner", "Mining" } },
-	{ "Skinning", 393, { "Skinner", "Skinning" } },
-	{ "Tailoring", 197, { "Tailor" } },
-	{ "Cooking", 185, { "Cook", "Chef" } },
-	{ "Fishing", 356, { "Fisherman", "Fishing" } },
-	{ "First Aid", 129, { "First Aid", "Physician", "Medic", "Surgeon", "Doctor" } },
+	{ name = "Alchemy", lines = { 171, 2937 }, words = { "Alchemist", "Alchemy" } },
+	{ name = "Blacksmithing", lines = { 164, 2938 }, words = { "Blacksmith", "Armorsmith", "Weaponsmith", "Armor Crafter", "Weapon Crafter" } },
+	{ name = "Enchanting", lines = { 333, 2940 }, words = { "Enchanter", "Enchanting" } },
+	{ name = "Engineering", lines = { 202, 2941 }, words = { "Engineer" } },
+	{ name = "Herbalism", lines = { 182, 2944 }, words = { "Herbalist", "Herbalism" } },
+	{ name = "Leatherworking", lines = { 165, 2945 }, words = { "Leatherworker", "Leatherworking", "Leathercrafter" } },
+	{ name = "Mining", lines = { 186, 2946 }, words = { "Miner", "Mining" } },
+	{ name = "Skinning", lines = { 393, 2947 }, words = { "Skinner", "Skinning" } },
+	{ name = "Tailoring", lines = { 197, 2948 }, words = { "Tailor" } },
+	{ name = "Cooking", lines = { 185, 2939 }, words = { "Cook", "Chef", "Butcher" } },
+	{ name = "Fishing", lines = { 356, 2943 }, words = { "Fisher", "Fishing" } },
+	{ name = "First Aid", lines = { 129, 2942 }, words = { "First Aid", "Physician", "Medic", "Surgeon", "Doctor" } },
+	{ name = "Riding", lines = {}, words = { "Riding", "Mechanostrider Pilot" }, always = true },
 }
+ns.PROFESSION = {}
+for _, p in ipairs(ns.PROFESSIONS) do
+	ns.PROFESSION[p.name] = p
+end
 
 -- The profession an English trainer subtitle names, or nil.
 function ns.ProfessionOf(title)
@@ -75,14 +114,20 @@ function ns.ProfessionOf(title)
 		return nil
 	end
 	for _, p in ipairs(ns.PROFESSIONS) do
-		for _, w in ipairs(p[3]) do
+		for _, w in ipairs(p.words) do
 			if title:find(w, 1, true) then
-				return p[1]
+				return p.name
 			end
 		end
 	end
 	return nil
 end
+
+-- NPCs who stand only during a holiday: never townsfolk (Winter Veil's vendors sell food).
+ns.EVENT_TITLES = { ["Smokywood Pastures"] = true }
+
+-- Objects have no side: the other faction's capitals are its own (mailboxes, forges).
+ns.CAPITALS = { [1519] = "A", [1537] = "A", [1657] = "A", [1637] = "H", [1638] = "H", [1497] = "H" }
 
 -- Which townsfolk kinds an NPC is: a list of kind keys (and its profession, for a profession
 -- trainer). flags: its npcFlags; title: its English subtitle.
@@ -97,9 +142,9 @@ function ns.FolkKindsOf(flags, title, enum)
 			elseif k.title then
 				hit = title == k.title
 			elseif k.trainer == "class" then
-				hit = trainer and type(title) == "string" and title:match("^(%a+) Trainer$") ~= nil and CLASS_NAME[title:match("^(%a+) Trainer$"):upper()] ~= nil
+				hit = ns.ClassOfTitle(title, trainer) ~= nil
 			elseif k.trainer == "profession" then
-				prof = trainer and ns.ProfessionOf(title) or nil
+				prof = trainer and not ns.ClassOfTitle(title, trainer) and ns.ProfessionOf(title) or nil
 				hit = prof ~= nil
 			end
 			if hit then
@@ -181,21 +226,29 @@ local function Raw(entity, id, key)
 	return Read(entity[key], id)
 end
 
--- Every spawn of one NPC or object, as spots of each of its kinds.
+-- Every spawn of one NPC or object, as spots of each of its kinds. Two spawns in the same yard are
+-- one. Each spot keeps uid (the same for every kind of one spawn: a map draws it once) and kinds
+-- (all of them, for its tooltip).
 local function AddSpots(out, kinds, base, spawns)
 	if type(spawns) ~= "table" then
 		return
 	end
+	local seen = {}
 	for area, list in pairs(spawns) do
 		if type(list) == "table" then
 			for _, at in ipairs(list) do
 				if type(at) == "table" then
 					local continent, x, y = ns.WorldOf(area, at[1], at[2])
-					if continent then
+					local uid = continent and ((base.npc and "n" or "o") .. base.id .. ":" .. continent .. ":" .. math.floor(x + 0.5) .. ":" .. math.floor(y + 0.5))
+					if continent and not seen[uid] then
+						seen[uid] = true
 						for _, key in ipairs(kinds) do
-							local spot = { kind = key, continent = continent, x = x, y = y, area = area }
+							local spot = { kind = key, continent = continent, x = x, y = y, area = area, uid = uid, kinds = kinds }
 							for k, v in pairs(base) do
 								spot[k] = v
+							end
+							if spot.object and not spot.side then
+								spot.side = ns.CAPITALS[area]
 							end
 							out[key] = out[key] or {}
 							table.insert(out[key], spot)
@@ -214,6 +267,9 @@ local function NpcStep(s, id)
 		return
 	end
 	local title = Raw(lib.Npc, id, "subName")
+	if ns.EVENT_TITLES[title] then
+		return
+	end
 	local kinds, prof = ns.FolkKindsOf(flags, type(title) == "string" and title or nil, s.enum)
 	local sells = s.sellers[id]
 	if sells then
@@ -234,7 +290,7 @@ local function NpcStep(s, id)
 		title = Read(lib.Npc.subName, id), -- (in the player's language, for the tooltip)
 		side = type(side) == "string" and side or nil,
 		prof = prof,
-		classOf = type(title) == "string" and title:match("^(%a+) Trainer$") or nil, -- (English: "Mage")
+		classOf = ns.ClassOfTitle(title, Has(flags, s.enum.TRAINER)), -- (English: "Mage")
 	}
 	AddSpots(s.out, kinds, base, Read(lib.Npc.spawns, id))
 end
@@ -393,21 +449,25 @@ local myProfs, myProfsAt = nil, nil
 -- The professions this character has: { ["Alchemy"] = true, ... }, or nil when the client will not say.
 function ns.MyProfessions()
 	local now = type(GetTime) == "function" and GetTime() or 0
-	if myProfs and myProfsAt and now - myProfsAt < 30 then
-		return myProfs
+	if myProfs ~= nil and myProfsAt and now - myProfsAt < 30 then
+		return myProfs or nil
 	end
 	local S = type(C_SkillInfo) == "table" and C_SkillInfo or nil
 	if not S or type(S.GetSkillLineInfoByID) ~= "function" then
 		return nil
 	end
-	myProfs, myProfsAt = {}, now
+	local mine, any = {}, false
 	for _, p in ipairs(ns.PROFESSIONS) do
-		local ok, info = pcall(S.GetSkillLineInfoByID, p[2])
-		if ok and type(info) == "table" and Num(info.rank) and info.rank > 0 then
-			myProfs[p[1]] = true
+		for _, line in ipairs(p.lines) do
+			local ok, info = pcall(S.GetSkillLineInfoByID, line)
+			if ok and type(info) == "table" and Num(info.rank) and info.rank > 0 then
+				mine[p.name], any = true, true
+			end
 		end
 	end
-	return myProfs
+	-- None at all: the client said nothing, or there is none yet; every trainer shows then.
+	myProfs, myProfsAt = any and mine or false, now
+	return myProfs or nil
 end
 
 -- Does a spot show, by the switches that are not per map (faction, class, professions)?
@@ -420,14 +480,14 @@ function ns.FolkShows(spot)
 		return false
 	end
 	if kind.trainer == "class" then
-		local ok, _, token = false, nil, nil
-		if type(UnitClass) == "function" then
-			ok, _, token = pcall(UnitClass, "player")
-		end
-		local mine = ok and not Secret(token) and CLASS_NAME[token] or nil
+		local mine = CLASS_NAME[ns.MyClass() or ""]
 		return mine ~= nil and spot.classOf == mine
 	end
 	if kind.trainer == "profession" and ns.db.folkProfessions == true then
+		local p = spot.prof and ns.PROFESSION[spot.prof]
+		if p and p.always then
+			return true
+		end
 		local mine = ns.MyProfessions()
 		return mine == nil or (spot.prof ~= nil and mine[spot.prof] == true)
 	end
@@ -449,11 +509,13 @@ function ns.FolkMinimapPins(want)
 	if not found then
 		return out
 	end
+	local drawn = {} -- (an NPC of several kinds: once, as the first of them)
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and want(kind.key) then
 			local atlas, _, alpha = ns.FolkStyle(kind)
 			for _, spot in ipairs(found[kind.key] or {}) do
-				if ns.FolkShows(spot) then
+				if not drawn[spot.uid] and ns.FolkShows(spot) then
+					drawn[spot.uid] = true
 					out[#out + 1] = {
 						continent = spot.continent,
 						x = spot.x,
@@ -504,6 +566,16 @@ function ns.FolkTip(owner, spot, clickable)
 	end
 	if spot.prof then
 		GameTooltip:AddLine(spot.prof, 1, 1, 1)
+	end
+	local also = {}
+	for _, key in ipairs(spot.kinds or {}) do
+		local other = ns.KIND[key]
+		if key ~= spot.kind and other and ns.ForMyClass(other) then
+			also[#also + 1] = other.label
+		end
+	end
+	if #also > 0 then
+		GameTooltip:AddLine("Also: " .. table.concat(also, ", "), 1, 1, 1, true)
 	end
 	if ns.Hostile(spot) then
 		GameTooltip:AddLine(spot.side == "H" and "Horde" or "Alliance", 1, 0.33, 0.33)
@@ -613,12 +685,17 @@ function ns.FolkOn(uiMapID)
 		end
 		return out
 	end
+	-- A zone map shows its own zone's townsfolk (as Questie does): a city's are on the city's map, not
+	-- crowded into a corner of the zone around it. An NPC of several kinds shows once.
+	local drawn = {}
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and ns.CellOn(kind, wide and "continent" or "zone") then
 			for _, spot in ipairs(found[kind.key] or {}) do
-				if (not here or here == spot.continent) and ns.FolkShows(spot) then
+				local z = not wide and ns.Zones[spot.area]
+				if not drawn[spot.uid] and (wide or (z and z.ui == uiMapID)) and (not here or here == spot.continent) and ns.FolkShows(spot) then
 					local x, y = PlaceOn(uiMapID, spot)
 					if x then
+						drawn[spot.uid] = true
 						out[#out + 1] = { spot = spot, x = x, y = y }
 					end
 				end
@@ -630,7 +707,7 @@ end
 
 -- ---------------------------------------------------------------- towns
 
-ns.TOWN_YARDS = 500 -- a town: the townsfolk of one zone within this of its first one
+ns.TOWN_LINK = 250 -- a town: the townsfolk of one zone each within this of another (a city is one)
 
 -- What decides the towns: which kinds are on for continent maps, and who shows.
 local function TownSig()
@@ -652,27 +729,59 @@ function ns.Towns()
 	if towns and towns.sig == sig then
 		return towns.list
 	end
-	local list = {}
-	local reach = ns.TOWN_YARDS * ns.TOWN_YARDS
+	-- The spots of each zone, then chains of neighbours within ns.TOWN_LINK of each other.
+	local byArea, areas = {}, {}
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and ns.CellOn(kind, "continent") then
 			for _, spot in ipairs(found and found[kind.key] or {}) do
 				if ns.FolkShows(spot) then
-					local home
-					for _, t in ipairs(list) do
-						if t.continent == spot.continent and t.area == spot.area and (t.x0 - spot.x) ^ 2 + (t.y0 - spot.y) ^ 2 <= reach then
-							home = t
-							break
-						end
+					if not byArea[spot.area] then
+						byArea[spot.area] = {}
+						areas[#areas + 1] = spot.area
 					end
-					if not home then
-						home = { continent = spot.continent, area = spot.area, x0 = spot.x, y0 = spot.y, sx = 0, sy = 0, spots = {}, at = {} }
-						list[#list + 1] = home
-					end
-					home.spots[#home.spots + 1] = spot
-					home.sx, home.sy = home.sx + spot.x, home.sy + spot.y
+					table.insert(byArea[spot.area], spot)
 				end
 			end
+		end
+	end
+	table.sort(areas)
+	local list = {}
+	local link = ns.TOWN_LINK * ns.TOWN_LINK
+	for _, area in ipairs(areas) do
+		local spots = byArea[area]
+		local parent = {}
+		for i = 1, #spots do
+			parent[i] = i
+		end
+		local function Root(i)
+			while parent[i] ~= i do
+				parent[i] = parent[parent[i]]
+				i = parent[i]
+			end
+			return i
+		end
+		for i = 1, #spots do
+			for j = i + 1, #spots do
+				local a, b = spots[i], spots[j]
+				if (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 <= link then
+					local ri, rj = Root(i), Root(j)
+					if ri ~= rj then
+						parent[rj] = ri
+					end
+				end
+			end
+		end
+		local byRoot = {}
+		for i, spot in ipairs(spots) do
+			local r = Root(i)
+			local t = byRoot[r]
+			if not t then
+				t = { continent = spot.continent, area = area, sx = 0, sy = 0, spots = {}, at = {} }
+				byRoot[r] = t
+				list[#list + 1] = t
+			end
+			t.spots[#t.spots + 1] = spot
+			t.sx, t.sy = t.sx + spot.x, t.sy + spot.y
 		end
 	end
 	for _, t in ipairs(list) do
@@ -706,7 +815,7 @@ function ns.TownTip(owner, town)
 			end
 		end
 		if #names > 0 then
-			GameTooltip:AddDoubleLine(root.UI.InlineAtlas(kind.atlas, 14) .. " " .. kind.label, #names == 1 and names[1] or tostring(#names), 1, 1, 1, 0.67, 0.67, 0.67)
+			GameTooltip:AddDoubleLine(ns.InlineArt(kind.atlas, 14) .. " " .. kind.label, #names == 1 and names[1] or tostring(#names), 1, 1, 1, 0.67, 0.67, 0.67)
 		end
 	end
 	GameTooltip:AddLine("Click: open its map.", 0.5, 0.8, 1)
@@ -808,7 +917,7 @@ function ns.RefreshFolk()
 		pin:SetSize(size, size)
 		pin:SetAlpha(alpha)
 		pin:SetFrameLevel(ns.FOLK_LEVEL)
-		pin.icon:SetAtlas(atlas)
+		ns.SetArt(pin.icon, atlas)
 		Place(map, pin)
 		pin:Show()
 	end
@@ -862,14 +971,14 @@ local WORDS = {
 	mail = { "mail", "mailbox", "post" },
 	transmog = { "transmog", "transmogrifier", "tmog", "xmog" },
 	repair = { "repair" },
-	classTrainer = { "trainer", "class trainer" },
-	profTrainer = { "profession", "profession trainer" },
+	classTrainer = { "trainer", "class trainer", "pet trainer", "demon trainer" },
+	profTrainer = { "profession", "profession trainer", "riding" },
 	weapon = { "weapon", "weapon master" },
 	battle = { "battle", "battlemaster", "bg" },
 	barber = { "barber" },
 	spirit = { "spirit", "spirit healer", "graveyard", "rez" },
 	forge = { "forge", "anvil" },
-	meeting = { "meeting", "meeting stone", "stone", "summon" },
+	meeting = { "meeting", "meeting stone" },
 	stable = { "stable", "stable master" },
 	portalTrainer = { "portal trainer" },
 	food = { "food", "drink", "water" },
@@ -877,6 +986,8 @@ local WORDS = {
 	poison = { "poison", "poisons" },
 	ammo = { "ammo", "arrows", "bullets", "shot" },
 	trade = { "trade", "thread", "supplies" },
+	bags = { "bag", "bags" },
+	potion = { "potion", "potions", "healing potion", "mana potion" },
 }
 
 -- The townsfolk kind a word names, or nil.
@@ -893,6 +1004,9 @@ function ns.KindNamed(text)
 				end
 			end
 		end
+	end
+	if #text < 3 then
+		return nil
 	end
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and (kind.label:lower():find(text, 1, true) or kind.key:lower() == text) then
@@ -930,6 +1044,10 @@ function ns.SlashNearest(text)
 	local kind = ns.KindNamed(strtrim(text))
 	if not kind then
 		ns:Print("No kind called \"" .. text .. "\". " .. GREY .. ns.slash[1] .. " help lists the commands; " .. ns.slash[1] .. " opens the grid.|r")
+		return
+	end
+	if not ns.ForMyClass(kind) then
+		ns:Print(kind.label .. " are not for your class.")
 		return
 	end
 	if not found then
@@ -1007,7 +1125,7 @@ local function SpotEntry(spot)
 	local kind = ns.KIND[spot.kind]
 	return {
 		name = spot.name or kind.label,
-		text = root.UI.InlineAtlas(kind.atlas, 14) .. " " .. (spot.name or kind.label) .. (spot.title and (DIM .. " <" .. spot.title .. ">|r") or ""),
+		text = ns.InlineArt(kind.atlas, 14) .. " " .. (spot.name or kind.label) .. (spot.title and (DIM .. " <" .. spot.title .. ">|r") or ""),
 		right = WhereText(spot),
 		tip = { spot.name or kind.label, { kind.label, "Click: put the map pin on it." } },
 		open = function()
@@ -1054,7 +1172,7 @@ function ns.Search(words)
 				out[#out + 1] = {
 					key = kind.key,
 					name = kind.label,
-					text = root.UI.InlineAtlas(kind.atlas, 14) .. " " .. kind.label,
+					text = ns.InlineArt(kind.atlas, 14) .. " " .. kind.label,
 					right = near[1] and WhereText(near[1]) or (DIM .. n .. " in the world|r"),
 					tip = { kind.label, { "The nearest " .. kind.label:lower() .. " on this continent." } },
 				}

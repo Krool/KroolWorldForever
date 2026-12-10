@@ -443,7 +443,7 @@ local F = {
 }
 local SW = 1519
 local NPCS = {
-	[1] = { "Dungar Longdrink", "Gryphon Master", F.FLIGHT_MASTER + 1, "A", { [SW] = { { 50, 50 } } } },
+	[1] = { "Dungar Longdrink", "Gryphon Master", F.FLIGHT_MASTER + 1, "A", { [SW] = { { 50, 50 }, { 50, 50 } } } }, -- (a spawn listed twice)
 	[2] = { "Innkeeper Allison", nil, F.INNKEEPER + F.VENDOR, "A", { [SW] = { { 52, 50 } } } },
 	[3] = { "Olivia Burgess", "Banker", F.BANKER, "A", { [SW] = { { 55, 50 } } } },
 	[4] = { "Auctioneer Jaxon", "Auctioneer", F.AUCTIONEER, "AH", { [SW] = { { 57, 50 } } } },
@@ -468,19 +468,29 @@ local NPCS = {
 	[23] = { "Shady Steve", "Poison Vendor", F.VENDOR, "A", { [SW] = { { 62, 60 } } } },
 	[24] = { "Thurman Grant", "Bowyer", F.VENDOR, "A", { [SW] = { { 63, 60 } } } },
 	[25] = { "Brother Kristoff", "Trade Supplies", F.VENDOR, "A", { [SW] = { { 64, 60 } } } },
+	[26] = { "Hunter Pet Master", "Pet Trainer", F.TRAINER, "A", { [SW] = { { 65, 65 } } } },
+	[27] = { "Laurena", "High Priest", F.TRAINER, "A", { [SW] = { { 66, 65 } } } },
+	[28] = { "Spackle", "Demon Trainer", F.VENDOR, "A", { [SW] = { { 67, 65 } } } },
+	[29] = { "Randal Worth", "Horse Riding Instructor", F.TRAINER, "A", { [SW] = { { 68, 65 } } } },
+	[30] = { "Winter Veil Vendor", "Smokywood Pastures", F.VENDOR, "A", { [SW] = { { 69, 65 } } } },
+	[31] = { "Bag Seller", "General Goods", F.VENDOR, "A", { [SW] = { { 70, 65 } } } },
+	[32] = { "Potion Seller", "Alchemy Supplies", F.VENDOR, "A", { [SW] = { { 71, 65 } } } },
+	[33] = { "Katherine the Pure", "Church of the Holy Light", F.TRAINER, "A", { [SW] = { { 72, 65 } } } },
 }
 -- Who sells what: QuestieDB's lib.Item.vendors.
 local SOLD = {
-	[159] = { 2, 21 }, -- Refreshing Spring Water: the innkeeper and the baker
+	[159] = { 2, 21, 30 }, -- Refreshing Spring Water: the innkeeper, the baker, Winter Veil's vendor
 	[4540] = { 21 }, -- Tough Hunk of Bread
 	[17020] = { 22 }, -- Arcane Powder (a mage's)
 	[5565] = { 22 }, -- Infernal Stone (a warlock's)
 	[2928] = { 23 }, -- Dust of Decay
 	[2512] = { 24 }, -- Rough Arrow
 	[2320] = { 25, 9 }, -- Coarse Thread: the trade vendor and the blacksmith
+	[4496] = { 31 }, -- Small Brown Pouch
+	[858] = { 32 }, -- Lesser Healing Potion
 }
 local OBJECTS = {
-	[101] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } } } },
+	[101] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } }, [14] = { { 40, 40 } } } },
 	[102] = { "Forge", { [SW] = { { 42, 41 } } } },
 	[103] = { "Anvil", { [SW] = { { 42, 42 } } } },
 	[104] = { "Meeting Stone", { [1537] = { { 40, 40 } } } },
@@ -554,6 +564,9 @@ GetLibQuestieDB = function()
 end
 root._ForgetQuestieDB()
 
+-- Durotar stands in for a Horde capital: its mailbox is the Horde's.
+ns.CAPITALS[14] = "H"
+
 -- The scan: a slice a frame on its own ticker, started when Map Icons comes on.
 ns.FOLK_SLICE = 6
 kw("mapicons off")
@@ -568,10 +581,36 @@ local found = ns.FolkFound()
 check("found: the flight master", found.flight and #found.flight, 2)
 check("found: the inn", found.inn and #found.inn, 1)
 check("found: a banker in a dungeon has no place", found.bank and #found.bank, 1)
-check("found: the mailboxes (objects, two spawns)", found.mail and #found.mail, 2)
+check("found: the mailboxes (objects, three spawns)", found.mail and #found.mail, 3)
+check("found: a spawn listed twice is one", #found.flight, 2)
+check("an object in a Horde capital is the Horde's", (function()
+	for _, m in ipairs(found.mail) do
+		if m.area == 14 then
+			return m.side
+		end
+	end
+end)(), "H")
 check("found: the transmogrifier (Forever's own flag)", found.transmog and #found.transmog, 1)
-check("found: both class trainers", found.classTrainer and #found.classTrainer, 2)
-check("found: three profession trainers", found.profTrainer and #found.profTrainer, 3)
+check("found: the class trainers, a hunter's pet trainer, a high priest, a demon trainer, a paladin's", found.classTrainer and #found.classTrainer, 6)
+check("class of a title: Church of the Holy Light", ns.ClassOfTitle("Church of the Holy Light", true), "Paladin")
+check("found: four profession trainers, the riding instructor with them", found.profTrainer and #found.profTrainer, 4)
+check("class of a title: Pet Trainer", ns.ClassOfTitle("Pet Trainer", true), "Hunter")
+check("class of a title: High Priest", ns.ClassOfTitle("High Priest", true), "Priest")
+check("class of a title: Grand Master Rogue", ns.ClassOfTitle("Grand Master Rogue", true), "Rogue")
+check("class of a title: Demon Trainer, a vendor", ns.ClassOfTitle("Demon Trainer", false), "Warlock")
+check("class of a title: not a trainer", ns.ClassOfTitle("Mage Trainer", false), nil)
+check("class of a title: a profession", ns.ClassOfTitle("Expert Blacksmith", true), nil)
+check("riding instructors are a profession's trainers", ns.ProfessionOf("Kodo Riding Instructor"), "Riding")
+check("so is the gnomes' pilot", ns.ProfessionOf("Mechanostrider Pilot"), "Riding")
+check("a fisher", ns.ProfessionOf("Fisher"), "Fishing")
+check("Winter Veil's vendor is no food vendor", (function()
+	for _, f in ipairs(found.food) do
+		if f.name == "Winter Veil Vendor" then
+			return true
+		end
+	end
+	return false
+end)(), false)
 check("found: the weapon master (by title)", found.weapon and #found.weapon, 1)
 check("found: the portal trainer", found.portalTrainer and #found.portalTrainer, 1)
 check("found: a forge and an anvil", found.forge and #found.forge, 2)
@@ -584,6 +623,25 @@ check("vendors: a mage's reagents", found.reagent and #found.reagent, 1)
 check("vendors: the poison vendor", found.poison and #found.poison, 1)
 check("vendors: the bowyer", found.ammo and #found.ammo, 1)
 check("vendors: thread, the blacksmith's too", found.trade and #found.trade, 2)
+check("vendors: bags", found.bags and #found.bags, 1)
+check("vendors: potions", found.potion and #found.potion, 1)
+-- A kind's art is an atlas or a texture file.
+local art = {}
+local tex = {
+	SetAtlas = function(_, a)
+		art.atlas = a
+	end,
+	SetTexture = function(_, t)
+		art.file = t
+	end,
+	SetTexCoord = function() end,
+}
+ns.SetArt(tex, ns.KIND.bags.atlas)
+check("the bag kind's art is a file", art.file, "Interface\\Icons\\INV_Misc_Bag_10")
+ns.SetArt(tex, ns.KIND.potion.atlas)
+check("the potion kind's an atlas", art.atlas, "bags-icon-consumables")
+check("a file inline", ns.InlineArt(ns.KIND.bags.atlas, 14):sub(1, 2), "|T")
+check("an atlas inline", ns.InlineArt("food", 14):sub(1, 2), "|A")
 check("a vendor of only another class's goods is no reagent vendor", ns.SellsFor(ns.KIND.reagent)[1], 17020)
 check("poisons are a rogue's: not a mage's", ns.Wants("poison"), false)
 check("arrows and shot: not a mage's", ns.ForMyClass(ns.KIND.ammo), false)
@@ -700,6 +758,22 @@ shown = FolkShown()
 check("Only Trainers Of My Professions: the blacksmith stays", shown["Therum Deepforge"] ~= nil, true)
 check("the alchemist goes", shown["Lilyssia Nightbreeze"], nil)
 check("so does the fishing trainer", shown["Cobbler"], nil)
+check("the riding instructor stays", shown["Randal Worth"] ~= nil, true)
+-- Forever keeps a profession's rank on its child skill line (Alchemy's 2937).
+Skills = { [2937] = 40 }
+Clock = Clock + 31
+set("folkProfessions", false)
+set("folkProfessions", true)
+shown = FolkShown()
+check("a rank on Forever's child line counts", shown["Lilyssia Nightbreeze"] ~= nil, true)
+check("and the blacksmith, unlearned, goes", shown["Therum Deepforge"], nil)
+Skills = {}
+Clock = Clock + 31
+set("folkProfessions", false)
+set("folkProfessions", true)
+check("no profession at all: every trainer shows", FolkShown()["Therum Deepforge"] ~= nil, true)
+Skills = { [164] = 75 }
+Clock = Clock + 31
 set("folkProfessions", false)
 set("profTrainerZone", false)
 set("tradeZone", true)
@@ -711,6 +785,26 @@ set("classTrainerZone", false)
 set("bankZone", false)
 check("Bankers On Zone Maps off: the banker goes", FolkShown()["Olivia Burgess"], nil)
 set("bankZone", true)
+-- An NPC of several kinds shows once: the innkeeper sells food too.
+set("foodZone", true)
+shown, n = FolkShown()
+local inns = 0
+for _, p in ipairs(ns.FolkPins()) do
+	if p:IsShown() and rawget(p, "spot") and p.spot.name == "Innkeeper Allison" then
+		inns = inns + 1
+	end
+end
+check("one NPC, two kinds on: one icon", inns, 1)
+check("as the first of them, the innkeeper", shown["Innkeeper Allison"].icon.atlas, "innkeeper")
+GameTooltip:Reset()
+shown["Innkeeper Allison"].scripts.OnEnter(shown["Innkeeper Allison"])
+check("its tooltip names the other", has(GameTooltip.lines, "Also: Food And Drink"), true)
+check("the baker has his own", shown["Thomas Miller"] ~= nil, true)
+set("foodZone", false)
+-- A zone map shows its own zone's: Stormwind's are not crowded into Elwynn Forest's corner.
+OpenMap(1429)
+check("Elwynn Forest: none of Stormwind's", select(2, FolkShown()), 0)
+OpenMap(1453)
 check("stable masters are a hunter's: not a mage's", ns.Wants("stable"), false)
 set("stableMinimap", true)
 check("not even switched on", ns.Wants("stable"), false)
@@ -719,9 +813,11 @@ set("stableMinimap", false)
 -- The other faction: off by default, shown in red when asked for.
 OpenMap(1411)
 check("Durotar: the Horde flight master is left out", FolkShown()["Doras"], nil)
+check("and the Horde capital's mailbox", FolkShown()["Mailbox"], nil)
 set("folkFaction", false)
 pin = FolkShown()["Doras"]
 check("Only Your Faction's Townsfolk off: he shows", pin ~= nil, true)
+check("and the mailbox", FolkShown()["Mailbox"] ~= nil, true)
 if pin then
 	GameTooltip:Reset()
 	pin.scripts.OnEnter(pin)
@@ -806,6 +902,14 @@ out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("wibble")
 end)
 check("/kwmap <no such kind>: says so", has(out, "No kind called"), true)
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("an")
+end)
+check("/kwmap with two letters: no guess", has(out, "No kind called"), true)
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("stable")
+end)
+check("/kwmap stable for a mage: not for your class", has(out, "not for your class"), true)
 PlayerPos = { x = 0, y = 0, continent = 1 }
 out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_MAPICONS("transmog")

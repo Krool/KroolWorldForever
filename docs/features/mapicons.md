@@ -51,9 +51,24 @@ well with Questie, OpenMap and other popular addons.
    - Boats: Show On Zone Maps, Show Portals And The Tram, Pin Opacity; portals their own row.
    - Vendors by what they sell: a short list of the standard vendor goods per row (`ns.SELLS` in
      Kinds.lua), their sellers read from QuestieDB's `lib.Item.vendors`, not a scan of every item.
-     On 71309 data: 290 food and drink vendors, 324 trade suppliers, 127 for arrows and shot, 53
-     for poisons, 40 for each class's reagents.
-   - Towns on continent maps (a zone's townsfolk within 500 yards share a `poi-town` icon), the
+     On 71309 data: 284 food and drink vendors, 324 trade suppliers, 127 for arrows and shot, 53
+     for poisons, 40 for each class's reagents, 72 for bags, 34 for potions.
+   - Review (2026-12-10) against the real data and Questie's menu:
+     - Class trainers by any title with a class word ("High Priest", "Grand Master Rogue"), a
+       hunter's Pet Trainer, a warlock's Demon Trainer (a vendor, no trainer flag): 267, every class.
+     - Riding trainers join Profession Trainers (10) and stay with Only Trainers Of My Professions.
+     - Only Trainers Of My Professions reads Forever's child skill lines (Alchemy 2937 and so on),
+       where the rank is; the classic ids alone read nothing.
+     - Winter Veil's Smokywood Pastures vendors are left out (6 sold food). No other holiday NPC
+       was among the spots.
+     - A spawn listed twice is one; an NPC of several kinds is one icon (the first kind), its
+       tooltip naming the rest. 57 NPCs were arrows, food and trade at once.
+     - Zone maps show only their own zone's townsfolk (Questie's way): a city's are on the city.
+     - Objects (mailboxes, forges) have no side; in the six capitals they take the city's.
+     - Bags and Potions added (Questie has both). Pet food is the food vendors. Not added, as not
+       Forever's: Archaeology, Inscription, Jewelcrafting, Battle Pet Trainers, Arcane Reforgers.
+   - Towns on continent maps (a zone's townsfolk chained within 250 yards share a `poi-town` icon:
+     every capital is one town; 75 towns with the defaults), the
      nearest of each minimap kind on the minimap's edge (a setting, off), the hub search ("transmog",
      a name), and one chat note beside Questie.
    - The real scan (`probe-questiedb.js` with the bundle's own Townsfolk.lua): 2,530 spots placed,

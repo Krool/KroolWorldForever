@@ -40,7 +40,7 @@ ns.options = {
 		key = "folkProfessions",
 		type = "toggle",
 		label = "Only Trainers Of My Professions",
-		tooltip = "Profession Trainers shows only the trainers of the professions this character has. Off: every profession's.",
+		tooltip = "Profession Trainers shows only the trainers of the professions this character has, and the riding trainers. Off: every profession's. A character with no profession yet sees them all.",
 		default = false,
 	},
 	{

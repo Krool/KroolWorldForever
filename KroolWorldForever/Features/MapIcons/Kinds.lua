@@ -48,6 +48,10 @@ ns.SELLS = {
 	poison = { 2928, 2930, 5173, 8923, 8924 },
 	-- Arrows and shot.
 	ammo = { 2512, 2515, 3030, 11285, 2516, 2519, 3033, 11284 },
+	-- Bags: Small Brown Pouch, Heavy Brown Bag, Brown Leather Satchel, Huge Brown Sack.
+	bags = { 4496, 4497, 4498, 4499 },
+	-- Healing and mana potions (Lesser to Superior; Minor and Major have no seller on Forever's data).
+	potion = { 858, 929, 1710, 3928, 2455, 3385, 3827, 6149, 13443 },
 	-- Thread, dyes, flux, salt and spices, vials, rods, wood and stocks.
 	trade = {
 		2320, 2321, 4291, 8343, 14341, 2324, 2325, 2604, 4340, 6260, 2880, 3466, 4289,
@@ -102,14 +106,21 @@ ns.KINDS = {
 	{ key = "mail", label = "Mailboxes", atlas = "mailbox", group = 2, objects = { "Mailbox" }, on = true },
 	{ key = "transmog", label = "Transmogrifiers", atlas = "poi-transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true },
 	{ key = "repair", label = "Repair", atlas = "repair", group = 2, flag = "REPAIR" },
-	{ key = "classTrainer", label = "Class Trainers", atlas = "class", group = 2, trainer = "class", tip = "Your class's trainers." },
+	{
+		key = "classTrainer",
+		label = "Class Trainers",
+		atlas = "class",
+		group = 2,
+		trainer = "class",
+		tip = "Your class's trainers; a hunter's pet trainers and a warlock's demon trainers too.",
+	},
 	{
 		key = "profTrainer",
 		label = "Profession Trainers",
 		atlas = "profession",
 		group = 2,
 		trainer = "profession",
-		tip = "Every profession's trainers, or only yours with Only Trainers Of My Professions.",
+		tip = "Every profession's trainers and the riding trainers, or only your professions' with Only Trainers Of My Professions (riding trainers stay).",
 	},
 	{ key = "weapon", label = "Weapon Masters", atlas = "class", group = 2, title = "Weapon Master" },
 	{ key = "battle", label = "Battlemasters", atlas = "battlemaster", group = 2, flag = "BATTLEMASTER" },
@@ -120,7 +131,11 @@ ns.KINDS = {
 	{ key = "stable", label = "Stable Masters", atlas = "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER" },
 	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE" },
 	-- Vendors: by what they sell.
-	{ key = "food", label = "Food And Drink", atlas = "food", group = 3, sells = "food" },
+	{ key = "food", label = "Food And Drink", atlas = "food", group = 3, sells = "food", tip = "Vendors of food and water (a hunter's pet food too)." },
+	-- (Art: the bag icon is the bundle's own; the consumables atlas is Blizzard's, for a bag slot set to
+	-- Consumables: ContainerFrame.lua on the forever branch, and the 71309 atlas list.)
+	{ key = "bags", label = "Bags", atlas = "Interface\\Icons\\INV_Misc_Bag_10", group = 3, sells = "bags", tip = "Vendors of the four brown bags, 6 to 12 slots." },
+	{ key = "potion", label = "Potions", atlas = "bags-icon-consumables", group = 3, sells = "potion", tip = "Vendors of healing and mana potions." },
 	{
 		key = "reagent",
 		label = "Reagents",
@@ -150,6 +165,25 @@ ns.KINDS = {
 	},
 }
 
+-- A kind's art is an atlas or a texture file ("Interface\\Icons\\..."): put it on a texture, or inline.
+local function IsFile(art)
+	return type(art) == "string" and art:find("^Interface\\") ~= nil
+end
+function ns.SetArt(tex, art)
+	if IsFile(art) then
+		tex:SetTexture(art)
+		tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	else
+		tex:SetAtlas(art)
+	end
+end
+function ns.InlineArt(art, size)
+	if IsFile(art) then
+		return root.UI.InlineIcon(art, size)
+	end
+	return root.UI.InlineAtlas(art, size)
+end
+
 ns.KIND = {}
 for _, k in ipairs(ns.KINDS) do
 	ns.KIND[k.key] = k
@@ -176,16 +210,26 @@ function ns.Cell(kind, cell)
 	return ns, kind.key .. cell:sub(1, 1):upper() .. cell:sub(2)
 end
 
+-- The character's class token ("MAGE"), read once it answers (it never changes in a session).
+local myClass
+function ns.MyClass()
+	if myClass or type(UnitClass) ~= "function" then
+		return myClass
+	end
+	local ok, _, token = pcall(UnitClass, "player")
+	if ok and not (issecretvalue and issecretvalue(token)) and type(token) == "string" then
+		myClass = token
+	end
+	return myClass
+end
+
 -- Is a townsfolk kind for this character's class (a class-only row)?
 function ns.ForMyClass(kind)
 	if not kind.class then
 		return true
 	end
-	if type(UnitClass) ~= "function" then
-		return false
-	end
-	local ok, _, token = pcall(UnitClass, "player")
-	if not ok or (issecretvalue and issecretvalue(token)) or type(token) ~= "string" then
+	local token = ns.MyClass()
+	if not token then
 		return false
 	end
 	if type(kind.class) == "table" then
@@ -201,14 +245,8 @@ function ns.SellsFor(kind)
 		return nil
 	end
 	if kind.byClass then
-		if type(UnitClass) ~= "function" then
-			return nil
-		end
-		local ok, _, token = pcall(UnitClass, "player")
-		if not ok or (issecretvalue and issecretvalue(token)) or type(token) ~= "string" then
-			return nil
-		end
-		return list[token]
+		local token = ns.MyClass()
+		return token and list[token] or nil
 	end
 	return list
 end
