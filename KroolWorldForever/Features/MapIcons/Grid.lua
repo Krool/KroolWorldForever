@@ -138,6 +138,7 @@ local function NewRow(parent, kind)
 				Set(kind, cell, v)
 			end)
 			sl:SetPoint("RIGHT", r, "LEFT", X[cell] + 22, 0)
+			sl:EnableMouseWheel(false) -- the wheel scrolls the list, never a slider under the cursor
 			value = UI.Text(r, "GameFontHighlightSmall", "LEFT")
 			value:SetPoint("LEFT", sl, "RIGHT", 4, 0)
 			sl.value = value
@@ -250,7 +251,7 @@ local function Build()
 	frame.opacity:SetPoint("RIGHT", frame.gear, "LEFT", -12, 0)
 	frame.note:SetPoint("RIGHT", frame.opacityText, "LEFT", -10, 0)
 	frame:HookScript("OnShow", function()
-		ns.RefreshGrid()
+		root.Try(ns, "the grid", ns.RefreshGrid)
 	end)
 end
 

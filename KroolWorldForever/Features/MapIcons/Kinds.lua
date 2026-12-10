@@ -174,6 +174,7 @@ function ns.SetArt(tex, art)
 		tex:SetTexture(art)
 		tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	else
+		tex:SetTexCoord(0, 1, 0, 1) -- (a pooled pin may have shown a file icon, cropped)
 		tex:SetAtlas(art)
 	end
 end

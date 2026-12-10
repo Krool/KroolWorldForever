@@ -31,7 +31,7 @@ local function Secret(v)
 end
 
 local function Num(v)
-	return type(v) == "number" and v == v and not Secret(v)
+	return type(v) == "number" and not Secret(v) and v == v
 end
 
 -- Has a flag set this bit? (Arithmetic: the masks pass 2^31.)
@@ -730,11 +730,12 @@ function ns.Towns()
 		return towns.list
 	end
 	-- The spots of each zone, then chains of neighbours within ns.TOWN_LINK of each other.
-	local byArea, areas = {}, {}
+	local byArea, areas, seen = {}, {}, {} -- (an NPC of several kinds counts once)
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and ns.CellOn(kind, "continent") then
 			for _, spot in ipairs(found and found[kind.key] or {}) do
-				if ns.FolkShows(spot) then
+				if not seen[spot.uid] and ns.FolkShows(spot) then
+					seen[spot.uid] = true
 					if not byArea[spot.area] then
 						byArea[spot.area] = {}
 						areas[#areas + 1] = spot.area
@@ -1179,10 +1180,11 @@ function ns.Search(words)
 			end
 		end
 	end
-	local named = 0
+	local named, seen = 0, {} -- (an NPC of several kinds: once)
 	for _, kind in ipairs(ns.KINDS) do
 		for _, spot in ipairs(not kind.part and ns.ForMyClass(kind) and found[kind.key] or {}) do
-			if named < 20 and spot.name and Holds(spot.name:lower(), words) and ns.FolkShows(spot) then
+			if named < 20 and not seen[spot.uid] and spot.name and Holds(spot.name:lower(), words) and ns.FolkShows(spot) then
+				seen[spot.uid] = true
 				named = named + 1
 				out[#out + 1] = SpotEntry(spot)
 			end

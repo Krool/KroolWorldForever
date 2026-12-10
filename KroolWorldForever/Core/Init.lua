@@ -109,7 +109,8 @@ local function MainSlash(msg)
 		end
 	elseif F and (arg == "on" or arg == "off") then
 		root.SetEnabled(F, arg == "on")
-		F:Print(FeatureState(F))
+		-- a part switched on while its host is off stays off: say what to turn on
+		F:Print(FeatureState(F) .. ((F.db.enabled and not F.enabled and root.HostOf(F)) and (". " .. HowOn(F)) or ""))
 	elseif F and F.OnOpen and F.enabled then
 		root.Try(F, "opening", F.OnOpen) -- features with their own window open it
 	elseif F then

@@ -108,6 +108,10 @@ function ns.Wants(key)
 	if not kind or (not kind.part and not ns.ForMyClass(kind)) then
 		return false
 	end
+	local P = kind.part and root.features[kind.part]
+	if kind.part and not (P and P.enabled) then
+		return false -- (its part is off: nothing of it can show, so no ticker for it)
+	end
 	return ns.CellOn(kind, "minimap")
 end
 

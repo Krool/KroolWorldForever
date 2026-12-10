@@ -157,8 +157,9 @@ local out = capture(function()
 end)
 check("off: /kwe says Map Icons is off", has(out, "Map Icons is off"), true)
 check("off: and how to turn it on", has(out, "/kw mapicons on"), true)
-kw("entrances on")
+out = kw("entrances on")
 check("a part turned on while Map Icons is off stays stopped", E.enabled, false)
+check("and says Map Icons is what is off", has(out, "Map Icons is off"), true)
 kw("mapicons on")
 check("/kw mapicons on", ns.enabled, true)
 check("on: Dungeon Entrances runs again", E.enabled, true)
@@ -166,6 +167,8 @@ check("on: Boats And Zeppelins runs again", T.enabled, true)
 check("on: one ticker again", LiveTickers(), 1)
 kw("entrances off")
 check("a part can be off on its own", E.enabled, false)
+check("its kinds want no minimap then", ns.Wants("dungeon"), false)
+check("the other part's still do", ns.Wants("boat"), true)
 check("the other part runs", T.enabled, true)
 check("Map Icons stays on", ns.enabled, true)
 kw("mapicons off")
@@ -634,12 +637,15 @@ local tex = {
 	SetTexture = function(_, t)
 		art.file = t
 	end,
-	SetTexCoord = function() end,
+	SetTexCoord = function(_, a, b, c, d)
+		art.coords = { a, b, c, d }
+	end,
 }
 ns.SetArt(tex, ns.KIND.bags.atlas)
 check("the bag kind's art is a file", art.file, "Interface\\Icons\\INV_Misc_Bag_10")
 ns.SetArt(tex, ns.KIND.potion.atlas)
 check("the potion kind's an atlas", art.atlas, "bags-icon-consumables")
+check("a pin that showed a file shows the atlas whole", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
 check("a file inline", ns.InlineArt(ns.KIND.bags.atlas, 14):sub(1, 2), "|T")
 check("an atlas inline", ns.InlineArt("food", 14):sub(1, 2), "|A")
 check("a vendor of only another class's goods is no reagent vendor", ns.SellsFor(ns.KIND.reagent)[1], 17020)
@@ -736,6 +742,17 @@ if town then
 	check("towns: a click opens the town's zone map", WorldMapFrame:GetMapID(), 1453)
 	OpenMap(1415)
 end
+set("foodContinent", true)
+local twice = false
+for _, t in ipairs(ns.Towns()) do
+	local uids = {}
+	for _, spot in ipairs(t.spots) do
+		twice = twice or uids[spot.uid] == true
+		uids[spot.uid] = true
+	end
+end
+check("towns: an NPC of two kinds counts once", twice, false)
+set("foodContinent", false)
 set("folkTowns", false)
 check("Townsfolk As Towns off: an icon each", select(2, FolkShown()), 3)
 set("folkTowns", true)
@@ -930,6 +947,13 @@ page.rows[2].open()
 check("a row's click: the map pin on it", Waypoint and Waypoint.uiMapID, 1453)
 results = ns.Search({ "olivia" })
 check("search a name: the banker", results[1] and results[1].name, "Olivia Burgess")
+local allison = 0
+for _, r in ipairs(ns.Search({ "allison" })) do
+	if r.name == "Innkeeper Allison" then
+		allison = allison + 1
+	end
+end
+check("search a name: an NPC of two kinds once", allison, 1)
 check("search: the poison vendor stays a rogue's", #ns.Search({ "poisons" }), 0)
 check("search: nothing for a word no kind has", #ns.Search({ "zzzz" }), 0)
 PlayerPos = { x = 0, y = 0, continent = 1 }

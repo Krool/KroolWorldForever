@@ -25,7 +25,7 @@ local function Secret(v)
 end
 
 local function Num(v)
-	return type(v) == "number" and v == v and not Secret(v)
+	return type(v) == "number" and not Secret(v) and v == v
 end
 
 local pins = {}
