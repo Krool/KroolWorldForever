@@ -1,5 +1,6 @@
 -- Flight Times' client: the Quest Trash stubs (frames, settings, the whole bundle loads) plus a
--- flight master's taxi map, Blizzard's money line and the taxi events' calls.
+-- flight master's taxi map (Forever's: the old TaxiFrame), Blizzard's money line and the taxi
+-- events' calls.
 
 __include("questtrash/stubs.lua")
 
@@ -37,18 +38,21 @@ function GameTooltip_AddMoneyLine(tip, copper)
 	tip:AddLine("money " .. tostring(copper))
 end
 
--- At Ironforge's flight master. Slots: 1 Ironforge (here), 2 Stormwind, 3 Sentinel Hill (through
--- Stormwind), 4 Lakeshire (through Stormwind), 5 a flight master the data does not know.
+-- At Ironforge's flight master, on Forever's Eastern Kingdoms taxi map (UiMap 1463). Slots: 1
+-- Ironforge (here), 2 Stormwind, 3 Sentinel Hill (through Stormwind), 4 Lakeshire (through
+-- Stormwind), 5 a flight master the data does not know, 6 Menethil Harbor, which the client lists
+-- but TaxiFrame does not draw ("NONE": not discovered).
 Taxi = {
-	mapID = 1415,
+	mapID = 1463,
 	onTaxi = false,
 	taken = {},
 	nodes = {
-		{ slotIndex = 1, nodeID = 6, name = "Ironforge, Dun Morogh", state = 0 },
-		{ slotIndex = 2, nodeID = 2, name = "Stormwind, Elwynn", state = 1 },
-		{ slotIndex = 3, nodeID = 4, name = "Sentinel Hill, Westfall", state = 1 },
-		{ slotIndex = 4, nodeID = 5, name = "Lakeshire, Redridge", state = 1 },
-		{ slotIndex = 5, nodeID = 99999, name = "Somewhere New", state = 1 },
+		{ slotIndex = 1, nodeID = 6, name = "Ironforge, Dun Morogh", state = 0, type = "CURRENT" },
+		{ slotIndex = 2, nodeID = 2, name = "Stormwind, Elwynn", state = 1, type = "REACHABLE" },
+		{ slotIndex = 3, nodeID = 4, name = "Sentinel Hill, Westfall", state = 1, type = "REACHABLE" },
+		{ slotIndex = 4, nodeID = 5, name = "Lakeshire, Redridge", state = 1, type = "REACHABLE" },
+		{ slotIndex = 5, nodeID = 99999, name = "Somewhere New", state = 1, type = "REACHABLE" },
+		{ slotIndex = 6, nodeID = 7, name = "Menethil Harbor, Wetlands", state = 2, type = "NONE" },
 	},
 	routes = {
 		[2] = { { 1, 2 } },
@@ -69,6 +73,17 @@ C_TaxiMap = {
 function GetTaxiMapID()
 	return Taxi.mapID
 end
+function NumTaxiNodes()
+	return #Taxi.nodes
+end
+function TaxiNodeGetType(slot)
+	local n = Taxi.nodes[slot]
+	return n and n.type or "NONE"
+end
+function TaxiNodeName(slot)
+	local n = Taxi.nodes[slot]
+	return n and n.name or ""
+end
 function GetNumRoutes(slot)
 	return #(Taxi.routes[slot] or {})
 end
@@ -87,47 +102,30 @@ function UnitOnTaxi()
 	return Taxi.onTaxi
 end
 
--- A FlightMap pin (FM_FlightPathDataProvider.lua): its node data and the map it sits on.
-function Pin(slot)
-	local data
-	for _, n in ipairs(Taxi.nodes) do
-		if n.slotIndex == slot then
-			data = n
+-- TaxiFrame's buttons (TaxiFrame.lua: TaxiButton<i>, its ID the slot).
+local buttons = {}
+function TaxiButton(slot)
+	if not buttons[slot] then
+		local b = CreateFrame("Button", "TaxiButton" .. slot)
+		b.GetID = function()
+			return slot
 		end
+		buttons[slot] = b
 	end
-	return {
-		taxiNodeData = data,
-		GetMap = function()
-			return {
-				GetMapID = function()
-					return Taxi.mapID
-				end,
-			}
-		end,
-	}
+	return buttons[slot]
 end
 
--- Hovering a pin, as FlightMap_FlightPointPinMixin:OnMouseEnter builds its tooltip: the name, then
--- the cost for a reachable one. Returns the tooltip's lines.
+-- Hovering a button, as TaxiNodeOnButtonEnter builds its tooltip: the name, then the cost for a
+-- reachable one. Returns the tooltip's lines.
 function HoverPin(slot)
-	local pin = Pin(slot)
 	GameTooltip.lines = {}
-	GameTooltip:SetOwner(pin, "ANCHOR_PRESERVE")
-	GameTooltip:AddLine(pin.taxiNodeData.name)
-	if pin.taxiNodeData.state == 1 then
+	GameTooltip:SetOwner(TaxiButton(slot), "ANCHOR_RIGHT")
+	GameTooltip:AddLine(TaxiNodeName(slot))
+	if TaxiNodeGetType(slot) == "REACHABLE" then
 		GameTooltip_AddMoneyLine(GameTooltip, TaxiNodeCost(slot))
 	end
 	GameTooltip:Show()
 	return GameTooltip.lines
-end
-
--- One of the old TaxiFrame's buttons (TaxiFrame.lua: TaxiButton<i>, its ID the slot).
-function TaxiButton(slot)
-	local b = CreateFrame("Button", "TaxiButton" .. slot)
-	b.GetID = function()
-		return slot
-	end
-	return b
 end
 
 -- Takes the flight to slot and flies it for secs: the click, leaving the ground, landing.
@@ -145,7 +143,7 @@ function Fly(slot, secs, opts)
 	FireEvent("PLAYER_CONTROL_GAINED")
 end
 
--- ---------------------------------------------------------------- the flight maps' canvases
+-- ---------------------------------------------------------------- the flight map's picture
 
 -- The widget calls the pins use, recorded.
 local meta = getmetatable(UIParent)
@@ -166,14 +164,14 @@ end
 function Extra:SetAlpha(a)
 	self.alpha = a
 end
-function Extra:SetScale(s)
-	self.scale = s
-end
 function Extra:SetSize(w, h)
 	self.w, self.h = w, h
 end
 function Extra:SetFrameLevel(l)
 	self.level = l
+end
+function Extra:GetFrameLevel()
+	return rawget(self, "level") or 1
 end
 function Extra:HookScript(which, fn)
 	self.hooks = rawget(self, "hooks") or {}
@@ -192,10 +190,12 @@ function UnitFactionGroup()
 	return Faction
 end
 
--- Eastern Kingdoms' map in these tests: a straight projection of world x (north) and y (west).
+-- Forever's Eastern Kingdoms taxi map, UiMap 1463: its UiMapAssignment region (world x -15980 to
+-- 5817, y -11880 to 9917; 71309), the picture's x from world y and its y from world x.
 function Project(wx, wy)
-	return (5000 - wy) / 12000, (5000 - wx) / 21000
+	return (9917 - wy) / 21797, (5817 - wx) / 21797
 end
+ProjectionOff = 0 -- a client whose projection misses the buttons by this much
 function CreateVector2D(x, y)
 	return { x = x, y = y }
 end
@@ -205,57 +205,10 @@ C_Map = {
 			return nil
 		end
 		local x, y = Project(vec.x, vec.y)
-		return uiMapID, { x = x, y = y }
+		return uiMapID, { x = x + ProjectionOff, y = y }
 	end,
 }
-
--- Blizzard_FlightMap's frame, as it is once that addon loads (a MapCanvas).
-function MakeFlightMap()
-	local map = CreateFrame("Frame", "FlightMapFrame")
-	local canvas = CreateFrame("Frame")
-	canvas.GetWidth = function()
-		return 1000
-	end
-	canvas.GetHeight = function()
-		return 750
-	end
-	map.mapID, map.zoom = Taxi.mapID, 1
-	map.GetMapID = function(self)
-		return self.mapID
-	end
-	map.GetCanvas = function()
-		return canvas
-	end
-	map.GetCanvasScale = function(self)
-		return self.zoom
-	end
-	map.OnMapChanged = function() end
-	map.OnCanvasScaleChanged = function() end
-	map.OnCanvasSizeChanged = function() end
-	map:Hide()
-	return map, canvas
-end
-
--- The old TaxiFrame: its picture (InsetBg, 580 square) and where it puts each known flight point.
-function MakeTaxiFrame()
-	local frame = CreateFrame("Frame", "TaxiFrame")
-	local bg = CreateFrame("Frame")
-	bg.GetWidth = function()
-		return 580
-	end
-	bg.GetHeight = function()
-		return 580
-	end
-	frame.InsetBg = bg
-	frame:Hide()
-	return frame, bg
-end
-function NumTaxiNodes()
-	return #Taxi.nodes
-end
-function TaxiNodeGetType(slot)
-	return slot == 1 and "CURRENT" or "REACHABLE"
-end
+-- Where TaxiFrame puts a slot's button: where the client projects its flight master.
 function TaxiNodePosition(slot)
 	local n = Taxi.nodes[slot]
 	local d = n and __ns.features.flights.data.nodes[n.nodeID]
@@ -264,6 +217,19 @@ function TaxiNodePosition(slot)
 	end
 	return Project(d.x, d.y)
 end
+
+-- TaxiFrame (BasicFrameTemplateWithInset: its picture is InsetBg, 580 square) and TaxiRouteMap,
+-- the frame its buttons sit on.
+function MakeTaxiFrame()
+	local frame = CreateFrame("Frame", "TaxiFrame")
+	local bg = CreateFrame("Frame")
+	frame.InsetBg = bg
+	frame:Hide()
+	local routes = CreateFrame("Frame", "TaxiRouteMap")
+	routes:SetFrameLevel(5)
+	return frame, bg
+end
+TAXI_MAP_WIDTH, TAXI_MAP_HEIGHT = 580, 580
 
 -- The names of the pins showing.
 function Shown(pins)

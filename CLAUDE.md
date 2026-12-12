@@ -191,8 +191,9 @@ before writing addon code.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
   game only, through the dev junction to this tree. Held now: Transmog Light (2026-12-11, until the
   owner sees it learn on and off from a Transmogrifier's dialog; docs/features/transmog.md) and Flight
-  Times (2026-12-12, until a timed flight in game shows the line under the cost and how far the
-  estimate ran, and the grey undiscovered flight points sit right; docs/features/flights.md). Market Movers, Boats
+  Times (2026-12-12, until a timed flight shows how far the estimate ran and the grey undiscovered
+  flight points show and sit right; the line under the cost is seen on Forever's flight map, the old
+  TaxiFrame; docs/features/flights.md). Market Movers, Boats
   And Zeppelins, Dungeon Entrances, Loot Browser and Map Icons were, until 0.21.0, 0.22.0, 0.40.0,
   0.43.0 and 0.45.0.
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the

@@ -2,17 +2,16 @@
 -- (owner, 2026-12-12: "can we also show unowned flight paths like grayed out on the flight path
 -- map?").
 --
--- The flight map shows only the flight points a character knows (C_TaxiMap.GetAllTaxiNodes). The
--- rest come from Data.lua: every flight master a player discovers (TaxiNodes' CharacterBitNumber),
--- on the same continent, on this character's side, that the flight map does not list. Both of
--- Blizzard's flight maps get them:
---   FlightMap (Blizzard_FlightMap, load on demand): a pin on its canvas at the map position the
---     client gives for the flight master's world position (root.Map.OnMap), kept the same size as
---     the canvas zooms, as Map Icons places its townsfolk on the world map.
---   TaxiFrame (the old one, Blizzard_UIPanels_Game/Shared/TaxiFrame.lua): its buttons sit at
---     TaxiNodePosition(slot); a straight-line fit from the known flight points' world positions to
---     those places puts the others on the same picture.
--- docs/features/flights.md.
+-- Forever's flight map is the old TaxiFrame (FlightTimes.lua says why). TaxiFrame_OnShow draws a
+-- button for each slot whose TaxiNodeGetType is not "NONE": the flight points this character knows.
+-- The client's lists can hold the others too, as NONE (the first build drew no grey points: they
+-- counted as known), so known means drawn. The rest come from Data.lua: every flight master a player
+-- discovers, on this character's side, on the map's continent, that the map does not draw.
+--
+-- Placed where the client puts that world position on the taxi map's picture
+-- (C_Map.GetMapPosFromWorldPos with GetTaxiMapID(): Forever's UiMapAssignment covers 1463 and 1464),
+-- once the known buttons sit where the same projection puts them; else by a straight-line fit
+-- through the known buttons. docs/features/flights.md.
 
 local _, root = ...
 local ns = root.Feature("flights")
@@ -23,9 +22,8 @@ local Maps = root.Map
 ns.UNFOUND_ATLAS = "TaxiNode_Undiscovered"
 ns.UNFOUND_SIZE = 18
 ns.UNFOUND_ALPHA = 0.75
--- FlightMap frame level: over the map's art, under its own flight points (MapCanvas pins start at
--- 2000, as on the world map: Map Icons' townsfolk sit at 2050 for that reason).
-ns.UNFOUND_LEVEL = 1990
+-- How far (a share of the picture) the client's projection may miss a known button and still be used.
+ns.PLACE_TOLERANCE = 0.02
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
@@ -46,37 +44,21 @@ local function Call(fn, ...)
 	return a, b
 end
 
--- 1 Alliance, 2 Horde, or nil when the client does not say.
-local function MySide()
-	local faction = Call(UnitFactionGroup, "player")
-	if faction == nil or Secret(faction) then
-		return nil
-	end
-	return faction == "Alliance" and 1 or faction == "Horde" and 2 or nil
-end
-
 local function Showing()
 	return ns.enabled and ns.db ~= nil and ns.db.undiscovered ~= false
 end
 
--- The flight points this character has not discovered, on the continents of the known ones (a set
--- of TaxiNodes ids): a list of { id, node }, by id.
-function ns.Unfound(known)
+-- The flight points on continent this character has not discovered (known: a set of TaxiNodes
+-- ids): a list of { id, node }, by id.
+function ns.Unfound(known, continent)
 	local nodes = ns.data and ns.data.nodes
-	local side = MySide()
+	local side = ns.MySide()
 	local out = {}
-	if type(nodes) ~= "table" or type(known) ~= "table" or not side then
+	if type(nodes) ~= "table" or type(known) ~= "table" or not side or continent == nil then
 		return out
 	end
-	local continents = {}
-	for id in pairs(known) do
-		local node = nodes[id]
-		if type(node) == "table" then
-			continents[node.map] = true
-		end
-	end
 	for id, node in pairs(nodes) do
-		if node.learn and continents[node.map] and (node.side == side or node.side == 3) and not known[id] then
+		if node.learn and node.map == continent and (node.side == side or node.side == 3) and not known[id] then
 			out[#out + 1] = { id = id, node = node }
 		end
 	end
@@ -84,18 +66,6 @@ function ns.Unfound(known)
 		return a.id < b.id
 	end)
 	return out
-end
-
--- The known flight points as a set, from a slot -> id map; nil when the map lists none.
-local function KnownSet(slots)
-	if type(slots) ~= "table" then
-		return nil
-	end
-	local set, any = {}, false
-	for _, id in pairs(slots) do
-		set[id], any = true, true
-	end
-	return any and set or nil
 end
 
 -- ---------------------------------------------------------------- the pins
@@ -127,10 +97,10 @@ local function NewPin(parent)
 	return pin
 end
 
-local flightPins, taxiPins = {}, {}
-ns.flightPins, ns.taxiPins = flightPins, taxiPins
+local pins = {}
+ns.pins = pins
 
-local function HideFrom(pins, from)
+local function HideFrom(from)
 	for i = from, #pins do
 		pins[i].node = nil
 		pins[i]:Hide()
@@ -138,94 +108,10 @@ local function HideFrom(pins, from)
 end
 
 function ns.HideUnfound()
-	HideFrom(flightPins, 1)
-	HideFrom(taxiPins, 1)
+	HideFrom(1)
 end
 
--- ---------------------------------------------------------------- FlightMap
-
-local function FlightMap()
-	local map = FlightMapFrame
-	return type(map) == "table" and type(map.GetCanvas) == "function" and map or nil
-end
-
--- Keeps a pin on its spot and the same size on screen as the canvas zooms.
-local function Place(map, pin)
-	local canvas = map:GetCanvas()
-	local zoom = Num(Call(map.GetCanvasScale, map))
-	local scale = zoom and zoom > 0 and 1 / zoom or 1
-	local w, h = Num(Call(canvas.GetWidth, canvas)), Num(Call(canvas.GetHeight, canvas))
-	if not w or not h then
-		return
-	end
-	pin:SetScale(scale)
-	pin:ClearAllPoints()
-	pin:SetPoint("CENTER", canvas, "TOPLEFT", w * pin.x / scale, -h * pin.y / scale)
-end
-
--- SlotNodes asks a pin for its map; the flight map frame answers the same way.
-local function AsOwner(map)
-	return {
-		GetMap = function()
-			return map
-		end,
-	}
-end
-
--- What the flight map being looked at should show: a list of { node, x, y }.
-function ns.FlightMapUnfound()
-	local map = FlightMap()
-	if not map or not Showing() or not map:IsShown() then
-		return {}
-	end
-	local mapID = Num(Call(map.GetMapID, map))
-	local known = mapID and KnownSet(ns.SlotNodes(AsOwner(map)))
-	if not known then
-		return {}
-	end
-	local out = {}
-	for _, u in ipairs(ns.Unfound(known)) do
-		local x, y = Maps.OnMap(u.node.map, u.node.x, u.node.y, mapID)
-		if x then
-			out[#out + 1] = { node = u.node, x = x, y = y }
-		end
-	end
-	return out
-end
-
-function ns.RefreshFlightMap()
-	local map = FlightMap()
-	if not map then
-		return
-	end
-	local list = ns.FlightMapUnfound()
-	local canvas = map:GetCanvas()
-	for i, at in ipairs(list) do
-		local pin = flightPins[i] or NewPin(canvas)
-		flightPins[i] = pin
-		pin.node, pin.x, pin.y = at.node, at.x, at.y
-		pin:SetSize(ns.UNFOUND_SIZE, ns.UNFOUND_SIZE)
-		pin:SetAlpha(ns.UNFOUND_ALPHA)
-		pin:SetFrameLevel(ns.UNFOUND_LEVEL)
-		Place(map, pin)
-		pin:Show()
-	end
-	HideFrom(flightPins, #list + 1)
-end
-
-local function ReplaceFlightPins()
-	local map = FlightMap()
-	if not map or not ns.enabled then
-		return
-	end
-	for _, pin in ipairs(flightPins) do
-		if type(pin.node) == "table" then
-			Place(map, pin)
-		end
-	end
-end
-
--- ---------------------------------------------------------------- TaxiFrame
+-- ---------------------------------------------------------------- placing them
 
 -- t = slope * w + base through the points' (w, t), or nil when the w do not spread.
 local function Fit(points, wKey, tKey)
@@ -246,108 +132,152 @@ local function Fit(points, wKey, tKey)
 	return slope, mt - slope * mw
 end
 
--- The old flight map: { node, x, y } with x, y from 0 to 1 from its top left, like
--- TaxiNodePosition. Map x follows world y (west is +y) and map y follows world x (north is +x).
+-- How to put a flight master on the picture: function(node) -> x, y from its top left, 0 to 1, as
+-- TaxiNodePosition gives them; and "map" or "fit". points: the known buttons { tx, ty, wx, wy }.
+local function Placer(points, continent, taxiMapID)
+	if taxiMapID and Maps and #points > 0 then
+		local good = true
+		for _, p in ipairs(points) do
+			local x, y = Maps.OnMap(continent, p.wx, p.wy, taxiMapID)
+			if not x or math.abs(x - p.tx) > ns.PLACE_TOLERANCE or math.abs(y - p.ty) > ns.PLACE_TOLERANCE then
+				good = false
+				break
+			end
+		end
+		if good then
+			return function(node)
+				return Maps.OnMap(continent, node.x, node.y, taxiMapID)
+			end, "map"
+		end
+	end
+	-- Map x follows world y (west is +y), map y follows world x (north is +x).
+	if #points < 2 then
+		return nil
+	end
+	local ax, bx = Fit(points, "wy", "tx")
+	local ay, by = Fit(points, "wx", "ty")
+	if not ax or not ay then
+		return nil
+	end
+	return function(node)
+		return ax * node.y + bx, ay * node.x + by
+	end, "fit"
+end
+
+local report -- what the last flight map showed, for /kwfly
+
+-- What the open flight map should show: a list of { node, x, y }.
 function ns.TaxiFrameUnfound()
 	local frame = TaxiFrame
 	if type(frame) ~= "table" or not Showing() or not frame:IsShown() then
 		return {}
 	end
 	local count = Num(Call(NumTaxiNodes))
-	local slots = ns.SlotNodes(nil)
+	local slots = ns.SlotNodes()
 	local nodes = ns.data and ns.data.nodes
 	if not count or not slots or type(nodes) ~= "table" then
 		return {}
 	end
-	local points = {}
+	local known, drawn, points, here = {}, 0, {}, nil
 	for slot = 1, count do
 		local kind = Call(TaxiNodeGetType, slot)
-		local node = slots[slot] and nodes[slots[slot]]
-		if kind ~= nil and not Secret(kind) and kind ~= "NONE" and type(node) == "table" then
-			local x, y = Call(TaxiNodePosition, slot)
-			x, y = Num(x), Num(y)
-			if x and y then
-				points[#points + 1] = { tx = x, ty = y, wx = node.x, wy = node.y }
+		local id = slots[slot]
+		if id and not Secret(kind) and type(kind) == "string" and kind ~= "NONE" then
+			known[id], drawn = true, drawn + 1
+			local node = nodes[id]
+			if type(node) == "table" then
+				if kind == "CURRENT" then
+					here = node.map
+				end
+				local x, y = Call(TaxiNodePosition, slot)
+				x, y = Num(x), Num(y)
+				if x and y then
+					points[#points + 1] = { tx = x, ty = y, wx = node.x, wy = node.y, map = node.map }
+				end
 			end
 		end
 	end
-	if #points < 2 then
+	-- The map's continent: the flight master's own, else the first known point's.
+	here = here or (points[1] and points[1].map)
+	if here == nil then
 		return {}
 	end
-	local ax, bx = Fit(points, "wy", "tx")
-	local ay, by = Fit(points, "wx", "ty")
-	if not ax or not ay then
-		return {}
-	end
-	local out = {}
-	for _, u in ipairs(ns.Unfound(KnownSet(slots) or {})) do
-		local x, y = ax * u.node.y + bx, ay * u.node.x + by
-		if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
-			out[#out + 1] = { node = u.node, x = x, y = y }
+	local same = {}
+	for _, p in ipairs(points) do
+		if p.map == here then
+			same[#same + 1] = p
 		end
 	end
+	local place, how = Placer(same, here, Num(Call(GetTaxiMapID)))
+	local out = {}
+	if place then
+		for _, u in ipairs(ns.Unfound(known, here)) do
+			local x, y = place(u.node)
+			x, y = Num(x), Num(y)
+			if x and y and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+				out[#out + 1] = { node = u.node, x = x, y = y }
+			end
+		end
+	end
+	report = { drawn = drawn, grey = #out, how = how }
 	return out
 end
 
-function ns.RefreshTaxiFrame()
+function ns.MapReport()
+	if not report then
+		return "Undiscovered flight points: open a flight map to see them."
+	end
+	if not Showing() then
+		return "Undiscovered flight points: turned off."
+	end
+	local how = report.how == "map" and "placed by the map"
+		or report.how == "fit" and "placed from the known ones"
+		or "could not be placed"
+	return ("Last flight map: %d flight point%s known, %d not discovered yet (grey, %s).")
+		:format(report.drawn, report.drawn == 1 and "" or "s", report.grey, how)
+end
+
+function ns.RefreshUnfound()
 	local frame = TaxiFrame
 	if type(frame) ~= "table" then
 		return
 	end
 	local list = ns.TaxiFrameUnfound()
 	local bg = type(frame.InsetBg) == "table" and frame.InsetBg or frame
-	local w = Num(Call(bg.GetWidth, bg)) or Num(TAXI_MAP_WIDTH)
-	local h = Num(Call(bg.GetHeight, bg)) or Num(TAXI_MAP_HEIGHT)
+	-- As TaxiFrame_OnShow places its own buttons: TAXI_MAP_WIDTH/HEIGHT from the picture's bottom left.
+	local w = Num(TAXI_MAP_WIDTH) or Num(Call(bg.GetWidth, bg))
+	local h = Num(TAXI_MAP_HEIGHT) or Num(Call(bg.GetHeight, bg))
 	if not w or not h then
 		list = {}
 	end
+	-- Under the known buttons, which sit on TaxiRouteMap one level up.
+	local routes = TaxiRouteMap
+	local level = type(routes) == "table" and Num(Call(routes.GetFrameLevel, routes)) or nil
 	for i, at in ipairs(list) do
-		local pin = taxiPins[i] or NewPin(frame)
-		taxiPins[i] = pin
+		local pin = pins[i] or NewPin(frame)
+		pins[i] = pin
 		pin.node, pin.x, pin.y = at.node, at.x, at.y
 		pin:SetSize(ns.UNFOUND_SIZE, ns.UNFOUND_SIZE)
 		pin:SetAlpha(ns.UNFOUND_ALPHA)
+		if level then
+			pin:SetFrameLevel(level)
+		end
 		pin:ClearAllPoints()
-		-- As TaxiFrame_OnShow places its own buttons.
 		pin:SetPoint("CENTER", bg, "BOTTOMLEFT", math.floor(at.x * w + 0.5), math.floor((1 - at.y) * h + 0.5))
 		pin:Show()
 	end
-	HideFrom(taxiPins, #list + 1)
+	HideFrom(#list + 1)
 end
 
 -- ---------------------------------------------------------------- hooks
 
 local function Refresh()
-	root.TryQuiet(ns, "undiscovered", ns.RefreshFlightMap)
-	root.TryQuiet(ns, "undiscovered", ns.RefreshTaxiFrame)
+	root.TryQuiet(ns, "undiscovered", ns.RefreshUnfound)
 end
-ns.RefreshUnfound = Refresh
 
--- Hooks cannot be removed: set once each, they do nothing while the feature is off. Blizzard_FlightMap
--- loads on demand, so this is tried again at each ADDON_LOADED until it takes.
-function ns.HookMaps()
-	if type(hooksecurefunc) ~= "function" then
-		return
-	end
-	local map = FlightMap()
-	if map and not ns.flightMapHooked then
-		ns.flightMapHooked = true
-		local function replace()
-			root.TryQuiet(ns, "undiscovered place", ReplaceFlightPins)
-		end
-		if type(map.OnMapChanged) == "function" then
-			hooksecurefunc(map, "OnMapChanged", Refresh)
-		end
-		for _, name in ipairs({ "OnCanvasScaleChanged", "OnCanvasSizeChanged" }) do
-			if type(map[name]) == "function" then
-				hooksecurefunc(map, name, replace)
-			end
-		end
-		if type(map.HookScript) == "function" then
-			map:HookScript("OnShow", Refresh)
-			map:HookScript("OnHide", Refresh)
-		end
-	end
+-- Hooks cannot be removed: set once, they do nothing while the feature is off. TaxiFrame comes with
+-- Blizzard_UIPanels_Game, so this is tried again at each ADDON_LOADED until it takes.
+function ns.HookMap()
 	local taxi = TaxiFrame
 	if type(taxi) == "table" and type(taxi.HookScript) == "function" and not ns.taxiFrameHooked then
 		ns.taxiFrameHooked = true
@@ -357,5 +287,5 @@ function ns.HookMaps()
 end
 
 ns:RegisterEvent("ADDON_LOADED", function()
-	ns.HookMaps()
+	ns.HookMap()
 end)

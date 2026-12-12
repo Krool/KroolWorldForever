@@ -10,7 +10,15 @@
 //   TaxiNodes     ID, Name_lang, Flags (1 Alliance, 2 Horde): who can fly from a master;
 //                 ContinentID, Pos_0, Pos_1: where it stands; CharacterBitNumber: its bit in the
 //                 player's known flight points (0: one nobody discovers, such as the Plaguelands
-//                 towers' flights, the druids' Nighthaven and Alterac Valley's).
+//                 towers' flights, the druids' Nighthaven and Alterac Valley's); ConditionID and
+//                 VisibilityConditionID: a player condition the game checks (none on a master in
+//                 71309; one that has them is never shown as undiscovered, since only the game can
+//                 check it).
+//
+// Only what Forever flies: a master with no side flag or no flight path is left out entirely. In
+// 71309 that drops Forever's unfinished ones (Tidegear Coast and the two Powderfuse Port masters:
+// a bit, a mount, no side and no path), the "zzOLD" Riverglades masters, the zeppelins' generic
+// target and Zephras Isle's one quest path.
 //
 // A hop's length is the Catmull-Rom spline through its points (3 steps a segment, as the boats'
 // generator measures Boats And Zeppelins' routes), nothing across a map change. The server flies a
@@ -85,9 +93,10 @@ function table(name, need) {
 
 // Flight masters a faction can use.
 const masters = new Map();
-for (const r of table("TaxiNodes", ["ID", "Name_lang", "Flags", "ContinentID", "Pos_0", "Pos_1", "CharacterBitNumber"])) {
+for (const r of table("TaxiNodes", ["ID", "Name_lang", "Flags", "ContinentID", "Pos_0", "Pos_1", "CharacterBitNumber", "ConditionID", "VisibilityConditionID"])) {
   if ((+r.Flags & 3) !== 0 && !/^zzOLD/i.test(r.Name_lang)) {
-    masters.set(+r.ID, { name: r.Name_lang, map: +r.ContinentID, x: +r.Pos_0, y: +r.Pos_1, side: +r.Flags & 3, learn: +r.CharacterBitNumber > 0 });
+    const learn = +r.CharacterBitNumber > 0 && +r.ConditionID === 0 && +r.VisibilityConditionID === 0;
+    masters.set(+r.ID, { name: r.Name_lang, map: +r.ContinentID, x: +r.Pos_0, y: +r.Pos_1, side: +r.Flags & 3, learn });
   }
 }
 

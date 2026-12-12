@@ -64,3 +64,8 @@ Transmogrifier; the light only watches the dialog and never picks an option.
 transmog window's "Show Equipped Gear" calls) is not restricted in the API docs and might show the
 equipped gear away from the NPC; it changes only your own look and is untested. Features are advice
 only: a click that calls it needs the owner's OK first.
+
+## Store images
+
+`docs/media/transmog/not-known-tooltip.png` (owner, 2026-12-12): the light's "Transmog: Not Known Yet"
+tooltip before any Transmogrifier visit.

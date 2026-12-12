@@ -8,9 +8,11 @@
 -- estimate runs for that character (Forever's Frequent Flier talent flies 20% faster).
 -- docs/features/flights.md.
 --
--- Both of Blizzard's flight maps add the cost with GameTooltip_AddMoneyLine (FlightMap's pins,
--- FM_FlightPathDataProvider.lua; the old TaxiFrame's buttons, TaxiFrame.lua), so a hook there puts
--- the time right under it. It never takes a flight for the player.
+-- Forever opens the old flight map, TaxiFrame (Blizzard_UIPanels_Game/Shared/TaxiFrame.lua): its UiMap
+-- table has a Taxi map for each continent with flight masters (1463 Eastern Kingdoms, 1464
+-- Kalimdor, 2665 Zephras Isle), and the owner's screenshot (2026-12-12) shows it. Its buttons add
+-- the cost with GameTooltip_AddMoneyLine, so a hook there puts the time right under it. It never
+-- takes a flight for the player.
 
 local _, root = ...
 local ns = root.Feature("flights")
@@ -18,6 +20,9 @@ local ns = root.Feature("flights")
 ns.KEEP = 10 -- the last flights whose ratio sets a character's correction
 ns.MIN_RATIO, ns.MAX_RATIO = 0.4, 2.5 -- a timed flight this far off its estimate is not kept
 ns.START_WITHIN = 20 -- seconds from the click to leaving the ground
+ns.ON_TAXI_CHECK = 2 -- seconds after leaving the ground to look again for the taxi
+ns.LANDED_CHECK = 1 -- seconds after control comes back to look again for the ground
+ns.DRIFT = 0.1 -- a timed route this far off the character's pace since is shown scaled to it
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
@@ -47,7 +52,28 @@ local function MyKey()
 	return key:sub(1, 2) ~= "?-" and key or nil
 end
 
--- This character's record: { routes = { ["2>6"] = seconds }, ratios = { ... }, n, last }.
+local function After(secs, fn)
+	if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+		C_Timer.After(secs, function()
+			root.TryQuiet(ns, "timer", fn)
+		end)
+	end
+end
+
+-- 1 Alliance, 2 Horde, or nil when the client does not say (TaxiNodes' side flags).
+function ns.MySide()
+	if type(UnitFactionGroup) ~= "function" then
+		return nil
+	end
+	local ok, faction = pcall(UnitFactionGroup, "player")
+	if not ok or faction == nil or Secret(faction) then
+		return nil
+	end
+	return faction == "Alliance" and 1 or faction == "Horde" and 2 or nil
+end
+
+-- This character's record: { routes = { ["2>6"] = seconds }, paces = { ["2>6"] = Factor() then },
+-- ratios = { ... }, n, last }.
 local function Mine(create)
 	local key = MyKey()
 	if not key then
@@ -62,6 +88,7 @@ local function Mine(create)
 		return nil
 	end
 	rec.routes = type(rec.routes) == "table" and rec.routes or {}
+	rec.paces = type(rec.paces) == "table" and rec.paces or {}
 	rec.ratios = type(rec.ratios) == "table" and rec.ratios or {}
 	return rec
 end
@@ -144,14 +171,22 @@ local function Base(chain)
 end
 
 -- How long the flight through chain takes: seconds and "timed" (this character flew this route) or
--- "estimate"; nil when neither is known.
+-- "estimate"; nil when neither is known. A route flown before the character's pace moved by more
+-- than DRIFT (Forever's Frequent Flier talent learned since) is its time scaled to the new pace,
+-- an estimate until flown again.
 function ns.Time(chain)
 	if type(chain) ~= "table" or #chain < 2 then
 		return nil
 	end
 	local rec = Mine(false)
-	local timed = rec and rec.routes[RouteKey(chain)]
+	local key = RouteKey(chain)
+	local timed = rec and rec.routes[key]
 	if type(timed) == "number" then
+		local was = rec.paces[key]
+		local now = ns.Factor()
+		if type(was) == "number" and was > 0 and math.abs(now / was - 1) > ns.DRIFT then
+			return timed * now / was, "estimate"
+		end
 		return timed, "timed"
 	end
 	local base = Base(chain)
@@ -161,24 +196,15 @@ function ns.Time(chain)
 	return base * ns.Factor(), "estimate"
 end
 
--- The taxi map's flight masters: slot -> TaxiNodes id, for the map the flight map shows.
-local function SlotNodes(owner)
+-- The taxi map's flight masters: slot -> TaxiNodes id. Every slot the client lists, the ones
+-- TaxiFrame does not draw ("NONE") too.
+local function SlotNodes()
 	local api = C_TaxiMap
-	if type(api) ~= "table" or type(api.GetAllTaxiNodes) ~= "function" then
+	if type(api) ~= "table" or type(api.GetAllTaxiNodes) ~= "function" or type(GetTaxiMapID) ~= "function" then
 		return nil
 	end
-	local mapID
-	if type(owner) == "table" and type(owner.GetMap) == "function" then
-		local ok, map = pcall(owner.GetMap, owner)
-		if ok and type(map) == "table" and type(map.GetMapID) == "function" then
-			local ok2, id = pcall(map.GetMapID, map)
-			mapID = ok2 and Num(id) or nil
-		end
-	end
-	if not mapID and type(GetTaxiMapID) == "function" then
-		local ok, id = pcall(GetTaxiMapID)
-		mapID = ok and Num(id) or nil
-	end
+	local okID, mapID = pcall(GetTaxiMapID)
+	mapID = okID and Num(mapID) or nil
 	if not mapID then
 		return nil
 	end
@@ -201,7 +227,7 @@ ns.SlotNodes = SlotNodes
 
 -- The flight masters a flight to the taxi map's slot passes through, start first (Blizzard's own
 -- route lines: GetNumRoutes and TaxiGetNodeSlot, one hop each), or nil.
-function ns.Route(slot, owner)
+function ns.Route(slot)
 	slot = Num(slot)
 	if not slot or type(GetNumRoutes) ~= "function" or type(TaxiGetNodeSlot) ~= "function" then
 		return nil
@@ -211,7 +237,7 @@ function ns.Route(slot, owner)
 	if not hops or hops < 1 then
 		return nil
 	end
-	local nodes = SlotNodes(owner)
+	local nodes = SlotNodes()
 	if not nodes then
 		return nil
 	end
@@ -238,27 +264,22 @@ end
 
 local lastHover -- { slot, chain }: the route under the cursor, for the click that takes it
 
--- The taxi slot a tooltip owner stands for: a FlightMap pin, or one of TaxiFrame's buttons.
+-- The taxi slot a tooltip owner stands for: one of TaxiFrame's buttons (TaxiButton<i>, its ID).
 local function SlotOf(owner)
-	if type(owner) ~= "table" then
+	if type(owner) ~= "table" or type(owner.GetName) ~= "function" or type(owner.GetID) ~= "function" then
 		return nil
 	end
-	local data = rawget(owner, "taxiNodeData")
-	if type(data) == "table" then
-		return Num(data.slotIndex)
-	end
-	if type(owner.GetName) == "function" and type(owner.GetID) == "function" then
-		local ok, name = pcall(owner.GetName, owner)
-		if ok and type(name) == "string" and not Secret(name) and name:match("^TaxiButton%d+$") then
-			local ok2, id = pcall(owner.GetID, owner)
-			return ok2 and Num(id) or nil
-		end
+	local ok, name = pcall(owner.GetName, owner)
+	if ok and not Secret(name) and type(name) == "string" and name:match("^TaxiButton%d+$") then
+		local ok2, id = pcall(owner.GetID, owner)
+		return ok2 and Num(id) or nil
 	end
 	return nil
 end
 
-function ns.TooltipLine(slot, owner)
-	local chain = ns.Route(slot, owner)
+function ns.TooltipLine(slot)
+	lastHover = nil -- a route this flight master cannot name must not lend the last one's
+	local chain = ns.Route(slot)
 	if not chain then
 		return nil
 	end
@@ -277,12 +298,11 @@ local function AfterMoney(tip)
 	if not ns.enabled or type(GameTooltip) ~= "table" or tip ~= GameTooltip or type(tip.GetOwner) ~= "function" then
 		return
 	end
-	local owner = tip:GetOwner()
-	local slot = SlotOf(owner)
+	local slot = SlotOf(tip:GetOwner())
 	if not slot then
 		return
 	end
-	local line = ns.TooltipLine(slot, owner)
+	local line = ns.TooltipLine(slot)
 	if line then
 		tip:AddLine(line, 1, 1, 1)
 	end
@@ -290,7 +310,7 @@ end
 
 -- ---------------------------------------------------------------- timing a flight
 
-local pending -- { key, chain, base, clicked, start }
+local pending -- { key, chain, base, clicked, start, seen }
 
 local function Took(slot)
 	if not ns.enabled then
@@ -341,39 +361,75 @@ function ns.Record(chain, secs)
 	while #rec.ratios > ns.KEEP do
 		table.remove(rec.ratios, 1)
 	end
+	rec.paces[key] = ns.Factor()
 	rec.n = (type(rec.n) == "number" and rec.n or 0) + 1
 	rec.last = { route = key, secs = math.floor(secs + 0.5), est = math.floor(est + 0.5) }
 	return true
 end
 
-ns:RegisterEvent("PLAYER_CONTROL_LOST", function()
-	local now = Now()
-	if not pending or pending.start or not now or not pending.clicked then
+-- The flight ends where control came back (landed), once the taxi is gone: still on it, a stop on
+-- the way, so the next landing ends it. Kept only if the taxi was seen at all (not a stun).
+local function Land(p, landed)
+	if pending ~= p or OnTaxi() == true then
 		return
 	end
-	if now - pending.clicked > ns.START_WITHIN then
+	pending = nil
+	if p.seen then
+		ns.Record(p.chain, landed - p.start)
+	end
+end
+
+-- UnitOnTaxi can lag the control events by a moment, both ways (InFlight waits for it too), so
+-- each is looked at again a moment later.
+ns:RegisterEvent("PLAYER_CONTROL_LOST", function()
+	local p, now = pending, Now()
+	if not p or p.start or not now or not p.clicked then
+		return
+	end
+	if now - p.clicked > ns.START_WITHIN then
 		pending = nil
 		return
 	end
-	if OnTaxi() ~= false then
-		pending.start = now
+	p.start = now
+	p.seen = OnTaxi() == true
+	if not p.seen then
+		After(ns.ON_TAXI_CHECK, function()
+			if pending == p and OnTaxi() == true then
+				p.seen = true
+			end
+		end)
 	end
 end)
 
 ns:RegisterEvent("PLAYER_CONTROL_GAINED", function()
-	if not pending or not pending.start or OnTaxi() == true then
+	local p, landed = pending, Now()
+	if not p or not p.start then
 		return
 	end
-	local now = Now()
-	local p = pending
-	pending = nil
-	if now then
-		ns.Record(p.chain, now - p.start)
+	if not landed then
+		pending = nil
+		return
+	end
+	if OnTaxi() == true then
+		p.seen = true
+		After(ns.LANDED_CHECK, function()
+			Land(p, landed)
+		end)
+	else
+		Land(p, landed)
 	end
 end)
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	pending = nil
+end)
+
+-- A new flight map: the last one's hover is not this one's.
+ns:RegisterEvent("TAXIMAP_OPENED", function()
+	lastHover = nil
+end)
+ns:RegisterEvent("TAXIMAP_CLOSED", function()
+	lastHover = nil
 end)
 
 -- Hooks cannot be removed: set once, each checks ns.enabled.
@@ -468,9 +524,15 @@ function ns.OnSlash(msg)
 		if from == "shared" then
 			print("  Estimates use your other characters' flights: " .. Off(factor) .. ".")
 		end
+		if ns.MapReport then
+			print("  " .. ns.MapReport())
+		end
 		return
 	end
 	ns:Print(("%d flight%s timed on this character; they fly %s."):format(n, n == 1 and "" or "s", Off(factor)))
+	if ns.MapReport then -- Undiscovered.lua: what the last flight map showed
+		print("  " .. ns.MapReport())
+	end
 	local last = rec.last
 	if type(last) == "table" and type(last.secs) == "number" then
 		print("  Last: " .. Names(last.route) .. ", " .. ns.Clock(last.secs)
@@ -490,8 +552,8 @@ end
 
 function ns.OnEnable()
 	Hook()
-	if ns.HookMaps then -- Undiscovered.lua
-		ns.HookMaps()
+	if ns.HookMap then -- Undiscovered.lua
+		ns.HookMap()
 		ns.RefreshUnfound()
 	end
 end
