@@ -45,7 +45,10 @@ check("feature slice kept", type(db), "table")
 check("on by default", ns.enabled, true)
 check("data: the build", ns.data.build, "1.60.1.71309")
 check("data: Ironforge to Stormwind, in yards", ns.data.paths[6][2], 6352)
-check("data: Stormwind's name", ns.data.names[2], "Stormwind, Elwynn")
+check("data: Stormwind's name", ns.data.nodes[2].name, "Stormwind, Elwynn")
+check("data: Stormwind is Alliance", ns.data.nodes[2].side, 1)
+check("data: a flight point you discover", ns.data.nodes[2].learn, true)
+check("data: the Plaguewood tower's flight is not discovered", ns.data.nodes[84].learn, false)
 check("one hook on the cost line", HookCount.GameTooltip_AddMoneyLine, 1)
 check("one hook on taking a flight", HookCount.TakeTaxiNode, 1)
 check("one hook on landing early", HookCount.TaxiRequestEarlyLanding, 1)
@@ -159,12 +162,117 @@ C_TaxiMap = nil
 check("no taxi map API: no time", HoverPin(2)[3], nil)
 C_TaxiMap = api
 
+-- ---------------------------------------------------------------- undiscovered flight points
+
+local function near(a, b)
+	return type(a) == "number" and math.abs(a - b) < 0.01
+end
+local function hasName(list, name)
+	for _, n in ipairs(list) do
+		if n == name then
+			return true
+		end
+	end
+	return false
+end
+
+check("option: undiscovered on by default", db.undiscovered, true)
+-- Blizzard_FlightMap loads on demand: its frame arrives later than this addon.
+local map, canvas = MakeFlightMap()
+FireEvent("ADDON_LOADED", "Blizzard_FlightMap")
+local mapHooks = HookCount.OnMapChanged
+FireEvent("ADDON_LOADED", "SomethingElse")
+check("the flight map is hooked once", HookCount.OnMapChanged, mapHooks)
+check("the flight map: its show and hide hooked", #map.hooks, 2)
+map:Show()
+RunHooks(map, "OnShow")
+local names = Shown(ns.flightPins)
+check("flight map: Alliance's undiscovered Eastern Kingdoms flight points", #names, 13)
+check("flight map: Menethil Harbor", hasName(names, "Menethil Harbor, Wetlands"), true)
+check("flight map: Farholde Keep, Forever's own", hasName(names, "Farholde Keep, Riverglades"), true)
+check("flight map: not one it knows", hasName(names, "Stormwind, Elwynn"), false)
+check("flight map: not the Horde's", hasName(names, "Undercity, Tirisfal"), false)
+check("flight map: not a flight nobody discovers", hasName(names, "Plaguewood Tower, Eastern Plaguelands"), false)
+check("flight map: not Kalimdor's", hasName(names, "Auberdine, Darkshore"), false)
+local pin = PinFor(ns.flightPins, "Menethil Harbor, Wetlands")
+local node7 = ns.data.nodes[7]
+local mx, my = Project(node7.x, node7.y)
+check("a pin: on the map's canvas", pin.point[2], canvas)
+check("a pin: across, where the client puts it", near(pin.point[4], 1000 * mx), true)
+check("a pin: down, where the client puts it", near(pin.point[5], -750 * my), true)
+check("a pin: the world map's undiscovered mark", pin.icon.atlas, "TaxiNode_Undiscovered")
+check("a pin: grey", pin.icon.desaturated, true)
+check("a pin: dim", pin.alpha, ns.UNFOUND_ALPHA)
+check("a pin: under the map's own flight points", pin.level, ns.UNFOUND_LEVEL)
+GameTooltip.lines = {}
+pin.scripts.OnEnter(pin)
+check("a pin's tooltip: the place", GameTooltip.lines[1], "Menethil Harbor, Wetlands")
+check("a pin's tooltip: what to do", has(GameTooltip.lines[2], "Not discovered yet"), true)
+check("a pin's tooltip: no flight time", GameTooltip.lines[3], nil)
+map.zoom = 2
+map:OnCanvasScaleChanged()
+check("zoomed in: the pin keeps its size", pin.scale, 0.5)
+check("zoomed in: and its spot", near(pin.point[4], 2000 * mx), true)
+map.zoom = 1
+map:OnCanvasScaleChanged()
+
+Faction = "Horde"
+map:OnMapChanged()
+names = Shown(ns.flightPins)
+check("a Horde character: the Horde's", hasName(names, "Undercity, Tirisfal"), true)
+check("a Horde character: not the Alliance's", hasName(names, "Menethil Harbor, Wetlands"), false)
+check("a Horde character: Booty Bay's Horde master", #names, 13)
+Faction = "Alliance"
+map.mapID = 1414
+map:OnMapChanged()
+check("a map with none of the known flight points: no pins", #Shown(ns.flightPins), 0)
+map.mapID = Taxi.mapID
+map:OnMapChanged()
+check("back: the pins", #Shown(ns.flightPins), 13)
+
+root.SetOption(ns, "undiscovered", false)
+check("Show Undiscovered unticked: no pins", #Shown(ns.flightPins), 0)
+check("Show Undiscovered unticked: still the times", HoverPin(2)[3], "Flight time: 3:00 |cffaaaaaa(timed)|r")
+root.SetOption(ns, "undiscovered", true)
+check("ticked again: the pins", #Shown(ns.flightPins), 13)
+map:Hide()
+RunHooks(map, "OnHide")
+check("the flight map closed: no pins", #Shown(ns.flightPins), 0)
+
+-- The old TaxiFrame.
+local taxi, bg = MakeTaxiFrame()
+FireEvent("ADDON_LOADED", "Blizzard_UIPanels_Game")
+check("the old taxi frame: hooked", #taxi.hooks, 2)
+taxi:Show()
+RunHooks(taxi, "OnShow")
+names = Shown(ns.taxiPins)
+check("old taxi frame: the same 13", #names, 13)
+pin = PinFor(ns.taxiPins, "Menethil Harbor, Wetlands")
+check("old taxi frame: on its picture", pin.point[2], bg)
+check("old taxi frame: from its bottom left", pin.point[3], "BOTTOMLEFT")
+check("old taxi frame: across, from the known points", pin.point[4], math.floor(mx * 580 + 0.5))
+check("old taxi frame: up, from the known points", pin.point[5], math.floor((1 - my) * 580 + 0.5))
+local all = Taxi.nodes
+Taxi.nodes = { all[1], all[5] } -- Ironforge and one the data does not know: nothing to fit
+RunHooks(taxi, "OnShow")
+check("old taxi frame: one known point cannot place the rest", #Shown(ns.taxiPins), 0)
+Taxi.nodes = all
+RunHooks(taxi, "OnShow")
+check("old taxi frame: back", #Shown(ns.taxiPins), 13)
+
 -- ---------------------------------------------------------------- off
 
+map:Show()
+RunHooks(map, "OnShow")
 capture(function()
 	SlashCmdList.KROOLWORLDFOREVER("flights off")
 end)
 check("/kw flights off", ns.enabled, false)
+check("off: no undiscovered pins on the flight map", #Shown(ns.flightPins), 0)
+check("off: none on the old taxi frame", #Shown(ns.taxiPins), 0)
+map:OnMapChanged()
+RunHooks(taxi, "OnShow")
+check("off: a map change brings none back", #Shown(ns.flightPins) + #Shown(ns.taxiPins), 0)
 check("off: no time under the cost", HoverPin(3)[3], nil)
 Fly(3, 240)
 check("off: a flight is not timed", mine.routes["6>2>4"], nil)
@@ -175,6 +283,8 @@ check("/kw flights on", ns.enabled, true)
 check("on again: the time", HoverPin(2)[3], "Flight time: 3:00 |cffaaaaaa(timed)|r")
 check("on again: still one hook on the cost line", HookCount.GameTooltip_AddMoneyLine, 1)
 check("on again: still one hook on taking a flight", HookCount.TakeTaxiNode, 1)
+check("on again: the pins come back", #Shown(ns.flightPins), 13)
+check("on again: the flight map hooked once still", #map.hooks, 2)
 
 -- The core catches every error; none may come from this feature.
 local logged = {}

@@ -144,3 +144,142 @@ function Fly(slot, secs, opts)
 	Taxi.onTaxi = false
 	FireEvent("PLAYER_CONTROL_GAINED")
 end
+
+-- ---------------------------------------------------------------- the flight maps' canvases
+
+-- The widget calls the pins use, recorded.
+local meta = getmetatable(UIParent)
+local base = meta.__index
+local Extra = {}
+meta.__index = function(t, k)
+	return Extra[k] or base(t, k)
+end
+function Extra:SetPoint(point, rel, relPoint, x, y)
+	self.point = { point, rel, relPoint, x, y }
+end
+function Extra:ClearAllPoints()
+	self.point = nil
+end
+function Extra:SetDesaturated(v)
+	self.desaturated = v and true or false
+end
+function Extra:SetAlpha(a)
+	self.alpha = a
+end
+function Extra:SetScale(s)
+	self.scale = s
+end
+function Extra:SetSize(w, h)
+	self.w, self.h = w, h
+end
+function Extra:SetFrameLevel(l)
+	self.level = l
+end
+function Extra:HookScript(which, fn)
+	self.hooks = rawget(self, "hooks") or {}
+	self.hooks[#self.hooks + 1] = { which, fn }
+end
+function RunHooks(frame, which)
+	for _, h in ipairs(rawget(frame, "hooks") or {}) do
+		if h[1] == which then
+			h[2](frame)
+		end
+	end
+end
+
+Faction = "Alliance"
+function UnitFactionGroup()
+	return Faction
+end
+
+-- Eastern Kingdoms' map in these tests: a straight projection of world x (north) and y (west).
+function Project(wx, wy)
+	return (5000 - wy) / 12000, (5000 - wx) / 21000
+end
+function CreateVector2D(x, y)
+	return { x = x, y = y }
+end
+C_Map = {
+	GetMapPosFromWorldPos = function(continent, vec, uiMapID)
+		if continent ~= 0 or uiMapID ~= Taxi.mapID then
+			return nil
+		end
+		local x, y = Project(vec.x, vec.y)
+		return uiMapID, { x = x, y = y }
+	end,
+}
+
+-- Blizzard_FlightMap's frame, as it is once that addon loads (a MapCanvas).
+function MakeFlightMap()
+	local map = CreateFrame("Frame", "FlightMapFrame")
+	local canvas = CreateFrame("Frame")
+	canvas.GetWidth = function()
+		return 1000
+	end
+	canvas.GetHeight = function()
+		return 750
+	end
+	map.mapID, map.zoom = Taxi.mapID, 1
+	map.GetMapID = function(self)
+		return self.mapID
+	end
+	map.GetCanvas = function()
+		return canvas
+	end
+	map.GetCanvasScale = function(self)
+		return self.zoom
+	end
+	map.OnMapChanged = function() end
+	map.OnCanvasScaleChanged = function() end
+	map.OnCanvasSizeChanged = function() end
+	map:Hide()
+	return map, canvas
+end
+
+-- The old TaxiFrame: its picture (InsetBg, 580 square) and where it puts each known flight point.
+function MakeTaxiFrame()
+	local frame = CreateFrame("Frame", "TaxiFrame")
+	local bg = CreateFrame("Frame")
+	bg.GetWidth = function()
+		return 580
+	end
+	bg.GetHeight = function()
+		return 580
+	end
+	frame.InsetBg = bg
+	frame:Hide()
+	return frame, bg
+end
+function NumTaxiNodes()
+	return #Taxi.nodes
+end
+function TaxiNodeGetType(slot)
+	return slot == 1 and "CURRENT" or "REACHABLE"
+end
+function TaxiNodePosition(slot)
+	local n = Taxi.nodes[slot]
+	local d = n and __ns.features.flights.data.nodes[n.nodeID]
+	if not d then
+		return 0.5, 0.5
+	end
+	return Project(d.x, d.y)
+end
+
+-- The names of the pins showing.
+function Shown(pins)
+	local out = {}
+	for _, pin in ipairs(pins) do
+		if pin:IsShown() and type(pin.node) == "table" then
+			out[#out + 1] = pin.node.name
+		end
+	end
+	return out
+end
+function PinFor(pins, name)
+	for _, pin in ipairs(pins) do
+		if pin:IsShown() and type(pin.node) == "table" and pin.node.name == name then
+			return pin
+		end
+	end
+	return nil
+end

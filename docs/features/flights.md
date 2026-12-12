@@ -48,8 +48,35 @@ until this character has flown that route, then "Flight time: 4:12 (timed)".
   mid-flight, a route the data does not know. A `/reload` mid-flight loses that flight.
 - Estimates round to 5 seconds, and say "about"; timed routes show the time as flown.
 
+## Undiscovered flight points
+
+Owner, 2026-12-12: "can we also show unowned flight paths like grayed out on the flight path map?"
+`Undiscovered.lua`, option **Show Undiscovered Flight Points** (on).
+
+- **Which:** the flight map lists only what this character knows (`C_TaxiMap.GetAllTaxiNodes`).
+  The rest come from `Data.lua`'s `nodes`: a flight master a player discovers (TaxiNodes'
+  `CharacterBitNumber` above 0: not the Plaguelands towers' flights, the druids' Nighthaven or
+  Alterac Valley's), on a continent where the map shows a known one, this character's side or both
+  (`UnitFactionGroup`; TaxiNodes Flags 1 Alliance, 2 Horde), and not in the known list. Build 71309,
+  Eastern Kingdoms: 13 for each side, Riverglades' new masters included.
+- **The mark:** `TaxiNode_Undiscovered`, the world map's own (forever atlas list), desaturated, at
+  0.75 alpha and 18 pixels. Hover: the place's name and "Not discovered yet: talk to its flight
+  master once to fly here." Names are English (TaxiNodes).
+- **FlightMap:** a Button on `FlightMapFrame:GetCanvas()` at `root.Map.OnMap(continent, x, y,
+  mapID)`, scaled by 1/zoom so it keeps its size, as Map Icons' townsfolk do on the world map.
+  Frame level 1990, under the map's own flight points (MapCanvas pins start at 2000 on the world
+  map). Refreshed on `OnMapChanged` and the frame's show and hide; moved on
+  `OnCanvasScaleChanged`/`OnCanvasSizeChanged`. Blizzard_FlightMap loads on demand, so the hooks
+  are tried at each `ADDON_LOADED` until the frame exists.
+- **TaxiFrame:** its buttons sit at `TaxiNodePosition(slot)` from `InsetBg`'s bottom left
+  (`TaxiFrame_OnShow`). No call places a flight point it does not list, so a least-squares line
+  from the known ones' world positions to those places (map x from world y, map y from world x)
+  puts the rest on the same picture. It needs two known flight points the data has; off the
+  picture is left out. Refreshed when TaxiFrame shows.
+
 ## Still to see in game
 
-Which flight map Forever opens (the hook covers both), that the line sits under the cost, and how
-far the first timed flight is from its estimate. A multi-hop flight is assumed to fly straight
+Which flight map Forever opens (the time line and the grey points cover both), that the line sits
+under the cost, how far the first timed flight is from its estimate, and that the grey points sit
+on their flight masters and under the map's own. A multi-hop flight is assumed to fly straight
 through, as in Classic; if it lands at each stop, the timed time still says so.

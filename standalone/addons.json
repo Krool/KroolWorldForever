@@ -260,7 +260,7 @@
       "key": "flights",
       "folder": "KW_FlightTimes",
       "title": "KW Flight Times",
-      "notes": "Shows how long a flight takes, under its cost on the flight map. Routes you have flown show their timed length; the rest are estimated from the route and learn from your flights.",
+      "notes": "Shows how long a flight takes, under its cost on the flight map, and the flight points you have not discovered yet, grey. Routes you have flown show their timed length; the rest are estimated and learn from your flights.",
       "iconTexture": "Interface\\Icons\\Ability_Mount_Gryphon_01",
       "category": "Interface Enhancements",
       "features": ["FlightTimes"],

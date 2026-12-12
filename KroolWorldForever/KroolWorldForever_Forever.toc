@@ -107,6 +107,7 @@ Features\TransmogLight\TransmogLight.lua
 
 Features\FlightTimes\Data.lua
 Features\FlightTimes\FlightTimes.lua
+Features\FlightTimes\Undiscovered.lua
 
 # Bindings.xml (Rare Alert's key) loads by itself; it is not listed here.
 # Hub, then Init last: every feature has declared itself before ADDON_LOADED.

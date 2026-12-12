@@ -197,6 +197,7 @@ local function SlotNodes(owner)
 	end
 	return out
 end
+ns.SlotNodes = SlotNodes
 
 -- The flight masters a flight to the taxi map's slot passes through, start first (Blizzard's own
 -- route lines: GetNumRoutes and TaxiGetNodeSlot, one hop each), or nil.
@@ -404,17 +405,28 @@ end
 ns.title = "Flight Times"
 ns.description = "Shows how long a flight takes, under its cost on the flight map. The first time is an "
 	.. "estimate from the length of the route; each flight you take is timed, so a route you have flown shows its "
-	.. "real time, and the estimates for the rest learn how fast this character flies. It never takes a flight "
-	.. "for you."
+	.. "real time, and the estimates for the rest learn how fast this character flies. The flight map also shows "
+	.. "the flight points you have not discovered yet, grey. It never takes a flight for you."
 ns.icon = "Interface\\Icons\\Ability_Mount_Gryphon_01"
-ns.blurb = "Shows how long a flight takes"
+ns.blurb = "Flight times, and the flight points not found yet"
 ns.slash = { "/kwfly", "/flighttimes" }
+ns.options = {
+	{
+		key = "undiscovered",
+		type = "toggle",
+		label = "Show Undiscovered Flight Points",
+		tooltip = "On the flight map, show the flight points this character has not discovered yet, grey. Hover "
+			.. "one for its name.",
+		default = true,
+	},
+}
 
 local function Names(key)
-	local names = ns.data and ns.data.names or {}
+	local nodes = ns.data and ns.data.nodes or {}
 	local out = {}
 	for id in tostring(key):gmatch("%d+") do
-		local name = names[tonumber(id)] or ("#" .. id)
+		local node = nodes[tonumber(id)]
+		local name = type(node) == "table" and node.name or ("#" .. id)
 		out[#out + 1] = name:match("^([^,]+)") or name
 	end
 	return table.concat(out, " > ")
@@ -478,10 +490,23 @@ end
 
 function ns.OnEnable()
 	Hook()
+	if ns.HookMaps then -- Undiscovered.lua
+		ns.HookMaps()
+		ns.RefreshUnfound()
+	end
 end
 
 function ns.OnDisable()
 	pending, lastHover = nil, nil
+	if ns.HideUnfound then
+		ns.HideUnfound()
+	end
+end
+
+function ns.OnOptionChanged()
+	if ns.RefreshUnfound then
+		ns.RefreshUnfound()
+	end
 end
 
 function ns.OnLoad()
