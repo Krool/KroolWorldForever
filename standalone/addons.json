@@ -241,6 +241,20 @@
       "optionalDeps": [],
       "relations": [],
       "curseId": "1864507"
+    },
+    {
+      "key": "transmog",
+      "folder": "KW_TransmogLight",
+      "title": "KW Transmog Light",
+      "notes": "A small light in the Character panel that shows whether transmog is on for this character, and which of your other characters still have it on.",
+      "iconTexture": "Interface\\Icons\\INV_Shirt_White_01",
+      "category": "Interface Enhancements",
+      "features": ["TransmogLight"],
+      "embedded": [],
+      "optionalDeps": [],
+      "relations": [],
+      "curseId": "",
+      "held": true
     }
   ]
 }

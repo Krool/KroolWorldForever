@@ -103,6 +103,8 @@ Features\LootBrowser\Window.lua
 Features\LootBrowser\Wishlist.lua
 Features\LootBrowser\Tooltip.lua
 
+Features\TransmogLight\TransmogLight.lua
+
 # Bindings.xml (Rare Alert's key) loads by itself; it is not listed here.
 # Hub, then Init last: every feature has declared itself before ADDON_LOADED.
 Core\Hub.lua

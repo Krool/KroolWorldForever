@@ -55,6 +55,7 @@ root.ID = {
 		"KW_DungeonEntrances",
 		"KW_MapIcons",
 		"KW_LootBrowser",
+		"KW_TransmogLight",
 	},
 	standalone = false,
 	embedded = {},
