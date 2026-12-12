@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.45.2
+
+- **Boats And Zeppelins: one round trip for the Southshore boat.** The Menethil and Auberdine pins
+  said "about 5 or 8 min round trip" to each other, counting classic's direct boat as well. In
+  Forever one boat sails the loop Auberdine, Menethil Harbor, Southshore and back, so every dock on
+  it now says about 8 minutes, the time from leaving a dock to coming back to it.
+- **Boats And Zeppelins: a boat with three stops reads as one trip.** Its pin lists the stops in
+  the order the boat sails them from that dock, then "back to" where you are, with the round trip
+  once, instead of a separate line per town that looked like two boats.
+
 ## 0.45.1
 
 - **Map Icons: townsfolk titles in your language.** On a client in another language, a townsfolk
