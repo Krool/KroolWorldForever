@@ -36,8 +36,8 @@
                         "version":  "0.45.0"
                     },
     "mapicons":  {
-                     "hash":  "dca009de98cbfdb8626d76eb46ee38e5a0fd4b8991de09977391cb27a04c4b8e",
-                     "version":  "0.45.1"
+                     "hash":  "d2125d3a9fb4fd83609196e66c72adace891df698e96d76084c7d70f4f3e89fb",
+                     "version":  "0.45.2"
                  },
     "movers":  {
                    "hash":  "fe6445657db7e9ae5c4082e72ef0e312e9ae7e600ae43a09e93d41f6106f5995",
@@ -68,7 +68,7 @@
                     "version":  "0.45.0"
                 },
     "transports":  {
-                       "hash":  "66b695454da71a79deddb61bd6c5019430e66a2f73dc6832e6f8050ad1328ef8",
-                       "version":  "0.45.0"
+                       "hash":  "46942ef24e13970b062bee8843a70c68c7e0bd55d687ffe63e35f5b02d3c79cd",
+                       "version":  "0.45.2"
                    }
 }
