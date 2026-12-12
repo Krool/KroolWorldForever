@@ -56,6 +56,7 @@ root.ID = {
 		"KW_MapIcons",
 		"KW_LootBrowser",
 		"KW_TransmogLight",
+		"KW_FlightTimes",
 	},
 	standalone = false,
 	embedded = {},

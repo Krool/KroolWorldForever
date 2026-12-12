@@ -106,6 +106,16 @@ if (sources["Features/MapIcons/Zones.lua"] !== undefined) {
   }
   console.log(`data ok: Map Icons zones match build ${apiBuild}`);
 }
+// And Flight Times' flight paths: a new build can add a flight master or move a route.
+if (sources["Features/FlightTimes/Data.lua"] !== undefined) {
+  const flightsBuild = (sources["Features/FlightTimes/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (flightsBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/FlightTimes/Data.lua is build ${flightsBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it: node tools/flights-data/gen-data.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Flight Times paths match build ${apiBuild}`);
+}
 // And Loot Browser's instances and item names, read from Dungeon Entrances' list and the build's items.
 if (sources["Features/LootBrowser/Data.lua"] !== undefined) {
   const lootBuild = (sources["Features/LootBrowser/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
