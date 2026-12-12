@@ -189,8 +189,8 @@ before writing addon code.
   under one version. The same run builds every standalone from the tag
   (`dist\<Folder>-x.y.z.zip`, attached too); versions are lockstep.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
-  game only, through the dev junction to this tree. Held now: Transmog Light (2026-12-11, until a
-  character with transmog off reads false; docs/features/transmog.md). Market Movers, Boats
+  game only, through the dev junction to this tree. Held now: Transmog Light (2026-12-11, until the
+  owner sees it learn on and off from a Transmogrifier's dialog; docs/features/transmog.md). Market Movers, Boats
   And Zeppelins, Dungeon Entrances, Loot Browser and Map Icons were, until 0.21.0, 0.22.0, 0.40.0,
   0.43.0 and 0.45.0.
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
