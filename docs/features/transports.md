@@ -26,7 +26,7 @@ screenshots from that day are the media in `docs/media/transports/`.
 ## Towns, sides and waits (0.27.0)
 
 - **Town:** the generator gives each stop the nearest flight master within 550 yards (`node`, a
-  TaxiNodes id, and `town`, its English name before the comma). 21 of the 27 stops have one.
+  TaxiNodes id, and `town`, its English name before the comma). 19 of the 25 stops have one.
   Stormwind's harbor is 884 yards from its flight master and is named by hand (`TOWN_BY_HAND`).
   The six without: Feathermoon's mainland dock, Tanaris' coast, Riverglades, the stop near
   Dalaran, and both on Zephras Isle. They show their zone, as before.
@@ -55,7 +55,8 @@ Owner, 2026-12-03: "the boat thing says how long it waits but not how long the r
 
 - **Each route has `trip`**, its round trip in seconds, from the generator. The tooltip puts it
   beside each destination, to the nearest minute (at least 1): "about 6 min round trip". Two
-  transports to one place give both ("about 5 or 8 min": Menethil to Auberdine by 295 and 11167).
+  transports to one place give both ("about 5 or 8 min"; Menethil to Auberdine did, by 295 and 11167,
+  until 295 was skipped in 0.45.2).
   Portals and the tram have none.
 - **The speed is the server's**, in no client table: the GameObject template of every classic
   transport in cmangos classic-db (`gameobject_template` type 15: data0 the path, data1 moveSpeed
@@ -72,6 +73,21 @@ Owner, 2026-12-03: "the boat thing says how long it waits but not how long the r
   classic ones at another speed.
 - Not in it: when the next one leaves. That needs the server's clock for the path, which no
   table holds.
+
+## Loops (0.45.2)
+
+Owner, 2026-12-11: "the boat always goes auberdine -> menethil -> southshore -> auberdine" and "the
+boat icon should be clear about the three stops".
+
+- **A route of three or more docks is a loop.** `BuildBoats` walks each route's docks in the
+  path's order and gives each dock `loops`: the other docks in the order the transport reaches
+  them, with the route's `trip`. A dock's `to` is in that order too, so labels read in sailing
+  order ("Hillsbrad Foothills: Boat to Auberdine, Menethil Harbor").
+- **The tooltip shows a loop as one block:** "To <next stop>" with the round trip beside it, a
+  "then <stop>" line for each stop after, and "then back to <this town>". A place a loop covers
+  gets no line of its own, unless another transport also goes there (then it keeps its line, with
+  every round trip to it).
+- Only path 11167 (Menethil, Southshore, Auberdine) is a loop at build 71309.
 
 ## Nearest dock, search and the map pin (0.27.0)
 
@@ -107,7 +123,7 @@ Four more hand entries in `ns.PORTALS`, shown to everyone, on zone maps only, ta
 
 High Order Skyborne get a **Portal** pin at Dalaran's portal to Stormwind City, in the Sky
 Enclave: tooltip "Portal", "To Stormwind City", "Alterac Mountains". `/kwb` lists it there and
-`/kwb all` counts it apart ("22 docks on 13 routes, 1 portal").
+`/kwb all` counts it apart ("22 docks on 12 routes, 1 portal").
 
 - **Entered by hand** (`ns.PORTALS` in `Transports.lua`), because no client table holds it. The
   server spawns portals. Checked and empty for Dalaran (builds 70959 and 71091): AreaPOI,
@@ -142,7 +158,7 @@ which says nothing about whether they run (11616 has none and runs):
 | 285 | Grom'gol - Orgrimmar (zeppelin) |
 | 292 | Menethil - Theramore |
 | 293 | Rut'theran - Auberdine |
-| 295 | Menethil - Auberdine |
+| 295 | Menethil - Auberdine (skipped since 0.45.2: replaced by 11167) |
 | 301 | Grom'gol - Undercity (zeppelin) |
 | 302 | Orgrimmar - Undercity (zeppelin) |
 | 303 | Feathermoon - Feralas coast |
@@ -157,9 +173,10 @@ Uses' data, so a new build's routes are picked up when the allowlist is rebuilt.
 
 ## Honest limits
 
-- **The table cannot say whether the server runs a path.** Only 11616 is confirmed by the owner.
-  295 and 11167 share both end docks, so one may have replaced the other; the pins are the same
-  either way, the Menethil and Auberdine ones just list Hillsbrad too. A path that turns out not
+- **The table cannot say whether the server runs a path.** The owner confirmed 11616 and 11167.
+  295 and 11167 share both end docks. The owner rides that boat as one loop, Auberdine - Menethil -
+  Southshore - Auberdine (2026-12-11), so 11167 replaced 295, which is in `SKIP` since 0.45.2 (every
+  dock on the loop reads "about 8 min"). A path that turns out not
   to exist goes in `SKIP` in the generator.
 - **No arrival times, and no rule on who may ride.** Round trips are computed, not read
   (above). Every dock shows for

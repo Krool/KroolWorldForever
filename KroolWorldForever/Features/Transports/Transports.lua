@@ -242,13 +242,31 @@ local function BuildBoats()
 			end
 		end
 		local trip = type(route.trip) == "number" and route.trip > 0 and route.trip or nil
-		for _, from in ipairs(stops) do
-			for _, to in ipairs(stops) do
-				if to ~= from then
-					NameDock(to)
-					links[#links + 1] = { from, to, trip }
-					Link(from, to, trip)
-				end
+		-- The route's docks in sailing order (the path's), each once.
+		local order, have = {}, {}
+		for _, d in ipairs(stops) do
+			if not have[d] then
+				have[d] = true
+				order[#order + 1] = d
+			end
+		end
+		-- From each dock, the others in the order the transport reaches them, so a dock's places
+		-- read in sailing order. A route of three or more docks is a loop: the tooltip lists its
+		-- stops in turn (owner, 2026-12-11: the Southshore boat sails Auberdine, Menethil,
+		-- Southshore and back).
+		for i, from in ipairs(order) do
+			local ahead = {}
+			for k = 1, #order - 1 do
+				ahead[k] = order[(i - 1 + k) % #order + 1]
+			end
+			for _, to in ipairs(ahead) do
+				NameDock(to)
+				links[#links + 1] = { from, to, trip }
+				Link(from, to, trip)
+			end
+			if #ahead > 1 then
+				from.loops = from.loops or {}
+				from.loops[#from.loops + 1] = { stops = ahead, trip = trip }
 			end
 		end
 	end
@@ -376,6 +394,11 @@ end
 -- tram, or no data).
 function ns.Trip(dock, place)
 	local set = type(dock.trips) == "table" and dock.trips[ns.Short(place) or ""]
+	return ns.About(set)
+end
+
+-- A set of round trips ({ [seconds] = true }) as "about 5 or 8 min round trip", or nil.
+function ns.About(set)
 	if type(set) ~= "table" then
 		return nil
 	end
@@ -537,13 +560,39 @@ function ns.Tip(owner, dock, clickable)
 	end
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 	GameTooltip:SetText(ns.Kind(dock))
+	-- A loop (three or more docks): its stops in the order it sails them, then back here.
+	local covered = {} -- [place] = { [seconds] = true }: the loops that stop there
+	for _, loop in ipairs(type(dock.loops) == "table" and dock.loops or {}) do
+		for k, place in ipairs(loop.stops) do
+			local line = (k == 1 and "To " or "   then ") .. (ns.Place(place) or "?") .. ns.SideTag(place)
+			local trip = k == 1 and loop.trip and ns.About({ [loop.trip] = true })
+			if trip then
+				GameTooltip:AddDoubleLine(line, trip, 1, 1, 1, 0.67, 0.67, 0.67)
+			else
+				GameTooltip:AddLine(line, 1, 1, 1)
+			end
+			covered[place] = covered[place] or {}
+			if loop.trip then
+				covered[place][loop.trip] = true
+			end
+		end
+		GameTooltip:AddLine("   then back to " .. (ns.Short(dock) or "here"), 0.67, 0.67, 0.67)
+	end
+	-- Every other place: one line each, unless only a loop above goes there.
 	for _, place in ipairs(dock.to) do
-		local line = "To " .. (ns.Place(place) or "?") .. ns.SideTag(place)
-		local trip = ns.Trip(dock, place)
-		if trip then
-			GameTooltip:AddDoubleLine(line, trip, 1, 1, 1, 0.67, 0.67, 0.67)
-		else
-			GameTooltip:AddLine(line, 1, 1, 1)
+		local set = type(dock.trips) == "table" and dock.trips[ns.Short(place) or ""]
+		local other = not covered[place]
+		for seconds in pairs(type(set) == "table" and set or {}) do
+			other = other or not covered[place][seconds]
+		end
+		if other then
+			local line = "To " .. (ns.Place(place) or "?") .. ns.SideTag(place)
+			local trip = ns.Trip(dock, place)
+			if trip then
+				GameTooltip:AddDoubleLine(line, trip, 1, 1, 1, 0.67, 0.67, 0.67)
+			else
+				GameTooltip:AddLine(line, 1, 1, 1)
+			end
 		end
 	end
 	if dock.name then

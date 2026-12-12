@@ -31,10 +31,6 @@ ns.Data = {
 			{ 1, 8532, 1023.7, 0, wait = 60, node = 27, town = "Rut'theran Village", side = "A" },
 			{ 1, 6594.4, 759.8, 0, wait = 60, node = 26, town = "Auberdine", side = "A" },
 		} },
-		{ path = 295, trip = 295, stops = {
-			{ 0, -3709.5, -575.1, 0, wait = 60, node = 7, town = "Menethil Harbor", side = "A" },
-			{ 1, 6406.2, 823.1, 0, wait = 60, node = 26, town = "Auberdine", side = "A" },
-		} },
 		{ path = 301, trip = 333, stops = {
 			{ 0, -12406.9, 211.8, 49.7, wait = 60, node = 20, town = "Grom'gol", side = "H" },
 			{ 0, 2062.6, 235.3, 117.7, wait = 60, node = 11, town = "Undercity", side = "H" },

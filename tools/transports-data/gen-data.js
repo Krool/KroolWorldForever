@@ -39,7 +39,11 @@ if (!csvPath || !build || !nodesPath) {
 }
 
 // Paths left out on purpose: { [PathID]: "why" }.
-const SKIP = {};
+const SKIP = {
+  // Classic's direct Menethil - Auberdine boat. Its docks are 11167's, and the owner rides that
+  // boat as one loop, Auberdine - Menethil - Southshore - Auberdine (2026-12-11): 11167 replaced it.
+  295: "replaced by 11167, the loop through Southshore (owner, 2026-12-11)",
+};
 
 const SAME_STOP = 30; // yards: one dock listed twice on a path (a round trip's start and end)
 const TOWN = 550; // yards: a flight master this close names the dock's town

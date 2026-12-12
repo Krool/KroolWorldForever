@@ -104,7 +104,7 @@ check("no pins before the map opens", #Shown(), 0)
 -- ---------------------------------------------------------------- data
 
 check("data: build", type(ns.Data.build), "string")
-check("data: 13 routes", #ns.Data.routes, 13)
+check("data: 12 routes (295 skipped)", #ns.Data.routes, 12)
 local twoPlus = true
 for _, r in ipairs(ns.Data.routes) do
 	twoPlus = twoPlus and #r.stops >= 2
@@ -123,8 +123,8 @@ local trips = 0
 for _, r in ipairs(ns.Data.routes) do
 	trips = trips + ((type(r.trip) == "number" and r.trip > 60) and 1 or 0)
 end
-check("data: every route has its round trip", trips, 13)
-check("data: 21 stops stand beside a flight master", towns, 21)
+check("data: every route has its round trip", trips, 12)
+check("data: 19 stops stand beside a flight master", towns, 19)
 
 -- ---------------------------------------------------------------- docks
 
@@ -134,8 +134,8 @@ check("the docks are kept once every zone has a name", ns.Docks(), docks)
 local labels = DockLabels()
 check("Stormwind's boat goes to Auberdine", has(labels, "Stormwind City: Boat to Auberdine"), true)
 check("a dock's end in open water takes the zone whose map holds it", has(labels, "Darkshore: Boat to Stormwind"), true)
-check("one dock, two routes: both destinations, each once", has(labels, "Wetlands: Boat to Auberdine, Southshore"), true)
-check("the new stop in Hillsbrad", has(labels, "Hillsbrad Foothills: Boat to Menethil Harbor, Auberdine"), true)
+check("Menethil: one loop, both its other stops", has(labels, "Wetlands: Boat to Southshore, Auberdine"), true)
+check("the new stop in Hillsbrad, its places in sailing order", has(labels, "Hillsbrad Foothills: Boat to Auberdine, Menethil Harbor"), true)
 check("Orgrimmar's two zeppelins share a tower", has(labels, "Durotar: Zeppelin to Grom'gol, Undercity"), true)
 check("Grom'gol's zeppelins", has(labels, "Stranglethorn Vale: Zeppelin to Orgrimmar, Undercity"), true)
 check("Menethil's other dock is its own pin", has(labels, "Wetlands: Boat to Theramore"), true)
@@ -345,7 +345,7 @@ check("/kwb in Tanaris: the new boat", has(out, "Boat to Powderfuse Port"), true
 out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_TRANSPORTS("all")
 end)
-check("/kwb all: the count and the data's build", has(out, "22 docks on 13 routes, 2 portals, 2 tram stops (game data " .. ns.Data.build .. ")"), true)
+check("/kwb all: the count and the data's build", has(out, "22 docks on 12 routes, 2 portals, 2 tram stops (game data " .. ns.Data.build .. ")"), true)
 check("/kwb all: one line per dock, a header and a note", #out, 28)
 check("/kwb all: a dock is listed by town and zone", has(out, "Ratchet, The Barrens: Boat to Booty Bay"), true)
 check("/kwb all: says what the data cannot know", has(out, "cannot say whether the server runs a route"), true)
@@ -438,7 +438,7 @@ check("/kwb in Alterac: the portal", has(out, "Portal to Stormwind City"), true)
 out = capture(function()
 	SlashCmdList.KROOLWORLDFOREVER_TRANSPORTS("all")
 end)
-check("/kwb all: the portal counted apart", has(out, "22 docks on 13 routes, 3 portals, 2 tram stops (game data"), true)
+check("/kwb all: the portal counted apart", has(out, "22 docks on 12 routes, 3 portals, 2 tram stops (game data"), true)
 check("/kwb all: a line for the portal", #out, 29)
 PlayerMapID = 1412 + 9000
 check("hub: a portal is not a dock", ns.HubStatus(), "22 docks on the map")
@@ -505,8 +505,10 @@ end
 check("round trip: Ratchet to Booty Bay, 351 s", TripTo("Boat to Booty Bay", nil, "Booty Bay"), "about 6 min round trip")
 check("round trip: one tower, each zeppelin its own (303 s)", TripTo("Zeppelin to Grom'gol, Undercity", nil, "Grom'gol"), "about 5 min round trip")
 check("round trip: one tower, each zeppelin its own (356 s)", TripTo("Zeppelin to Grom'gol, Undercity", nil, "Undercity"), "about 6 min round trip")
-check("round trip: two boats to one place give both", TripTo("Boat to Auberdine, Southshore", "Wetlands", "Auberdine"), "about 5 or 8 min round trip")
-check("round trip: three stops, the whole loop (486 s)", TripTo("Boat to Auberdine, Southshore", "Wetlands", "Southshore"), "about 8 min round trip")
+check("round trip: Menethil to Auberdine is the Southshore loop (path 295 skipped, 2026-12-11)", TripTo("Boat to Southshore, Auberdine", "Wetlands", "Auberdine"), "about 8 min round trip")
+check("round trip: one loop, the same from every dock (Southshore)", TripTo("Boat to Auberdine, Menethil Harbor", "Hillsbrad Foothills", "Auberdine"), "about 8 min round trip")
+check("round trip: two boats to one place give both", ns.Trip({ trips = { Here = { [295] = true, [486] = true } } }, { town = "Here" }), "about 5 or 8 min round trip")
+check("round trip: three stops, the whole loop (486 s)", TripTo("Boat to Southshore, Auberdine", "Wetlands", "Southshore"), "about 8 min round trip")
 check("round trip: a new route's estimate (Zephras Isle, 359 s)", TripTo("Zeppelin to Zephras Isle", "Silverpine Forest", "Zephras Isle"), "about 6 min round trip")
 check("round trip: one transport, one value however often it is linked", ns.Trip({ trips = { Here = { [300] = true, [301] = true } } }, { town = "Here" }), "about 5 min round trip")
 check("round trip: three values", ns.Trip({ trips = { Here = { [300] = true, [480] = true, [360] = true } } }, { town = "Here" }), "about 5, 6 or 8 min round trip")
@@ -514,12 +516,39 @@ check("round trip: under half a minute is still 1 min", ns.Trip({ trips = { Here
 check("round trip: nothing to say of a portal", ns.Trip({ waits = {} }, { town = "Here" }), nil)
 check("round trip: a place with none", ns.Trip({ trips = {} }, { town = "Here" }), nil)
 
+-- A loop's tooltip (owner, 2026-12-11: "the boat icon should be clear about the three stops"): one
+-- block, its stops in the order the boat sails them from this dock, then back here.
+local function LoopTip(label, zone)
+	GameTooltip:Reset()
+	ns.Tip({}, DockAt(label, zone), false)
+	return GameTooltip
+end
+local tip = LoopTip("Boat to Menethil Harbor, Southshore", "Darkshore")
+check("loop tooltip at Auberdine: the next stop first", tip.left[1], "To Menethil Harbor, Wetlands |cffaaaaaa(Alliance)|r")
+check("loop tooltip: the whole loop's round trip beside it", tip.right[1], "about 8 min round trip")
+check("loop tooltip: one block, not a line per place", #tip.left, 1)
+check("loop tooltip: then the stop after", tip.lines[1], "   then Southshore, Hillsbrad Foothills |cffaaaaaa(Alliance)|r")
+check("loop tooltip: then back where it started", tip.lines[2], "   then back to Auberdine")
+tip = LoopTip("Boat to Southshore, Auberdine", "Wetlands")
+check("loop tooltip at Menethil: Southshore next", tip.left[1], "To Southshore, Hillsbrad Foothills |cffaaaaaa(Alliance)|r")
+check("loop tooltip at Menethil: then Auberdine, then back", tip.lines[1] .. "|" .. tip.lines[2], "   then Auberdine, Darkshore |cffaaaaaa(Alliance)|r|   then back to Menethil Harbor")
+tip = LoopTip("Boat to Auberdine, Menethil Harbor", "Hillsbrad Foothills")
+check("loop tooltip at Southshore: Auberdine next", tip.left[1], "To Auberdine, Darkshore |cffaaaaaa(Alliance)|r")
+check("loop tooltip at Southshore: then Menethil, then back", tip.lines[1] .. "|" .. tip.lines[2], "   then Menethil Harbor, Wetlands |cffaaaaaa(Alliance)|r|   then back to Southshore")
+-- A place a loop and another transport both reach keeps its own line, with both round trips.
+local a, b, c = { town = "A", name = "Za" }, { town = "B", name = "Zb" }, { town = "C", name = "Zc" }
+local mixed = { town = "A", name = "Za", to = { b, c }, trips = { B = { [486] = true, [295] = true }, C = { [486] = true } }, waits = {}, loops = { { stops = { b, c }, trip = 486 } } }
+GameTooltip:Reset()
+ns.Tip({}, mixed, false)
+check("loop and a second boat: the loop, then the other boat's place", table.concat(GameTooltip.left, "|"), "To B, Zb|To B, Zb")
+check("loop and a second boat: both round trips on the place's own line", GameTooltip.right[2], "about 5 or 8 min round trip")
+
 -- The client's own names for the flight masters: the town in the player's language.
 check("the client named no flight master: the English town", DockAt("Boat to Booty Bay") ~= nil, true)
 TaxiNodes[1415] = { { 18, "Beutebucht, Schlingendorntal" }, { 7, "Hafen von Menethil" } }
 ns.docks = nil
 check("the client's name for the town wins", DockAt("Boat to Beutebucht") ~= nil, true)
-check("a name without a comma is the town", DockAt("Boat to Hafen von Menethil, Auberdine") ~= nil, true)
+check("a name without a comma is the town", DockAt("Boat to Auberdine, Hafen von Menethil") ~= nil, true)
 check("a town the client did not name keeps the English one", DockAt("Zeppelin to Orgrimmar, Undercity") ~= nil, true)
 local asked = TaxiCalls
 ns.docks = nil
