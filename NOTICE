@@ -66,12 +66,15 @@ those headers when you reuse a file.
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
 
-5. QuestieDB (GPL-3.0)
+5. QuestieDB and Questie (GPL-3.0)
    https://github.com/Questie/QuestieDB, Copyright (C) the Questie and QuestieDB
    contributors. Quest titles ForeverDB's own data lacks, for Loot Browser's
    Upgrades tab, taken through ForeverDB's copy (Features/LootBrowser/TabUpgrades.lua).
-   Quest Trash, Skill-Up Odds and Kill Value read QuestieDB at runtime from its own
-   addon, which is not bundled.
+   Quest Trash, Skill-Up Odds, Kill Value and Map Icons read QuestieDB at runtime from
+   its own addon, which is not bundled.
+   https://github.com/Questie/Questie, Copyright (C) the Questie contributors. The
+   mailbox entries of its Modules/QuestieMenu/Mailboxes.lua (version 12.19.1), the
+   only objects Map Icons draws as mailboxes (Features/MapIcons/Kinds.lua).
 
 6. OpenMap (MIT License)
    https://www.curseforge.com/wow/addons/openmap, v0.8.17, its Data/Forever/Places.lua:

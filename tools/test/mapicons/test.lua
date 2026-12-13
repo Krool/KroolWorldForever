@@ -494,14 +494,15 @@ local SOLD = {
 	[858] = { 32 }, -- Lesser Healing Potion
 }
 local OBJECTS = {
-	[101] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } }, [14] = { { 40, 40 } } } },
+	[142075] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } }, [14] = { { 40, 40 } } } },
 	[102] = { "Forge", { [SW] = { { 42, 41 } } } },
 	[103] = { "Anvil", { [SW] = { { 42, 42 } } } },
 	[104] = { "Meeting Stone", { [1537] = { { 40, 40 } } } },
 	[105] = { "Barrel", { [SW] = { { 20, 20 } } } },
-	-- A second entry for Stormwind's mailbox, 0.1% (about 2 yards) from 101's: QuestieDB's classic and
-	-- Forever entries for one mailbox. It is not a fourth mailbox.
-	[106] = { "Mailbox", { [SW] = { { 51.1, 51.1 } } } },
+	-- A second entry for Stormwind's mailbox, 0.1% (about 2 yards) from 142075's: one mailbox, not a fourth.
+	[144131] = { "Mailbox", { [SW] = { { 51.1, 51.1 } } } },
+	-- A "Mailbox" entry not on Questie's list (QuestieDB's later ones that Forever does not have).
+	[696264] = { "Mailbox", { [SW] = { { 60, 60 }, { 62, 64 } } } },
 }
 local function Ids(t)
 	local ids = {}
@@ -607,13 +608,28 @@ check("found: a banker in a dungeon has no place", found.bank and #found.bank, 1
 check("found: the mailboxes (objects, three spawns)", found.mail and #found.mail, 3)
 check("found: a second entry's mailbox a few yards from another is the same one", (function()
 	for _, m in ipairs(found.mail) do
-		if m.id == 106 then
+		if m.id == 144131 then
 			return "kept"
 		end
 	end
 	return "merged"
 end)(), "merged")
 check("found: a spawn listed twice is one", #found.flight, 2)
+check("found: a Mailbox entry not on Questie's list is left out", (function()
+	for _, m in ipairs(found.mail) do
+		if m.id == 696264 then
+			return "kept"
+		end
+	end
+	return "left out"
+end)(), "left out")
+check("Questie's list: 55 mailbox entries", (function()
+	local n = 0
+	for _ in pairs(ns.MAILBOXES) do
+		n = n + 1
+	end
+	return n
+end)(), 55)
 check("an object in a Horde capital is the Horde's", (function()
 	for _, m in ipairs(found.mail) do
 		if m.area == 14 then
@@ -1005,6 +1021,49 @@ check("beside Questie: a note that some kinds show twice", has(out, "Questie sho
 out = kw("mapicons off")
 out = kw("mapicons on")
 check("only once", has(out, "Questie shows townsfolk"), false)
+RunTickers(10)
+
+-- Questie's own townsfolk: a kind it draws is left to it, map by map; Show Both With Questie draws both.
+local realQuestie = rawget(_G, "Questie")
+local QP = { enabled = true, enableMapIcons = true, enableMiniMapIcons = true, hideIconsOnContinents = false, townsfolkConfig = { Mailbox = true, Forge = true } }
+Questie = { db = { profile = QP } }
+set("mailMinimap", true)
+check("Questie draws mailboxes: on zone maps", ns.QuestieDraws(ns.KIND.mail, "zone"), true)
+check("...on continent maps", ns.QuestieDraws(ns.KIND.mail, "continent"), true)
+check("...and the minimap", ns.QuestieDraws(ns.KIND.mail, "minimap"), true)
+check("...so Map Icons does not, though its switch is on", ns.CellOn(ns.KIND.mail, "zone") and not ns.Showing(ns.KIND.mail, "zone"), true)
+check("...nor on the minimap", ns.Wants("mail"), false)
+check("...the minimap still ticks (Questie's choices can change)", ns.AnyOnMinimap(), true)
+OpenMap(1453)
+local qShown = FolkShown()
+check("...Stormwind's map has no mailbox of ours", qShown["Mailbox"], nil)
+check("...but still its banker (Questie's Banker is off)", qShown["Olivia Burgess"] ~= nil, true)
+check("forges and anvils: Questie draws both only when both are ticked", ns.QuestieDraws(ns.KIND.forge, "zone"), false)
+QP.townsfolkConfig.Anvil = true
+check("...both ticked: it does", ns.QuestieDraws(ns.KIND.forge, "zone"), true)
+QP.hideIconsOnContinents = true
+check("Questie's Hide Icons On Continents: ours show on continent maps", ns.QuestieDraws(ns.KIND.mail, "continent"), false)
+QP.enableMiniMapIcons = false
+check("its Minimap Icons off: ours show on the minimap", ns.Wants("mail"), true)
+QP.enableMapIcons = false
+check("its Map Icons off: ours show on zone maps", ns.Showing(ns.KIND.mail, "zone"), true)
+QP.enableMapIcons, QP.enableMiniMapIcons, QP.hideIconsOnContinents = true, true, false
+QP.enabled = false
+check("Questie turned off: ours show", ns.QuestieDraws(ns.KIND.mail, "zone"), false)
+QP.enabled = true
+set("questieBoth", true)
+check("Show Both With Questie: ours show beside Questie's", ns.Showing(ns.KIND.mail, "zone") and ns.Wants("mail"), true)
+OpenMap(1453)
+check("...on Stormwind's map too", FolkShown()["Mailbox"] ~= nil, true)
+set("questieBoth", false)
+check("parts' kinds are never Questie's", ns.QuestieDraws(ns.KIND.dungeon, "zone"), false)
+Questie = { db = "broken" }
+check("a Questie without its settings: ours show", ns.QuestieDraws(ns.KIND.mail, "zone"), false)
+Questie = { db = { profile = QP } }
+LoadedAddOns.Questie = nil
+check("Questie not loaded: ours show", ns.QuestieDraws(ns.KIND.mail, "zone"), false)
+Questie = realQuestie
+set("mailMinimap", false)
 LoadedAddOns.Questie = nil
 C_AddOns.IsAddOnLoaded = hadLoaded
 RunTickers(10) -- (the scan, begun again by the switch, ends)

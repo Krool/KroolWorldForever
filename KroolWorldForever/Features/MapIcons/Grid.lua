@@ -85,6 +85,9 @@ local function CellTip(kind, cell)
 	elseif ns.folkMissing then
 		lines[#lines + 1] = "|cffff8080Townsfolk need the QuestieDB addon.|r"
 	end
+	if ns.QuestieDraws(kind, cell) then
+		lines[#lines + 1] = "|cffffd100Questie draws these here (its Townsfolk menu), so Map Icons leaves them to it. Show Both With Questie, in Map Icons' settings, draws both.|r"
+	end
 	return kind.label, lines
 end
 
@@ -300,6 +303,7 @@ function ns.RefreshGrid()
 			local cb = r.cells[cell]
 			if cb then
 				cb:SetChecked(ns.CellOn(kind, cell))
+				cb:SetAlpha(ns.QuestieDraws(kind, cell) and 0.4 or 1) -- (Questie draws it there: dim)
 			end
 		end
 		for _, cell in ipairs(SLIDERS) do

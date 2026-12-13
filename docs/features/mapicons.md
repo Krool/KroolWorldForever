@@ -65,12 +65,20 @@ well with Questie, OpenMap and other popular addons.
        tooltip naming the rest. 57 NPCs were arrows, food and trade at once.
      - Zone maps show only their own zone's townsfolk (Questie's way): a city's are on the city.
      - Objects (mailboxes, forges) have no side; in the six capitals they take the city's.
-     - Objects of one kind within 5 yards of each other are one (0.45.4, `ns.MERGE_YARDS`):
-       QuestieDB lists some under a classic entry and a Forever one a few yards apart. Stormwind
-       had 48 mailbox spawns over 28 entries (142075, 144128 to 144131, 642744/5, 696264 to
-       696751), 6 of them doubles 2 to 3 yards apart, so 42 mailboxes. The rest are real spots in
-       QuestieDB's Forever data: a mailbox at nearly every canal bridge (the owner's map,
-       2026-12-12). NPCs are never merged.
+     - Objects of one kind within 5 yards of each other are one (0.45.4, `ns.MERGE_YARDS`).
+       NPCs are never merged.
+     - Mailboxes are only the 55 entries Questie draws (0.47.1, `ns.MAILBOXES`, from Questie
+       12.19.1's `Modules/QuestieMenu/Mailboxes.lua`, GPL-3.0). QuestieDB names 149 objects
+       "Mailbox": 76 classic entries (under 200000), 14 between 200000 and 600000 and 59 above,
+       131 spawns among those 73, from later versions of the game (602722 stands in Mount Hyjal).
+       Taking every "Mailbox" gave Stormwind 42 (0.45.4 called them real; the owner's map with
+       Questie's mailboxes on, 2026-12-13, shows 4: 142075, 144128, 144129, 144131). Questie's list
+       is 54 spawns, every entry in QuestieDB. The one classic entry with a spawn that Questie
+       leaves out is 144179 (1 spawn), left out here too. Forges, anvils and meeting stones are
+       classic entries but one (617854, a forge in area 16651, which Zones.lua does not place).
+       NPCs need no list: the high ids with townsfolk flags are Forever's own (its barbers,
+       transmogrifiers and capital battlemasters), and Questie draws the same NPCs from the same
+       flags.
      - QuestieDB's language (0.45.1; its API doc keeps `GetRaw` for tooling, uncached and without
        corrections): titles and object names are matched with the getters while
        `l10n.currentLocale` is English, with `GetRaw` only otherwise, and only the getter's text is
@@ -83,6 +91,16 @@ well with Questie, OpenMap and other popular addons.
      every capital is one town; 75 towns with the defaults), the
      nearest of each minimap kind on the minimap's edge (a setting, off), the hub search ("transmog",
      a name), and one chat note beside Questie.
+   - Beside Questie (0.47.1, `ns.QuestieDraws` in MapIcons.lua): a kind Questie draws on a map is
+     left to it there, so nothing shows twice. Questie draws a kind when `Questie.db.profile` has
+     `enabled`, `enableMapIcons` (zone and continent maps; continent maps not with
+     `hideIconsOnContinents`) or `enableMiniMapIcons` (the minimap), and every key in the kind's
+     `questie` list is ticked in `townsfolkConfig` (Questie 12.19.1, MapIconVisibility.lua and
+     QuestieMenu.lua). Forges And Anvils needs both Forge and Anvil, Food And Drink both Food and
+     Drink; Profession Trainers has no key (Questie's are per profession). Show Both With Questie
+     (`questieBoth`, off) draws ours as well. Read under pcall, never changed. The grid dims a cell
+     Questie has and says so in its tooltip; the minimap ticker keeps running while any minimap
+     switch is on, since Questie's menu can change at any time.
    - The real scan (`probe-questiedb.js` with the bundle's own Townsfolk.lua): 2,530 spots placed,
      2.9 s in fengari for every NPC, object and vendor item, a small part of that in the client.
    - To check in the game: the grid's columns line up, the world map button's corner is free, and

@@ -15,7 +15,7 @@ ns.title = "Map Icons"
 ns.description = "Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, "
 	.. "and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. "
 	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or the button on the world map). "
-	.. "Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Turning Map Icons off takes every icon off."
+	.. "Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
 ns.blurb = "Dungeons, travel, townsfolk and vendors on your maps"
 ns.options = {
@@ -55,6 +55,13 @@ ns.options = {
 		type = "toggle",
 		label = "Nearest Townsfolk On The Minimap's Edge",
 		tooltip = "When none of a townsfolk kind you show on the minimap is in sight, its nearest one waits on the minimap's edge, the way to go.",
+		default = false,
+	},
+	{
+		key = "questieBoth",
+		type = "toggle",
+		label = "Show Both With Questie",
+		tooltip = "Questie draws townsfolk too (the Townsfolk menu on its minimap button). Off: a kind Questie draws on a map is left to it there, so nothing shows twice. On: Map Icons draws its own as well.",
 		default = false,
 	},
 	{
@@ -102,8 +109,63 @@ function ns.CellValue(kind, cell)
 	return tonumber(F.db[key])
 end
 
--- Does the minimap show this kind (a key of ns.KIND: "dungeon", "boat", "flight", ...)?
-function ns.Wants(key)
+-- Questie's own settings (Questie.db.profile), when Questie is loaded: read, never changed.
+local function QuestieProfile()
+	local api = type(C_AddOns) == "table" and C_AddOns or nil
+	if not api or type(api.IsAddOnLoaded) ~= "function" then
+		return nil
+	end
+	local ok, loaded = pcall(api.IsAddOnLoaded, "Questie")
+	if not ok or loaded ~= true then
+		return nil
+	end
+	local Q = _G.Questie
+	local db = type(Q) == "table" and Q.db
+	local profile = type(db) == "table" and db.profile
+	return type(profile) == "table" and profile or nil
+end
+
+-- Does Questie draw this kind on this map ("zone", "continent" or "minimap")? As Questie decides it
+-- (Questie 12.19.1, MapIconVisibility.lua and QuestieMenu.lua): Questie on, its Map Icons (zone and
+-- continent maps, continent maps unless Hide Icons On Continents) or Minimap Icons on, and every one of the
+-- kind's keys ticked in its Townsfolk menu. Show Both With Questie turns this off.
+function ns.QuestieDraws(kind, surface)
+	if ns.db.questieBoth == true or type(kind) ~= "table" or type(kind.questie) ~= "table" then
+		return false
+	end
+	local ok, yes = pcall(function()
+		local p = QuestieProfile()
+		if not p or not p.enabled then
+			return false
+		end
+		if surface == "minimap" then
+			if not p.enableMiniMapIcons then
+				return false
+			end
+		elseif not p.enableMapIcons or (surface == "continent" and p.hideIconsOnContinents) then
+			return false
+		end
+		local cfg = p.townsfolkConfig
+		if type(cfg) ~= "table" then
+			return false
+		end
+		for _, key in ipairs(kind.questie) do
+			if cfg[key] ~= true then
+				return false
+			end
+		end
+		return true
+	end)
+	return ok and yes == true
+end
+
+-- Does Map Icons draw this kind on this map: its switch on, and Questie not drawing it there?
+function ns.Showing(kind, surface)
+	return ns.CellOn(kind, surface) and not ns.QuestieDraws(kind, surface)
+end
+
+-- Is the minimap switch of this kind on (a key of ns.KIND: "dungeon", "boat", "flight", ...)?
+local function OnMinimap(key)
 	local kind = ns.KIND[key]
 	if not kind or (not kind.part and not ns.ForMyClass(kind)) then
 		return false
@@ -115,9 +177,15 @@ function ns.Wants(key)
 	return ns.CellOn(kind, "minimap")
 end
 
+-- Does the minimap show this kind: its switch on, and Questie not drawing it there?
+function ns.Wants(key)
+	return OnMinimap(key) and not ns.QuestieDraws(ns.KIND[key], "minimap")
+end
+
+-- Is any minimap switch on? (The ticker runs then, Questie or not: its choices can change any time.)
 function ns.AnyOnMinimap()
 	for _, kind in ipairs(ns.KINDS) do
-		if ns.Wants(kind.key) then
+		if OnMinimap(kind.key) then
 			return true
 		end
 	end
@@ -207,8 +275,7 @@ function ns.OnPartChanged()
 	end
 end
 
--- Questie draws townsfolk on the map too. Said once, when Map Icons first shows townsfolk beside it:
--- Questie's choices are its own, never read or changed here.
+-- Questie draws townsfolk on the map too. Said once, when Map Icons first shows townsfolk beside it.
 function ns.NoteQuestie()
 	if ns.db.questieNoted or not ns.AnyFolkOn() then
 		return
@@ -222,7 +289,7 @@ function ns.NoteQuestie()
 		return
 	end
 	ns.db.questieNoted = true
-	ns:Print("Questie shows townsfolk on the map too. Where you see one twice, turn that kind off in Questie's map menu or in Map Icons' grid (" .. ns.slash[1] .. ").")
+	ns:Print("Questie shows townsfolk on the map too: a kind Questie draws (its Townsfolk menu) is left to it, so nothing shows twice. To draw Map Icons' as well, turn on Show Both With Questie in Map Icons' settings.")
 end
 
 -- The settings page's button: the grid.

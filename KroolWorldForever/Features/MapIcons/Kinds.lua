@@ -11,6 +11,8 @@
 --   trainers; "profession": a profession's), objects (exact English object names), or sells (a
 --   vendor: an NPC QuestieDB lists as a seller of one of these items, lib.Item.vendors; byClass: a
 --   list per class, the player's own). class: only that class (or, a set, those classes) sees the row.
+--   ids: the only object entries the kind takes (mailboxes: ns.MAILBOXES). questie: the keys of Questie's
+--   Townsfolk menu that draw the same kind (all of them on: Questie draws it; MapIcons.lua, QuestieDraws).
 --   The item lists are the game's standard vendor goods, each checked against QuestieDB's Forever
 --   data with tools/mapicons-data/probe-questiedb.js (2026-12-10: every id has 18 or more sellers).
 --
@@ -59,6 +61,22 @@ ns.SELLS = {
 	},
 }
 
+-- Mailboxes: the object entries Questie draws as mailboxes on Forever (Questie 12.19.1,
+-- Modules/QuestieMenu/Mailboxes.lua, its list for every game but Mists: "SELECT entry from
+-- gameobject_template WHERE name = 'Mailbox'"; Questie is GPL-3.0). QuestieDB names 149 objects
+-- "Mailbox", 73 of them later entries that are not in Forever: Stormwind had 42 mailboxes where Questie
+-- draws its 4, and the owner's map shows Questie's are right (2026-12-13). 54 spawns, every entry in
+-- QuestieDB's Forever data.
+ns.MAILBOXES = {}
+for _, id in ipairs({
+	32349, 142075, 142089, 142093, 142094, 142095, 142102, 142103, 142109, 142110, 142111, 142117, 142119, 143981,
+	143982, 143983, 143984, 143985, 143986, 143987, 143988, 143989, 143990, 144011, 144112, 144125, 144126, 144127,
+	144128, 144129, 144131, 153578, 153716, 157637, 163313, 163645, 164618, 164840, 171556, 171699, 171752, 173047,
+	173221, 176319, 176324, 176404, 177044, 178864, 179895, 179896, 180451, 181236, 181639, 187260, 188123,
+}) do
+	ns.MAILBOXES[id] = true
+end
+
 ns.KINDS = {
 	-- Dungeons And Travel: the parts' kinds.
 	{
@@ -99,19 +117,20 @@ ns.KINDS = {
 		tip = "Zone maps only: they stand in cities. Their size and opacity are the boats'.",
 	},
 	-- Townsfolk: QuestieDB's NPCs and objects.
-	{ key = "flight", label = "Flight Masters", atlas = "flightmaster", group = 2, flag = "FLIGHT_MASTER", on = true },
-	{ key = "inn", label = "Innkeepers", atlas = "innkeeper", group = 2, flag = "INNKEEPER", on = true },
-	{ key = "bank", label = "Bankers", atlas = "banker", group = 2, flag = "BANKER", on = true },
-	{ key = "auction", label = "Auctioneers", atlas = "auctioneer", group = 2, flag = "AUCTIONEER", on = true },
-	{ key = "mail", label = "Mailboxes", atlas = "mailbox", group = 2, objects = { "Mailbox" }, on = true },
-	{ key = "transmog", label = "Transmogrifiers", atlas = "poi-transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true },
-	{ key = "repair", label = "Repair", atlas = "repair", group = 2, flag = "REPAIR" },
+	{ key = "flight", label = "Flight Masters", atlas = "flightmaster", group = 2, flag = "FLIGHT_MASTER", on = true, questie = { "Flight Master" } },
+	{ key = "inn", label = "Innkeepers", atlas = "innkeeper", group = 2, flag = "INNKEEPER", on = true, questie = { "Innkeeper" } },
+	{ key = "bank", label = "Bankers", atlas = "banker", group = 2, flag = "BANKER", on = true, questie = { "Banker" } },
+	{ key = "auction", label = "Auctioneers", atlas = "auctioneer", group = 2, flag = "AUCTIONEER", on = true, questie = { "Auctioneer" } },
+	{ key = "mail", label = "Mailboxes", atlas = "mailbox", group = 2, objects = { "Mailbox" }, ids = ns.MAILBOXES, on = true, questie = { "Mailbox" } },
+	{ key = "transmog", label = "Transmogrifiers", atlas = "poi-transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true, questie = { "Transmogrifier" } },
+	{ key = "repair", label = "Repair", atlas = "repair", group = 2, flag = "REPAIR", questie = { "Repair" } },
 	{
 		key = "classTrainer",
 		label = "Class Trainers",
 		atlas = "class",
 		group = 2,
 		trainer = "class",
+		questie = { "Class Trainer" },
 		tip = "Your class's trainers; a hunter's pet trainers and a warlock's demon trainers too.",
 	},
 	{
@@ -122,20 +141,20 @@ ns.KINDS = {
 		trainer = "profession",
 		tip = "Every profession's trainers and the riding trainers, or only your professions' with Only Trainers Of My Professions (riding trainers stay).",
 	},
-	{ key = "weapon", label = "Weapon Masters", atlas = "class", group = 2, title = "Weapon Master" },
-	{ key = "battle", label = "Battlemasters", atlas = "battlemaster", group = 2, flag = "BATTLEMASTER" },
-	{ key = "barber", label = "Barbers", atlas = "barbershop-32x32", group = 2, flag = "BARBER" },
-	{ key = "spirit", label = "Spirit Healers", atlas = "poi-graveyard-neutral", group = 2, flag = "SPIRIT_HEALER" },
-	{ key = "forge", label = "Forges And Anvils", atlas = "upgradeitem-32x32", group = 2, objects = { "Forge", "Anvil" } },
-	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" } },
-	{ key = "stable", label = "Stable Masters", atlas = "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER" },
-	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE" },
+	{ key = "weapon", label = "Weapon Masters", atlas = "class", group = 2, title = "Weapon Master", questie = { "Weapon Master" } },
+	{ key = "battle", label = "Battlemasters", atlas = "battlemaster", group = 2, flag = "BATTLEMASTER", questie = { "Battlemaster" } },
+	{ key = "barber", label = "Barbers", atlas = "barbershop-32x32", group = 2, flag = "BARBER", questie = { "Barber" } },
+	{ key = "spirit", label = "Spirit Healers", atlas = "poi-graveyard-neutral", group = 2, flag = "SPIRIT_HEALER", questie = { "Spirit Healer" } },
+	{ key = "forge", label = "Forges And Anvils", atlas = "upgradeitem-32x32", group = 2, objects = { "Forge", "Anvil" }, questie = { "Forge", "Anvil" } },
+	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" }, questie = { "Meeting Stones" } },
+	{ key = "stable", label = "Stable Masters", atlas = "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER", questie = { "Stable Master" } },
+	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE", questie = { "Portal Trainer" } },
 	-- Vendors: by what they sell.
-	{ key = "food", label = "Food And Drink", atlas = "food", group = 3, sells = "food", tip = "Vendors of food and water (a hunter's pet food too)." },
+	{ key = "food", label = "Food And Drink", atlas = "food", group = 3, sells = "food", questie = { "Food", "Drink" }, tip = "Vendors of food and water (a hunter's pet food too)." },
 	-- (Art: the bag icon is the bundle's own; the consumables atlas is Blizzard's, for a bag slot set to
 	-- Consumables: ContainerFrame.lua on the forever branch, and the 71309 atlas list.)
-	{ key = "bags", label = "Bags", atlas = "Interface\\Icons\\INV_Misc_Bag_10", group = 3, sells = "bags", tip = "Vendors of the four brown bags, 6 to 12 slots." },
-	{ key = "potion", label = "Potions", atlas = "bags-icon-consumables", group = 3, sells = "potion", tip = "Vendors of healing and mana potions." },
+	{ key = "bags", label = "Bags", atlas = "Interface\\Icons\\INV_Misc_Bag_10", group = 3, sells = "bags", questie = { "Bags" }, tip = "Vendors of the four brown bags, 6 to 12 slots." },
+	{ key = "potion", label = "Potions", atlas = "bags-icon-consumables", group = 3, sells = "potion", questie = { "Potions" }, tip = "Vendors of healing and mana potions." },
 	{
 		key = "reagent",
 		label = "Reagents",
@@ -143,10 +162,11 @@ ns.KINDS = {
 		group = 3,
 		sells = "reagent",
 		byClass = true,
+		questie = { "Reagents" },
 		class = { MAGE = true, PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true, WARLOCK = true, ROGUE = true },
 		tip = "Vendors of your class's reagents.",
 	},
-	{ key = "poison", label = "Poisons", atlas = "poisons", group = 3, sells = "poison", class = "ROGUE", tip = "Vendors of poison makings." },
+	{ key = "poison", label = "Poisons", atlas = "poisons", group = 3, sells = "poison", class = "ROGUE", questie = { "Poisons" }, tip = "Vendors of poison makings." },
 	{
 		key = "ammo",
 		label = "Arrows And Shot",
@@ -154,6 +174,7 @@ ns.KINDS = {
 		group = 3,
 		sells = "ammo",
 		class = { HUNTER = true, WARRIOR = true, ROGUE = true },
+		questie = { "Ammo" },
 	},
 	{
 		key = "trade",
@@ -161,6 +182,7 @@ ns.KINDS = {
 		atlas = "professions-crafting-orders-icon",
 		group = 3,
 		sells = "trade",
+		questie = { "Trade Goods" },
 		tip = "Vendors of thread, dyes, flux, spices, vials and the like.",
 	},
 }

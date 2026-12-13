@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.47.1
+
+- **Map Icons: mailboxes as Questie draws them.** QuestieDB lists 73 mailboxes from later versions
+  of the game, which put 42 on Stormwind's map. Map Icons now draws only the mailboxes Questie
+  does (its own list), so Stormwind shows 4, and `/kwmap go mailbox` finds only real ones.
+- **Map Icons: no doubles beside Questie.** A townsfolk kind Questie's Townsfolk menu already
+  draws on a map (the zone map, continent map or minimap, as Questie's own settings say) is left
+  to Questie there. The grid dims those cells and says why. Turn on Show Both With Questie to draw
+  both.
+
 ## 0.47.0
 
 - **Loot Browser: spec weights in Upgrades.** A new Weights choice scores gear by what each stat is

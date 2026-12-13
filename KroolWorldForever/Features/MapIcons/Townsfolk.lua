@@ -349,6 +349,10 @@ local function ObjectStep(s, id)
 	if not key then
 		return
 	end
+	local kind = ns.KIND[key]
+	if kind and kind.ids and not kind.ids[id] then
+		return -- (an entry not on the kind's list: mailboxes take only Questie's)
+	end
 	AddSpots(s.out, { key }, { id = id, object = true, name = shown }, Read(lib.Object.spawns, id), s.near)
 end
 
@@ -766,7 +770,7 @@ function ns.FolkOn(uiMapID)
 	-- crowded into a corner of the zone around it. An NPC of several kinds shows once.
 	local drawn = {}
 	for _, kind in ipairs(ns.KINDS) do
-		if not kind.part and ns.CellOn(kind, wide and "continent" or "zone") then
+		if not kind.part and ns.Showing(kind, wide and "continent" or "zone") then
 			for _, spot in ipairs(found[kind.key] or {}) do
 				local z = not wide and ns.Zones[spot.area]
 				if not drawn[spot.uid] and (wide or (z and z.ui == uiMapID)) and (not here or here == spot.continent) and ns.FolkShows(spot) then
@@ -790,7 +794,7 @@ ns.TOWN_LINK = 250 -- a town: the townsfolk of one zone each within this of anot
 local function TownSig()
 	local bits = { tostring(found), tostring(ns.db.folkFaction), tostring(ns.db.folkProfessions) }
 	for _, kind in ipairs(ns.KINDS) do
-		if not kind.part and ns.CellOn(kind, "continent") then
+		if not kind.part and ns.Showing(kind, "continent") then
 			bits[#bits + 1] = kind.key
 		end
 	end
@@ -809,7 +813,7 @@ function ns.Towns()
 	-- The spots of each zone, then chains of neighbours within ns.TOWN_LINK of each other.
 	local byArea, areas, seen = {}, {}, {} -- (an NPC of several kinds counts once)
 	for _, kind in ipairs(ns.KINDS) do
-		if not kind.part and ns.CellOn(kind, "continent") then
+		if not kind.part and ns.Showing(kind, "continent") then
 			for _, spot in ipairs(found and found[kind.key] or {}) do
 				if not seen[spot.uid] and ns.FolkShows(spot) then
 					seen[spot.uid] = true
