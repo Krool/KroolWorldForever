@@ -6,7 +6,7 @@
 - **Relations:** QuestieDB (optional dependency).
 - **Logo:** `standalone/logos/mapicons.png`
 - **Status:** first released with 0.45.0 (2026-12-10); on the owner's game only before that (docs/features/mapicons.md).
-- **Media:** none yet.
+- **Media:** the grid over The Barrens and the Wailing Caverns pin (2026-12-12, `docs/media/mapicons/grid-and-barrens.png`, `docs/media/entrances/wailing-caverns.png`).
 
 ## Summary
 

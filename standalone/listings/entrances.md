@@ -6,7 +6,7 @@
 - **Relations:** none.
 - **Logo:** `standalone/logos/entrances.png`
 - **Status:** first released with 0.40.0 (2026-12-08), on GitHub only until its CurseForge project (2026-12-10).
-- **Media:** none yet.
+- **Media:** the Wailing Caverns pin and its tooltip (2026-12-12, `docs/media/entrances/wailing-caverns.png`; taken before 0.45.4's levels line).
 
 ## Summary
 

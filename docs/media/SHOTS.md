@@ -20,8 +20,9 @@ out (the first Copper Bar shot was skipped for that, 2026-11-15).
 
 Tick a line when its shot is in `docs/media/` (or, for the older KW pages, uploaded to CurseForge).
 
-**Still empty on CurseForge (2026-12-12):** KW Rare Alert, KW Quest Reward Value, KW One-Button
-Fishing, KW Dungeon Entrances and KW Map Icons have no images at all. Take those first.
+**Empty on CurseForge until 2026-12-12:** KW Rare Alert, KW Quest Reward Value, KW Dungeon Entrances
+and KW Map Icons got their first images that day (each on the bundle's page too). KW One-Button
+Fishing stays empty: the owner thinks it may not need one.
 
 ## Krool World Forever (bundle)
 - [ ] The hub (`/kw`), all 18 cards visible (the current shot predates Reagent Uses, Market Movers,
@@ -42,7 +43,7 @@ Fishing, KW Dungeon Entrances and KW Map Icons have no images at all. Take those
 - [ ] The result after an apply (the check, warning and X per part).
 
 ## Rare Alert
-- [ ] The on-screen alert and the skull button next to a rare.
+- [x] The on-screen alert and the skull button next to a rare (The Rot, 2026-12-12).
 
 ## Disenchant Value
 - [ ] A green weapon or armor tooltip with its disenchant lines. Retake after 0.20.0: the current one
@@ -69,8 +70,7 @@ Fishing, KW Dungeon Entrances and KW Map Icons have no images at all. Take those
 - [ ] The card beside open bags, the coin on its item.
 
 ## Quest Reward Value
-- [ ] A quest's reward choices with the coin on the best one (the owner's first shot showed the old
-  copper coin, gold since 0.30.5: retake).
+- [x] A quest's reward choices with the gold coin on the best one (2026-12-12).
 
 ## One-Button Fishing
 - [ ] Fishing with the line out (the key's tooltip or `/kwfish` in chat).
@@ -95,16 +95,18 @@ Fishing, KW Dungeon Entrances and KW Map Icons have no images at all. Take those
 - [x] Dungeons with a drop's tooltip, Upgrades, Crafting, Factions and World Drops.
 
 ## Dungeon Entrances
-- [ ] A zone map with a dungeon door's pin and its tooltip (Westfall: The Deadmines).
+- [x] A zone map with a dungeon door's pin and its tooltip (The Barrens: Wailing Caverns, 2026-12-12,
+  also on Map Icons' page). Retake once 0.45.4's levels line is in game: this one predates it.
 - [ ] A continent map with the dungeon and raid pins.
 
 ## Map Icons
+- [x] The grid (`/kwmap`) over a zone map (The Barrens, 2026-12-12).
 - [ ] A city map with the townsfolk icons (needs QuestieDB): Stormwind or Orgrimmar.
 - [ ] The minimap with a few icons near (a mailbox, an innkeeper, a flight master).
 
 ## Transmog Light (held)
 - [x] Its tooltip before the first Transmogrifier visit (Not Known Yet).
-- [ ] The light in the Character panel, on and off.
+- [x] The light in the Character panel, on and off (2026-12-12; docs only while held).
 
 ## Flight Times (held)
 - [x] The flight map tooltip with the time under the cost (Astranaar).
