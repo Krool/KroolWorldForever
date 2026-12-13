@@ -405,7 +405,7 @@ On by default: yes. Toggle: `/kwf food on|off`. Commands: `/kwfood, /foodreminde
 
 ### Dungeon Entrances
 
-Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name and the zone it is in. Forever's own map shows no entrances; the doors come from the game's own data. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own.
+Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name, its levels and the zone it is in. Forever's own map shows no entrances; the doors come from the game's own data. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own.
 
 On by default: yes. Part of Map Icons: on only while Map Icons is, its switch and settings on Map Icons' page. Toggle: `/kwf entrances on|off`. Commands: `/kwe, /kwentrances`.
 
