@@ -58,6 +58,11 @@ if (-not $Ref) {
 }
 if ($CheckOnly) { return }
 
+# Windows' own tar (bsdtar). From Git Bash, "tar.exe" on the PATH is GNU tar, which reads "C:\..." as a remote
+# host and exits 128 (0.46.0's release stopped there).
+$tarExe = Join-Path $env:SystemRoot "System32\tar.exe"
+if (-not (Test-Path $tarExe)) { $tarExe = "tar.exe" }
+
 $dist = Join-Path $repo "dist"
 $stage = Join-Path $dist "stage"
 $srcStage = Join-Path $dist "src" # what the standalone generator reads
@@ -70,7 +75,7 @@ if ($Ref) {
 	# The commit's files, not the tree's. A tar file on disk: PowerShell 5.1 corrupts binary pipes.
 	$tar = Join-Path $dist "stage.tar"
 	Native $repo { git archive --format=tar -o $tar $Ref KroolWorldForever CHANGELOG.md LICENSE NOTICE } "git archive $Ref"
-	Native $repo { tar.exe -xf $tar -C $stage } "tar"
+	Native $repo { & $tarExe -xf $tar -C $stage } "tar"
 	Remove-Item -Force $tar
 	Move-Item -Force (Join-Path $stage "CHANGELOG.md") (Join-Path $stage "KroolWorldForever\CHANGELOG.md")
 	Move-Item -Force (Join-Path $stage "LICENSE") (Join-Path $stage "KroolWorldForever\LICENSE.txt")
@@ -79,7 +84,7 @@ if ($Ref) {
 	New-Item -ItemType Directory -Force $srcStage | Out-Null
 	$tar = Join-Path $dist "src.tar"
 	Native $repo { git archive --format=tar -o $tar $Ref KroolWorldForever standalone tools/standalone/build.js LICENSE NOTICE } "git archive $Ref (standalone sources)"
-	Native $repo { tar.exe -xf $tar -C $srcStage } "tar"
+	Native $repo { & $tarExe -xf $tar -C $srcStage } "tar"
 	Remove-Item -Force $tar
 } else {
 	$srcStage = $repo
