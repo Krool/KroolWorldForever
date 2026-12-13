@@ -422,7 +422,7 @@ On by default: yes. Part of Map Icons: on only while Map Icons is, its switch an
 
 ### Map Icons
 
-Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or the button on the world map). Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Turning Map Icons off takes every icon off.
+Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or the button on the world map). Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off.
 
 On by default: yes. Toggle: `/kwf mapicons on|off`. Commands: `/kwmap, /kwmapicons`.
 
@@ -433,6 +433,7 @@ On by default: yes. Toggle: `/kwf mapicons on|off`. Commands: `/kwmap, /kwmapico
 | Only Trainers Of My Professions | Off | Profession Trainers shows only the trainers of the professions this character has, and the riding trainers. Off: every profession's. A character with no profession yet sees them all. |
 | Townsfolk As Towns On Continent Maps | On | On continent maps, the townsfolk of a town share one icon, its tooltip listing who is there; a click opens the town's zone map. Off: an icon each. |
 | Nearest Townsfolk On The Minimap's Edge | Off | When none of a townsfolk kind you show on the minimap is in sight, its nearest one waits on the minimap's edge, the way to go. |
+| Show Both With Questie | Off | Questie draws townsfolk too (the Townsfolk menu on its minimap button). Off: a kind Questie draws on a map is left to it there, so nothing shows twice. On: Map Icons draws its own as well. |
 | Button On The World Map | On | A small button in the world map's corner that opens the grid. |
 
 ### Loot Browser
