@@ -225,6 +225,8 @@ before writing addon code.
   game list has `"forever":["1.60.1"]`, upload key `supported_forever_patches`; docs.wago.io
   does not show it yet).
 - Commit with `git commit -F <file>`: PowerShell 5.1 mangles embedded quotes in native arguments.
+  Write the file without a BOM: 5.1's `Set-Content -Encoding utf8` adds one, and it lands in the
+  subject (0.47.1). Use `[IO.File]::WriteAllText($f, $text, (New-Object Text.UTF8Encoding $false))`.
 - Stage only paths you touched (shared tree; never `git add -A`).
 
 ## Layout
