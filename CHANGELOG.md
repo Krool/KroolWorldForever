@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.47.4
+
+- **Map Icons: smooth on the minimap.** Minimap icons now follow you every frame as you walk, turn
+  or zoom, as Questie's do, instead of stepping ten times a second. Each icon keeps its own pin
+  from one moment to the next, so none blinks or swaps pictures.
+- **Map Icons: Questie's icons.** Townsfolk and vendors use the pictures Questie draws for them:
+  the game's minimap tracking icons for flight masters, innkeepers, bankers, auctioneers, mailboxes,
+  trainers and the rest, the resurrection icon for spirit healers, and item icons for food, bags,
+  potions and trade supplies. Weapon masters, barbers, forges, meeting stones and portal trainers
+  keep theirs: Questie draws its own art for most of those, and its portal icon is missing on Forever.
+
 ## 0.47.3
 
 - **Market Movers: bags and quivers have a price history.** They were left out with gear, so a

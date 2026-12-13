@@ -38,7 +38,16 @@ well with Questie, OpenMap and other popular addons.
 3. **Townsfolk, the grid and the rest:** see "The full plan" below. The owner wants it all before
    Map Icons ships (2026-12-10). Built the same day (held, in the owner's test):
    - `Kinds.lua`: every row and how it is found (an NPC flag, an English subtitle, a trainer's
-     class or profession, object names), its atlas, which feature's option each cell is.
+     class or profession, object names), its art, which feature's option each cell is. The art
+     is Questie's (owner, 2026-12-13, "can we match the questie icons?"): the files Questie 12.19.1
+     draws (QuestieMenu.lua's texture map, and `Interface\Minimap\tracking\<key>` for the rest:
+     flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, repair, class and
+     profession trainers, battlemasters, stable masters, reagents, poisons, ammunition; `raidframe\
+     raid-icon-rez` for spirit healers; the item icons for food, bags, potions and trade supplies by file id, their border cropped).
+     Each file is in the client's file list (wago.tools `/api/files`, 2026-12-13). Where Questie
+     draws a picture of its own (weapon masters, barbers, forges and anvils, meeting stones: its
+     `Icons\*.blp`) the kind keeps a proven atlas, as do the parts' kinds. So do portal trainers:
+     Questie's `Interface\Minimap\vehicle-alliancemageportal` is not in the client's file list.
    - Options the grid sets are kept off Blizzard's page: `hidden` (never there) and `grid` (not
      there on a host's page), in the Registry contract. Setups saves them like any other.
    - `Grid.lua`: the window (`/kwmap`, the settings page's button, a button in the world map's
@@ -240,8 +249,17 @@ And Zeppelins On The Minimap) and how big. Townsfolk (step 3) come as a third pa
 `X-License: BSD` in Questie's copy, not embedded): the player's spot and the pin's, divided by
 `C_Minimap.GetViewRadius()`, turned by `GetPlayerFacing()` when `rotateMinimap` is on, placed from
 the minimap's center. East is the drop in the world's second coordinate, north the rise in its
-first (the corpse points' order). One ticker while a minimap kind is on and the minimap shows; none
-inside an instance (the game hides the position there). An icon past 0.9 of the radius hides: no
+first (the corpse points' order). None inside an instance (the game hides the position there).
+**Smooth, as HereBeDragons-Pins does it** (owner, 2026-12-13: "learn how they display them smoothly";
+0.47.4). HBD sweeps once a second for the pins in range (Questie's fix: 500 yards), and between sweeps
+an OnUpdate moves the pins it holds, only when the player's x, y, facing, the zoom or the minimap's
+scale changed. Ours: one ticker every `ns.TICK` (0.5 s) while a minimap kind is on and the minimap
+shows sweeps for the icons within the view radius plus `ns.MARGIN` (150 yards), each held by a pin
+of its own (its art set once; a pin keeps its icon from sweep to sweep), and the edge's nearest per
+kind in key order. A frame on the minimap (`ns.MinimapDriver()`) moves the held pins each frame,
+only when something moved. Before 0.47.4 a 0.1 s ticker re-placed every pin in loop order, so icons
+stepped ten times a second and a pin could change icons between ticks. The OnUpdate is for following
+the player, not an animation (those stay AnimationGroups); it stops with the ticker. An icon past 0.9 of the radius hides: no
 arrow on the rim pointing the way (HereBeDragons' floatOnEdge), not built.
 
 **Not in step 2:** the grid. The Settings panel lays a page out in one column; the kinds are

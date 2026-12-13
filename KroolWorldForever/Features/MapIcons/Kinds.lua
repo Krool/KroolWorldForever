@@ -16,13 +16,19 @@
 --   The item lists are the game's standard vendor goods, each checked against QuestieDB's Forever
 --   data with tools/mapicons-data/probe-questiedb.js (2026-12-10: every id has 18 or more sellers).
 --
--- Atlases: all on the minimap icon sheet (UiTextureAtlas 647, build 71309, the forever atlas list:
--- tools/killvalue-data/cache/<build>/UiTextureAtlasMember.csv), the sheet of Boats And Zeppelins'
--- "flightmasterferry", which is seen in the game. Questie draws the same pictures on Forever from
--- Interface\Minimap\tracking (the owner's screenshot of its menu, 2026-12-10).
+-- Art: the townsfolk and vendors look as Questie draws them (owner, 2026-12-13: "can we match the questie
+-- icons?"): the same files as Questie 12.19.1's Townsfolk menu and map icons (QuestieMenu.lua: its texture
+-- map, and Interface\Minimap\tracking\<key> for the rest; the vendors by file id), which it draws on
+-- Forever; each file is in the client's file list (wago.tools /api/files, 2026-12-13). Where Questie draws
+-- its own picture (weapon masters, barbers, forges and anvils, meeting stones), or a file the client lacks
+-- (portal trainers: Interface\Minimap\vehicle-alliancemageportal is not in the file list), the kind keeps an atlas on
+-- the minimap icon sheet (UiTextureAtlas 647, build 71309, the forever atlas list:
+-- tools/killvalue-data/cache/<build>/UiTextureAtlasMember.csv), as do the parts' kinds.
 
 local _, root = ...
 local ns = root.Feature("mapicons")
+
+local TRACK = "Interface\\Minimap\\tracking\\"
 
 ns.GROUPS = { "Dungeons And Travel", "Townsfolk", "Vendors" }
 
@@ -117,17 +123,17 @@ ns.KINDS = {
 		tip = "Zone maps only: they stand in cities. Their size and opacity are the boats'.",
 	},
 	-- Townsfolk: QuestieDB's NPCs and objects.
-	{ key = "flight", label = "Flight Masters", atlas = "flightmaster", group = 2, flag = "FLIGHT_MASTER", on = true, questie = { "Flight Master" } },
-	{ key = "inn", label = "Innkeepers", atlas = "innkeeper", group = 2, flag = "INNKEEPER", on = true, questie = { "Innkeeper" } },
-	{ key = "bank", label = "Bankers", atlas = "banker", group = 2, flag = "BANKER", on = true, questie = { "Banker" } },
-	{ key = "auction", label = "Auctioneers", atlas = "auctioneer", group = 2, flag = "AUCTIONEER", on = true, questie = { "Auctioneer" } },
-	{ key = "mail", label = "Mailboxes", atlas = "mailbox", group = 2, objects = { "Mailbox" }, ids = ns.MAILBOXES, on = true, questie = { "Mailbox" } },
-	{ key = "transmog", label = "Transmogrifiers", atlas = "poi-transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true, questie = { "Transmogrifier" } },
-	{ key = "repair", label = "Repair", atlas = "repair", group = 2, flag = "REPAIR", questie = { "Repair" } },
+	{ key = "flight", label = "Flight Masters", atlas = TRACK .. "flightmaster", group = 2, flag = "FLIGHT_MASTER", on = true, questie = { "Flight Master" } },
+	{ key = "inn", label = "Innkeepers", atlas = TRACK .. "innkeeper", group = 2, flag = "INNKEEPER", on = true, questie = { "Innkeeper" } },
+	{ key = "bank", label = "Bankers", atlas = TRACK .. "banker", group = 2, flag = "BANKER", on = true, questie = { "Banker" } },
+	{ key = "auction", label = "Auctioneers", atlas = TRACK .. "auctioneer", group = 2, flag = "AUCTIONEER", on = true, questie = { "Auctioneer" } },
+	{ key = "mail", label = "Mailboxes", atlas = TRACK .. "mailbox", group = 2, objects = { "Mailbox" }, ids = ns.MAILBOXES, on = true, questie = { "Mailbox" } },
+	{ key = "transmog", label = "Transmogrifiers", atlas = TRACK .. "transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true, questie = { "Transmogrifier" } },
+	{ key = "repair", label = "Repair", atlas = TRACK .. "repair", group = 2, flag = "REPAIR", questie = { "Repair" } },
 	{
 		key = "classTrainer",
 		label = "Class Trainers",
-		atlas = "class",
+		atlas = TRACK .. "class",
 		group = 2,
 		trainer = "class",
 		questie = { "Class Trainer" },
@@ -136,29 +142,28 @@ ns.KINDS = {
 	{
 		key = "profTrainer",
 		label = "Profession Trainers",
-		atlas = "profession",
+		atlas = TRACK .. "profession",
 		group = 2,
 		trainer = "profession",
 		tip = "Every profession's trainers and the riding trainers, or only your professions' with Only Trainers Of My Professions (riding trainers stay).",
 	},
 	{ key = "weapon", label = "Weapon Masters", atlas = "class", group = 2, title = "Weapon Master", questie = { "Weapon Master" } },
-	{ key = "battle", label = "Battlemasters", atlas = "battlemaster", group = 2, flag = "BATTLEMASTER", questie = { "Battlemaster" } },
+	{ key = "battle", label = "Battlemasters", atlas = TRACK .. "battlemaster", group = 2, flag = "BATTLEMASTER", questie = { "Battlemaster" } },
 	{ key = "barber", label = "Barbers", atlas = "barbershop-32x32", group = 2, flag = "BARBER", questie = { "Barber" } },
-	{ key = "spirit", label = "Spirit Healers", atlas = "poi-graveyard-neutral", group = 2, flag = "SPIRIT_HEALER", questie = { "Spirit Healer" } },
+	{ key = "spirit", label = "Spirit Healers", atlas = "Interface\\raidframe\\raid-icon-rez", group = 2, flag = "SPIRIT_HEALER", questie = { "Spirit Healer" } },
 	{ key = "forge", label = "Forges And Anvils", atlas = "upgradeitem-32x32", group = 2, objects = { "Forge", "Anvil" }, questie = { "Forge", "Anvil" } },
 	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" }, questie = { "Meeting Stones" } },
-	{ key = "stable", label = "Stable Masters", atlas = "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER", questie = { "Stable Master" } },
+	{ key = "stable", label = "Stable Masters", atlas = TRACK .. "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER", questie = { "Stable Master" } },
 	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE", questie = { "Portal Trainer" } },
 	-- Vendors: by what they sell.
-	{ key = "food", label = "Food And Drink", atlas = "food", group = 3, sells = "food", questie = { "Food", "Drink" }, tip = "Vendors of food and water (a hunter's pet food too)." },
-	-- (Art: the bag icon is the bundle's own; the consumables atlas is Blizzard's, for a bag slot set to
-	-- Consumables: ContainerFrame.lua on the forever branch, and the 71309 atlas list.)
-	{ key = "bags", label = "Bags", atlas = "Interface\\Icons\\INV_Misc_Bag_10", group = 3, sells = "bags", questie = { "Bags" }, tip = "Vendors of the four brown bags, 6 to 12 slots." },
-	{ key = "potion", label = "Potions", atlas = "bags-icon-consumables", group = 3, sells = "potion", questie = { "Potions" }, tip = "Vendors of healing and mana potions." },
+	{ key = "food", label = "Food And Drink", atlas = 133964, group = 3, sells = "food", questie = { "Food", "Drink" }, tip = "Vendors of food and water (a hunter's pet food too)." },
+	-- (Food, bags, potions and trade supplies: the item icons Questie draws for them, by file id.)
+	{ key = "bags", label = "Bags", atlas = 133634, group = 3, sells = "bags", questie = { "Bags" }, tip = "Vendors of the four brown bags, 6 to 12 slots." },
+	{ key = "potion", label = "Potions", atlas = 134831, group = 3, sells = "potion", questie = { "Potions" }, tip = "Vendors of healing and mana potions." },
 	{
 		key = "reagent",
 		label = "Reagents",
-		atlas = "reagents",
+		atlas = TRACK .. "reagents",
 		group = 3,
 		sells = "reagent",
 		byClass = true,
@@ -166,11 +171,11 @@ ns.KINDS = {
 		class = { MAGE = true, PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true, WARLOCK = true, ROGUE = true },
 		tip = "Vendors of your class's reagents.",
 	},
-	{ key = "poison", label = "Poisons", atlas = "poisons", group = 3, sells = "poison", class = "ROGUE", questie = { "Poisons" }, tip = "Vendors of poison makings." },
+	{ key = "poison", label = "Poisons", atlas = TRACK .. "poisons", group = 3, sells = "poison", class = "ROGUE", questie = { "Poisons" }, tip = "Vendors of poison makings." },
 	{
 		key = "ammo",
 		label = "Arrows And Shot",
-		atlas = "ammunition",
+		atlas = TRACK .. "ammunition",
 		group = 3,
 		sells = "ammo",
 		class = { HUNTER = true, WARRIOR = true, ROGUE = true },
@@ -179,7 +184,7 @@ ns.KINDS = {
 	{
 		key = "trade",
 		label = "Trade Supplies",
-		atlas = "professions-crafting-orders-icon",
+		atlas = 132912,
 		group = 3,
 		sells = "trade",
 		questie = { "Trade Goods" },
@@ -187,14 +192,22 @@ ns.KINDS = {
 	},
 }
 
--- A kind's art is an atlas or a texture file ("Interface\\Icons\\..."): put it on a texture, or inline.
+-- A kind's art is an atlas, a texture file ("Interface\\Minimap\\tracking\\mailbox") or an item icon (a file id,
+-- or "Interface\\Icons\\..."): put it on a texture, or inline. An item icon's border is cropped.
 local function IsFile(art)
-	return type(art) == "string" and art:find("^Interface\\") ~= nil
+	return type(art) == "number" or (type(art) == "string" and art:find("^Interface\\") ~= nil)
+end
+local function IsIcon(art)
+	return type(art) == "number" or (type(art) == "string" and art:lower():find("^interface\\icons\\") ~= nil)
 end
 function ns.SetArt(tex, art)
 	if IsFile(art) then
 		tex:SetTexture(art)
-		tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		if IsIcon(art) then
+			tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		else
+			tex:SetTexCoord(0, 1, 0, 1)
+		end
 	else
 		tex:SetTexCoord(0, 1, 0, 1) -- (a pooled pin may have shown a file icon, cropped)
 		tex:SetAtlas(art)
@@ -202,7 +215,7 @@ function ns.SetArt(tex, art)
 end
 function ns.InlineArt(art, size)
 	if IsFile(art) then
-		return root.UI.InlineIcon(art, size)
+		return root.UI.InlineIcon(art, size, not IsIcon(art))
 	end
 	return root.UI.InlineAtlas(art, size)
 end

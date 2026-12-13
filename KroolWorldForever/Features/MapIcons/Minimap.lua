@@ -8,15 +8,21 @@
 -- faces stays up. An icon beyond 90% of the radius is hidden, as HereBeDragons hides one that is not
 -- set to float on the edge.
 --
--- One ticker, while Map Icons is on and a kind is set to show there. Inside an instance the client
--- keeps the player's position from addons, and nothing shows. The icons are filed by continent in
--- squares of ns.CELL yards, and a tick looks only at the squares the minimap can reach.
+-- Smooth, the way HereBeDragons-Pins draws Questie's icons (owner, 2026-12-13: "learn how they display
+-- them smoothly"). A ticker every ns.TICK seconds, while Map Icons is on and a kind is set to show there,
+-- sweeps: which icons are near (within the minimap's reach and ns.MARGIN yards more), each held by a pin
+-- of its own, its art set once. Between sweeps a frame on the minimap moves those pins every frame, and
+-- only when the player moved, turned or zoomed (OnUpdate: the moves follow the player, as HereBeDragons'
+-- do; before 0.47.4 they jumped ten times a second, and a pin could change icons between ticks). Inside
+-- an instance the client keeps the player's position from addons, and nothing shows. The icons are filed
+-- by continent in squares of ns.CELL yards, and a sweep looks only at the squares the minimap can reach.
 
 local _, root = ...
 local ns = root.Feature("mapicons")
 
-ns.TICK = 0.1 -- seconds between moves
-ns.REBUILD = 20 -- ticks between asking the parts again (their switches and looks)
+ns.TICK = 0.5 -- seconds between sweeps (the pins move every frame between them)
+ns.REBUILD = 4 -- sweeps between asking the parts again (their switches and looks)
+ns.MARGIN = 150 -- yards past the minimap's reach a sweep takes in, so an icon is held before it comes in sight
 ns.EDGE = 0.9 -- of the radius: past it an icon is hidden
 ns.CELL = 500 -- yards: the side of a square the icons are filed in
 
@@ -28,7 +34,11 @@ local function Num(v)
 	return type(v) == "number" and not Secret(v) and v == v
 end
 
-local pins = {}
+local pins = {} -- every pin frame made, in order
+local free = {} -- pins holding nothing
+local held = {} -- what the last sweep took in: { { item, pin, edge }, ... }
+local driver -- the frame whose OnUpdate moves the pins between sweeps
+local last = {} -- where the pins were placed from: x, y, facing, radius, hw, hh
 local items -- the icons, by continent and square: { [continent] = { [cx] = { [cy] = { item, ... } } } }
 local kinds -- the townsfolk icons by continent and kind, for the edge: { [continent] = { [kind] = { item, ... } } }
 local ticks = 0
@@ -139,10 +149,15 @@ local function NewPin(parent)
 	return pin
 end
 
-local function HideFrom(n)
-	for i = n, #pins do
-		pins[i].item = nil
-		pins[i]:Hide()
+-- Lets every pin go: hidden, holding nothing.
+local function ReleaseAll()
+	for _, pin in ipairs(pins) do
+		pin.item, pin.edge = nil, nil
+		pin:Hide()
+	end
+	free, held, last = {}, {}, {}
+	for i = #pins, 1, -1 do
+		free[#free + 1] = pins[i]
 	end
 end
 
@@ -175,11 +190,65 @@ function ns.EdgeOffset(px, py, ix, iy, facing)
 	return dx, dy
 end
 
--- Puts the icons near the player on the minimap, and hides the rest.
+-- Moves the held pins to where the player now stands, and shows those inside the edge (and, for a kind
+-- none of which is in sight, its nearest on the edge). force: even if nothing moved.
+local function Place(force)
+	local mini = Mini()
+	if not mini or #held == 0 then
+		return
+	end
+	local continent, px, py = ns.PlayerWorld()
+	local radius = Radius()
+	local facing = last.rotates and Facing() or nil
+	local hw, hh = mini:GetWidth() / 2, mini:GetHeight() / 2
+	if not continent or not radius or not Num(hw) or not Num(hh) or continent ~= last.continent then
+		return -- (the next sweep sorts it out)
+	end
+	if not force and px == last.x and py == last.y and facing == last.facing and radius == last.radius and hw == last.hw and hh == last.hh then
+		return
+	end
+	last.x, last.y, last.facing, last.radius, last.hw, last.hh = px, py, facing, radius, hw, hh
+	local seen = {}
+	for _, h in ipairs(held) do
+		if not h.edge then
+			local it, pin = h.item, h.pin
+			local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing)
+			if dx then
+				pin:ClearAllPoints()
+				pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
+				pin:Show()
+				if it.kind then
+					seen[it.kind] = true
+				end
+			else
+				pin:Hide()
+			end
+		end
+	end
+	for _, h in ipairs(held) do
+		if h.edge then
+			local it, pin = h.item, h.pin
+			local dx, dy
+			if not seen[it.kind] then
+				dx, dy = ns.EdgeOffset(px, py, it.x, it.y, facing)
+			end
+			if dx then
+				pin:ClearAllPoints()
+				pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
+				pin:Show()
+			else
+				pin:Hide()
+			end
+		end
+	end
+end
+
+-- The sweep: which icons are near the player, each held by a pin of its own (a pin keeps its icon from
+-- one sweep to the next), then placed.
 function ns.UpdateMinimap()
 	local mini = Mini()
 	if not ns.enabled or not mini or not mini:IsVisible() or not ns.AnyOnMinimap() then
-		HideFrom(1)
+		ReleaseAll()
 		return
 	end
 	ticks = ticks + 1
@@ -190,73 +259,114 @@ function ns.UpdateMinimap()
 	local continent, px, py = ns.PlayerWorld()
 	local radius = Radius()
 	if not continent or not radius then
-		HideFrom(1)
-		return
-	end
-	local facing = Rotates() and Facing() or nil
-	local hw, hh = mini:GetWidth() / 2, mini:GetHeight() / 2
-	if not Num(hw) or not Num(hh) then
+		ReleaseAll()
 		return
 	end
 	local size = tonumber(ns.db.minimapSize) or 16
 	local level = (mini:GetFrameLevel() or 0) + 5
-	local n = 0
-	local seen = {} -- the townsfolk kinds in sight
-	local function Put(it, dx, dy, alpha, edge)
-		n = n + 1
-		local pin = pins[n] or NewPin(mini)
-		pins[n] = pin
-		pin.item, pin.edge = it, edge
-		pin:SetSize(size, size)
-		pin:SetAlpha(alpha)
-		pin:SetFrameLevel(level + (it.level or 0))
-		ns.SetArt(pin.icon, it.atlas)
-		pin:ClearAllPoints()
-		pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
-		pin:Show()
-	end
+	-- What to hold: the icons within the reach and the margin, and each kind's nearest for the edge.
+	local want, wantEdge = {}, {}
 	local c = items[continent]
+	local reach = radius + ns.MARGIN
 	if c then
-		local reach = math.ceil(radius / ns.CELL)
+		local cells = math.ceil(reach / ns.CELL)
 		local pcx, pcy = math.floor(px / ns.CELL), math.floor(py / ns.CELL)
-		for cx = pcx - reach, pcx + reach do
+		for cx = pcx - cells, pcx + cells do
 			local col = c[cx]
 			if col then
-				for cy = pcy - reach, pcy + reach do
+				for cy = pcy - cells, pcy + cells do
 					for _, it in ipairs(col[cy] or {}) do
-						local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing)
-						if dx then
-							Put(it, dx, dy, it.alpha or 1, false)
-							if it.kind then
-								seen[it.kind] = true
-							end
+						if (it.x - px) ^ 2 + (it.y - py) ^ 2 <= reach * reach then
+							want[#want + 1] = it
 						end
 					end
 				end
 			end
 		end
 	end
-	-- The nearest of each townsfolk kind none of which is in sight, on the edge, fainter.
 	if ns.db.minimapEdge == true then
-		for key, list in pairs(kinds[continent] or {}) do
-			if not seen[key] then
-				local best, bestD
-				for _, it in ipairs(list) do
-					local d = (it.x - px) ^ 2 + (it.y - py) ^ 2
-					if not bestD or d < bestD then
-						best, bestD = it, d
-					end
+		local keys = {}
+		for key in pairs(kinds[continent] or {}) do
+			keys[#keys + 1] = key
+		end
+		table.sort(keys) -- (the same order every sweep)
+		for _, key in ipairs(keys) do
+			local best, bestD
+			for _, it in ipairs(kinds[continent][key]) do
+				local d = (it.x - px) ^ 2 + (it.y - py) ^ 2
+				if not bestD or d < bestD then
+					best, bestD = it, d
 				end
-				if best then
-					local dx, dy = ns.EdgeOffset(px, py, best.x, best.y, facing)
-					if dx then
-						Put(best, dx, dy, (best.alpha or 1) * 0.6, true)
-					end
-				end
+			end
+			if best then
+				wantEdge[#wantEdge + 1] = best
 			end
 		end
 	end
-	HideFrom(n + 1)
+	-- Keep the pins of icons still held; let the others go; give the new ones a free pin.
+	local had, hadEdge = {}, {}
+	for _, h in ipairs(held) do
+		if h.edge then
+			hadEdge[h.item] = h.pin
+		else
+			had[h.item] = h.pin
+		end
+	end
+	local nowHeld = {}
+	local function Hold(it, edge, pin)
+		if not pin then
+			pin = table.remove(free)
+			if not pin then
+				pin = NewPin(mini)
+				pins[#pins + 1] = pin
+			end
+			pin.art = nil
+		end
+		pin.item, pin.edge = it, edge
+		pin:SetSize(size, size)
+		pin:SetAlpha((it.alpha or 1) * (edge and 0.6 or 1))
+		pin:SetFrameLevel(level + (it.level or 0))
+		if pin.art ~= it.atlas then
+			ns.SetArt(pin.icon, it.atlas)
+			pin.art = it.atlas
+		end
+		nowHeld[#nowHeld + 1] = { item = it, pin = pin, edge = edge }
+	end
+	for _, it in ipairs(want) do
+		Hold(it, false, had[it])
+		had[it] = nil
+	end
+	for _, it in ipairs(wantEdge) do
+		Hold(it, true, hadEdge[it])
+		hadEdge[it] = nil
+	end
+	for _, list in ipairs({ had, hadEdge }) do
+		for _, pin in pairs(list) do
+			pin.item, pin.edge, pin.art = nil, nil, nil
+			pin:Hide()
+			free[#free + 1] = pin
+		end
+	end
+	held = nowHeld
+	last.continent, last.rotates = continent, Rotates()
+	Place(true)
+end
+
+-- The frame that moves the pins between sweeps: on the minimap, so it stops while the minimap is hidden.
+function ns.MinimapDriver()
+	return driver
+end
+
+local function Drive(on)
+	local mini = Mini()
+	if on and mini and not driver and type(CreateFrame) == "function" then
+		driver = CreateFrame("Frame", nil, mini)
+	end
+	if driver then
+		driver:SetScript("OnUpdate", on and function()
+			root.TryQuiet(ns, "minimap", Place, false)
+		end or nil)
+	end
 end
 
 function ns.MinimapPinsShown()
@@ -279,6 +389,7 @@ function ns.StartMinimap()
 	if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
 		ns.ticker = C_Timer.NewTicker(ns.TICK, Tick)
 	end
+	Drive(true)
 	Tick()
 end
 
@@ -288,7 +399,8 @@ function ns.StopMinimap()
 	end
 	ns.ticker = nil
 	items = nil
-	HideFrom(1)
+	Drive(false)
+	ReleaseAll()
 end
 
 -- Options changed (Map Icons' or a part's): ask the parts again, and run the ticker only while a

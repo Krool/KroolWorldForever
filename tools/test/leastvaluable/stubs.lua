@@ -91,8 +91,14 @@ end
 function Widget:GetParent()
 	return rawget(self, "parent")
 end
+-- An atlas and a texture file replace each other, as in the client (Map Icons' pins show both).
 function Widget:SetAtlas(atlas)
 	self.atlas = atlas
+	self.file = nil
+end
+function Widget:SetTexture(file)
+	self.file = file
+	self.atlas = nil
 end
 function Widget:SetPoint(point, ...)
 	self.point = point

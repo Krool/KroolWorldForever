@@ -81,6 +81,14 @@ local function TipOf(pin)
 	pin.scripts.OnEnter(pin)
 	return GameTooltip
 end
+-- Questie 12.19.1's townsfolk pictures (QuestieMenu.lua's texture map, and tracking\<key> for the rest),
+-- each in the client's file list (wago.tools /api/files, 2026-12-13).
+local TRACK = "Interface\\Minimap\\tracking\\"
+local QUESTIE_FILES = {}
+for _, key in ipairs({ "flightmaster", "innkeeper", "banker", "auctioneer", "mailbox", "transmogrifier", "repair", "class", "profession", "battlemaster", "stablemaster", "reagents", "poisons", "ammunition" }) do
+	QUESTIE_FILES[TRACK .. key] = true
+end
+QUESTIE_FILES["Interface\\raidframe\\raid-icon-rez"] = true
 local function PinTitled(title)
 	for _, pin in ipairs(Shown()) do
 		local tip = TipOf(pin)
@@ -222,6 +230,22 @@ if dm then
 end
 check("only what is near", #Shown(), 1)
 
+-- Between sweeps the pins follow the player every frame (HereBeDragons' way, 2026-12-13): 30 yards
+-- nearer the door, the same pin is lower, with no sweep.
+do
+	local drive = ns.MinimapDriver()
+	check("a frame on the minimap moves the pins between sweeps", drive ~= nil and drive.parent == Minimap and type(drive.scripts.OnUpdate), "function")
+	PlayerPos = { x = -11277.8, y = 1681.2, continent = 0 }
+	drive.scripts.OnUpdate(drive, 0.016)
+	local again = PinTitled("Deadmines")
+	check("...the same pin, moved without a sweep", again == dm, true)
+	if again then
+		near("...to 70 yards north: up by 70/300 of the half height", again.py, 70 * 70 / 300)
+	end
+	RunTickers()
+	check("...and a sweep keeps it on that pin (a pin keeps its icon)", PinTitled("Deadmines") == dm, true)
+end
+
 -- The player walks 100 yards west of the door instead: it is to the right (east).
 PlayerPos = { x = -11207.8, y = 1781.2, continent = 0 }
 RunTickers()
@@ -347,6 +371,7 @@ check("portals still on: the ticker runs", LiveTickers(), 1)
 set("minimapPortals", false)
 check("no kind on the minimap: no ticker", LiveTickers(), 0)
 check("and no icons", #Shown(), 0)
+check("...and nothing moves them each frame", ns.MinimapDriver().scripts.OnUpdate, nil)
 set("minimapBoats", true)
 check("a kind on: one ticker", LiveTickers(), 1)
 set("minimapDungeons", true)
@@ -685,12 +710,24 @@ local tex = {
 		art.coords = { a, b, c, d }
 	end,
 }
+-- Questie's pictures (2026-12-13): its tracking files whole, item icons (by file id) without their border.
 ns.SetArt(tex, ns.KIND.bags.atlas)
-check("the bag kind's art is a file", art.file, "Interface\\Icons\\INV_Misc_Bag_10")
-ns.SetArt(tex, ns.KIND.potion.atlas)
-check("the potion kind's an atlas", art.atlas, "bags-icon-consumables")
-check("a pin that showed a file shows the atlas whole", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
+check("the bag kind's art is Questie's bag icon (by file id)", art.file, 133634)
+check("...an item icon, its border cropped", art.coords and art.coords[1], 0.08)
+ns.SetArt(tex, ns.KIND.mail.atlas)
+check("a mailbox: Questie's tracking picture", art.file, "Interface\\Minimap\\tracking\\mailbox")
+check("...whole", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
+ns.SetArt(tex, ns.KIND.bags.atlas)
+ns.SetArt(tex, ns.KIND.weapon.atlas)
+check("the weapon master kind's an atlas (Questie's is its own picture)", art.atlas, "class")
+check("a pin that showed an item icon shows the atlas whole", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
 check("a file inline", ns.InlineArt(ns.KIND.bags.atlas, 14):sub(1, 2), "|T")
+check("a tracking file inline, whole", ns.InlineArt(ns.KIND.mail.atlas, 14), "|TInterface\\Minimap\\tracking\\mailbox:14:14|t")
+for _, kind in ipairs(ns.KINDS) do
+	if kind.questie and type(kind.atlas) == "string" and kind.atlas:find("^Interface") then
+		check(kind.key .. ": a file Questie draws on Forever", QUESTIE_FILES[kind.atlas], true)
+	end
+end
 check("an atlas inline", ns.InlineArt("food", 14):sub(1, 2), "|A")
 check("a vendor of only another class's goods is no reagent vendor", ns.SellsFor(ns.KIND.reagent)[1], 17020)
 check("poisons are a rogue's: not a mage's", ns.Wants("poison"), false)
@@ -729,7 +766,7 @@ check("Stormwind: a mailbox", shown["Mailbox"] ~= nil, true)
 check("Stormwind: not the trainers (off by default)", shown["Jennea Cannon"], nil)
 check("Stormwind: not Ironforge's mailbox", n, 6)
 local pin = shown["Olivia Burgess"]
-check("a banker's icon", pin and pin.icon.atlas, "banker")
+check("a banker's icon: Questie's", pin and pin.icon.file, TRACK .. "banker")
 check("its size", pin and pin.width, 16)
 check("on the map's canvas", pin and pin.anchor, MapCanvas)
 near("where the banker stands: across", pin and pin.px, 550)
@@ -842,7 +879,7 @@ set("profTrainerZone", false)
 set("tradeZone", true)
 shown = FolkShown()
 check("Trade Supplies On Zone Maps: the trade vendor", shown["Brother Kristoff"] ~= nil, true)
-check("its icon", shown["Brother Kristoff"] and shown["Brother Kristoff"].icon.atlas, "professions-crafting-orders-icon")
+check("its icon", shown["Brother Kristoff"] and shown["Brother Kristoff"].icon.file, 132912)
 set("tradeZone", false)
 set("classTrainerZone", false)
 set("bankZone", false)
@@ -858,7 +895,7 @@ for _, p in ipairs(ns.FolkPins()) do
 	end
 end
 check("one NPC, two kinds on: one icon", inns, 1)
-check("as the first of them, the innkeeper", shown["Innkeeper Allison"].icon.atlas, "innkeeper")
+check("as the first of them, the innkeeper", shown["Innkeeper Allison"].icon.file, TRACK .. "innkeeper")
 GameTooltip:Reset()
 shown["Innkeeper Allison"].scripts.OnEnter(shown["Innkeeper Allison"])
 check("its tooltip names the other", has(GameTooltip.lines, "Also: Food And Drink"), true)
@@ -896,7 +933,7 @@ PlayerPos = { x = -8800, y = 820, continent = 0 } -- 100 yards south of the bank
 RunTickers()
 local bank
 for _, p in ipairs(Shown()) do
-	if p.icon.atlas == "banker" then
+	if p.icon.file == TRACK .. "banker" then
 		bank = p
 	end
 end
@@ -913,7 +950,7 @@ PlayerPos = { x = -10700, y = 820, continent = 0 } -- 2000 yards south of the ba
 RunTickers()
 local function EdgeBank()
 	for _, p in ipairs(Shown()) do
-		if p.icon.atlas == "banker" then
+		if p.icon.file == TRACK .. "banker" then
 			return p
 		end
 	end
@@ -935,7 +972,7 @@ set("bankMinimap", false)
 RunTickers()
 bank = nil
 for _, p in ipairs(Shown()) do
-	if p.icon.atlas == "banker" then
+	if p.icon.file == TRACK .. "banker" then
 		bank = p
 	end
 end
