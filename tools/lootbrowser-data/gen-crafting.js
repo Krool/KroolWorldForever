@@ -13,7 +13,10 @@
 // - Specializations (which recipe needs which): Skill-Up Odds' Trainers.lua (the same build), plus the
 //   recipe item's RequiredAbility and the classic trainers who teach a recipe.
 // - What kind of thing an item is (class, subclass, slot) and its name and quality: Forever's Item and
-//   ItemSparse tables (tools/killvalue-data/cache), through common.js. The reputation a recipe item asks:
+//   ItemSparse tables (tools/killvalue-data/cache), through common.js.
+// - What a recipe makes when Reagent Uses has no item for it (Forever's class sets, which its ItemSparse lacks:
+//   the server sends them, and AllTheThings names them), and what an enchant does: Forever's SpellEffect and
+//   Spell tables in the same cache. Enchants make no item: they are listed as recipes ("s<spell>"). The reputation a recipe item asks:
 //   ItemSparse (MinFactionID, MinReputation), then classic-db's item_template.
 // - How a recipe is learned (the recipe item, what Forever changed, where it drops, which quests and
 //   reputation, the trainer's fee, Merchant's Favor, Forever's vendors, the station, how many it makes) and
@@ -118,6 +121,45 @@ const jInv = C.col(itemTab.head, "InventoryType"), jId = C.col(itemTab.head, "ID
 for (const r of itemTab.rows) {
   const e = items.get(+r[jId]);
   if (e) e.inv = +r[jInv];
+}
+// SpellEffect: the item a recipe creates (effect 24), whether it enchants (effect 53), and every spell's numbers by
+// effect index, for an enchant description's $s1/$M1 and $7419s1 (another spell's). Spell: the description.
+const CREATE_ITEM = 24, ENCHANT_ITEM = 53;
+const createOf = new Map(), enchantSpells = new Set(), basePoints = new Map(); // spell -> item; spells; spell -> [points]
+{
+  const t = C.csv(build, "SpellEffect");
+  const jS = C.col(t.head, "SpellID"), jE = C.col(t.head, "Effect"), jI = C.col(t.head, "EffectIndex");
+  const jT = C.col(t.head, "EffectItemType"), jB = C.col(t.head, "EffectBasePointsF"), jD = C.col(t.head, "DifficultyID");
+  for (const r of t.rows) {
+    const sp = num(r[jS]);
+    if (num(r[jD]) !== 0) continue;
+    const eff = num(r[jE]), idx = num(r[jI]);
+    if (recipes.has(sp) && eff === CREATE_ITEM && num(r[jT]) > 0 && (!createOf.has(sp) || idx === 0)) createOf.set(sp, num(r[jT]));
+    if (recipes.has(sp) && eff === ENCHANT_ITEM) enchantSpells.add(sp);
+    if (!basePoints.has(sp)) basePoints.set(sp, []);
+    basePoints.get(sp)[idx] = Number(r[jB]) || 0;
+  }
+}
+const spellDesc = new Map(); // spell -> description
+{
+  const t = C.csv(build, "Spell");
+  const jI = C.col(t.head, "ID"), jD = C.col(t.head, "Description_lang");
+  for (const r of t.rows) if (recipes.has(num(r[jI])) && r[jD]) spellDesc.set(num(r[jI]), r[jD]);
+}
+// What an enchant does, short, from its description: "Permanently enchant a 2H Weapon to add $M1 Spell Power."
+// -> "Add 65 Spell Power". Empty when a number cannot be filled in.
+function enchantEffect(spell) {
+  let d = String(spellDesc.get(spell) || "").replace(/\$(\d*)[sSmM](\d)/g, (m, other, n) => {
+    const v = (basePoints.get(other ? +other : spell) || [])[n - 1];
+    return v !== undefined && v !== 0 ? String(Math.abs(v)) : m;
+  });
+  if (!d || d.includes("$")) return "";
+  d = d.replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  // The object is at most four words ("a two-handed melee weapon"), then "to" or "so that (it)".
+  const m = d.match(/^Permanently enchants? (?:an? |your |the )?(?:[\w'-]+ ){0,3}?[\w'-]+ (?:so that it |so that |so they |to )(.+)$/i);
+  if (m) d = m[1];
+  d = d.split(/\. (?=[A-Z])/)[0]; // the first sentence: the row is one line, the game's tooltip has the rest
+  return d.charAt(0).toUpperCase() + d.slice(1);
 }
 // SkillLineAbility: a recipe only one side's races may learn (RaceMasks), and Classic Era's yellow skill.
 const ALLIANCE_RACES = 1 + 4 + 8 + 64, HORDE_RACES = 2 + 16 + 32 + 128; // human dwarf night elf gnome; orc undead tauren troll
@@ -424,8 +466,20 @@ const WEAPON = {
   2: "Bows, Guns And Crossbows", 3: "Bows, Guns And Crossbows", 18: "Bows, Guns And Crossbows", 16: "Thrown Weapons", 19: "Wands", 20: "Fishing Poles",
 };
 // A category: { sec: header it sits under, name, order }. Sections in display order.
-const SECTIONS = ["Armor", "Weapons", "Consumables", "Bags And Ammunition", "Tools And Devices", "Materials And Reagents", "Other"];
+const SECTIONS = ["Enchants", "Armor", "Weapons", "Consumables", "Bags And Ammunition", "Tools And Devices", "Materials And Reagents", "Other"];
 const CONSUME = { 1: "Potions", 2: "Elixirs And Flasks", 3: "Elixirs And Flasks", 4: "Scrolls", 5: "Food And Drink", 6: "Item Enhancements", 7: "Bandages" };
+
+// Enchants by the slot their name starts with ("Enchant 2H Weapon - Spellblasting"), in this order.
+const ENCHANT_SLOTS = [
+  ["Weapon", "Weapon Enchants"], ["2H Weapon", "Two-Hand Weapon Enchants"], ["Off-Hand", "Off-Hand Enchants"], ["Shield", "Shield Enchants"],
+  ["Chest", "Chest Enchants"], ["Cloak", "Cloak Enchants"], ["Bracer", "Bracer Enchants"], ["Gloves", "Glove Enchants"],
+  ["Boots", "Boot Enchants"], ["Necklace", "Necklace Enchants"],
+];
+function enchantCat(name) {
+  const slot = (name.match(/^Enchant (.+?) - /) || [])[1];
+  const hit = ENCHANT_SLOTS.find((x) => x[0] === slot);
+  return { sec: "Enchants", name: hit ? hit[1] : "Other Enchants" };
+}
 
 function categorize(profName, id) {
   const e = items.get(id);
@@ -472,7 +526,7 @@ const RETIRED = /\bNYI\b|\bOLD\b|\bDeprecated\b/;
 const placed = (i) => attPlaced.has(i) || sellers.has(i) || dropsOf.has(i) || containersOf.has(i) || objectsOf.has(i) || fished.has(i);
 
 const stats = {
-  recipes: 0, noResult: 0, unnamed: 0, unknownLearn: 0, spec: 0, forever: 0, moved: [], estimated: 0, closed: 0, notInClientItem: 0,
+  recipes: 0, noResult: 0, fromServer: [], enchants: 0, unnamed: 0, unknownLearn: 0, spec: 0, forever: 0, moved: [], estimated: 0, closed: 0, notInClientItem: 0,
   learnBy: {}, fromFdbResult: 0, notInClient: {}, retired: [], speculation: [], noEvidence: [], sides: { a: 0, h: 0 }, specFix: [], specOpen: [],
 };
 const noResultBy = {}, unknownNames = [];
@@ -488,9 +542,16 @@ for (const rec of recipes.values()) {
     if (sparseOf(f.result) && iname(f.result)) { result = f.result; stats.fromFdbResult++; }
     else bump(stats.notInClient, p.name);
   }
-  if (!result) { stats.noResult++; bump(noResultBy, p.name); continue; }
+  // Forever's class sets (Grovekeeper, Justice, Manaflare...): Reagent Uses drops an item its ItemSparse lacks, but
+  // the recipe still creates it and the server sends it; AllTheThings names it.
+  if (!result && createOf.has(rec.spell) && iname(createOf.get(rec.spell))) { result = createOf.get(rec.spell); stats.fromServer.push(iname(result)); }
+  // An enchant makes no item: listed as the recipe itself.
+  const isEnchant = !result && enchantSpells.has(rec.spell) && Boolean(rec.name);
+  if (!result && !isEnchant) { stats.noResult++; bump(noResultBy, p.name); continue; }
   rec.result = result;
-  const e = items.get(result);
+  rec.key = result || "s" + rec.spell;
+  if (isEnchant) stats.enchants++;
+  const e = result ? items.get(result) : { name: rec.name };
   if (!e || !e.name) { stats.unnamed++; continue; }
   if (RETIRED.test(e.name)) { stats.retired.push(e.name); continue; }
   // ForeverDB's speculation (a Season of Discovery leftover Forever has not touched, an event item, an old
@@ -556,7 +617,7 @@ for (const rec of recipes.values()) {
   }
   if (rec.movedFrom) { rec.isNew = false; stats.moved.push(`${e.name} (${rec.movedFrom})`); }
   if (rec.isNew) stats.forever++;
-  rec.cat = categorize(p.name, result);
+  rec.cat = isEnchant ? enchantCat(rec.name) : categorize(p.name, result);
   if (!byProf.has(rec.line)) byProf.set(rec.line, []);
   byProf.get(rec.line).push(rec);
   stats.recipes++;
@@ -609,7 +670,7 @@ function recipeLines(rec, withProf) {
     const sold = sellers.get(i) || [];
     // "Recipe: Caustic Smog Potion" makes the potion: say only the kind of recipe item it is.
     const kind = nm.match(/^([A-Za-z]+): (.*)$/);
-    const what = !nm ? "a recipe item" : kind && kind[2] === iname(rec.result) ? "its " + kind[1] : nm;
+    const what = !nm ? "a recipe item" : kind && kind[2] === (rec.result ? iname(rec.result) : rec.name) ? "its " + kind[1] : nm;
     // ForeverDB's mi: the recipe item is not in Forever's client yet, so nobody can learn it from that item.
     if (f && f.mi) { L.push("Learned from " + what + ", which is not in Forever's client yet"); ways.push({ side: "ah", closed: true }); stats.notInClientItem++; continue; }
     L.push(!nm ? "Learned from a recipe item not in the client yet" : "Learned from " + what);
@@ -692,12 +753,15 @@ function recipeLines(rec, withProf) {
 }
 
 // ---------------------------------------------------------------- assemble the groups
-const itemNames = new Map(); // id -> "<q><name>"
+const itemNames = new Map(); // id (or "s<spell>") -> "<q><name>"
 const tips = new Map();
+const subs = new Map(); // "s<spell>" -> what the enchant does
+const nameOf = (r) => (r.result ? iname(r.result) : r.name);
 const groups = [];
 const counts = { items: 0, lists: 0, groups: 0, closedLists: 0 };
 // Lists sit under their section; armor by type then slot, the rest in this order (unlisted names after, A to Z).
 const NAME_ORDER = [
+  ...ENCHANT_SLOTS.map((x) => x[1]), "Other Enchants",
   "Cloaks", "Shirts", "Shields", "Trinkets", "Off-Hand Items", "Librams, Idols And Totems", "Other Armor",
   "Swords", "Axes", "Maces", "Daggers", "Fist Weapons", "Polearms", "Staves", "Bows, Guns And Crossbows", "Thrown Weapons", "Wands", "Fishing Poles", "Other Weapons",
   "Potions", "Elixirs And Flasks", "Food And Drink", "Bandages", "Scrolls", "Item Enhancements", "Poisons", "Other Consumables",
@@ -710,10 +774,10 @@ const catOrderIn = (c) => {
 };
 const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 // Each listed item's tooltip and flags come from every recipe that makes it (filled before the lists are written).
-const tipFor = new Map(); // item -> [recs]
+const tipFor = new Map(); // item or "s<spell>" -> [recs]
 for (const p of PROFS) for (const r of p.line ? byProf.get(p.line) || [] : []) {
-  if (!tipFor.has(r.result)) tipFor.set(r.result, []);
-  tipFor.get(r.result).push(r);
+  if (!tipFor.has(r.key)) tipFor.set(r.key, []);
+  tipFor.get(r.key).push(r);
 }
 const flagsOf = new Map(); // item -> "a", "h", "x", "" ...
 const multi = { items: 0 };
@@ -742,20 +806,25 @@ for (const [id, recs] of tipFor) {
   if (ways.length && ways.every((w) => w.closed)) { flags += "x"; stats.closed++; }
   flagsOf.set(id, flags);
   tips.set(id, L.join("\n"));
-  itemNames.set(id, qdigit(id) + iname(id));
+  if (typeof id === "number") itemNames.set(id, qdigit(id) + iname(id));
+  else {
+    itemNames.set(id, "1" + recs[0].name); // an enchant: the recipe's name, white
+    const what = enchantEffect(recs[0].spell);
+    if (what) subs.set(id, what);
+  }
 }
 // "id:skill[*][:flags]": ~ marks an estimated skill, ? one not recorded, * a specialization.
 const itemSeg = (r) => {
   const col = (r.known ? (r.estimated ? "~" : "") + r.learnShown : "?") + (r.spec ? "*" : "");
-  const fl = flagsOf.get(r.result) || "";
-  return `${r.result}:${col}${fl ? ":" + fl : ""}`;
+  const fl = flagsOf.get(r.key) || "";
+  return `${r.key}:${col}${fl ? ":" + fl : ""}`;
 };
 const listOut = (segs) => ({ items: segs.join(","), closed: segs.every((s) => /:[ah]?x$/.test(s)) });
 for (const p of PROFS) {
   if (p.head) { groups.push({ head: p.head }); continue; }
   const recs = (byProf.get(p.line) || []).slice();
   if (!recs.length) throw new Error("no recipes for " + p.name);
-  recs.sort((a, b) => a.sortKey - b.sortKey || cmp(iname(a.result), iname(b.result)) || a.spell - b.spell);
+  recs.sort((a, b) => a.sortKey - b.sortKey || cmp(nameOf(a), nameOf(b)) || a.spell - b.spell);
   const cats = new Map(); // name -> { cat, recs }
   const specLists = new Map();
   for (const r of recs) {
@@ -777,8 +846,8 @@ for (const p of PROFS) {
   for (const c of ordered) {
     if (c.cat.sec !== sec) { sec = c.cat.sec; lists.push({ head: sec }); }
     const seen = new Set();
-    const segs = c.recs.filter((r) => !seen.has(r.result) && seen.add(r.result)).map(itemSeg);
-    lists.push({ name: c.cat.name, ...listOut(segs), tip: "" });
+    const segs = c.recs.filter((r) => !seen.has(r.key) && seen.add(r.key)).map(itemSeg);
+    lists.push({ name: c.cat.name, ...listOut(segs), tip: c.cat.sec === "Enchants" ? "Hover an enchant for what it does, how it is learned and what it uses." : "" });
     counts.lists++;
     counts.items += segs.length;
   }
@@ -787,18 +856,19 @@ for (const p of PROFS) {
     for (const [sp, rs] of [...specLists].sort((a, b) => cmp(specs.get(a[0]).name, specs.get(b[0]).name))) {
       if (specs.get(sp).line !== p.line) throw new Error("specialization " + sp + " sits under another profession");
       const seen = new Set();
-      const segs = rs.filter((r) => !seen.has(r.result) && seen.add(r.result)).map(itemSeg);
+      const segs = rs.filter((r) => !seen.has(r.key) && seen.add(r.key)).map(itemSeg);
       lists.push({ name: specs.get(sp).name, ...listOut(segs), tip: `Recipes that need the ${specs.get(sp).name} specialization. They are also listed under their category, marked *.` });
       counts.lists++;
     }
   }
   for (const l of lists) if (l.closed) counts.closedLists++;
-  const total = new Set(recs.map((r) => r.result)).size;
-  const newN = new Set(recs.filter((r) => r.isNew).map((r) => r.result)).size;
+  const total = new Set(recs.map((r) => r.key)).size;
+  const newN = new Set(recs.filter((r) => r.isNew).map((r) => r.key)).size;
+  const nEnch = new Set(recs.filter((r) => !r.result).map((r) => r.key)).size;
   const camp = recs.every((r) => r.f && r.f.camp > 0);
   groups.push({
     name: p.name, right: String(total), lists,
-    tip: `${total} items. ${newN} added in Forever.` + (camp ? "\nCamp items only." : p.name === "Enchanting" ? "\nOnly the items it makes: enchants make no item and are not listed." : ""),
+    tip: (nEnch ? `${total - nEnch} items and ${nEnch} enchants.` : `${total} items.`) + ` ${newN} added in Forever.` + (camp ? "\nCamp items only." : ""),
   });
   counts.groups++;
 }
@@ -809,7 +879,7 @@ if (HIST) {
     if (!p.line) continue;
     const h = new Map();
     for (const r of byProf.get(p.line) || []) {
-      const e = items.get(r.result);
+      const e = r.result ? items.get(r.result) : { name: r.name };
       const k = `${r.cat.sec}/${r.cat.name} [cls ${e.cls} sub ${e.sub} inv ${e.inv}]`;
       const o = h.get(k) || { n: 0, ex: [] };
       o.n++;
@@ -834,16 +904,17 @@ out += "-- Data from ForeverDB.net (https://foreverdb.net): how its players' rec
 out += "-- Recipes, what they make, skills and reagents: Forever's own tables (wago.tools, build " + build + ") through Reagent Uses' Data.lua; specializations from Skill-Up Odds' Trainers.lua.\n";
 out += "-- Recipe sellers, drops and trainers: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.\n";
 out += "-- The recipes and items Forever added: AllTheThings' Forever database (MIT License, Copyright (c) 2026 AllTheThings WoW Addon; the full notice is in Data.lua's header).\n";
-out += "-- Shape: groups are professions, their lists categories (armor by type and slot, weapons by kind, consumables...), items \"id:skill[*][:flags]\"\n";
+out += "-- Shape: groups are professions, their lists categories (enchants by slot, armor by type and slot, weapons by kind, consumables...), items \"id:skill[*][:flags]\"\n";
 out += "-- sorted by the skill the recipe is learned at (~ an estimate; * needs a specialization; ? the skill is not recorded; flags a/h one side only,\n";
-out += "-- x only from content Forever has not opened). tips[id] says how it is learned and what it uses.\n\n";
+out += "-- x only from content Forever has not opened). An enchant is \"s<recipe spell>\": it makes no item. tips[id] says how it is learned and what it uses;\n";
+out += "-- subs[id] what an enchant does, from its spell's description.\n\n";
 out += "local _, root = ...\nlocal ns = root.Feature(\"lootbrowser\")\n\nns.TabData = ns.TabData or {}\n\n";
 out += "ns.TabData.crafting = {\n";
 out += `\tbuild = ${lua(build)},\n`;
 out += `\tlabel = "Crafting",\n\ttitle = "Professions",\n\tcol = "Skill",\n`;
 out += `\tcolTip = ${lua("The profession skill the recipe is learned at, then what it makes. ~ means an estimate, * a specialization is needed.")},\n`;
-out += `\tsearch = "Search professions and items",\n`;
-out += `\tnote = ${lua("Hover an item for how its recipe is learned and what it uses.")},\n`;
+out += `\tsearch = "Search professions, items and enchants",\n`;
+out += `\tnote = ${lua("Hover an item or enchant for how its recipe is learned and what it uses.")},\n`;
 out += "\tcredits = {\n" + credits.map((c) => "\t\t" + lua(c) + ",\n").join("") + "\t},\n";
 out += "\tgroups = {\n";
 for (const g of groups) {
@@ -855,10 +926,15 @@ for (const g of groups) {
   }
   out += "\t\t} },\n";
 }
+// Items by id, then enchants by spell.
+const byKey = (a, b) => (typeof a[0] === "number") - (typeof b[0] === "number") ? (typeof a[0] === "number" ? -1 : 1) : (typeof a[0] === "number" ? a[0] - b[0] : +a[0].slice(1) - +b[0].slice(1));
+const keyLua = (k) => (typeof k === "number" ? String(k) : lua(k));
 out += "\t},\n\titems = {\n";
-for (const [id, n] of [...itemNames].sort((a, b) => a[0] - b[0])) out += `\t\t[${id}]=${lua(n)},\n`;
+for (const [id, n] of [...itemNames].sort(byKey)) out += `\t\t[${keyLua(id)}]=${lua(n)},\n`;
 out += "\t},\n\ttips = {\n";
-for (const [id, t] of [...tips].sort((a, b) => a[0] - b[0])) out += `\t\t[${id}]=${lua(t)},\n`;
+for (const [id, t] of [...tips].sort(byKey)) out += `\t\t[${keyLua(id)}]=${lua(t)},\n`;
+out += "\t},\n\tsubs = {\n";
+for (const [id, t] of [...subs].sort(byKey)) out += `\t\t[${keyLua(id)}]=${lua(t)},\n`;
 out += "\t},\n}\n";
 if (/[^\x09\x0a\x20-\x7e]/.test(out)) {
   const bad = out.match(/[^\x09\x0a\x20-\x7e]+/g).slice(0, 5);
@@ -868,6 +944,7 @@ fs.writeFileSync(OUT, out);
 
 console.log(`TabCrafting.lua: ${(out.length / 1024).toFixed(0)} KB, ${counts.groups} professions, ${counts.lists} lists (${counts.closedLists} closed), ${counts.items} list entries, ${itemNames.size} distinct items (${multi.items} made by 2+ recipes)`);
 console.log("recipes kept " + stats.recipes + "; skipped with no created item " + stats.noResult + " (" + JSON.stringify(noResultBy) + "), with an unnamed item " + stats.unnamed);
+console.log(`  enchants listed: ${stats.enchants} (${subs.size} with what they do); made item the server sends (class sets): ${stats.fromServer.length} (${stats.fromServer.join("; ")})`);
 console.log(`  made item taken from ForeverDB: ${stats.fromFdbResult}; its item not in Forever's ItemSparse: ${JSON.stringify(stats.notInClient)}`);
 console.log(`  left out: retired names ${stats.retired.length} (${stats.retired.join("; ")}); ForeverDB speculation ${stats.speculation.length} (${stats.speculation.join("; ")}); no evidence ${stats.noEvidence.length} (${stats.noEvidence.join("; ")})`);
 console.log(`learn skill by ${JSON.stringify(stats.learnBy)}; ${stats.estimated} estimated, ${stats.unknownLearn} not recorded`);

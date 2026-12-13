@@ -99,7 +99,8 @@ local RAW = {
 	ITEM_MOD_INTELLECT_SHORT = "int",
 	ITEM_MOD_SPIRIT_SHORT = "spi",
 	ITEM_MOD_ATTACK_POWER_SHORT = "ap",
-	ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "ap",
+	ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap", -- a hunter's (RawStats)
+	ITEM_MOD_EXTRA_ARMOR_SHORT = "armor", -- bonus armor (ItemSparse stat 50)
 	ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sd",
 	ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
 	ITEM_MOD_SPELL_POWER_SHORT = "sp", -- both
@@ -241,8 +242,12 @@ local function RawStats(link)
 		into = t
 	end
 	local out = {}
+	local token = PlayerClass()
 	for k, v in pairs(into) do
 		local key = not Secret(k) and type(k) == "string" and RAW[k]
+		if key == "rap" then
+			key = token == "HUNTER" and "ap" or nil
+		end
 		if key and not Secret(v) and type(v) == "number" and v ~= 0 then
 			if TAKE_MAX[key] then
 				out[key] = math.max(out[key] or 0, v)
@@ -258,51 +263,96 @@ local function RawStats(link)
 	return out
 end
 
--- One "Equip:" line (lowercased, prefix off) into the stats the game's table did not have. Plain phrases
--- only, and never a line about a condition ("against Undead", "when ..."): the number is the first in the
--- line, and a percent becomes rating (PER_PCT).
-local function EquipLine(text, have, into)
-	if text:find(" against ", 1, true) or text:find(" when ", 1, true) or text:find(" while ", 1, true) or text:find("chance to ", 1, true) and text:find(" on ", 1, true) then
-		return
-	end
-	local num, pct = text:match("(%d+%.?%d*)(%%?)")
-	local n = tonumber(num)
-	if not n or n <= 0 then
-		return
-	end
-	local function add(k, per)
-		if have[k] == nil then
-			into[k] = (into[k] or 0) + (pct == "%" and per and n * per or n)
+-- One "Equip:" line (lowercased, prefix off) into the stats the game's table did not have. Whole-line
+-- wordings only (a line the list does not know scores nothing), and a percent becomes rating (PER_PCT).
+-- school: the largest one-school damage line so far, { n = }; hunter: ranged stats count.
+local function EquipLine(text, have, into, school, hunter)
+	text = text:match("^%s*(.-)%s*$")
+	local N = "(%d+%.?%d*)"
+	local function add(k, v, per)
+		v = tonumber(v)
+		if v and v > 0 and have[k] == nil then
+			into[k] = (into[k] or 0) + (per and v * per or v)
 		end
 	end
-	if text:find("attack power", 1, true) then
-		add("ap")
-	elseif text:find("healing", 1, true) and text:find("damage", 1, true) then
-		add("sd")
-		add("heal")
-	elseif text:find("healing", 1, true) then
-		add("heal")
-	elseif text:find("damage", 1, true) and (text:find("spell", 1, true) or text:find("magic", 1, true)) then
-		add("sd")
-	elseif text:find("per 5", 1, true) or text:find("every 5", 1, true) then
-		-- Mana back is Mana Per 5 Sec. Health back ("Restores 15 health per 5 sec.") is no stat here: it counts nothing.
-		if text:find("mana", 1, true) then
-			add("mp5")
+	-- Forever's own stat wordings (its TOOLTIP_ITEM_STAT_* formats, and the older spell wordings of crit, hit and
+	-- mana), matched from the start of the line. Anything else scores nothing: procs, one spell's bonus, a pet's
+	-- or an enemy's stat, conditions ("in Forest areas"), expertise and damage dealt when you block.
+	local a, b = text:match("^%+" .. N .. " attack power%.")
+	if a then
+		return add("ap", a)
+	end
+	a = text:match("^increases melee and ranged attack power by " .. N .. "%.")
+	if a then
+		return add("ap", a)
+	end
+	a = text:match("^%+" .. N .. " ranged attack power%.")
+	if a then
+		return hunter and add("ap", a) or nil
+	end
+	a = text:match("^increases damage and healing done by magical spells and effects by up to " .. N .. "%.")
+		or text:match("^increases damage and healing done by up to " .. N .. " for all magical spells and effects%.")
+	if a then
+		add("sd", a)
+		return add("heal", a)
+	end
+	a = text:match("^increases healing done by magical spells and effects by up to " .. N .. "%.")
+	if a then
+		return add("heal", a)
+	end
+	a = text:match("^increases damage done by magical spells and effects by up to " .. N .. "%.")
+	if a then
+		return add("sd", a)
+	end
+	-- Healing first, then damage: "healing by up to 11 and damage by up to 4".
+	a, b = text:match("^increases healing done by up to " .. N .. " and damage done by up to " .. N .. " for all magical spells and effects%.")
+	if a then
+		add("heal", a)
+		return add("sd", b)
+	end
+	-- One school's damage: a spell has one school, so the largest line counts, once (see TooltipStats).
+	a, b = text:match("^increases damage done by %a+ spells and effects by up to " .. N .. "%.")
+	if a then
+		a = tonumber(a)
+		if a and a > school.n then
+			school.n = a
 		end
-	elseif text:find("critical strike", 1, true) then
-		add("crit", PER_PCT.crit)
-	elseif text:find("chance to hit", 1, true) or text:find("hit rating", 1, true) then
-		add("hit", PER_PCT.hit)
-	elseif text:find("block value", 1, true) then
 		return
-	elseif text:find("dodge", 1, true) then
-		add("avoid", PER_PCT.dodge)
-	elseif text:find("parry", 1, true) then
-		add("avoid", PER_PCT.parry)
-	elseif text:find("block", 1, true) then
-		add("avoid", PER_PCT.block)
-	elseif text:find("defense", 1, true) then
-		add("def")
+	end
+	-- Mana back is Mana Per 5 Sec. Health back ("Restores 15 health per 5 sec.") is no stat here: it counts nothing.
+	a = text:match("^restores " .. N .. " mana per 5 sec%.")
+	if a then
+		return add("mp5", a)
+	end
+	a = text:match("^increased defense %+" .. N .. "%.")
+	if a then
+		return add("def", a)
+	end
+	a = text:match("^improves your chance to get a critical strike by " .. N .. "%%%.")
+		or text:match("^improves your chance to get a critical strike with melee and ranged attacks by " .. N .. "%%%.")
+		or text:match("^improves your chance to get a critical strike with spells by " .. N .. "%%%.")
+	if a then
+		return add("crit", a, PER_PCT.crit)
+	end
+	a = text:match("^improves your chance to hit by " .. N .. "%%%.") or text:match("^improves your chance to hit with spells by " .. N .. "%%%.")
+	if a then
+		return add("hit", a, PER_PCT.hit)
+	end
+	a = text:match("^improves your chance to hit with ranged weapons by " .. N .. "%%%.")
+	if a then
+		return hunter and add("hit", a, PER_PCT.hit) or nil
+	end
+	a = text:match("^increases your chance to dodge an attack by " .. N .. "%%%.")
+	if a then
+		return add("avoid", a, PER_PCT.dodge)
+	end
+	a = text:match("^increases your chance to parry an attack by " .. N .. "%%%.")
+	if a then
+		return add("avoid", a, PER_PCT.parry)
+	end
+	a = text:match("^increases your chance to block attacks with a shield by " .. N .. "%%%.")
+	if a then
+		return add("avoid", a, PER_PCT.block)
 	end
 end
 
@@ -313,13 +363,19 @@ local function TooltipStats(data, have)
 		return into
 	end
 	local prefix = type(ITEM_SPELL_TRIGGER_ONEQUIP) == "string" and ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:"
+	local school = { n = 0 }
+	-- Ranged hit and ranged attack power are a hunter's; no class known counts them for nobody.
+	local hunter = PlayerClass() == "HUNTER"
 	for _, line in ipairs(data.lines) do
 		if not Secret(line) and type(line) == "table" then
 			local text = line.leftText
 			if not Secret(text) and type(text) == "string" and text:sub(1, #prefix) == prefix then
-				EquipLine(text:sub(#prefix + 1):lower(), have, into)
+				EquipLine(text:sub(#prefix + 1):lower(), have, into, school, hunter)
 			end
 		end
+	end
+	if school.n > 0 and have.sd == nil then
+		into.sd = (into.sd or 0) + school.n
 	end
 	return into
 end

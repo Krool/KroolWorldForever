@@ -47,7 +47,9 @@ slot and stats you want. could guess based on the stats they are wearing."
 - Every tab but Dungeons and Upgrades is a catalog: `Catalog.lua`'s header is the contract its data
   file fills (`ns.TabData[key]`: groups on the left, a group's lists in the middle, a list's items
   `id:col[:flags]` on the right, with the column header, footer, credits and search hint per tab).
-  Search on such a tab finds its lists and items. Show Both Factions' Items applies (`a`, `h`).
+  Search on such a tab finds its lists and items. Show Both Factions' Items applies (`a`, `h`). An entry
+  `s<spell>` is a recipe that makes no item (Crafting's enchants, 0.46.0): the window shows the spell's name, icon
+  and tooltip, and `subs` gives the dim text after a name.
 - Data files are `Features/LootBrowser/Tab<Name>.lua`, one generator each
   (`tools/lootbrowser-data/gen-<key>.js <build>`). Until one runs, its file is a placeholder that sets no
   tab; run.js checks the build of every one that does.

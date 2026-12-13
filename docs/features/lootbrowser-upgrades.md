@@ -84,12 +84,19 @@ Trinket the lower of the two; an empty slot scores 0).
    power, crit, hit (any variant; the largest), defense, dodge, parry, block, mana regeneration, damage per
    second, and `RESISTANCE0_NAME` (armor).
 2. Stats the table leaves out: the tooltip's "Equip:" lines (`C_TooltipInfo.GetItemByID`, and
-   `GetInventoryItem("player", slot)` for what you wear), by plain phrases, only for a stat the table did
-   not give, never a line with "against", "when", "while" or "chance to ... on". A percent becomes rating
-   (crit 14, hit 10, dodge 12, parry 15, block 10 per 1%). A line naming one school's spell damage counts as
-   Spell Damage. A "per 5 sec" or "every 5 sec" line is Mana Per 5 Sec only when it names mana: health
-   back ("Restores 15 health per 5 sec.", Unbridled Leggings) counts nothing (before 0.45.3 it counted as
-   mana and ranked those leggings high). Every value is checked with `issecretvalue` first.
+   `GetInventoryItem("player", slot)` for what you wear), only for a stat the table did not give. Since
+   2026-12-12 a line counts only when it is one of Forever's own stat wordings, matched whole from the
+   start (its `TOOLTIP_ITEM_STAT_*` formats: "+N Attack Power.", "Increases damage done by magical spells
+   and effects by up to N.", "Restores N Mana per 5 sec.", crit, hit, defense, dodge, parry, block chance, and
+   the older spell wordings of crit, hit and spell power). Every other line scores nothing: procs, one
+   spell's bonus ("of your Holy Shock"), a pet's or an enemy's stat, "against", "when", "while", "in
+   ... areas", expertise, "damage every time you block", "Spell Damage received". A percent becomes rating
+   (crit 14, hit 10, dodge 12, parry 15, block 10 per 1%). "Increases healing done by up to X and damage
+   done by up to Y" is healing X, spell damage Y. School damage lines (Fire, Frost, ...) count the largest
+   once, since a spell has one school. Health back ("Restores 15 health per 5 sec.", Unbridled Leggings)
+   counts nothing (before 0.45.3 it counted as mana). Ranged hit and ranged attack power
+   (`ITEM_MOD_RANGED_ATTACK_POWER_SHORT`) count for a hunter only. `ITEM_MOD_EXTRA_ARMOR_SHORT` (bonus
+   armor) counts as armor. Every value is checked with `issecretvalue` first.
 3. Unsent items: `C_Item.RequestLoadItemDataByID`, at most 40 per pass, each id once. A run of
    `GET_ITEM_INFO_RECEIVED` / `ITEM_DATA_LOAD_RESULT` makes one `C_Timer.After(0.3)` refresh, which asks for
    the next 40. A load that fails (`success == false`) is asked for once more on the next pass, then

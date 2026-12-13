@@ -21,7 +21,7 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 - Raids Forever has not opened yet sit last, under Not Open Yet, and say so.
 - Hover an item for its tooltip. Shift-click links it in chat, Ctrl-click tries it on. A check mark shows an item you already have.
 - More tabs under the window:
-  - **Crafting:** what each profession makes, and how each recipe is learned.
+  - **Crafting:** what each profession makes, every enchant by the slot it goes on with what it does, and how each recipe is learned and what it uses.
   - **Factions:** what each reputation's vendors sell, by standing.
   - **PvP:** battleground reputation gear, gear bought with Marks of Honor, and rank gear.
   - **Sets:** every item set, its bonuses, and where each piece comes from.

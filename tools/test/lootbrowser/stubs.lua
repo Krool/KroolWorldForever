@@ -19,6 +19,14 @@ function GameTooltip:SetItemByID(id)
 		run(self, { id = id })
 	end
 end
+function GameTooltip:SetSpellByID(id)
+	TooltipLog[#TooltipLog + 1] = "spell:" .. tostring(id)
+end
+-- Only the link: a Crafting enchant's name comes from the data when the client has none.
+C_Spell = C_Spell or {}
+C_Spell.GetSpellLink = C_Spell.GetSpellLink or function(id)
+	return "|cff71d5ff|Hspell:" .. tostring(id) .. "|h[spell " .. tostring(id) .. "]|h|r"
+end
 function GameTooltip:SetText(t)
 	TooltipLog[#TooltipLog + 1] = "text:" .. tostring(t)
 end

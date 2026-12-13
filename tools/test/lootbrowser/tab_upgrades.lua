@@ -107,6 +107,8 @@ do
 	add(900007, "3Test Helm Plate", "28;;1;404;0;;", "-mPlate Thing")
 	add(900008, "3Test Helm Slow", "29;;1;403;0;;", "-mSlow Loader")
 	add(900009, "3Test Helm Crit", "29;;1;403;0;;", "-w")
+	add(900016, "3Test Helm Spell", "29;;1;401;0;;", "-wSpell")
+	add(900017, "3Test Helm Ranged", "29;;1;401;0;;", "-wRanged")
 	add(900010, "3Test Helm Secret", "29;;1;403;0;;", "-xA Box")
 	add(900011, "3Test Chest", "29;;5;403;0;;", "-mA Chest Thing")
 	add(900012, "3Test Helm Quest", "0;27;1;403;0;;", "-qOld Quest^^^k")
@@ -117,7 +119,7 @@ do
 	add(900021, "3Test One-Hander", "29;;13;200;0;;", "-mSmall Thing")
 	d.items[900100], d.items[900103], d.items[900104] = "2Worn Helm", "2Old Axe", "2Old Shield"
 
-	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true, [900015] = true }
+	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900016] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true, [900015] = true }
 	local Stats = {
 		[900015] = { ITEM_MOD_STAMINA_SHORT = 8 },
 		[900001] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 5, RESISTANCE0_NAME = 200 },
@@ -129,6 +131,8 @@ do
 		[900007] = { ITEM_MOD_STRENGTH_SHORT = 100 },
 		[900008] = { ITEM_MOD_STRENGTH_SHORT = 9, ITEM_MOD_STAMINA_SHORT = 9 },
 		[900009] = {},
+		[900016] = {},
+		[900017] = { ITEM_MOD_RANGED_ATTACK_POWER_SHORT = 30 },
 		[900010] = { ITEM_MOD_STRENGTH_SHORT = Secret(), ITEM_MOD_STAMINA_SHORT = 30 },
 		[900011] = { ITEM_MOD_AGILITY_SHORT = 5 },
 		[900012] = { ITEM_MOD_STAMINA_SHORT = 12 },
@@ -148,10 +152,35 @@ do
 			{ leftText = "Equip: Increases attack power by 40 against Undead." },
 			{ leftText = "Equip: Restores 15 health per 5 sec." },
 			{ leftText = "Equip: Restores 4 mana per 5 sec." },
+			-- Lines that are not the wearer's permanent stat score nothing (reviewed 2026-12-12).
+			{ leftText = "Equip: Increases the critical strike chance of your Holy Shock spell by 6%." },
+			{ leftText = "Equip: Increases your pet's critical strike chance by 2%." },
+			{ leftText = "Equip: Reduces the target enemy's attack power by 60 for 10 sec." },
+			{ leftText = "Equip: +30 Attack Power in Cat, Bear, and Dire Bear forms only." },
+			{ leftText = "Equip: Restores 5 Mana per 5 sec to your Imp." },
+			{ leftText = "Equip: Restores 5 Mana per 5 sec in Haunted areas." },
+			{ leftText = "Equip: Increases the effects that healing and mana potions have on the wearer by 20%." },
 			{ leftText = Secret() },
 			{ leftText = "Use: Restores 100 health." },
 		} },
 	}
+	Tips[900016] = { lines = {
+		{ leftText = "Equip: Increases healing done by up to 11 and damage done by up to 4 for all magical spells and effects. This effect is doubled in Strongholds and Cities." },
+		{ leftText = "Equip: Increases damage done by Fire spells and effects by up to 20." },
+		{ leftText = "Equip: Increases damage done by Frost spells and effects by up to 30." },
+		{ leftText = "Equip: Increases damage done by Frost spells and effects by up to 30." },
+		{ leftText = "Equip: Chance on harmful spell cast to blast a target for 77 Fire damage." },
+		{ leftText = "Equip: Harmful spell casts have a chance to deal 70 Fire damage." },
+		{ leftText = "Equip: Increases the damage of your Moonfire spell by up to 33." },
+		{ leftText = "Equip: Increases the damage of your Shock spells by 2%." },
+		{ leftText = "Equip: Spell Damage received is reduced by 9." },
+		{ leftText = "Equip: Improves your chance to hit with ranged weapons by 3.1%." },
+		{ leftText = "Equip: Reduces chance to be Dodged or Parried by 1.0%." },
+		{ leftText = "Equip: Deals 12 Holy damage every time you block." },
+	} }
+	Tips[900017] = { lines = {
+		{ leftText = "Equip: Improves your chance to hit with ranged weapons by 3.1%." },
+	} }
 	local function link(id)
 		return "|cff1eff00|Hitem:" .. id .. "::::::::30:::::|h[Item " .. id .. "]|h|r"
 	end
@@ -407,6 +436,33 @@ do
 	click(f.mid, "Critical Strike")
 	click(f.mid, "Attack Power")
 	check("...with Mana Per 5 Sec alone, +8", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+8")
+	-- Whole-line wordings only: Black Horn's line is healing 11 and spell damage 4, and two school lines count
+	-- the largest once (Frost 30, not 20 + 30 + 30), on top of the plain 4; procs and one spell's bonus count nothing.
+	click(f.mid, "Mana Per 5 Sec")
+	click(f.mid, "Spell Damage")
+	check("Spell Damage: 4 + the largest school, 30 (+34)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+34")
+	click(f.mid, "Spell Damage")
+	click(f.mid, "Healing")
+	check("Healing: Black Horn's line gives healing 11 (+11)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+11")
+	click(f.mid, "Healing")
+	click(f.mid, "Hit")
+	check("Hit: ranged-only hit counts for a warrior as nothing", rowWith(f.right, "29 Test Helm Spell"), nil)
+	check("...and a ranged attack power stat is not a warrior's", rowWith(f.right, "29 Test Helm Ranged"), nil)
+	click(f.mid, "Hit")
+	click(f.mid, "Dodge, Parry, Block")
+	check("Dodge, Parry, Block: expertise and damage on a block count nothing", rowWith(f.right, "29 Test Helm Spell"), nil)
+	click(f.mid, "Dodge, Parry, Block")
+	-- A hunter's ranged stats count.
+	Class[1], Class[2], Class[3] = "Hunter", "HUNTER", 3
+	Loaded[900017] = true
+	ns.RefreshWindow()
+	click(f.mid, "Hit")
+	check("Hit for a hunter: ranged hit 3.1% is 31 rating, weighed 1.5 (+47)", plain(rowWith(f.right, "29 Test Helm Ranged").right.text), "+47")
+	click(f.mid, "Hit")
+	click(f.mid, "Attack Power")
+	check("...and the ranged attack power stat counts as attack power (30 x 0.5 = +15)", plain(rowWith(f.right, "29 Test Helm Ranged").right.text), "+15")
+	click(f.mid, "Attack Power")
+	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 	click(f.mid, "From Your Gear")
 
 	-- ------------------------------------------------------------ weapons: two-handers, the off hand
@@ -493,7 +549,7 @@ do
 	local ok = pcall(ns.RefreshWindow)
 	check("a secret level does not error (it counts as level 1)", ok, true)
 	check("...a band at level 1 reads 1-4, not past it", plain(rowWith(f.mid, "Next 3 Levels").right.text) .. "|" .. plain(rowWith(f.mid, "Your Level").right.text), "1-4|1")
-	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 10: pick it under Levels.")
+	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 12: pick it under Levels.")
 	Units.player.level = 60
 	ns.RefreshWindow()
 	check("at the cap a band stops at 60", plain(rowWith(f.mid, "Next 10 Levels").right.text), "55-60")

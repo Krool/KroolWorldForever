@@ -1146,6 +1146,50 @@ do
 	check("...not while Dungeon Entrances is off", marked, nil)
 	E.Mark, E.enabled = oldMark, wasOn
 
+	-- An enchant's row (Crafting): the spell's name and what it does, the spell's tooltip with how it is learned,
+	-- shift-click links it, and no wishlist or "open its boss" for it.
+	ns.db.tab = "crafting"
+	local enchGi, enchLi
+	for i, g in ipairs(ns.TabData.crafting.groups) do
+		if g.name == "Enchanting" then
+			enchGi = i
+			for j, l in ipairs(g.lists) do
+				if l.name == "Two-Hand Weapon Enchants" then
+					enchLi = j
+				end
+			end
+		end
+	end
+	ns.CatalogSelect("crafting", enchGi, enchLi)
+	ns.RefreshWindow()
+	local blastRow = rowWith(f.right, "Enchant 2H Weapon - Spellblasting")
+	check("an enchant's row shows the spell's name", blastRow ~= nil, true)
+	check("...what it does beside it", blastRow and blastRow.entry.sub, "Add 65 Spell Power")
+	check("...and no item behind it", blastRow and type(blastRow.itemID), "function") -- the stub's no-op: Fill set nothing
+	GameTooltip:Reset()
+	TooltipLog = {}
+	blastRow.scripts.OnEnter(blastRow)
+	check("...its tooltip is the spell's", TooltipLog[1], "spell:1219580")
+	check("...then how it is learned and what it uses", tipAt("Uses 6 Purple Lotus, 1 Blood of Heroes, 24 Illusion Dust") ~= nil and tipAt("Learned from its Formula") ~= nil, true)
+	check("...with the link click and no wishlist line", tipAt("Shift-click to link") ~= nil and tipAt("Alt-click to add it to your wishlist") == nil, true)
+	local oldShift, oldAlt = IsShiftKeyDown, IsAltKeyDown
+	ModifiedClicks = {}
+	IsShiftKeyDown = function()
+		return true
+	end
+	blastRow.scripts.OnClick(blastRow, "LeftButton")
+	check("...shift-click links the spell", ModifiedClicks[1], "|cff71d5ff|Hspell:1219580|h[spell 1219580]|h|r")
+	IsShiftKeyDown = function()
+		return false
+	end
+	IsAltKeyDown = function()
+		return true
+	end
+	blastRow.scripts.OnClick(blastRow, "LeftButton")
+	check("...and alt-click puts nothing on the wishlist", ns.Wished(1219580), false)
+	IsShiftKeyDown, IsAltKeyDown = oldShift, oldAlt
+	ns.db.tab = "zztest"
+
 	-- The window's own Both Factions box.
 	f.both.GetChecked = function()
 		return true

@@ -400,7 +400,57 @@ local function Wish(row)
 	end
 end
 
+-- An enchant's row (Crafting): the spell's own tooltip, then our lines (how it is learned, what it uses). Not
+-- RowLines: an enchant has no wishlist, no boss to open and nothing to try on.
+local function SpellTip(row)
+	local e = row.entry
+	if not (e and e.spell) then
+		return
+	end
+	local ok = pcall(GameTooltip.SetSpellByID, GameTooltip, e.spell)
+	if not ok then
+		GameTooltip:SetText(ns.SpellName(e.spell), 1, 1, 1)
+	end
+	if e.what then
+		GameTooltip:AddLine(e.what, 0.2, 1, 0.2, true)
+	end
+	if e.lines and #e.lines > 0 then
+		GameTooltip:AddLine(" ")
+		for _, l in ipairs(e.lines) do
+			if type(l) == "table" then
+				GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
+			else
+				GameTooltip:AddLine(l, 1, 0.82, 0, true)
+			end
+		end
+	end
+	if e.closed then
+		local c = ns.CLOSED_COLOR
+		GameTooltip:AddLine(ns.CLOSED_ITEM, c[1], c[2], c[3], true)
+	end
+	if e.hint then
+		GameTooltip:AddLine(e.hint, 0.4, 0.8, 1, true)
+	end
+	GameTooltip:AddLine("Shift-click to link", 0.7, 0.7, 0.7)
+end
+
+-- Shift-click links an enchant; it has no boss to open and no wishlist.
+local function SpellClick(row)
+	local e = row.entry
+	if not (e and e.spell and IsShiftKeyDown and IsShiftKeyDown() and C_Spell and C_Spell.GetSpellLink) then
+		return
+	end
+	local ok, link = pcall(C_Spell.GetSpellLink, e.spell)
+	if ok and type(link) == "string" and type(HandleModifiedItemClick) == "function" then
+		pcall(HandleModifiedItemClick, link)
+	end
+end
+
 local function ItemClick(row, button)
+	if row.entry and row.entry.spell then
+		SpellClick(row)
+		return
+	end
 	if AltDown() then
 		Wish(row)
 		return
@@ -707,14 +757,30 @@ end
 -- One item row of a catalog. Its tooltip carries the item's own lines; the list's (a set's bonuses, the
 -- standing a faction's list needs) are on the list's row, not repeated under every item.
 local function CatalogRow(key, e, sub, closed)
-	local owned = ns.Owned(e.id)
 	local lines = {}
-	for _, l in ipairs(ns.CatalogTips(key, e.id)) do
+	for _, l in ipairs(ns.CatalogTips(key, e.key or e.id)) do
 		lines[#lines + 1] = l
 	end
 	if e.faction then
 		lines[#lines + 1] = { e.faction .. " only.", 0.7, 0.7, 0.7 }
 	end
+	if e.spell then
+		-- An enchant (Crafting): the spell, what it does after its name, no wishlist or "you have this".
+		local what = ns.CatalogSub(key, e.key)
+		return {
+			icon = ns.SpellIconFile(e.id),
+			text = ns.SpellName(e.id),
+			sub = sub or what,
+			right = "|cffffd100" .. (e.col or "") .. "|r",
+			spell = e.id,
+			what = sub and what or nil, -- in search results the column says where: the tooltip says what
+			lines = lines,
+			closed = closed or e.closed,
+			onEnter = SpellTip,
+			onClick = ItemClick,
+		}
+	end
+	local owned = ns.Owned(e.id)
 	return {
 		icon = ns.ItemIconFile(e.id),
 		text = ns.Colored(e.id),

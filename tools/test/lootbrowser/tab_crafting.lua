@@ -60,16 +60,16 @@ do
 					for _, e in ipairs(items) do
 						entries = entries + 1
 						own = own + 1
-						if type(d.items[e.id]) ~= "string" or #d.items[e.id] < 2 or not d.items[e.id]:match("^%d") then
+						if type(d.items[e.key]) ~= "string" or #d.items[e.key] < 2 or not d.items[e.key]:match("^%d") then
 							bad = bad + 1
 						end
-						if type(d.tips[e.id]) ~= "string" or d.tips[e.id] == "" then
+						if type(d.tips[e.key]) ~= "string" or d.tips[e.key] == "" then
 							bad = bad + 1
 						end
 						-- sorted by the skill (the ? ones sort by the recipe's yellow, so they are not held to it; ~ marks an estimate)
 						local skill = tonumber((e.col:gsub("[%*~]", "")))
 						if skill then
-							if skill < last and not Entry(l, e.id).col:find("?", 1, true) then
+							if skill < last and not e.col:find("?", 1, true) then
 								bad = bad + 1
 							end
 							last = skill
@@ -174,9 +174,65 @@ do
 	check("crafting: SAF-T Teleport's schematic is not in the client", Tip(260830):find("not in Forever's client yet", 1, true) ~= nil, true)
 	check("crafting: Elixir of the Mongoose is open", (Entry(mong, 13452) or { closed = 1 }).closed, nil)
 
+	-- Enchants make no item: each is listed as its recipe, "s<spell>", under the slot it enchants (owner,
+	-- 2026-12-12: "the enchanting part of the loot browser needs the actual enchants listed too").
+	local function EntryKey(list, k)
+		for _, e in ipairs(list and ns.CatalogItems(list) or {}) do
+			if e.key == k then
+				return e
+			end
+		end
+	end
+	local blast = EntryKey(Find("Enchanting", "Two-Hand Weapon Enchants"), "s1219580")
+	check("crafting: Spellblasting is a two-hand weapon enchant learned at 300", blast and blast.col, "300")
+	check("crafting: ...a spell entry, keyed apart from items", blast and blast.spell == true and blast.id == 1219580 and blast.key, "s1219580")
+	check("crafting: ...named from the data while the client has no name", ns.EntryName(blast or {}), "Enchant 2H Weapon - Spellblasting")
+	check("crafting: ...it adds 65 Spell Power (the spell's own number)", ns.CatalogSub("crafting", "s1219580"), "Add 65 Spell Power")
+	local blastTip = table.concat(ns.CatalogTips("crafting", "s1219580"), "\n")
+	check("crafting: ...its tip: its Formula, for Merchant's Favor, and the reagents", blastTip:find("Learned from its Formula", 1, true) ~= nil
+		and blastTip:find("240 Merchant's Favor", 1, true) ~= nil and blastTip:find("6 Purple Lotus", 1, true) ~= nil, true)
+	check("crafting: Fiery Weapon's number comes from the spell its text names", ns.CatalogSub("crafting", "s13898"), "Often strike for 40 additional fire damage")
+	local enchants, ench = 0, nil
+	for _, g in ipairs(d.groups) do
+		if g.name == "Enchanting" then
+			ench = g
+			for _, l in ipairs(g.lists) do
+				for _, e in ipairs(l.head and {} or ns.CatalogItems(l)) do
+					enchants = enchants + (e.spell and 1 or 0)
+				end
+			end
+		end
+	end
+	check("crafting: Enchanting lists its enchants", enchants >= 150, true)
+	check("crafting: ...its tip counts them and no longer says they are left out", ench and ench.tip:find(" enchants.", 1, true) ~= nil and ench.tip:find("not listed", 1, true) == nil, true)
+	check("crafting: only Enchanting lists spells", (function()
+		for _, g in ipairs(d.groups) do
+			for _, l in ipairs(g.lists or {}) do
+				for _, e in ipairs(l.head and {} or ns.CatalogItems(l)) do
+					if e.spell and g.name ~= "Enchanting" then
+						return g.name
+					end
+				end
+			end
+		end
+	end)(), nil)
+	-- Forever's class sets: Forever's ItemSparse lacks the item (the server sends it), but the recipe makes it.
+	check("crafting: Justice Leggings (Forever's paladin set) are plate legs", Entry(Find("Blacksmithing", "Plate Legs"), 273908) ~= nil, true)
+	check("crafting: ...named and epic", d.items[273908], "4Justice Leggings")
+	check("crafting: Grovekeeper Trousers are leather legs", Entry(Find("Leatherworking", "Leather Legs"), 273884) ~= nil, true)
+	check("crafting: Manaflare Pants are cloth legs", Entry(Find("Tailoring", "Cloth Legs"), 273904) ~= nil, true)
+
 	-- Search finds a crafted item and a category.
 	local lists_, items_ = ns.CatalogFind("crafting", { "arcanite", "reaper" }, 10)
 	check("crafting: search finds Arcanite Reaper once", #items_ == 1 and items_[1].e.id == 12784, true)
+	local _, spells_ = ns.CatalogFind("crafting", { "enchant", "spellblasting" }, 10)
+	check("crafting: search finds an enchant by name", #spells_ == 1 and spells_[1].e.key, "s1219580")
+	local _, both_ = ns.CatalogFind("crafting", { "spellblasting" }, 20)
+	local potions = 0
+	for _, m in ipairs(both_) do
+		potions = potions + (m.e.spell and 0 or 1)
+	end
+	check("crafting: ...and the potions of the same name beside it", #both_ == potions + 1 and potions >= 6, true)
 	local l2 = ns.CatalogFind("crafting", { "plate", "hands" }, 10)
 	check("crafting: search finds the Plate Hands list", #l2 >= 1, true)
 

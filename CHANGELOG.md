@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.46.0
+
+- **Loot Browser: the enchants.** Crafting's Enchanting lists its 170 enchants, by the slot they
+  go on (weapon, two-hand weapon, off-hand, shield, chest, cloak, bracer, gloves, boots,
+  necklace), each with what it does beside its name and the skill it is learned at. Hover one for
+  how its recipe is learned and what it uses: Enchant 2H Weapon - Spellblasting adds 65 Spell
+  Power, its Formula costs 240 Merchant's Favor, and it uses 6 Purple Lotus, 1 Blood of Heroes, 24
+  Illusion Dust and 3 Nexus Crystal. Shift-click links one in chat. Search finds them by name.
+- **Loot Browser: Forever's class sets in Crafting.** 70 recipes were missing because Forever's
+  client files lack the items they make (the server sends them): the Justice, Glory, Grovekeeper,
+  Wildstalker's, Manaflare, Conviction, Grimstitch, Spiritcaller and Demonheart pieces, Demon
+  Forged Breastplate and Smoking Heart of the Mountain. They are listed under their armor type and
+  slot like the rest.
+- **Loot Browser: Upgrades counts only real stats.** It read an item's "Equip:" lines by keyword,
+  so a proc, a bonus to one spell, a pet's stat or an enemy's debuff counted as a stat of yours:
+  Blade of Eternal Darkness scored +112 Spell Damage, Libram of Infusion +84 Critical Strike and
+  Howling Hide +60 Attack Power. Now only the game's own stat wordings count. "Healing by up to 11
+  and damage by up to 4" counts 4 Spell Damage, not 11; several schools' spell damage lines count
+  once; ranged hit and ranged attack power count for hunters only; expertise, block damage and
+  "in Haunted areas" lines count nothing; Bonus Armor counts as armor.
+
 ## 0.45.4
 
 - **Dungeon Entrances: levels on hover.** A dungeon or raid pin now says its levels, "Dungeon,

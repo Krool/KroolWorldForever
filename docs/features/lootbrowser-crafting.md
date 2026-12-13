@@ -9,8 +9,15 @@ The tab shows when `KroolWorldForever/Features/LootBrowser/TabCrafting.lua` load
 - **Left, Professions:** Alchemy, Blacksmithing, Engineering, Leatherworking, Tailoring, Enchanting, then under
   "Secondary And Gathering": Cooking, First Aid, Poisons, Mining, Herbalism, Skinning, Fishing. Each row's tip gives
   its item count and how many Forever added.
-  - Enchanting lists only the items it makes (rods, oils, wands, staves, orbs, relics, trinkets, camp stations). The
-    171 enchants make no item and are left out.
+  - Enchanting lists its 170 enchants first (0.46.0, the owner's request, 2026-12-12: "the enchanting part of the
+    loot browser needs the actual enchants listed too"), under an Enchants header by the slot in the name: Weapon,
+    Two-Hand Weapon, Off-Hand, Shield, Chest, Cloak, Bracer, Glove, Boot and Necklace Enchants. Then the items it
+    makes (rods, oils, wands, staves, orbs, relics, trinkets, camp stations).
+  - An enchant makes no item, so its entry is the recipe spell, `s<spell>` (Catalog.lua's contract): the row has the
+    spell's name and icon, what it does in the dim column (`subs`, from the spell's description with its numbers
+    filled in: "Add 65 Spell Power"), the skill, and the spell's own tooltip with how it is learned and what it
+    uses. Shift-click links it; it has no wishlist or "you have this". 9 descriptions need a duration or an armor
+    value the tables do not give (`$20007d`, `$ec1`): those rows have no dim text, and the game's tooltip still says.
   - Mining is smelting plus Forever's camp items (Lodestone, Rock Garden, Molten Foundry). Poisons is the rogue's
     list.
   - Herbalism, Skinning and Fishing make three camp items each in Forever (Greenhouse, Camp Chair, Fishing Hut...);
@@ -62,15 +69,18 @@ footer tooltip. Nothing is downloaded: the generator throws when a cached file i
 
 ## Counts (build 1.60.1.71309)
 
-- 13 professions, 122 lists, 1,927 list entries, 1,924 distinct items (6 are made by two recipes, such as Gordok
-  Ogre Suit, which shows under Tailoring and Leatherworking). 1,930 recipes kept.
-- Items per profession: Alchemy 176, Blacksmithing 405, Engineering 237, Leatherworking 464, Tailoring 391,
-  Enchanting 54, Cooking 123, First Aid 30, Poisons 21, Mining 17, Herbalism 3, Skinning 3, Fishing 3.
-- 241 recipes skipped for making no item the client has: 170 enchants, and 71 recipes whose item Forever's
-  ItemSparse lacks (Reagent Uses zeroes them; ForeverDB names the item): 68 of Forever's skill-300 set pieces
-  (Justice, Glory, Grovekeeper, Wildstalker, Grimstitch, Spiritcaller, Manaflare, Conviction, Demonheart), the
-  classic Demon Forged Breastplate and Smoking Heart of the Mountain, and Forever's Serrated Strap. They come back
-  when the client has the items.
+- 13 professions, 132 lists, 2,167 list entries, 2,164 distinct entries: 1,994 items (6 are made by two recipes,
+  such as Gordok Ogre Suit, which shows under Tailoring and Leatherworking) and 170 enchants. 2,170 recipes kept.
+- Per profession: Alchemy 176, Blacksmithing 426, Engineering 237, Leatherworking 496, Tailoring 407, Enchanting 55
+  items and 170 enchants, Cooking 123, First Aid 30, Poisons 21, Mining 17, Herbalism 3, Skinning 3, Fishing 3.
+- 70 recipes make an item Forever's ItemSparse lacks: 68 of Forever's skill-300 class set pieces (Justice, Glory,
+  Grovekeeper, Wildstalker, Grimstitch, Spiritcaller, Manaflare, Conviction, Demonheart), the classic Demon Forged
+  Breastplate and Smoking Heart of the Mountain. Reagent Uses zeroes them. Until 0.46.0 this tab left them out too
+  ("they come back when the client has the items"); now it takes the item from the recipe's SpellEffect (create
+  item) when AllTheThings names it, since the server sends such items (Loot Browser's dungeon tab lists them too)
+  and AllTheThings lists these among Forever's released crafted items. Their names come from AllTheThings; the game
+  fills in their tooltips when it has them. Not checked in game yet: hover a Justice or Grovekeeper piece.
+- 1 recipe skipped for making no item anything names: Forever's Serrated Strap (Engineering, item 280309).
 - Left out: 1 NYI name (Gnomish Weather Machine NYI), 5 Season of Discovery leftovers ForeverDB marks `sp` with no
   sign Forever sells, trains or gives them, and Occult Poison II (no source, no ForeverDB row, not a Classic spell).
 - 119 recipes need a specialization; 208 skills are estimates; 31 are not recorded; 822 recipes were added in

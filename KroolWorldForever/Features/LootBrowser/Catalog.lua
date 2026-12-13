@@ -22,10 +22,12 @@
 --     },
 --     items = { [id] = "<quality digit><name>" }, -- names for items the client has not loaded yet
 --     tips = { [id] = "line\nline" },  -- extra tooltip lines for an item (what it costs, who sells it, ...)
+--     subs = { [id] = "short text" },  -- optional: the dim text after an entry's name (what an enchant does)
 --   }
 -- An item is "id:col[:flags]": col is the right column's short text (no "," or ":", may be empty); flags
 -- are letters: a Alliance only, h Horde only, x its only source is content Forever has not opened. Lists
--- keep the generator's order. A group's or list's `right` is optional: a list without one shows its item
+-- keep the generator's order. An entry "s<spell>:col[:flags]" is a recipe that makes no item (an enchant): its
+-- name, icon and tooltip are the spell's, and items, tips and subs key it by "s<spell>". A group's or list's `right` is optional: a list without one shows its item
 -- count. A group or list with `closed = true` is all content Forever has not opened: it is dimmed and its
 -- tooltip says so, and so do its items' (common.js CLOSED_MAPS is the generators' list).
 
@@ -104,7 +106,8 @@ end
 
 local parsed = setmetatable({}, { __mode = "k" })
 
--- A list's items, parsed once: { { id, col, faction }, ... }.
+-- A list's items, parsed once: { { id, key, spell, col, faction, closed }, ... }. key is the id, or "s<id>" for
+-- a spell (an enchant), whose id is a spell's, not an item's.
 function ns.CatalogItems(list)
 	if type(list) ~= "table" then
 		return {}
@@ -114,10 +117,12 @@ function ns.CatalogItems(list)
 	end
 	local out = {}
 	for seg in tostring(list.items or ""):gmatch("[^,]+") do
-		local id, col, flags = seg:match("^(%d+):?([^:]*):?(%a*)$")
+		local s, id, col, flags = seg:match("^(s?)(%d+):?([^:]*):?(%a*)$")
 		if id then
 			out[#out + 1] = {
 				id = tonumber(id),
+				key = s == "s" and ("s" .. id) or tonumber(id),
+				spell = s == "s" or nil,
 				col = col or "",
 				faction = flags:find("a", 1, true) and "Alliance" or (flags:find("h", 1, true) and "Horde" or nil),
 				closed = flags:find("x", 1, true) and true or nil,
@@ -175,12 +180,13 @@ function ns.CatalogGroupCount(g)
 	for _, l in ipairs(g and g.lists or {}) do
 		if not l.head then
 			for _, e in ipairs(ns.CatalogItems(l)) do
-				if not all[e.id] then
-					all[e.id] = true
+				local k = e.key or e.id
+				if not all[k] then
+					all[k] = true
 					nAll = nAll + 1
 				end
-				if not shown[e.id] and not ns.Hidden(e) then
-					shown[e.id] = true
+				if not shown[k] and not ns.Hidden(e) then
+					shown[k] = true
 					nShown = nShown + 1
 				end
 			end
@@ -200,10 +206,25 @@ function ns.TipLines(s)
 	return out
 end
 
--- A catalog's extra tooltip lines for an item: { "line", ... }.
+-- A catalog's extra tooltip lines for an entry (its key: an item id, or "s<spell>"): { "line", ... }.
 function ns.CatalogTips(key, id)
 	local d = ns.TabData[key]
 	return ns.TipLines(d and type(d.tips) == "table" and d.tips[id] or nil)
+end
+
+-- A catalog's short text after an entry's name (what an enchant does), or nil.
+function ns.CatalogSub(key, id)
+	local d = ns.TabData[key]
+	local s = d and type(d.subs) == "table" and d.subs[id] or nil
+	return type(s) == "string" and s ~= "" and s or nil
+end
+
+-- An entry's name: an item's, or a spell's (an enchant).
+function ns.EntryName(e)
+	if e.spell then
+		return ns.SpellName(e.id)
+	end
+	return (ns.Item(e.id))
 end
 
 -- The first group with lists, and the first list in a group (headers and hidden ones skipped; a group or
@@ -306,10 +327,11 @@ function ns.CatalogFind(key, words, max)
 						lists[#lists + 1] = { gi = gi, li = li }
 					end
 					for _, e in ipairs(ns.CatalogShown(l)) do
-						if #items < max and not seen[e.id] then
-							local name = ns.Item(e.id)
+						local k = e.key or e.id
+						if #items < max and not seen[k] then
+							local name = ns.EntryName(e)
 							if name ~= "" and Matches(name:lower(), words) then
-								seen[e.id] = true
+								seen[k] = true
 								items[#items + 1] = { gi = gi, li = li, e = e }
 							end
 						end

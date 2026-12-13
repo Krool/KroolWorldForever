@@ -152,6 +152,34 @@ function ns.Item(id)
 	return s:sub(2), tonumber(s:sub(1, 1)) or 1
 end
 
+-- A spell's name (a Crafting tab enchant): the game's, else the data's ("" when neither has it).
+function ns.SpellName(id)
+	if C_Spell and C_Spell.GetSpellName then
+		local ok, name = pcall(C_Spell.GetSpellName, id)
+		if ok and not (issecretvalue and issecretvalue(name)) and type(name) == "string" and name ~= "" then
+			return name
+		end
+	end
+	for _, t in pairs(ns.TabData or {}) do
+		local s = type(t) == "table" and type(t.items) == "table" and t.items["s" .. tostring(id)] or nil
+		if type(s) == "string" then
+			return s:sub(2)
+		end
+	end
+	return ""
+end
+
+-- A spell's icon, else Enchanting's.
+function ns.SpellIconFile(id)
+	if C_Spell and C_Spell.GetSpellTexture then
+		local ok, file = pcall(C_Spell.GetSpellTexture, id)
+		if ok and not (issecretvalue and issecretvalue(file)) and (type(file) == "number" or type(file) == "string") then
+			return file
+		end
+	end
+	return 136244 -- Trade_Engraving, Enchanting's
+end
+
 function ns.Colored(id)
 	local name, q = ns.Item(id)
 	if name == "" then
