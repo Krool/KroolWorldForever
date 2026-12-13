@@ -499,6 +499,9 @@ local OBJECTS = {
 	[103] = { "Anvil", { [SW] = { { 42, 42 } } } },
 	[104] = { "Meeting Stone", { [1537] = { { 40, 40 } } } },
 	[105] = { "Barrel", { [SW] = { { 20, 20 } } } },
+	-- A second entry for Stormwind's mailbox, 0.1% (about 2 yards) from 101's: QuestieDB's classic and
+	-- Forever entries for one mailbox. It is not a fourth mailbox.
+	[106] = { "Mailbox", { [SW] = { { 51.1, 51.1 } } } },
 }
 local function Ids(t)
 	local ids = {}
@@ -602,6 +605,14 @@ check("found: the flight master", found.flight and #found.flight, 2)
 check("found: the inn", found.inn and #found.inn, 1)
 check("found: a banker in a dungeon has no place", found.bank and #found.bank, 1)
 check("found: the mailboxes (objects, three spawns)", found.mail and #found.mail, 3)
+check("found: a second entry's mailbox a few yards from another is the same one", (function()
+	for _, m in ipairs(found.mail) do
+		if m.id == 106 then
+			return "kept"
+		end
+	end
+	return "merged"
+end)(), "merged")
 check("found: a spawn listed twice is one", #found.flight, 2)
 check("an object in a Horde capital is the Horde's", (function()
 	for _, m in ipairs(found.mail) do

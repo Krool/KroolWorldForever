@@ -347,6 +347,11 @@ end
 
 local button
 
+-- The button's art (ns.icon, INV_Misc_Map_01) draws its parchment toward the top left, with a dark band
+-- along its right and bottom edges, so the usual crop sat it off center (owner's screenshot, 2026-12-12).
+-- This crop keeps the parchment alone, centered.
+ns.BUTTON_CROP = { 0.12, 0.76, 0.12, 0.76 }
+
 function ns.RefreshMapButton()
 	local map = WorldMapFrame
 	local want = ns.enabled and ns.db.mapButton ~= false
@@ -357,6 +362,11 @@ function ns.RefreshMapButton()
 		button = UI.IconButton(map.ScrollContainer, 24, ns.icon, function()
 			ns.ToggleGrid()
 		end)
+		for _, tex in ipairs({ button:GetRegions() }) do -- the icon and its glow
+			if type(tex) == "table" and type(tex.SetTexCoord) == "function" then
+				tex:SetTexCoord(unpack(ns.BUTTON_CROP))
+			end
+		end
 		button:SetPoint("BOTTOMRIGHT", map.ScrollContainer, "BOTTOMRIGHT", -8, 8)
 		button:SetFrameLevel((map.ScrollContainer:GetFrameLevel() or 0) + 200)
 		UI.Tip(button, function()

@@ -53,6 +53,24 @@ it is a dungeon or a raid, and its zone.
 - `tools/entrances-data/gen-data.js <build>` writes `Data.lua`; `run.js` fails when its build
   differs from the API allowlist's.
 
+## Levels (0.45.4, the owner's request)
+
+- A pin's tooltip says each instance's levels ("Dungeon, levels 15-24", "Raid, level 60"), and so
+  do `/kwe`'s lines. A lone instance whose wings differ lists them, lowest first: Scarlet
+  Monastery (Graveyard 30-38, Library 33-41, Armory 36-44, Cathedral 38-46, the instance 30-46),
+  Dire Maul (East 54-60, North and West 56-60) and Blackrock Spire (Lower 55-60, Upper 59-60).
+  Stratholme's two gates share 58-60, so they are not listed. A shared pin (Blackrock Mountain)
+  gives each instance's range only.
+- **Source:** the same numbers Loot Browser shows, through `levelsOf` in
+  `tools/lootbrowser-data/sources.js`: ForeverDB_Helper's `Dungeons.lua` (the levels the Forever
+  client gives, `lvSrc = "f"`), else ForeverDB's `Loot.lua`, else, for The Drowned City, Blackmaw
+  Hold, Alcaz Prison, The Shaper's Terrace and Krol'dok Stronghold, the range AllTheThings' Forever
+  database says Blizzard lists. Data from ForeverDB.net (its credit line heads `Data.lua`) and
+  AllTheThings (MIT, its notice in `Data.lua`): NOTICE, README and both KW listings credit them.
+- Not Forever's own tables: ContentTuning (each finder dungeon's `ContentTuningID`) holds one level
+  per dungeon at 71309 (`MinLevelSquish` = `MaxLevelSquish`: Wailing Caverns 17, the Deadmines 16),
+  not a range.
+
 ## Names and icons
 
 - **Names:** `GetRealZoneText(<map id>)` names an instance in the player's language; the data's

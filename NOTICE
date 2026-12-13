@@ -12,7 +12,8 @@ those headers when you reuse a file.
    and their measured chances, vendors, prices and standings, trainer fees, how
    recipes are learned) and ForeverDB.net's own work (item sets, its gear
    finder's sources).
-   Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/SkillUp/Trainers.lua.
+   Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/SkillUp/Trainers.lua,
+   Features/Entrances/Data.lua (each instance's levels, as the Forever client gives them).
    The term asks anyone who copies or conveys these files, or data taken from
    them, to:
      1. keep the line that starts "-- Data: ForeverDB.net (https://foreverdb.net)"
@@ -40,7 +41,8 @@ those headers when you reuse a file.
 4. AllTheThings (MIT License)
    https://github.com/ATTWoWAddon/AllTheThings, its WoW Forever database: the
    dungeons, items, vendors and costs Forever added, and outdoor drops.
-   Files: Features/LootBrowser/Data.lua and Tab*.lua.
+   Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/Entrances/Data.lua (the
+   levels Blizzard lists for five of Forever's new dungeons).
 
    MIT License
 

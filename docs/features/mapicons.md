@@ -65,6 +65,12 @@ well with Questie, OpenMap and other popular addons.
        tooltip naming the rest. 57 NPCs were arrows, food and trade at once.
      - Zone maps show only their own zone's townsfolk (Questie's way): a city's are on the city.
      - Objects (mailboxes, forges) have no side; in the six capitals they take the city's.
+     - Objects of one kind within 5 yards of each other are one (0.45.4, `ns.MERGE_YARDS`):
+       QuestieDB lists some under a classic entry and a Forever one a few yards apart. Stormwind
+       had 48 mailbox spawns over 28 entries (142075, 144128 to 144131, 642744/5, 696264 to
+       696751), 6 of them doubles 2 to 3 yards apart, so 42 mailboxes. The rest are real spots in
+       QuestieDB's Forever data: a mailbox at nearly every canal bridge (the owner's map,
+       2026-12-12). NPCs are never merged.
      - QuestieDB's language (0.45.1; its API doc keeps `GetRaw` for tooling, uncached and without
        corrections): titles and object names are matched with the getters while
        `l10n.currentLocale` is English, with `GetRaw` only otherwise, and only the getter's text is

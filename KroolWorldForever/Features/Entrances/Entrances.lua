@@ -55,6 +55,27 @@ function ns.Kind(inst)
 	return inst.raid and "Raid" or "Dungeon"
 end
 
+-- An instance's (or a wing's) levels: "15-24", "60" when both ends are one level, nil when the data has none.
+function ns.Levels(inst)
+	local lo, hi = tonumber(inst.min), tonumber(inst.max)
+	if not lo or lo < 1 then
+		return nil
+	end
+	if not hi or hi <= lo then
+		return tostring(lo)
+	end
+	return lo .. "-" .. hi
+end
+
+-- "Dungeon, levels 15-24", "Raid, level 60", or just the kind when the levels are unknown.
+function ns.KindLevels(inst)
+	local lv = ns.Levels(inst)
+	if not lv then
+		return ns.Kind(inst)
+	end
+	return ns.Kind(inst) .. (lv:find("-", 1, true) and ", levels " or ", level ") .. lv
+end
+
 -- Every entrance, built once from the data: { continent, x, y (the middle of its doors), members =
 -- { instances, by name } }. Doors within ns.GROUP yards of each other on one continent, directly or
 -- through another door, are one entrance.
@@ -201,15 +222,19 @@ local function Map()
 end
 
 -- The tooltip of an entrance's pin (the world map's, or Map Icons' on the minimap): its instances
--- shown there and its zone.
+-- shown there with their levels (a lone instance's wings too: Scarlet Monastery's four) and its zone.
 function ns.Tip(owner, shown, entrance)
 	if not shown or not entrance or type(GameTooltip) ~= "table" then
 		return
 	end
 	GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
 	if #shown == 1 then
-		GameTooltip:SetText(ns.Name(shown[1]))
-		GameTooltip:AddLine(ns.Kind(shown[1]), 0.67, 0.67, 0.67)
+		local inst = shown[1]
+		GameTooltip:SetText(ns.Name(inst))
+		GameTooltip:AddLine(ns.KindLevels(inst), 0.67, 0.67, 0.67)
+		for _, w in ipairs(type(inst.wings) == "table" and inst.wings or {}) do
+			GameTooltip:AddDoubleLine(w.name, ns.Levels(w) or "", 1, 1, 1, 0.67, 0.67, 0.67)
+		end
 	else
 		local raids = 0
 		for _, m in ipairs(shown) do
@@ -217,7 +242,8 @@ function ns.Tip(owner, shown, entrance)
 		end
 		GameTooltip:SetText(raids == 0 and "Dungeons" or raids == #shown and "Raids" or "Dungeons and raids")
 		for _, m in ipairs(shown) do
-			GameTooltip:AddDoubleLine(ns.Name(m), ns.Kind(m), 1, 1, 1, 0.67, 0.67, 0.67)
+			local lv = ns.Levels(m)
+			GameTooltip:AddDoubleLine(ns.Name(m), ns.Kind(m) .. (lv and " " .. lv or ""), 1, 1, 1, 0.67, 0.67, 0.67)
 		end
 	end
 	local zone = ns.Zone(entrance)
@@ -377,7 +403,7 @@ end
 -- ---------------------------------------------------------------- settings and commands
 
 ns.title = "Dungeon Entrances"
-ns.description = "Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name and the zone it is in. "
+ns.description = "Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name, its levels and the zone it is in. "
 	.. "Forever's own map shows no entrances; the doors come from the game's own data. "
 	.. "Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. "
 	.. "Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. "
@@ -494,9 +520,9 @@ function ns.Find(text)
 	return out
 end
 
--- "Deadmines (Dungeon), Westfall", with how far it is when that is known.
+-- "Deadmines (Dungeon, levels 17-26), Westfall", with how far it is when that is known.
 local function Line(found)
-	local line = ns.Name(found.inst) .. " " .. GREY .. "(" .. ns.Kind(found.inst) .. ")|r"
+	local line = ns.Name(found.inst) .. " " .. GREY .. "(" .. ns.KindLevels(found.inst) .. ")|r"
 	local zone = ns.Zone(found.entrance)
 	if zone then
 		line = line .. ", " .. zone

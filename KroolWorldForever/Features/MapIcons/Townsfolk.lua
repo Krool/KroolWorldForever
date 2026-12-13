@@ -248,10 +248,35 @@ local function EnglishAndShown(lib, entity, id, key)
 	return shown, shown -- (an NPC a correction added has no base row)
 end
 
+-- Objects of one kind within MERGE_YARDS of each other are one. QuestieDB lists some objects under two
+-- entries a few yards apart, a classic one and a Forever one: Stormwind's 48 mailbox spawns are 42
+-- mailboxes (2026-12-12, the owner's map). NPCs are never merged: two trainers can stand side by side.
+ns.MERGE_YARDS = 5
+
+-- Is there already an object of this kind this close? If not, this one is noted. near: the scan's
+-- grid, { ["mail:0:<cell x>:<cell y>"] = { { x, y }, ... } } in cells MERGE_YARDS wide.
+local function Taken(near, key, continent, x, y)
+	local r = ns.MERGE_YARDS
+	local cx, cy = math.floor(x / r), math.floor(y / r)
+	for dx = -1, 1 do
+		for dy = -1, 1 do
+			for _, p in ipairs(near[key .. ":" .. continent .. ":" .. (cx + dx) .. ":" .. (cy + dy)] or {}) do
+				if (p[1] - x) ^ 2 + (p[2] - y) ^ 2 < r * r then
+					return true
+				end
+			end
+		end
+	end
+	local cell = key .. ":" .. continent .. ":" .. cx .. ":" .. cy
+	near[cell] = near[cell] or {}
+	table.insert(near[cell], { x, y })
+	return false
+end
+
 -- Every spawn of one NPC or object, as spots of each of its kinds. Two spawns in the same yard are
 -- one. Each spot keeps uid (the same for every kind of one spawn: a map draws it once) and kinds
--- (all of them, for its tooltip).
-local function AddSpots(out, kinds, base, spawns)
+-- (all of them, for its tooltip). near (objects only): the scan's grid, for Taken.
+local function AddSpots(out, kinds, base, spawns, near)
 	if type(spawns) ~= "table" then
 		return
 	end
@@ -262,7 +287,7 @@ local function AddSpots(out, kinds, base, spawns)
 				if type(at) == "table" then
 					local continent, x, y = ns.WorldOf(area, at[1], at[2])
 					local uid = continent and ((base.npc and "n" or "o") .. base.id .. ":" .. continent .. ":" .. math.floor(x + 0.5) .. ":" .. math.floor(y + 0.5))
-					if continent and not seen[uid] then
+					if continent and not seen[uid] and not (near and Taken(near, kinds[1], continent, x, y)) then
 						seen[uid] = true
 						for _, key in ipairs(kinds) do
 							local spot = { kind = key, continent = continent, x = x, y = y, area = area, uid = uid, kinds = kinds }
@@ -324,7 +349,7 @@ local function ObjectStep(s, id)
 	if not key then
 		return
 	end
-	AddSpots(s.out, { key }, { id = id, object = true, name = shown }, Read(lib.Object.spawns, id))
+	AddSpots(s.out, { key }, { id = id, object = true, name = shown }, Read(lib.Object.spawns, id), s.near)
 end
 
 local function Finish()
@@ -437,7 +462,7 @@ local function Begin()
 	ns.folkMissing = nil
 	HookLocale(lib)
 	local ok, ids = pcall(lib.Npc.GetAllIds)
-	scan = { lib = lib, enum = flags, ids = ok and type(ids) == "table" and ids or {}, i = 0, phase = "npc", out = {}, objects = ObjectKinds(), sellers = Sellers(lib) }
+	scan = { lib = lib, enum = flags, ids = ok and type(ids) == "table" and ids or {}, i = 0, phase = "npc", out = {}, objects = ObjectKinds(), sellers = Sellers(lib), near = {} }
 	if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
 		scan.ticker = C_Timer.NewTicker(0.01, Tick)
 	else

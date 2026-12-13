@@ -67,7 +67,7 @@ function readForeverDB(dir) {
 }
 
 // ForeverDB_Helper's Dungeons.lua: [map]={n=..., lv={min,max}, lvSrc=..., bosses={{n=..., enc=<encounter id>, ...}, ...}}
-// -> Map(map -> { name, enc: Map(encId -> boss name), lv: [min, max] or null, lvSrc }). lvSrc "f": the levels are the
+// -> Map(map -> { name, enc: Map(encId -> boss name), lv: [min, max] or null, lvSrc, wings: [{ name, lv }] }). lvSrc "f": the levels are the
 // Forever client's (the file's legend: s seen in Forever, c client clue, f the Forever client, b Blizzard).
 function readHelper(dir) {
   const text = read(dir, "ForeverDB_Helper", "Data", "Dungeons.lua");
@@ -77,9 +77,23 @@ function readHelper(dir) {
     const b = m[4].match(/bosses=\{(.*?)\}\},/) || m[4].match(/bosses=\{(.*)/);
     for (const e of (b ? b[1] : "").matchAll(/\{n="((?:[^"\\]|\\.)*)",enc=(\d+)/g)) enc.set(+e[2], unq(e[1]));
     const lv = m[4].match(/^[^{]*?,lv=\{(\d+),(\d+)\},lvSrc="(\w*)"/); // the record's own lv (wings carry theirs later)
-    out.set(+m[1], { name: unq(m[2]), kind: m[3], enc, lv: lv ? [+lv[1], +lv[2]] : null, lvSrc: lv ? lv[3] : "" });
+    const w = m[4].match(/wings=\{(.*?)\}\},/);
+    const wings = [];
+    for (const x of (w ? w[1] : "").matchAll(/\{n="((?:[^"\\]|\\.)*)",lv=\{(\d+),(\d+)\}/g)) wings.push({ name: unq(x[1]), lv: [+x[2], +x[3]] });
+    out.set(+m[1], { name: unq(m[2]), kind: m[3], enc, lv: lv ? [+lv[1], +lv[2]] : null, lvSrc: lv ? lv[3] : "", wings });
   }
   return out;
+}
+
+// An instance's levels, [min, max] or null: the Forever client's, from ForeverDB_Helper (lvSrc "f"), else
+// ForeverDB's Loot.lua. Loot Browser and Dungeon Entrances both read them here, so they show the same.
+function levelsOf(helper, fdb, map) {
+  const h = helper.get(map);
+  if (h && h.lv && h.lvSrc === "f") return h.lv;
+  const fi = fdb.insts.get(map);
+  const m = fi && fi.lv.match(/^(\d+)(?:-(\d+))?$/);
+  if (m) return [+m[1], +(m[2] || m[1])];
+  return null;
 }
 
 // ForeverDB_Helper's Raids.lua: Forever's raids, {key=..., n="<name>", ..., dungeon=<map>, size=..., lv=..., ...} each
@@ -293,4 +307,4 @@ function attPlaced(att) {
 // more is a world drop, not a boss drop (the Scroll of Imbue drops, Forever's Plans and Patterns).
 const SEEN_WIDE = 3;
 
-module.exports = { readForeverDB, readHelper, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, fdbSeenIn, attPlaced, SEEN_WIDE };
+module.exports = { readForeverDB, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, fdbSeenIn, attPlaced, SEEN_WIDE };

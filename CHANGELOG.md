@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.45.4
+
+- **Dungeon Entrances: levels on hover.** A dungeon or raid pin now says its levels, "Dungeon,
+  levels 15-24" or "Raid, level 60", the same levels Loot Browser shows. Scarlet Monastery, Dire
+  Maul and Blackrock Spire list each wing's levels too, and `/kwe` names them in its lines.
+- **Map Icons: a dungeon's levels on hover,** on the world map and the minimap, with each wing's
+  for Scarlet Monastery, Dire Maul and Blackrock Spire.
+- **Map Icons: the world map button's icon sits centered.** Its parchment sat toward the top left.
+- **Map Icons: no doubled mailboxes.** QuestieDB lists some mailboxes twice, a few yards apart, so
+  Stormwind showed pairs of icons on one spot. Mailboxes, forges, anvils and meeting stones of one
+  kind within 5 yards of each other are now one icon: Stormwind's 48 are 42.
+
 ## 0.45.3
 
 - **Loot Browser: health per 5 sec is not mana.** Upgrades read an item's "Restores 15 health per

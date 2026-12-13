@@ -753,14 +753,7 @@ function classicInstance(inst) {
 }
 
 // Levels: the Forever client's, from ForeverDB_Helper (lvSrc "f"), else ForeverDB's Loot.lua, else classic-db's instance_template.
-const lvOf = (map) => {
-  const h = helper.get(map);
-  if (h && h.lv && h.lvSrc === "f") return h.lv;
-  const fi = fdb.insts.get(map);
-  const m = fi && fi.lv.match(/^(\d+)(?:-(\d+))?$/);
-  if (m) return [+m[1], +(m[2] || m[1])];
-  return null;
-};
+const lvOf = (map) => S.levelsOf(helper, fdb, map);
 const lvText = (inst) => lvOf(inst.map) || levels.get(inst.map) || [0, 0];
 const attAdds = []; // { npcs, item } from ATT, applied after every classic instance is built
 const results = [];

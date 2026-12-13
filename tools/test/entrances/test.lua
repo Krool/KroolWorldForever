@@ -137,6 +137,22 @@ for _, inst in ipairs(ns.Data.instances) do
 end
 check("data: nine doors placed from OpenMap's map", hand, 9)
 check("data: none missing", #ns.Data.missing, 0)
+local leveled, wingsOf = 0, {}
+for _, inst in ipairs(ns.Data.instances) do
+	local ok = type(inst.min) == "number" and type(inst.max) == "number" and inst.min >= 1 and inst.max >= inst.min and inst.max <= 60
+	leveled = leveled + (ok and 1 or 0)
+	wingsOf[inst.name] = inst
+end
+check("data: every instance has its levels (0.45.4)", leveled, 32)
+check("data: the levels are the client's, as Loot Browser shows (Wailing Caverns 15-24)", ns.Levels(wingsOf["Wailing Caverns"]), "15-24")
+check("data: a new dungeon's, from Blizzard's list (Alcaz Prison 48-53)", ns.Levels(wingsOf["Alcaz Prison"]), "48-53")
+check("data: Scarlet Monastery spans its wings", ns.Levels(wingsOf["Scarlet Monastery"]), "30-46")
+check("data: its four wings, lowest first", #wingsOf["Scarlet Monastery"].wings .. " " .. wingsOf["Scarlet Monastery"].wings[1].name, "4 Graveyard")
+check("data: Stratholme's two gates share a range, so no wings", wingsOf["Stratholme"].wings, nil)
+check("one level reads as one number", ns.Levels({ min = 60, max = 60 }), "60")
+check("no levels: nothing", ns.Levels({}), nil)
+check("no levels: the kind alone", ns.KindLevels({ raid = true }), "Raid")
+check("a raid of one level", ns.KindLevels(wingsOf["Molten Core"]), "Raid, level 60")
 
 -- ---------------------------------------------------------------- entrances
 
@@ -171,7 +187,7 @@ check("solid by default", pin.alpha, 1)
 check("a click goes through to the map", pin.clicks, false)
 local tip = Tip(pin)
 check("tooltip: its name", tip.title, "Deadmines")
-check("tooltip: a dungeon", has(tip.lines, "Dungeon"), true)
+check("tooltip: a dungeon and its levels", has(tip.lines, "Dungeon, levels 17-26"), true)
 check("tooltip: its zone", has(tip.lines, "Westfall"), true)
 ZoomMap(2)
 check("zoomed in: the pin shrinks against the canvas", pin.scale, 0.5)
@@ -190,7 +206,7 @@ check("a pin with dungeons and raids looks like a dungeon", pin.icon.atlas, "dun
 tip = Tip(pin)
 check("tooltip: a shared pin says what it holds", tip.title, "Dungeons and raids")
 check("tooltip: every door, by name", table.concat(tip.left, ","), "Blackrock Depths,Blackrock Spire,Blackwing Lair,Molten Core")
-check("tooltip: each one's kind", table.concat(tip.right, ","), "Dungeon,Dungeon,Raid,Raid")
+check("tooltip: each one's kind and levels", table.concat(tip.right, ","), "Dungeon 52-60,Dungeon 55-60,Raid 60,Raid 60")
 check("tooltip: the zone", has(tip.lines, "Searing Gorge"), true)
 OpenMap(1428)
 check("Burning Steppes: the same mountain", #Shown(), 1)
@@ -198,7 +214,20 @@ check("Burning Steppes: the same mountain", #Shown(), 1)
 OpenMap(1445)
 check("Dustwallow Marsh: Onyxia's Lair, Alcaz Prison, and Razorfen Downs at the map's edge", #Shown(), 3)
 check("a raid's icon", PinOf("Onyxia's Lair").icon.atlas, "raid")
-check("tooltip: a raid", has(Tip(PinOf("Onyxia's Lair")).lines, "Raid"), true)
+check("tooltip: a raid", has(Tip(PinOf("Onyxia's Lair")).lines, "Raid, level 60"), true)
+do -- a lone instance with wings lists them (Scarlet Monastery's door), between its kind and its zone
+	local sm
+	for _, e in ipairs(ns.Entrances()) do
+		if e.members[1].name == "Scarlet Monastery" then
+			sm = e
+		end
+	end
+	GameTooltip:Reset()
+	ns.Tip(UIParent, sm.members, sm)
+	check("tooltip: Scarlet Monastery's levels span its wings", has(GameTooltip.lines, "Dungeon, levels 30-46"), true)
+	check("tooltip: its wings, lowest first", table.concat(GameTooltip.left, ","), "Graveyard,Library,Armory,Cathedral")
+	check("tooltip: each wing's levels", table.concat(GameTooltip.right, ","), "30-38,33-41,36-44,38-46")
+end
 
 OpenMap(1439)
 check("Darkshore has no door", #Shown(), 0)
@@ -290,17 +319,17 @@ PlayerMapID = 1439
 PlayerPos = { 0.5, 0.5 }
 out = slash("")
 check("/kwe in a zone with none says so", has(out, "No dungeon or raid door in Darkshore"), true)
-check("/kwe names the nearest on the continent", has(out, "Nearest: Blackfathom Deeps |cffaaaaaa(Dungeon)|r, Ashenvale |cffaaaaaa(2,111 yards)|r"), true)
+check("/kwe names the nearest on the continent", has(out, "Nearest: Blackfathom Deeps |cffaaaaaa(Dungeon, levels 24-32)|r, Ashenvale |cffaaaaaa(2,111 yards)|r"), true)
 check("hub: how many", ns.HubStatus(), "32 dungeons and raids on the map")
 
 out = slash("all")
 check("/kwe all: the count", has(out, "28 dungeons and 4 raids (game data " .. ns.Data.build .. "):"), true)
-check("/kwe all: a raid's line", has(out, "Molten Core |cffaaaaaa(Raid)|r, Searing Gorge"), true)
-check("/kwe all: a new dungeon's line", has(out, "City of Dalaran |cffaaaaaa(Dungeon)|r"), true)
+check("/kwe all: a raid's line", has(out, "Molten Core |cffaaaaaa(Raid, level 60)|r, Searing Gorge"), true)
+check("/kwe all: a new dungeon's line", has(out, "City of Dalaran |cffaaaaaa(Dungeon, levels 28-35)|r"), true)
 check("/kwe all: no line for doors it lacks", has(out, "No door"), false)
 
 out = slash("molten")
-check("/kwe <name>: where it is", has(out, "Molten Core |cffaaaaaa(Raid)|r, Searing Gorge"), true)
+check("/kwe <name>: where it is", has(out, "Molten Core |cffaaaaaa(Raid, level 60)|r, Searing Gorge"), true)
 out = slash("razorfen")
 check("/kwe <name>: every match, nearest first", out[1]:find("Razorfen Kraul", 1, true) ~= nil and out[2]:find("Razorfen Downs", 1, true) ~= nil, true)
 check("/kwe <name>: how to mark it", has(out, "/kwe go razorfen marks it on your map"), true)
