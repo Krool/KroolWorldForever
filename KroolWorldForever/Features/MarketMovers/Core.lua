@@ -28,8 +28,10 @@ ns.KEEP_DAYS = 14 -- more than "usual" reads: saved history is the player's, not
 ns.LOOKBACK = 7 -- "usual" is the median over at most this many earlier days
 ns.SAME_SCAN = 60 -- seconds: a second callback this soon after a recorded scan is the same scan
 ns.TRADE_CLASS = 7 -- Enum.ItemClass.Tradegoods
--- Gear and the like: Container 1, Weapon 2, Armor 4, Quiver 11, Battlepet 17.
-ns.GEAR_CLASS = { [1] = true, [2] = true, [4] = true, [11] = true, [17] = true }
+-- Gear: Weapon 2, Armor 4, Battlepet 17. One weapon or armor id sells at many prices (random suffixes),
+-- so a day's lowest says nothing. Bags and quivers (Container 1, Quiver 11) have none: one Runecloth
+-- Bag is priced like the next, so they are recorded (0.47.3, owner: no graph for Runecloth Bag).
+ns.GEAR_CLASS = { [2] = true, [4] = true, [17] = true }
 ns.BAG_ROWS = 40 -- the My Bags list shows at most this many
 ns.TIMES = 5 -- a rise this many times the usual price or more reads "12x", not "+1100%"
 

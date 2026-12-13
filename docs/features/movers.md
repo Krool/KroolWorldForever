@@ -85,7 +85,9 @@ to eight, the days "usual" reads, to shrink the file; 0.30.4 put it back: prunin
 player's history, and that is not a size call to make for them.)
 
 **Left out when recording:**
-- gear (`C_Item.GetItemInfoInstant` classes 1 container, 2 weapon, 4 armor, 11 quiver, 17 battle pet);
+- gear (`C_Item.GetItemInfoInstant` classes 2 weapon, 4 armor, 17 battle pet): one weapon or armor id
+  sells at many prices (random suffixes). Bags and quivers (classes 1 and 11) are recorded since 0.47.3:
+  they have no suffix, and the owner looked for a Runecloth Bag's graph (2026-12-13);
 - battle pets (`itemKey.battlePetSpeciesID > 0`);
 - anything not listed;
 - any secret value.
@@ -210,7 +212,7 @@ Odds of selling at a price. It needs a model of sales; this record is two weeks 
 `tools/test/movers` covers:
 - what is a full scan: the query (text, class filter, filter, level range, secret), a broad search
   before any scan, a small house, still-paging browses, repeat callbacks, two scans in a minute;
-- what is recorded: gear, bags and pets left out; secret values skipped; vendor prices learned;
+- what is recorded: gear and pets left out, bags kept (and a bag's graph); secret values skipped; vendor prices learned;
 - the report: the median usual, the six lists, bag marks, ranking a halving against a rise, each
   option, the row cap and totals;
 - the record over time: a week's gap, pruning at two weeks, and separate faction records;

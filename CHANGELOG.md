@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.47.3
+
+- **Market Movers: bags and quivers have a price history.** They were left out with gear, so a
+  Runecloth Bag had no graph and no place in the report. Bags, quivers and ammo pouches have no
+  random suffix, so they are recorded now; the graph fills in from your next Auctionator scan. Weapons
+  and armor are still left out.
+
 ## 0.47.2
 
 - **Loot Browser: one school's spell damage counts only for its spells.** An item's "Increases damage
