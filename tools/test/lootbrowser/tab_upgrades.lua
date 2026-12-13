@@ -544,6 +544,206 @@ do
 	check("a mage sees the cloth helm and the mage-only one, not mail", rowWith(f.right, "29 Test Helm Cloth") ~= nil and rowWith(f.right, "29 Test Helm Mage") == nil, true)
 	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 
+	-- ------------------------------------------------------------ spec weights (owner, 2026-12-13)
+	do
+		local SW = ns.SpecWeights
+		check("spec weights are loaded", type(SW) == "table" and type(SW.specs) == "table" and type(SW.classes) == "table", true)
+		local badClass, badSpec, badUnit, badKey
+		local UNITKEY = { ["Attack Power"] = "ap", Agility = "agi", ["Spell Damage"] = "sd", Healing = "heal", Stamina = "sta" }
+		local KEYS = { str = 1, agi = 1, sta = 1, int = 1, spi = 1, armor = 1, ap = 1, sd = 1, heal = 1, mp5 = 1, crit = 1, hit = 1, def = 1, avoid = 1, dps = 1, dpsOff = 1, dpsRanged = 1 }
+		for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
+			local trees = SW.classes[c]
+			if type(trees) ~= "table" or #trees ~= 3 then
+				badClass = c
+			end
+			for _, keys in ipairs(trees or {}) do
+				for _, k in ipairs(keys) do
+					local s = SW.specs[k]
+					if type(s) ~= "table" or type(s.name) ~= "string" or not (s.role == "Damage" or s.role == "Healing" or s.role == "Tank") or type(s.from) ~= "string" or type(s.w) ~= "table" then
+						badSpec = k
+					elseif s.w[UNITKEY[s.unit] or "?"] ~= 1 then
+						badUnit = k
+					end
+					for wk in pairs(type(s) == "table" and s.w or {}) do
+						if not KEYS[wk] then
+							badKey = k .. "." .. wk
+						end
+					end
+				end
+			end
+		end
+		check("every class has its three trees", badClass, nil)
+		check("...each tree's spec a name, role, source and weights", badSpec, nil)
+		check("...counted in its unit (that stat weighs 1)", badUnit, nil)
+		check("...and only stats Upgrades reads", badKey, nil)
+		check("Druid's Feral tree is Cat, then Bear", table.concat(SW.classes.DRUID[2], ","), "feralcat,feralbear")
+		check("WoWSims' numbers: Arms hit 5.03, main-hand DPS 16.71", SW.specs.arms.w.hit == 5.03 and SW.specs.arms.w.dps == 16.71, true)
+		check("Fury has two-hander weights too (hit 5.17)", type(SW.specs.fury.twoHand) == "table" and SW.specs.fury.twoHand.w.hit, 5.17)
+		check("a spec WoWSims lacks says so", SW.specs.fire.note:find("no Mage weights", 1, true) ~= nil and SW.specs.restodruid.note:find("no Restoration Druid weights", 1, true) ~= nil, true)
+		check("the credit names WoWSims and its license", SW.credit:find("WoWSims", 1, true) ~= nil and SW.credit:find("MIT", 1, true) ~= nil, true)
+		local credited = false
+		for i, c in ipairs(ns.UPGRADES_CREDITS) do
+			credited = credited or (c == SW.credit and i == #ns.UPGRADES_CREDITS - 1)
+		end
+		check("...and the footer lists it, before the closing line", credited, true)
+
+		-- Forever's talent trees, the way its talent window reads them (out of order on purpose).
+		local realCT, realT, realSI = C_ClassTalents, C_Traits, C_SpecializationInfo
+		local Spent, Config = {}, 7
+		C_ClassTalents = { GetActiveConfigID = function()
+			return Config
+		end }
+		C_SpecializationInfo = {
+			GetActiveSpecGroup = function()
+				return 1
+			end,
+			GetCombatConfigIDForSpecGroup = function(g)
+				return g == 1 and 7 or nil
+			end,
+		}
+		C_Traits = {
+			GetConfigInfo = function(cfg)
+				return cfg == 7 and { treeIDs = { 1117 } } or nil
+			end,
+			GetGroupDisplayInfoByTreeID = function()
+				return { { groupID = 11670, orderIndex = 2, displayName = "Protection" }, { groupID = 11650, orderIndex = 0, displayName = "Arms" }, { groupID = 11657, orderIndex = 1, displayName = "Fury" } }
+			end,
+			GetGroupCurrencyInfo = function(cfg, ids)
+				local out = {}
+				for _, id in ipairs(ids) do
+					if Spent[id] then
+						out[#out + 1] = { traitNodeGroupID = id, currencyInfos = { { spent = Spent[id] } } }
+					end
+				end
+				return out
+			end,
+		}
+		Worn = { [1] = 900100 }
+		ns.RefreshWindow()
+		local mid = names(f.mid)
+		local at = 0
+		for i, n in ipairs(mid) do
+			at = n == "From Your Talents" and i or at
+		end
+		check("Weights: From Your Talents, then the class's specs, before the stats", at > 0 and table.concat({ mid[at + 1], mid[at + 2], mid[at + 3], mid[at + 4] }, ","), "Arms,Fury,Protection,From Your Gear")
+		check("...a spec row shows its role", plain(rowWith(f.mid, "Protection").right.text), "Tank")
+		check("no talent point yet: None Yet", plain(rowWith(f.mid, "From Your Talents").right.text), "None Yet")
+		check("...and nothing in Weights is picked", rowWith(f.mid, "From Your Talents").entry.selected or rowWith(f.mid, "Fury").entry.selected, false)
+		Spent = { [11650] = 5, [11657] = 21, [11670] = 0 }
+		click(f.mid, "From Your Talents")
+		check("From Your Talents: saved", ns.db.up.weights, "talents")
+		check("...names the tree with the most points", plain(rowWith(f.mid, "From Your Talents").right.text), "Fury")
+		check("...is the row picked, and From Your Gear is not", rowWith(f.mid, "From Your Talents").entry.selected == true and rowWith(f.mid, "From Your Gear").entry.selected == false, true)
+		check("...a stat row shows its weight (Fury's hit 1.69)", plain(rowWith(f.mid, "Hit").right.text), "1.69")
+		check("...and a stat Fury does not weigh shows nothing", plain(rowWith(f.mid, "Stamina").right.text), "")
+		do
+			local _, text = hover(rowWith(f.mid, "From Your Talents"))
+			check("...its tooltip names the tree and its points", text:find("Your talents lead in Fury (21 points)", 1, true) ~= nil, true)
+			_, text = hover(rowWith(f.mid, "Fury"))
+			check("a spec's tooltip: its stats by worth, biggest first", text:find("Main-Hand Weapon DPS 12.59, Off-Hand Weapon DPS 2.66, Critical Strike 2.26, Strength 2.2, Agility 1.7, Hit 1.69, Attack Power 1", 1, true) ~= nil, true)
+			check("...where they come from", text:find("WoWSims' Pre-BiS Fury weights", 1, true) ~= nil and text:find("wowsims.com/forever", 1, true) ~= nil, true)
+			check("...the hit cap", text:find("below the hit cap", 1, true) ~= nil, true)
+			check("...what it does not count", text:find("Not counted: ", 1, true) ~= nil and text:find("haste", 1, true) ~= nil, true)
+			check("...and that your talents lead there", text:find("Your talents lead here (21 points).", 1, true) ~= nil, true)
+			_, text = hover(rowWith(f.mid, "Hit"))
+			check("a stat's tooltip gives its worth to the spec", text:find("Fury: a point is worth 1.69 Attack Power.", 1, true) ~= nil, true)
+		end
+		-- Worn Helm: Strength 4 (8.8). Crit helm: 2% = 28 rating x 2.26 = 63.28, its mp5 worth nothing to Fury.
+		check("Fury scores by its weights (63.28 - 8.8 = +54)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+54")
+		check("...Stamina is worth nothing to it: the Stamina helm is no upgrade", rowWith(f.right, "30 Test Helm Two"), nil)
+		check("...an item's tooltip says the unit", flat(rowWith(f.right, "29 Test Helm Crit").entry.lines):find("In points of Attack Power, by Fury's weights.", 1, true) ~= nil, true)
+		local before = #Timers
+		Spent[11670] = 31
+		capture(function()
+			FireEvent("TRAIT_CONFIG_UPDATED", 7)
+		end)
+		check("a talent change refreshes the tab", #Timers, before + 1)
+		Timers[#Timers]()
+		check("...and follows the new lead: Protection", plain(rowWith(f.mid, "From Your Talents").right.text), "Protection")
+		check("...where Stamina counts: the Stamina helm is listed", rowWith(f.right, "30 Test Helm Two") ~= nil, true)
+
+		click(f.mid, "Fury")
+		check("a spec row picks that spec", ns.db.up.weights, "fury")
+		check("...it is picked, and From Your Talents is not", rowWith(f.mid, "Fury").entry.selected == true and rowWith(f.mid, "From Your Talents").entry.selected == false, true)
+		check("...whatever the talents lead", plain(rowWith(f.mid, "Hit").right.text), "1.69")
+		-- Weapons: main hand 12.59, off hand 2.66 a point of DPS (Fury, dual wield).
+		Worn[16], Worn[17] = 900103, 900104
+		click(f.left, "Off Hand")
+		check("off hand: weapon damage at the off hand's worth (26.4 + 6 x 2.66 = +42)", plain(rowWith(f.right, "29 Test One-Hander").right.text), "+42")
+		click(f.left, "Main Hand")
+		check("main hand: at the main hand's (26.4 + 75.54 - 73.95 = +28)", plain(rowWith(f.right, "29 Test One-Hander").right.text), "+28")
+		check("...a two-hander against both hands, each at its own worth (169.9 - 73.95 = +96)", plain(rowWith(f.right, "29 Test Two-Hander").right.text), "+96")
+		Worn[16], Worn[17] = 900020, nil
+		ns.RefreshWindow()
+		check("wearing a two-hander: Fury's two-hander weights (hit 5.17)", plain(rowWith(f.mid, "Hit").right.text), "5.17")
+		do
+			local _, text = hover(rowWith(f.mid, "Fury"))
+			check("...and its tooltip says so", text:find("With a two-handed weapon", 1, true) ~= nil, true)
+		end
+		Worn[16] = nil
+		click(f.left, "Head")
+
+		-- Another class: a spec saved by an alt (the choices are account-wide) follows this one's talents.
+		Class[1], Class[2], Class[3] = "Mage", "MAGE", 8
+		Spent = { [11657] = 11 }
+		ns.RefreshWindow()
+		check("a mage sees its own specs", rowWith(f.mid, "Fire") ~= nil and rowWith(f.mid, "Arms") == nil, true)
+		check("...a warrior's saved Fury counts as From Your Talents: Fire", plain(rowWith(f.mid, "From Your Talents").right.text) .. "|" .. tostring(rowWith(f.mid, "From Your Talents").entry.selected), "Fire|true")
+		check("...the caster weights (hit 1.18)", plain(rowWith(f.mid, "Hit").right.text), "1.18")
+		do
+			local _, text = hover(rowWith(f.mid, "Fire"))
+			check("...whose tooltip says WoWSims has no Mage weights", text:find("WoWSims has no Mage weights yet", 1, true) ~= nil, true)
+		end
+		Class[1], Class[2], Class[3] = "Druid", "DRUID", 11
+		Spent = { [11657] = 20 }
+		ns.RefreshWindow()
+		check("a druid's Feral talents score as Feral Cat", plain(rowWith(f.mid, "From Your Talents").right.text), "Feral Cat")
+		check("...with Feral Bear beside it", rowWith(f.mid, "Feral Bear") ~= nil, true)
+		do
+			local _, text = hover(rowWith(f.mid, "From Your Talents"))
+			check("...and the tooltip points to it", text:find("Pick Feral Bear below", 1, true) ~= nil, true)
+		end
+		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+
+		-- Before the first point From Your Talents follows the gear; secrets and missing calls change nothing.
+		ns.db.up.weights = "talents"
+		Spent = {}
+		ns.RefreshWindow()
+		check("no points: From Your Talents stays picked", ns.db.up.weights .. "|" .. tostring(rowWith(f.mid, "From Your Talents").entry.selected), "talents|true")
+		check("...and scores by the gear guess (Strength and Stamina ticked)", (rowWith(f.mid, "Strength").right.text or ""):find("common-icon-checkmark", 1, true) ~= nil, true)
+		check("...so the Stamina helm is listed", rowWith(f.right, "30 Test Helm Two") ~= nil, true)
+		do
+			local _, text = hover(rowWith(f.mid, "From Your Talents"))
+			check("...and the tooltip says why", text:find("No talent points spent yet", 1, true) ~= nil, true)
+		end
+		Spent = { [11657] = 21 }
+		Config = nil
+		ns.RefreshWindow()
+		check("no active config: the spec group's combat config is read", plain(rowWith(f.mid, "From Your Talents").right.text), "Fury")
+		Config = Secret()
+		local ok = pcall(ns.RefreshWindow)
+		check("a secret active config: the spec group's is read instead, no error", ok and plain(rowWith(f.mid, "From Your Talents").right.text), "Fury")
+		Config = 7
+		Spent = { [11657] = Secret() }
+		ok = pcall(ns.RefreshWindow)
+		check("...nor secret points", ok and plain(rowWith(f.mid, "From Your Talents").right.text), "None Yet")
+		C_Traits = nil
+		ok = pcall(ns.RefreshWindow)
+		check("...nor a client without the talent calls", ok and plain(rowWith(f.mid, "From Your Talents").right.text), "None Yet")
+		ns.db.up.weights = "nope"
+		ns.RefreshWindow()
+		check("a spec this build does not know is dropped", ns.db.up.weights, nil)
+		ns.db.up.weights = "fury"
+		click(f.mid, "Strength")
+		check("ticking a stat leaves the weights", ns.db.up.weights == nil and ns.db.up.guess == false, true)
+		ns.db.up.weights = "fury"
+		click(f.mid, "From Your Gear")
+		check("...and so does From Your Gear", ns.db.up.weights == nil and ns.db.up.guess == true, true)
+		C_ClassTalents, C_Traits, C_SpecializationInfo = realCT, realT, realSI
+		Worn = {}
+		ns.RefreshWindow()
+	end
+
 	-- ------------------------------------------------------------ level 1, the cap, errors and secrets
 	Units.player.level = Secret()
 	local ok = pcall(ns.RefreshWindow)

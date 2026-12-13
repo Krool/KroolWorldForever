@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.47.0
+
+- **Loot Browser: spec weights in Upgrades.** A new Weights choice scores gear by what each stat is
+  worth to your spec. From Your Talents reads which talent tree has your most points and uses that
+  spec's weights, and follows your talents when you change them; or pick any spec of your class
+  (Druid's Feral is Cat or Bear) to gear for it. Damage, healing and tank weights come from
+  WoWSims for Forever, measured at level 60 on pre-raid gear: Fury rates hit, crit and Strength,
+  Protection rates Stamina, a healer Healing. Each stat shows its weight, and a spec's tooltip
+  lists its stats by worth, where its numbers come from and what Upgrades cannot count (haste,
+  expertise). Weapon damage counts at the worth of the hand it goes in. WoWSims has no weights
+  yet for Mages, Warlocks, Holy and Protection Paladins, and Restoration Druids and Shamans: those
+  use the nearest specs' weights and say so.
+
 ## 0.46.0
 
 - **Loot Browser: the enchants.** Crafting's Enchanting lists its 170 enchants, by the slot they

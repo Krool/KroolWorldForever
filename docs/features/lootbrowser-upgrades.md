@@ -37,7 +37,9 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
 - An empty list says why: no stat picked; nothing matches the search; nothing in the band (and which wider
   band has items, with the count); nothing better among N items; or a two-hander fills the off hand.
 - The search box filters the right pane by name (all words).
-- Choices are saved in `ns.db.up` = `{ band, slot, stats = { [key] = true }, guess }`.
+- Choices are saved in `ns.db.up` = `{ band, slot, stats = { [key] = true }, guess, weights }`; `weights` is
+  "talents", a spec key from SpecWeights.lua, or nil (the Stats pane's choice scores). They are account-wide: a
+  spec another class's character saved counts as "talents".
 
 ## Which items count
 
@@ -76,6 +78,51 @@ Weapon DPS 5. Forever's items give crit, hit and avoidance as rating (ItemSparse
 of 1,065 crit items give 14 per old 1%). The same weights for every class: the choice of stats is what
 makes it yours. The gain is the item's score minus the score of what it would replace (for Finger and
 Trinket the lower of the two; an empty slot scores 0).
+
+## Spec weights (0.47.0)
+
+Owner, 2026-12-13: "add another meta sort category on loot that looks at dominant tree and uses like something
+like icy veins or some consensus best stat priorities for classes? maybe weighting for each stat that comes from
+whatevers considered top dps or top healing or top tank basically". Icy Veins and Wowhead stay out (their terms
+forbid bulk copying). The weights come from WoWSims for Forever (github.com/wowsims/forever, MIT), the
+simulator built for this game: its stat weight presets, measured at level 60 on pre-raid gear.
+
+- **The pane:** a Weights section between Levels and Stats. "From Your Talents" (right: the spec it picks, or
+  "None Yet"), then each spec of your class in tree order with its role (Damage, Healing, Tank). Druid's Feral
+  tree is two rows, Feral Cat and Feral Bear; its talents pick Cat. With weights on, each stat row shows its
+  weight instead of a check mark, and its tooltip what a point is worth. Ticking a stat or From Your Gear
+  leaves the weights. An item's tooltip says the gain's unit ("In points of Attack Power, by Fury's weights.").
+- **The score:** weight x value over every stat the spec weighs, in the spec's unit: Attack Power for melee,
+  Agility for hunters, Spell Damage for casters, Healing for healers, Stamina for tanks (each preset divided by
+  that stat's weight). Weapon DPS is weighed by the hand it goes in (main hand, off hand, ranged slot), and a
+  two-hander is compared with the main hand at the main hand's worth plus the off hand at the off hand's.
+  Fury switches to its two-hander weights while you wear a two-hander.
+- **The talents:** Forever's three trees are groups of one trait tree; Upgrades reads them the way the game's
+  talent window does (Blizzard_PlayerSpells, `Camelot/ClassTalents`, forever branch): config
+  `C_ClassTalents.GetActiveConfigID()` (else `C_SpecializationInfo.GetCombatConfigIDForSpecGroup` of
+  `GetActiveSpecGroup()`), tree `C_Traits.GetConfigInfo(config).treeIDs[1]`, the trees
+  `GetGroupDisplayInfoByTreeID` sorted by `orderIndex`, points `GetGroupCurrencyInfo(config, groups)`'s
+  `currencyInfos[1].spent`. The most points wins (a tie: the earlier tree). `GetSpecialization` names only the
+  class in Forever. Refreshes on `TRAIT_CONFIG_UPDATED`, `PLAYER_TALENT_UPDATE`, `ACTIVE_COMBAT_CONFIG_CHANGED`.
+  Before the first point From Your Talents scores by the gear guess and says so. Forever's trees are the
+  classic ones in the classic order (TraitNodeGroupDisplayInfo against SkillLine at 71309; the generator's
+  header lists them). Not seen in game yet: that the read names the right tree.
+- **Which preset:** Arms, Fury (dual wield; Fury 2H with a two-hander), Protection Warrior (Balanced),
+  Retribution (Unsealed Wrath, WoWSims' default), Beast Mastery and Marksmanship (Turret: the ranged set),
+  Survival (Weave, measured on its Survival build), the rogue's Assassination, Combat (Sinister Strike) and
+  Subtlety, Discipline and Holy (single-target healing), Shadow, Elemental, Enhancement, Balance, Feral Cat
+  and Feral Bear. WoWSims has none yet for Mage, Warlock, Holy and Protection Paladin, and Restoration Druid and
+  Shaman: casters take Balance, Elemental and Shadow averaged; healers the two priest healing presets
+  averaged (which WoWSims set by hand, not measured); Protection Paladin Protection Warrior's. Each says so in
+  its tooltip.
+- **What it cannot count:** haste, expertise, armor penetration, spell penetration, block value, health per 5,
+  feral skill and the sim's physical damage bonus (each spec's tooltip lists its own). Haste and expertise are
+  on 4 and 8 of Forever's items (ItemSparse). Hit counts in full, though past the cap (8% melee) it is worth
+  next to nothing. A hunter's ranged AP items count as AP (melee plus ranged weight), and one school's spell
+  damage as spell damage; dodge's weight stands for Dodge, Parry, Block.
+- **The data:** `node tools\lootbrowser-data\gen-specweights.js <commit>` writes `SpecWeights.lua` from the
+  presets at a pinned commit (b493565, 2026-12-13; WoWSims changes daily). Credit: the tab's footer, NOTICE
+  and README.
 
 ## Where the stats come from (read at run time, not shipped)
 

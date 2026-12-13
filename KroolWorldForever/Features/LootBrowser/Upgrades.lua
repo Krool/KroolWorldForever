@@ -190,6 +190,95 @@ local function PlayerClass()
 	return type(token) == "string" and token or nil, type(id) == "number" and id or nil
 end
 
+-- The talent tree with the most points: { index = its place (1-3, the game's order), points }, or nil before the
+-- first point or when the game cannot say. Forever's three trees are groups of one trait tree, read the way its
+-- talent window reads them (Blizzard_PlayerSpells, Camelot/ClassTalents: GetGroupDisplayInfoByTreeID, then
+-- GetGroupCurrencyInfo's spent points). A tie goes to the earlier tree. Read once per refresh (S.tree).
+local function ReadTree()
+	local function Call(f, ...)
+		if type(f) ~= "function" then
+			return nil
+		end
+		local ok, v = pcall(f, ...)
+		if ok and not Secret(v) then
+			return v
+		end
+	end
+	local CT, T, SI = C_ClassTalents, C_Traits, C_SpecializationInfo
+	if type(CT) ~= "table" or type(T) ~= "table" then
+		return nil
+	end
+	local cfg = Call(CT.GetActiveConfigID)
+	if type(cfg) ~= "number" and type(SI) == "table" then
+		local group = Call(SI.GetActiveSpecGroup)
+		if type(group) == "number" then
+			cfg = Call(SI.GetCombatConfigIDForSpecGroup, group)
+		end
+	end
+	if type(cfg) ~= "number" then
+		return nil
+	end
+	local info = Call(T.GetConfigInfo, cfg)
+	local ids = type(info) == "table" and info.treeIDs
+	if Secret(ids) or type(ids) ~= "table" then
+		return nil
+	end
+	local tree = ids[1]
+	if Secret(tree) or type(tree) ~= "number" then
+		return nil
+	end
+	local groups = Call(T.GetGroupDisplayInfoByTreeID, tree)
+	if type(groups) ~= "table" then
+		return nil
+	end
+	local list = {}
+	for _, g in ipairs(groups) do
+		if not Secret(g) and type(g) == "table" then
+			local id, order = g.groupID, g.orderIndex
+			if not Secret(id) and not Secret(order) and type(id) == "number" and type(order) == "number" then
+				list[#list + 1] = { id = id, order = order }
+			end
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.order < b.order
+	end)
+	local wanted = {}
+	for i, g in ipairs(list) do
+		wanted[i] = g.id
+	end
+	local spent = {}
+	local cur = #wanted > 0 and Call(T.GetGroupCurrencyInfo, cfg, wanted)
+	for _, gi in ipairs(type(cur) == "table" and cur or {}) do
+		if not Secret(gi) and type(gi) == "table" then
+			local id, infos = gi.traitNodeGroupID, gi.currencyInfos
+			local c = not Secret(infos) and type(infos) == "table" and infos[1]
+			if not Secret(id) and type(id) == "number" and not Secret(c) and type(c) == "table" then
+				local n = c.spent
+				if not Secret(n) and type(n) == "number" then
+					spent[id] = n
+				end
+			end
+		end
+	end
+	local best, points = nil, 0
+	for i, g in ipairs(list) do
+		local n = spent[g.id] or 0
+		if n > points then
+			best, points = i, n
+		end
+	end
+	return best and { index = best, points = points } or nil
+end
+
+local function TopTree()
+	if S.tree == nil then
+		local ok, t = pcall(ReadTree)
+		S.tree = ok and t or false
+	end
+	return S.tree or nil
+end
+
 -- The player's skill in a profession (0: not learned, or the game cannot say). Read once per refresh.
 local function ProfSkill(name)
 	S.profs = S.profs or {}
@@ -510,7 +599,55 @@ local function Up()
 	if up.guess == nil then
 		up.guess = true -- the first time: the stats come from your gear
 	end
+	local SW = ns.SpecWeights
+	if up.weights ~= nil and not (up.weights == "talents" or (SW and type(up.weights) == "string" and SW.specs[up.weights])) then
+		up.weights = nil -- a spec this build does not know
+	end
 	return up
+end
+
+-- Your class's specs, flattened in tree order: { { key, tree = 1-3 }, ... } (Feral is two: Cat, then Bear).
+local function ClassSpecs(token)
+	local SW = ns.SpecWeights
+	local out = {}
+	for i, keys in ipairs(SW and SW.classes[token or ""] or {}) do
+		for _, key in ipairs(keys) do
+			out[#out + 1] = { key = key, tree = i }
+		end
+	end
+	return out
+end
+
+-- The weights in use, when Weights has a row picked: { w = { stat = weight per point }, spec, key, talents = true
+-- when it followed your talents }, or nil (the stats pane's choice scores). "From Your Talents" before the first
+-- talent point is nil too: RefreshUpgrades uses the gear guess then. A spec saved by another class's character
+-- (the choices are account-wide) counts as From Your Talents.
+local function Weights(up, ctx)
+	local SW = ns.SpecWeights
+	if not (SW and up.weights) then
+		return nil
+	end
+	local key = up.weights
+	local mine = false
+	for _, s in ipairs(ClassSpecs(ctx.token)) do
+		mine = mine or s.key == key
+	end
+	local talents = not mine
+	if talents then
+		local t = TopTree()
+		local trees = SW.classes[ctx.token or ""]
+		key = t and trees and trees[t.index] and trees[t.index][1]
+	end
+	local spec = key and SW.specs[key]
+	if not spec then
+		return nil
+	end
+	local src = ctx.twoHand and spec.twoHand or spec
+	local w = {}
+	for k, v in pairs(src.w) do
+		w[k] = v
+	end
+	return { w = w, spec = spec, key = key, talents = talents, twoHand = src ~= spec }
 end
 
 -- What the gear you wear gives: the stats that carry it. Returns { key = true }, { key = share (0..1) }, "gear"
@@ -780,12 +917,24 @@ end
 
 -- ---------------------------------------------------------------- scoring
 
-local function Score(stats, chosen)
+-- An item's worth for the chosen stats. chosen = { key = true } (each stat at its STATS worth) or the spec
+-- weights' { key = worth per point }, where weapon damage is worth dps in the main hand, dpsOff in the off hand
+-- and dpsRanged in the ranged slot (slotKey: the slot the item goes in).
+local function Score(stats, chosen, slotKey)
 	local t = 0
-	for key in pairs(chosen) do
+	for key, on in pairs(chosen) do
 		local st = STAT_BY_KEY[key]
 		if st and stats[key] then
-			t = t + st.w * stats[key]
+			local w = st.w
+			if type(on) == "number" then
+				w = on
+				if key == "dps" and slotKey == "off" then
+					w = chosen.dpsOff or 0
+				elseif key == "dps" and slotKey == "ranged" then
+					w = chosen.dpsRanged or 0
+				end
+			end
+			t = t + w * stats[key]
 		end
 	end
 	return t
@@ -818,7 +967,7 @@ local function Base(slot, inv, chosen)
 	if slot.key == "main" and inv == TWO_HAND then
 		local m, o = Worn(16), Worn(17)
 		if not o then
-			return { score = m and Score(m.stats, chosen) or 0, stats = m and m.stats, name = m and WornName(m) }
+			return { score = m and Score(m.stats, chosen, "main") or 0, stats = m and m.stats, name = m and WornName(m) }
 		end
 		local stats = {}
 		for _, w in ipairs({ m or { stats = {} }, o }) do
@@ -826,12 +975,14 @@ local function Base(slot, inv, chosen)
 				stats[k] = (stats[k] or 0) + v
 			end
 		end
-		return { score = Score(stats, chosen), stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o) }
+		-- Each hand at its own worth: an off-hand weapon's damage counts as off-hand damage.
+		local score = (m and Score(m.stats, chosen, "main") or 0) + Score(o.stats, chosen, "off")
+		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o) }
 	end
 	local best
 	for _, e in ipairs(slot.equip) do
 		local w = Worn(e)
-		local sc = w and Score(w.stats, chosen) or 0
+		local sc = w and Score(w.stats, chosen, slot.key) or 0
 		if not best or sc < best.score then
 			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil }
 		end
@@ -896,7 +1047,7 @@ local function CountUpgrades(slot, lo, hi, ctx, chosen, budget)
 		if c then
 			seen = seen + 1
 			bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
-			if Score(c, chosen) - bases[rec.inv].score > 0.0001 then
+			if Score(c, chosen, slot.key) - bases[rec.inv].score > 0.0001 then
 				n = n + 1
 			end
 		end
@@ -975,7 +1126,113 @@ local function LeftRows(up, kit, ctx, lo, hi, chosen)
 	return rows
 end
 
-local function MidRows(up, kit, L, source, shares)
+-- A weight for reading: 16.71, 2.2, 0.04.
+local function WFmt(n)
+	return (("%.2f"):format(n):gsub("0+$", ""):gsub("%.$", ""))
+end
+
+-- A spec's stats by worth, for its tooltip: "Hit 5.03, Main-Hand DPS 16.71, ..." (largest first).
+local function Priority(w)
+	local list = {}
+	for key, v in pairs(w) do
+		local name = (key == "dps" and "Main-Hand Weapon DPS") or (key == "dpsOff" and "Off-Hand Weapon DPS") or (key == "dpsRanged" and "Ranged Weapon DPS") or (STAT_BY_KEY[key] and STAT_BY_KEY[key].name)
+		if name and v >= 0.01 then
+			list[#list + 1] = { name = name, w = v }
+		end
+	end
+	table.sort(list, function(a, b)
+		if a.w ~= b.w then
+			return a.w > b.w
+		end
+		return a.name < b.name
+	end)
+	local out = {}
+	for _, e in ipairs(list) do
+		out[#out + 1] = e.name .. " " .. WFmt(e.w)
+	end
+	return table.concat(out, ", ")
+end
+
+-- A spec row's tooltip lines.
+local function SpecLines(spec, w, twoHand)
+	local lines = {
+		("%s. What a point of each stat is worth, in %s:"):format(spec.role, spec.unit),
+		Priority(w),
+		twoHand and spec.twoHand.from or spec.from,
+	}
+	if spec.note then
+		lines[#lines + 1] = spec.note
+	end
+	if (w.hit or 0) > 0 then
+		lines[#lines + 1] = "Hit is worth this much below the hit cap (8% for melee), and next to nothing past it: these weights count it in full."
+	end
+	if spec.schools then
+		lines[#lines + 1] = "One school's spell damage counts here as spell damage."
+	end
+	if spec.skip then
+		lines[#lines + 1] = ("Not counted: %s (Upgrades does not read them; few of Forever's items have them)."):format(spec.skip)
+	end
+	lines[#lines + 1] = ("Measured at level 60 on pre-raid gear by WoWSims for Forever (wowsims.com/forever, MIT), commit %s."):format(ns.SpecWeights.commit)
+	return lines
+end
+
+-- The Weights rows: From Your Talents, then each spec of your class.
+local function WeightRows(up, kit, ctx, W, rows)
+	local SW = ns.SpecWeights
+	local specs = ClassSpecs(ctx.token)
+	if not SW or #specs == 0 then
+		return
+	end
+	rows[#rows + 1] = { head = "Weights" }
+	local t = TopTree()
+	local trees = SW.classes[ctx.token]
+	local led = t and trees[t.index] and trees[t.index][1]
+	local ledSpec = led and SW.specs[led]
+	local mine = false
+	for _, s in ipairs(specs) do
+		mine = mine or s.key == up.weights
+	end
+	local lines
+	if ledSpec then
+		lines = { ("Your talents lead in %s (%d points): scores with its weights, and follows your talents when you change them."):format(ledSpec.name, t.points) }
+		local other = trees[t.index][2]
+		if other then
+			lines[#lines + 1] = ("These talents score as %s. Pick %s below for its weights instead."):format(ledSpec.name, SW.specs[other].name)
+		end
+	else
+		lines = { "No talent points spent yet: until you spend some, this follows your gear (From Your Gear)." }
+	end
+	lines[#lines + 1] = "Weights score every stat at its worth to the spec, instead of the stats you tick."
+	rows[#rows + 1] = {
+		text = "From Your Talents",
+		right = kit.DIM .. (ledSpec and ledSpec.name or "None Yet") .. "|r",
+		selected = up.weights ~= nil and not mine, -- another class's spec, saved by an alt, follows the talents too
+		onClick = Choose(function()
+			up.weights = "talents"
+		end),
+		onEnter = Tip("From Your Talents", lines),
+	}
+	for _, s in ipairs(specs) do
+		local spec = SW.specs[s.key]
+		local key = s.key
+		local twoHand = ctx.twoHand and spec.twoHand ~= nil
+		local specLines = SpecLines(spec, twoHand and spec.twoHand.w or spec.w, twoHand)
+		if key == led then
+			table.insert(specLines, 1, ("Your talents lead here (%d points)."):format(t.points))
+		end
+		rows[#rows + 1] = {
+			text = spec.name,
+			right = kit.DIM .. spec.role .. "|r",
+			selected = up.weights == key,
+			onClick = Choose(function()
+				up.weights = key
+			end),
+			onEnter = Tip(spec.name, specLines),
+		}
+	end
+end
+
+local function MidRows(up, kit, L, source, shares, ctx, W, chosen)
 	local rows = { { head = "Levels" } }
 	for i, b in ipairs(BANDS) do
 		local lo, hi = Range(b, L)
@@ -993,13 +1250,16 @@ local function MidRows(up, kit, L, source, shares)
 			}),
 		}
 	end
+	WeightRows(up, kit, ctx, W, rows)
 	rows[#rows + 1] = { head = "Stats" }
+	local gear = up.guess and not up.weights
 	rows[#rows + 1] = {
 		text = "From Your Gear",
-		right = up.guess and (UI.InlineAtlas(UI.ATLAS.ok, 12)) or "",
-		selected = up.guess,
+		right = gear and (UI.InlineAtlas(UI.ATLAS.ok, 12)) or "",
+		selected = gear,
 		onClick = Choose(function()
 			up.guess = true
+			up.weights = nil
 		end),
 		onEnter = Tip("From Your Gear", {
 			source == "class" and "Nothing you wear gave a number yet, so these are the usual stats for your class." or "Picks the stats that most of what you wear gives, and follows your gear when you change it.",
@@ -1009,17 +1269,31 @@ local function MidRows(up, kit, L, source, shares)
 	for _, st in ipairs(STATS) do
 		local key = st.key
 		local on = up.stats[key] and true or false
+		local right
+		if W then
+			local v = W.w[key]
+			right = v and v >= 0.01 and (kit.DIM .. WFmt(v) .. "|r") or ""
+		else
+			right = chosen[key] and (UI.InlineAtlas(UI.ATLAS.ok, 12)) or ""
+		end
 		rows[#rows + 1] = {
 			text = st.name,
-			right = on and (UI.InlineAtlas(UI.ATLAS.ok, 12)) or "",
+			right = right,
 			onClick = Choose(function()
 				up.guess = false
+				up.weights = nil
 				up.stats[key] = (not on) or nil
 			end),
 			onEnter = function()
 				GameTooltip:SetText(st.name, 1, 0.82, 0)
 				GameTooltip:AddLine(st.tip, 1, 1, 1, true)
-				if up.guess and shares[key] then
+				if W then
+					local v = W.w[key] or 0
+					local hands = key == "dps" and (" in the main hand (off hand %s, ranged %s)"):format(WFmt(W.w.dpsOff or 0), WFmt(W.w.dpsRanged or 0)) or ""
+					local text = v >= 0.01 and ("%s: a point is worth %s %s%s."):format(W.spec.name, WFmt(v), W.spec.unit, hands) or ("%s's weights give it nothing%s."):format(W.spec.name, hands)
+					GameTooltip:AddLine(text, 0.2, 1, 0.6, true)
+					GameTooltip:AddLine("Click to tick your own stats instead.", 1, 1, 1, true)
+				elseif gear and shares[key] then
 					GameTooltip:AddLine(("From your gear: %d%% of what it gives."):format(math.floor(shares[key] * 100 + 0.5)), 0.2, 1, 0.6, true)
 				end
 			end,
@@ -1029,9 +1303,12 @@ local function MidRows(up, kit, L, source, shares)
 end
 
 -- The per-stat lines of an item's tooltip: what it gives for each stat you chose, and what you have there.
-local function ItemLines(rec, stats, base, gain, wearLv)
+local function ItemLines(rec, stats, base, gain, wearLv, W)
 	local lines = {}
 	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
+	if W then
+		lines[#lines + 1] = ("In points of %s, by %s's weights."):format(W.spec.unit, W.spec.name)
+	end
 	lines[#lines + 1] = base.name and ("Compared with " .. base.name .. ".") or "Compared with an empty slot."
 	for _, st in ipairs(STATS) do
 		local v, b = stats[st.key], base.stats and base.stats[st.key]
@@ -1052,7 +1329,7 @@ end
 
 -- The right pane's rows. Returns how many score above what you wear, how many wait for the game, how many
 -- the band has, and the slot and band.
-local function RightRows(up, kit, ctx, query, chosen, rows)
+local function RightRows(up, kit, ctx, query, chosen, rows, W)
 	local slot = SLOT_BY_KEY[up.slot]
 	local band = BANDS[up.band]
 	if slot.key == "off" and ctx.twoHand then
@@ -1083,7 +1360,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows)
 		end
 		bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
 		local base = bases[rec.inv]
-		local gain = Score(stats, chosen) - base.score
+		local gain = Score(stats, chosen, slot.key) - base.score
 		if gain > 0.0001 then
 			scored[#scored + 1] = { rec = rec, stats = stats, gain = gain, base = base, wear = math.max(wear, rec.lv) }
 		end
@@ -1105,7 +1382,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows)
 		local id = e.rec.id
 		local owned = ns.Owned(id)
 		local srcs = SourceLines(e.rec)
-		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear)
+		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear, W)
 		all[#all + 1] = "From:"
 		for _, s in ipairs(srcs) do
 			if s.k then
@@ -1210,6 +1487,10 @@ local function Watch()
 	ns:RegisterEvent("ITEM_DATA_LOAD_RESULT", OnLoaded)
 	ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", OnWorn)
 	ns:RegisterEvent("PLAYER_LEVEL_UP", OnWorn)
+	-- Talent points spent, refunded or swapped (From Your Talents follows the tree with the most).
+	ns:RegisterEvent("TRAIT_CONFIG_UPDATED", OnWorn)
+	ns:RegisterEvent("PLAYER_TALENT_UPDATE", OnWorn)
+	ns:RegisterEvent("ACTIVE_COMBAT_CONFIG_CHANGED", OnWorn)
 end
 
 -- The window watches item loads from its first open (ns.Item asks the game for names no data file has).
@@ -1224,7 +1505,7 @@ end
 -- The tab's three lists and what to say when the right one is empty (Window.lua lays them out).
 function ns.RefreshUpgrades(frame, query)
 	Watch()
-	S.worn, S.profs, S.hide = nil, nil, nil
+	S.worn, S.profs, S.hide, S.tree = nil, nil, nil, nil
 	local kit = ns.WindowKit()
 	local d = D()
 	frame.left.title:SetText("Slots")
@@ -1237,12 +1518,20 @@ function ns.RefreshUpgrades(frame, query)
 	local L = PlayerLevel()
 	local ctx = Context(L)
 	local guessed, shares, source = Guess()
-	if up.guess and next(guessed) ~= nil then
-		up.stats = guessed
+	local W = Weights(up, ctx)
+	local chosen
+	if W then
+		chosen = W.w
+	elseif up.weights then
+		chosen = guessed -- From Your Talents before the first talent point: the gear guess
+	else
+		if up.guess and next(guessed) ~= nil then
+			up.stats = guessed
+		end
+		chosen = up.stats
 	end
-	local chosen = up.stats
 	local right = {}
-	local good, waiting, total, slot, band = RightRows(up, kit, ctx, query, chosen, right)
+	local good, waiting, total, slot, band = RightRows(up, kit, ctx, query, chosen, right, W)
 	frame.right.title:SetText(("%s, %s"):format(slot.name, band.name:lower()))
 	local empty
 	if slot.key == "off" and ctx.twoHand then
@@ -1257,8 +1546,15 @@ function ns.RefreshUpgrades(frame, query)
 		empty = ""
 	end
 	local lo, hi = Range(band, L)
-	return LeftRows(up, kit, ctx, lo, hi, chosen), MidRows(up, kit, L, source, shares), right, empty
+	return LeftRows(up, kit, ctx, lo, hi, chosen), MidRows(up, kit, L, source, shares, ctx, W, chosen), right, empty
 end
 
 ns.UPGRADES_NOTE = (D() and ns.TabData.upgrades.note) or "Gear that fits your class, scored on the stats you pick."
-ns.UPGRADES_CREDITS = (D() and ns.TabData.upgrades.credits) or {}
+ns.UPGRADES_CREDITS = {}
+for _, c in ipairs((D() and ns.TabData.upgrades.credits) or {}) do
+	ns.UPGRADES_CREDITS[#ns.UPGRADES_CREDITS + 1] = c
+end
+if ns.SpecWeights then
+	-- Before the closing "A gain is a guess" line.
+	table.insert(ns.UPGRADES_CREDITS, math.max(1, #ns.UPGRADES_CREDITS), ns.SpecWeights.credit)
+end

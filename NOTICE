@@ -102,7 +102,35 @@ those headers when you reuse a file.
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
 
-7. The WoW Forever client
+7. WoWSims for Forever (MIT License)
+   https://github.com/wowsims/forever (https://wowsims.com/forever), the WoW
+   Forever simulator: Loot Browser's spec weights, what a point of each stat is
+   worth to each talent tree, from its stat weight presets.
+   File: Features/LootBrowser/SpecWeights.lua (its header names the commit).
+
+   MIT License
+
+   Copyright (c) 2022 wowsims team
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+8. The WoW Forever client
    Names and numbers read from the game's own tables through wago.tools
    (https://wago.tools): recipes, items, maps, boat routes, dungeon doors, food
    buffs. These are Blizzard Entertainment's. World of Warcraft and WoW Forever

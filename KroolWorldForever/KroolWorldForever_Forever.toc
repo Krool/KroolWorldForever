@@ -96,6 +96,7 @@ Features\LootBrowser\TabPvP.lua
 Features\LootBrowser\TabSets.lua
 Features\LootBrowser\TabWorld.lua
 Features\LootBrowser\TabUpgrades.lua
+Features\LootBrowser\SpecWeights.lua
 Features\LootBrowser\LootBrowser.lua
 Features\LootBrowser\Catalog.lua
 Features\LootBrowser\Upgrades.lua
