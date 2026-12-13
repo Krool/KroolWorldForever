@@ -87,7 +87,9 @@ Trinket the lower of the two; an empty slot scores 0).
    `GetInventoryItem("player", slot)` for what you wear), by plain phrases, only for a stat the table did
    not give, never a line with "against", "when", "while" or "chance to ... on". A percent becomes rating
    (crit 14, hit 10, dodge 12, parry 15, block 10 per 1%). A line naming one school's spell damage counts as
-   Spell Damage. Every value is checked with `issecretvalue` first.
+   Spell Damage. A "per 5 sec" or "every 5 sec" line is Mana Per 5 Sec only when it names mana: health
+   back ("Restores 15 health per 5 sec.", Unbridled Leggings) counts nothing (before 0.45.3 it counted as
+   mana and ranked those leggings high). Every value is checked with `issecretvalue` first.
 3. Unsent items: `C_Item.RequestLoadItemDataByID`, at most 40 per pass, each id once. A run of
    `GET_ITEM_INFO_RECEIVED` / `ITEM_DATA_LOAD_RESULT` makes one `C_Timer.After(0.3)` refresh, which asks for
    the next 40. A load that fails (`success == false`) is asked for once more on the next pass, then

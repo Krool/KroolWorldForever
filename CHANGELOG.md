@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.3
+
+- **Loot Browser: health per 5 sec is not mana.** Upgrades read an item's "Restores 15 health per
+  5 sec." as 15 Mana Per 5 Sec, worth 30 points with that stat picked, so pants like Unbridled
+  Leggings ranked as an upgrade over better ones. Only a line that names mana counts as Mana Per 5
+  Sec now; health back counts nothing.
+
 ## 0.45.2
 
 - **Boats And Zeppelins: one round trip for the Southshore boat.** The Menethil and Auberdine pins

@@ -146,6 +146,8 @@ do
 		[900009] = { lines = {
 			{ leftText = "Equip: Improves your chance to get a critical strike by 2%." },
 			{ leftText = "Equip: Increases attack power by 40 against Undead." },
+			{ leftText = "Equip: Restores 15 health per 5 sec." },
+			{ leftText = "Equip: Restores 4 mana per 5 sec." },
 			{ leftText = Secret() },
 			{ leftText = "Use: Restores 100 health." },
 		} },
@@ -399,6 +401,12 @@ do
 	check("...a world drop is listed with Show World Drops off", plain(rowWith(f.right, "29 Test Helm Crit").sub.text), "World drop")
 	click(f.mid, "Attack Power")
 	check("...an 'against Undead' line and a secret line add nothing", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+28")
+	click(f.mid, "Mana Per 5 Sec")
+	-- Unbridled Leggings (2026-12-12) ranked on their health per 5 sec, read as mana.
+	check("Mana Per 5 Sec: the mana line's 4 counts twice, the health per 5 line not at all (28 + 8 = +36)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+36")
+	click(f.mid, "Critical Strike")
+	click(f.mid, "Attack Power")
+	check("...with Mana Per 5 Sec alone, +8", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+8")
 	click(f.mid, "From Your Gear")
 
 	-- ------------------------------------------------------------ weapons: two-handers, the off hand

@@ -284,8 +284,11 @@ local function EquipLine(text, have, into)
 		add("heal")
 	elseif text:find("damage", 1, true) and (text:find("spell", 1, true) or text:find("magic", 1, true)) then
 		add("sd")
-	elseif text:find("per 5", 1, true) then
-		add("mp5")
+	elseif text:find("per 5", 1, true) or text:find("every 5", 1, true) then
+		-- Mana back is Mana Per 5 Sec. Health back ("Restores 15 health per 5 sec.") is no stat here: it counts nothing.
+		if text:find("mana", 1, true) then
+			add("mp5")
+		end
 	elseif text:find("critical strike", 1, true) then
 		add("crit", PER_PCT.crit)
 	elseif text:find("chance to hit", 1, true) or text:find("hit rating", 1, true) then
