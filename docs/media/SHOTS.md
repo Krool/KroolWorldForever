@@ -18,11 +18,14 @@ off the tooltip text. Full screen is fine: cropping is the agent's job. Take too
 from crowds: tooltips are see-through, and a player's floating name behind one cannot be cropped
 out (the first Copper Bar shot was skipped for that, 2026-11-15).
 
-Tick a line when its shot is in `docs/media/`.
+Tick a line when its shot is in `docs/media/` (or, for the older KW pages, uploaded to CurseForge).
+
+**Still empty on CurseForge (2026-12-12):** KW Rare Alert, KW Quest Reward Value, KW One-Button
+Fishing, KW Dungeon Entrances and KW Map Icons have no images at all. Take those first.
 
 ## Krool World Forever (bundle)
-- [ ] The hub (`/kw`), all 14 cards visible (the current shot predates Reagent Uses, Market Movers
-      and Boats And Zeppelins).
+- [ ] The hub (`/kw`), all 18 cards visible (the current shot predates Reagent Uses, Market Movers,
+      Boats And Zeppelins, Food Reminder, Loot Browser and Map Icons).
 - [ ] The Characters list (`/kw chars`).
 
 ## Quest Trash
@@ -31,7 +34,7 @@ Tick a line when its shot is in `docs/media/`.
 - [ ] The `/fqt` window with items in Can Delete and Keep.
 
 ## Kill Value
-- [ ] A creature tooltip with its kill value and drops.
+- [x] A creature tooltip with its kill value and drops.
 - [ ] `/fkv` breakdown in chat for a target.
 
 ## Setups
@@ -66,7 +69,8 @@ Tick a line when its shot is in `docs/media/`.
 - [ ] The card beside open bags, the coin on its item.
 
 ## Quest Reward Value
-- [ ] A quest's reward choices with the coin on the best one.
+- [ ] A quest's reward choices with the coin on the best one (the owner's first shot showed the old
+  copper coin, gold since 0.30.5: retake).
 
 ## One-Button Fishing
 - [ ] Fishing with the line out (the key's tooltip or `/kwfish` in chat).
@@ -80,3 +84,28 @@ Tick a line when its shot is in `docs/media/`.
 - [x] The continent map with its docks (Eastern Kingdoms; the small grey icons and quest marks are
   Questie's, and the caption says so).
 - [ ] A zeppelin tower's tooltip (Orgrimmar: one pin, two destinations).
+
+## Food Reminder
+- [x] The reminder card (on its CurseForge page).
+
+## Market Movers
+- [x] Open bags with the movers marked (on its CurseForge page).
+
+## Loot Browser
+- [x] Dungeons with a drop's tooltip, Upgrades, Crafting, Factions and World Drops.
+
+## Dungeon Entrances
+- [ ] A zone map with a dungeon door's pin and its tooltip (Westfall: The Deadmines).
+- [ ] A continent map with the dungeon and raid pins.
+
+## Map Icons
+- [ ] A city map with the townsfolk icons (needs QuestieDB): Stormwind or Orgrimmar.
+- [ ] The minimap with a few icons near (a mailbox, an innkeeper, a flight master).
+
+## Transmog Light (held)
+- [x] Its tooltip before the first Transmogrifier visit (Not Known Yet).
+- [ ] The light in the Character panel, on and off.
+
+## Flight Times (held)
+- [x] The flight map tooltip with the time under the cost (Astranaar).
+- [ ] The same map once the grey undiscovered points show.
