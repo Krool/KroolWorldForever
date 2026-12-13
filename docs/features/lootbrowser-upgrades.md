@@ -118,8 +118,9 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
 - **What it cannot count:** haste, expertise, armor penetration, spell penetration, block value, health per 5,
   feral skill and the sim's physical damage bonus (each spec's tooltip lists its own). Haste and expertise are
   on 4 and 8 of Forever's items (ItemSparse). Hit counts in full, though past the cap (8% melee) it is worth
-  next to nothing. A hunter's ranged AP items count as AP (melee plus ranged weight), and one school's spell
-  damage as spell damage; dodge's weight stands for Dodge, Parry, Block.
+  next to nothing. A hunter's ranged AP items count as AP (melee plus ranged weight), and each school's spell
+  damage at the sim's worth for it (0.47.2: see the Equip lines above); dodge's weight stands for Dodge,
+  Parry, Block.
 - **The data:** `node tools\lootbrowser-data\gen-specweights.js <commit>` writes `SpecWeights.lua` from the
   presets at a pinned commit (b493565, 2026-12-13; WoWSims changes daily). Credit: the tab's footer, NOTICE
   and README.
@@ -139,8 +140,17 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
    spell's bonus ("of your Holy Shock"), a pet's or an enemy's stat, "against", "when", "while", "in
    ... areas", expertise, "damage every time you block", "Spell Damage received". A percent becomes rating
    (crit 14, hit 10, dodge 12, parry 15, block 10 per 1%). "Increases healing done by up to X and damage
-   done by up to Y" is healing X, spell damage Y. School damage lines (Fire, Frost, ...) count the largest
-   once, since a spell has one school. Health back ("Restores 15 health per 5 sec.", Unbridled Leggings)
+   done by up to Y" is healing X, spell damage Y. A school damage line ("Increases damage done by Shadow
+   spells and effects by up to 21.") is that school's stat (`sdShadow` and so on; a line listed twice counts
+   once). Since 0.47.2 it counts only for spells of that school: Shadoweave Mask's Shadow damage scored as
+   Spell Damage for a Shaman (owner, 2026-12-13). Spec weights weigh each school (WoWSims': Elemental's Fire
+   0.31 and Nature 0.69, Balance's Arcane 0.62 and Nature 0.38, Enhancement's Fire and Nature 0.69 each,
+   Retribution's Holy 1.59, Shadow's Shadow 1); the specs with borrowed caster weights take their own school
+   at a full point (Arcane, Fire and Frost mages; Shadow for Affliction and Demonology; Shadow and Fire for
+   Destruction). Ticked Spell Damage counts the largest of your spells' schools: the spec in use (or the one
+   your talents lead) if it has schools, else every school of your class's specs (`MySchools`; a Shaman's
+   Fire and Nature, none for a warrior, rogue or hunter). The item's tooltip names a school that does not
+   count and why; the Spell Damage row's tooltip lists the schools that do. Health back ("Restores 15 health per 5 sec.", Unbridled Leggings)
    counts nothing (before 0.45.3 it counted as mana). Ranged hit and ranged attack power
    (`ITEM_MOD_RANGED_ATTACK_POWER_SHORT`) count for a hunter only. `ITEM_MOD_EXTRA_ARMOR_SHORT` (bonus
    armor) counts as armor. Every value is checked with `issecretvalue` first.

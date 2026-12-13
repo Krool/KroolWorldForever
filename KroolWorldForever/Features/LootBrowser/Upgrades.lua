@@ -75,7 +75,7 @@ local STATS = {
 	{ key = "spi", name = "Spirit", w = 1, tip = "Health and mana regeneration out of combat." },
 	{ key = "armor", name = "Armor", w = 0.1, tip = "Less physical damage taken. Worth a tenth of a point of Strength, since it comes in hundreds." },
 	{ key = "ap", name = "Attack Power", w = 0.5, tip = "Melee and ranged damage." },
-	{ key = "sd", name = "Spell Damage", w = 1, tip = "Damage of your spells. Spell power counts, and so does one school's damage." },
+	{ key = "sd", name = "Spell Damage", w = 1, tip = "Damage of your spells. Spell power counts, and so does one school's damage when your spells are of that school (a Shaman's Nature and Fire, not Shadow)." },
 	{ key = "heal", name = "Healing", w = 1, tip = "Healing of your spells (spell power counts)." },
 	{ key = "mp5", name = "Mana Per 5 Sec", w = 2, tip = "Mana back during a fight." },
 	{ key = "crit", name = "Critical Strike", w = 1, tip = "Critical strike rating: 14 is 1% more crits." },
@@ -87,6 +87,22 @@ local STATS = {
 local STAT_BY_KEY = {}
 for _, s in ipairs(STATS) do
 	STAT_BY_KEY[s.key] = s
+end
+-- One school's spell damage ("Increases damage done by Shadow spells and effects by up to 21."): a stat of its own,
+-- since it counts only for spells of that school. Shadoweave Mask's Shadow damage counted for a Shaman (owner,
+-- 2026-12-13). Spec weights give each school its worth (WoWSims': Elemental's Fire 0.31 and Nature 0.69, Shadow
+-- nothing); ticked Spell Damage counts the largest of your spells' schools (S.schools, MySchools).
+local SCHOOLS = {
+	{ key = "sdArcane", word = "arcane", name = "Arcane" },
+	{ key = "sdFire", word = "fire", name = "Fire" },
+	{ key = "sdFrost", word = "frost", name = "Frost" },
+	{ key = "sdHoly", word = "holy", name = "Holy" },
+	{ key = "sdNature", word = "nature", name = "Nature" },
+	{ key = "sdShadow", word = "shadow", name = "Shadow" },
+}
+local SCHOOL_BY_KEY, SCHOOL_BY_WORD, ALL_SCHOOLS = {}, {}, {}
+for _, sc in ipairs(SCHOOLS) do
+	SCHOOL_BY_KEY[sc.key], SCHOOL_BY_WORD[sc.word], ALL_SCHOOLS[sc.key] = sc, sc, true
 end
 -- Resistances are left out: the game's stat table gives them but they matter at the end of the game, not on the way.
 
@@ -161,6 +177,7 @@ local NAMELESS = { q = "A quest", V = "A vendor", x = "A container", o = "An obj
 -- ---------------------------------------------------------------- the game's side
 
 local S = { cache = {}, requested = {}, inflight = {}, retried = {}, dead = {}, zones = {}, parsed = {} }
+local SchoolPart, SchoolNames -- (defined with the scoring and the panes)
 
 local function D()
 	local d = ns.TabData and ns.TabData.upgrades
@@ -354,8 +371,8 @@ end
 
 -- One "Equip:" line (lowercased, prefix off) into the stats the game's table did not have. Whole-line
 -- wordings only (a line the list does not know scores nothing), and a percent becomes rating (PER_PCT).
--- school: the largest one-school damage line so far, { n = }; hunter: ranged stats count.
-local function EquipLine(text, have, into, school, hunter)
+-- hunter: ranged stats count.
+local function EquipLine(text, have, into, hunter)
 	text = text:match("^%s*(.-)%s*$")
 	local N = "(%d+%.?%d*)"
 	local function add(k, v, per)
@@ -399,12 +416,13 @@ local function EquipLine(text, have, into, school, hunter)
 		add("heal", a)
 		return add("sd", b)
 	end
-	-- One school's damage: a spell has one school, so the largest line counts, once (see TooltipStats).
-	a, b = text:match("^increases damage done by %a+ spells and effects by up to " .. N .. "%.")
+	-- One school's damage, as that school's stat (SCHOOLS). A line listed twice counts once.
+	a, b = text:match("^increases damage done by (%a+) spells and effects by up to " .. N .. "%.")
 	if a then
-		a = tonumber(a)
-		if a and a > school.n then
-			school.n = a
+		local sc = SCHOOL_BY_WORD[a]
+		b = tonumber(b)
+		if sc and b and b > (into[sc.key] or 0) then
+			into[sc.key] = b
 		end
 		return
 	end
@@ -452,19 +470,15 @@ local function TooltipStats(data, have)
 		return into
 	end
 	local prefix = type(ITEM_SPELL_TRIGGER_ONEQUIP) == "string" and ITEM_SPELL_TRIGGER_ONEQUIP or "Equip:"
-	local school = { n = 0 }
 	-- Ranged hit and ranged attack power are a hunter's; no class known counts them for nobody.
 	local hunter = PlayerClass() == "HUNTER"
 	for _, line in ipairs(data.lines) do
 		if not Secret(line) and type(line) == "table" then
 			local text = line.leftText
 			if not Secret(text) and type(text) == "string" and text:sub(1, #prefix) == prefix then
-				EquipLine(text:sub(#prefix + 1):lower(), have, into, school, hunter)
+				EquipLine(text:sub(#prefix + 1):lower(), have, into, hunter)
 			end
 		end
-	end
-	if school.n > 0 and have.sd == nil then
-		into.sd = (into.sd or 0) + school.n
 	end
 	return into
 end
@@ -650,6 +664,48 @@ local function Weights(up, ctx)
 	return { w = w, spec = spec, key = key, talents = talents, twoHand = src ~= spec }
 end
 
+-- The schools your spells are: the spec's in use (its weights, else the one your talents lead), else every
+-- school of your class's specs (none for a warrior, rogue or hunter). { sdFire = true, ... }; every school while
+-- the class is not known.
+local function MySchools(ctx, W)
+	local SW = ns.SpecWeights
+	if not (SW and ctx.token and SW.classes[ctx.token]) then
+		return ALL_SCHOOLS
+	end
+	local spec = W and W.spec
+	if not spec then
+		local t = TopTree()
+		local trees = SW.classes[ctx.token]
+		local key = t and trees[t.index] and trees[t.index][1]
+		spec = key and SW.specs[key]
+	end
+	local out = {}
+	for _, k in ipairs(spec and spec.schools or {}) do
+		out[k] = true
+	end
+	if next(out) then
+		return out
+	end
+	for _, s in ipairs(ClassSpecs(ctx.token)) do
+		for _, k in ipairs(SW.specs[s.key].schools or {}) do
+			out[k] = true
+		end
+	end
+	return out
+end
+
+-- An item's one-school damage that counts as spell damage: the largest of your spells' schools (a spell has one).
+SchoolPart = function(stats)
+	local best = 0
+	for key in pairs(S.schools or ALL_SCHOOLS) do
+		local v = stats[key]
+		if type(v) == "number" and v > best then
+			best = v
+		end
+	end
+	return best
+end
+
 -- What the gear you wear gives: the stats that carry it. Returns { key = true }, { key = share (0..1) }, "gear"
 -- or "class" (nothing worn gave a number: the class's usual stats). Armor goes with the class and weapon
 -- damage with the weapon, so neither leads; a fighter's guess takes weapon damage too.
@@ -663,6 +719,11 @@ local function Guess()
 				total[key] = (total[key] or 0) + v * st.w
 				sum = sum + v * st.w
 			end
+		end
+		local part = w and SchoolPart(w.stats) or 0 -- (your spells' school damage is spell damage)
+		if part > 0 then
+			total.sd = (total.sd or 0) + part * STAT_BY_KEY.sd.w
+			sum = sum + part * STAT_BY_KEY.sd.w
 		end
 	end
 	local picks, shares, order = {}, {}, {}
@@ -920,8 +981,11 @@ end
 -- An item's worth for the chosen stats. chosen = { key = true } (each stat at its STATS worth) or the spec
 -- weights' { key = worth per point }, where weapon damage is worth dps in the main hand, dpsOff in the off hand
 -- and dpsRanged in the ranged slot (slotKey: the slot the item goes in).
+-- One school's damage: spec weights with schools (sdFire = ...) weigh each, as WoWSims does; otherwise Spell
+-- Damage counts the largest of your spells' schools (SchoolPart).
 local function Score(stats, chosen, slotKey)
 	local t = 0
+	local weighed = false
 	for key, on in pairs(chosen) do
 		local st = STAT_BY_KEY[key]
 		if st and stats[key] then
@@ -935,9 +999,25 @@ local function Score(stats, chosen, slotKey)
 				end
 			end
 			t = t + w * stats[key]
+		elseif SCHOOL_BY_KEY[key] and type(on) == "number" then
+			weighed = true
+			t = t + on * (stats[key] or 0)
 		end
 	end
+	if not weighed and chosen.sd then
+		t = t + (type(chosen.sd) == "number" and chosen.sd or STAT_BY_KEY.sd.w) * SchoolPart(stats)
+	end
 	return t
+end
+
+-- Does one school's damage count in these weights or stats?
+local function SchoolCounts(key, chosen)
+	for k, v in pairs(chosen) do
+		if SCHOOL_BY_KEY[k] and type(v) == "number" then
+			return (tonumber(chosen[key]) or 0) > 0
+		end
+	end
+	return (S.schools or ALL_SCHOOLS)[key] == true
 end
 
 local function Fmt(n)
@@ -1131,11 +1211,30 @@ local function WFmt(n)
 	return (("%.2f"):format(n):gsub("0+$", ""):gsub("%.$", ""))
 end
 
+-- "Fire and Nature" for a list of school keys, or nil for none.
+SchoolNames = function(keys)
+	local names = {}
+	for _, sc in ipairs(SCHOOLS) do
+		for _, k in ipairs(keys or {}) do
+			if k == sc.key then
+				names[#names + 1] = sc.name
+			end
+		end
+	end
+	if #names == 0 then
+		return nil
+	end
+	if #names == 1 then
+		return names[1]
+	end
+	return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
+
 -- A spec's stats by worth, for its tooltip: "Hit 5.03, Main-Hand DPS 16.71, ..." (largest first).
 local function Priority(w)
 	local list = {}
 	for key, v in pairs(w) do
-		local name = (key == "dps" and "Main-Hand Weapon DPS") or (key == "dpsOff" and "Off-Hand Weapon DPS") or (key == "dpsRanged" and "Ranged Weapon DPS") or (STAT_BY_KEY[key] and STAT_BY_KEY[key].name)
+		local name = (key == "dps" and "Main-Hand Weapon DPS") or (key == "dpsOff" and "Off-Hand Weapon DPS") or (key == "dpsRanged" and "Ranged Weapon DPS") or (STAT_BY_KEY[key] and STAT_BY_KEY[key].name) or (SCHOOL_BY_KEY[key] and (SCHOOL_BY_KEY[key].name .. " Spell Damage"))
 		if name and v >= 0.01 then
 			list[#list + 1] = { name = name, w = v }
 		end
@@ -1167,7 +1266,7 @@ local function SpecLines(spec, w, twoHand)
 		lines[#lines + 1] = "Hit is worth this much below the hit cap (8% for melee), and next to nothing past it: these weights count it in full."
 	end
 	if spec.schools then
-		lines[#lines + 1] = "One school's spell damage counts here as spell damage."
+		lines[#lines + 1] = ("One school's spell damage counts only for %s spells."):format(SchoolNames(spec.schools))
 	end
 	if spec.skip then
 		lines[#lines + 1] = ("Not counted: %s (Upgrades does not read them; few of Forever's items have them)."):format(spec.skip)
@@ -1296,6 +1395,14 @@ local function MidRows(up, kit, L, source, shares, ctx, W, chosen)
 				elseif gear and shares[key] then
 					GameTooltip:AddLine(("From your gear: %d%% of what it gives."):format(math.floor(shares[key] * 100 + 0.5)), 0.2, 1, 0.6, true)
 				end
+				if key == "sd" and not W then
+					local list = {}
+					for k in pairs(S.schools or ALL_SCHOOLS) do
+						list[#list + 1] = k
+					end
+					local names = SchoolNames(list)
+					GameTooltip:AddLine(names and ("One school's damage counts for: %s."):format(names) or "No one school's damage counts for your class.", 0.8, 0.8, 0.8, true)
+				end
 			end,
 		}
 	end
@@ -1303,7 +1410,7 @@ local function MidRows(up, kit, L, source, shares, ctx, W, chosen)
 end
 
 -- The per-stat lines of an item's tooltip: what it gives for each stat you chose, and what you have there.
-local function ItemLines(rec, stats, base, gain, wearLv, W)
+local function ItemLines(rec, stats, base, gain, wearLv, W, chosen)
 	local lines = {}
 	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
 	if W then
@@ -1314,6 +1421,19 @@ local function ItemLines(rec, stats, base, gain, wearLv, W)
 		local v, b = stats[st.key], base.stats and base.stats[st.key]
 		if (v and v ~= 0) or (b and b ~= 0) then
 			lines[#lines + 1] = { ("%s: %s (you have %s)"):format(st.name, Fmt(v or 0), Fmt(b or 0)), 0.8, 0.8, 0.8 }
+		end
+	end
+	for _, sc in ipairs(SCHOOLS) do
+		local v, b = stats[sc.key], base.stats and base.stats[sc.key]
+		if (v and v ~= 0) or (b and b ~= 0) then
+			local text = ("%s Spell Damage: %s (you have %s)"):format(sc.name, Fmt(v or 0), Fmt(b or 0))
+			if SchoolCounts(sc.key, chosen) then
+				lines[#lines + 1] = { text, 0.8, 0.8, 0.8 }
+			elseif W then
+				lines[#lines + 1] = { ("%s: not counted, %s's spells are not %s"):format(text, W.spec.name, sc.name), 0.5, 0.5, 0.5 }
+			else
+				lines[#lines + 1] = { ("%s: not counted, your spells are not %s"):format(text, sc.name), 0.5, 0.5, 0.5 }
+			end
 		end
 	end
 	if rec.lv > 0 then
@@ -1382,7 +1502,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows, W)
 		local id = e.rec.id
 		local owned = ns.Owned(id)
 		local srcs = SourceLines(e.rec)
-		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear, W)
+		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear, W, chosen)
 		all[#all + 1] = "From:"
 		for _, s in ipairs(srcs) do
 			if s.k then
@@ -1517,8 +1637,9 @@ function ns.RefreshUpgrades(frame, query)
 	local up = Up()
 	local L = PlayerLevel()
 	local ctx = Context(L)
-	local guessed, shares, source = Guess()
 	local W = Weights(up, ctx)
+	S.schools = MySchools(ctx, W) -- (before the guess: your spells' school damage is spell damage)
+	local guessed, shares, source = Guess()
 	local chosen
 	if W then
 		chosen = W.w

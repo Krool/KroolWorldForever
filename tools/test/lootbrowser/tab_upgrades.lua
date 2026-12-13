@@ -436,11 +436,30 @@ do
 	click(f.mid, "Critical Strike")
 	click(f.mid, "Attack Power")
 	check("...with Mana Per 5 Sec alone, +8", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+8")
-	-- Whole-line wordings only: Black Horn's line is healing 11 and spell damage 4, and two school lines count
-	-- the largest once (Frost 30, not 20 + 30 + 30), on top of the plain 4; procs and one spell's bonus count nothing.
+	-- Whole-line wordings only: Black Horn's line is healing 11 and spell damage 4; procs and one spell's bonus count
+	-- nothing. One school's damage counts only for a class whose spells are of it (Shadoweave Mask's Shadow damage
+	-- counted for a Shaman, 2026-12-13), the largest of them once (Frost 30, listed twice, not 20 + 30 + 30).
 	click(f.mid, "Mana Per 5 Sec")
 	click(f.mid, "Spell Damage")
-	check("Spell Damage: 4 + the largest school, 30 (+34)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+34")
+	check("Spell Damage for a warrior: no school counts, the plain 4 (+4)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+4")
+	do
+		local text = flat(rowWith(f.right, "29 Test Helm Spell").entry.lines)
+		check("...its tooltip names the school and why it does not count", text:find("Frost Spell Damage: 30 (you have 0): not counted, your spells are not Frost", 1, true) ~= nil, true)
+	end
+	Class[1], Class[2], Class[3] = "Shaman", "SHAMAN", 7
+	ns.RefreshWindow()
+	check("...for a shaman: Fire counts, Frost not (4 + 20 = +24)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+24")
+	do
+		local text = flat(rowWith(f.right, "29 Test Helm Spell").entry.lines)
+		check("...its tooltip: Fire counted, Frost not", text:find("Fire Spell Damage: 20 (you have 0)\n", 1, true) ~= nil and text:find("Frost Spell Damage: 30 (you have 0): not counted", 1, true) ~= nil, true)
+		local _, tip = hover(rowWith(f.mid, "Spell Damage"))
+		check("...and the Spell Damage row says which schools count", tip:find("One school's damage counts for: Fire and Nature.", 1, true) ~= nil, true)
+	end
+	Class[1], Class[2], Class[3] = "Mage", "MAGE", 8
+	ns.RefreshWindow()
+	check("...for a mage: the largest school, Frost 30, once (+34)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+34")
+	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+	ns.RefreshWindow()
 	click(f.mid, "Spell Damage")
 	click(f.mid, "Healing")
 	check("Healing: Black Horn's line gives healing 11 (+11)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+11")
@@ -551,6 +570,9 @@ do
 		local badClass, badSpec, badUnit, badKey
 		local UNITKEY = { ["Attack Power"] = "ap", Agility = "agi", ["Spell Damage"] = "sd", Healing = "heal", Stamina = "sta" }
 		local KEYS = { str = 1, agi = 1, sta = 1, int = 1, spi = 1, armor = 1, ap = 1, sd = 1, heal = 1, mp5 = 1, crit = 1, hit = 1, def = 1, avoid = 1, dps = 1, dpsOff = 1, dpsRanged = 1 }
+		for _, k in ipairs({ "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow" }) do
+			KEYS[k] = 1
+		end
 		for _, c in ipairs({ "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }) do
 			local trees = SW.classes[c]
 			if type(trees) ~= "table" or #trees ~= 3 then
@@ -578,6 +600,9 @@ do
 		check("...and only stats Upgrades reads", badKey, nil)
 		check("Druid's Feral tree is Cat, then Bear", table.concat(SW.classes.DRUID[2], ","), "feralcat,feralbear")
 		check("WoWSims' numbers: Arms hit 5.03, main-hand DPS 16.71", SW.specs.arms.w.hit == 5.03 and SW.specs.arms.w.dps == 16.71, true)
+		check("...Elemental's schools: Nature 0.69, Fire 0.31, no Shadow", SW.specs.elemental.w.sdNature == 0.69 and SW.specs.elemental.w.sdFire == 0.31 and SW.specs.elemental.w.sdShadow == nil and table.concat(SW.specs.elemental.schools, ","), "sdFire,sdNature")
+		check("...a borrowed caster's school by its spec (Fire mage: Fire; Destruction: Shadow and Fire)", SW.specs.fire.w.sdFire == 1 and SW.specs.fire.w.sdFrost == nil and SW.specs.destruction.w.sdShadow == 1 and SW.specs.destruction.w.sdFire == 1, true)
+		check("...no school for a melee spec", SW.specs.arms.schools, nil)
 		check("Fury has two-hander weights too (hit 5.17)", type(SW.specs.fury.twoHand) == "table" and SW.specs.fury.twoHand.w.hit, 5.17)
 		check("a spec WoWSims lacks says so", SW.specs.fire.note:find("no Mage weights", 1, true) ~= nil and SW.specs.restodruid.note:find("no Restoration Druid weights", 1, true) ~= nil, true)
 		check("the credit names WoWSims and its license", SW.credit:find("WoWSims", 1, true) ~= nil and SW.credit:find("MIT", 1, true) ~= nil, true)
@@ -702,6 +727,18 @@ do
 		do
 			local _, text = hover(rowWith(f.mid, "From Your Talents"))
 			check("...and the tooltip points to it", text:find("Pick Feral Bear below", 1, true) ~= nil, true)
+		end
+		-- A shaman's Elemental weights: Fire at 0.31 of a point of spell damage, Frost nothing (4 + 0.31 x 20 = +10).
+		Class[1], Class[2], Class[3] = "Shaman", "SHAMAN", 7
+		Spent = { [11650] = 20 }
+		ns.RefreshWindow()
+		check("a shaman's Elemental talents", plain(rowWith(f.mid, "From Your Talents").right.text), "Elemental")
+		check("...score one school's damage at its worth: 4 + 0.31 x 20 (+10)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+10")
+		do
+			local text = flat(rowWith(f.right, "29 Test Helm Spell").entry.lines)
+			check("...Frost not counted, by Elemental's spells", text:find("Frost Spell Damage: 30 (you have 0): not counted, Elemental's spells are not Frost", 1, true) ~= nil, true)
+			local _, tip = hover(rowWith(f.mid, "Elemental"))
+			check("...whose tooltip lists the schools and their worth", tip:find("Nature Spell Damage 0.69", 1, true) ~= nil and tip:find("only for Fire and Nature spells", 1, true) ~= nil, true)
 		end
 		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 

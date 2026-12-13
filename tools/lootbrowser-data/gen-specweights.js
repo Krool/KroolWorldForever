@@ -68,6 +68,19 @@ const MAP = {
   Strength: "str", Agility: "agi", Stamina: "sta", Intellect: "int", Spirit: "spi", AttackPower: "ap",
   SpellDamage: "sd", HealingPower: "heal", MP5: "mp5", HitRating: "hit", CritRating: "crit", DefenseRating: "def",
   DodgeRating: "avoid", Armor: "armor", MainHandDps: "dps", OffHandDps: "dpsOff", RangedDps: "dpsRanged",
+  // One school's spell damage, in the same units as Spell Damage (Elemental: Fire 0.31 + Nature 0.69 = Spell
+  // Damage 1). Upgrades reads them from "Increases damage done by Fire spells ..." lines.
+  ArcaneDamage: "sdArcane", FireDamage: "sdFire", FrostDamage: "sdFrost", HolyDamage: "sdHoly",
+  NatureDamage: "sdNature", ShadowDamage: "sdShadow",
+};
+const SCHOOL_KEYS = ["sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow"];
+// The specs whose weights are borrowed (the caster average has no schools): the schools their spells are, each
+// at a full point of spell damage. A Fire mage's nukes are Fire, a Frost mage's Frost; Affliction and Demonology
+// cast Shadow; Destruction Shadow Bolt and its Fire spells. Owner's report, 2026-12-13: Shadoweave Mask's Shadow
+// damage counted for a Shaman.
+const HAND_SCHOOLS = {
+  arcane: ["sdArcane"], fire: ["sdFire"], frost: ["sdFrost"],
+  affliction: ["sdShadow"], demonology: ["sdShadow"], destruction: ["sdShadow", "sdFire"],
 };
 // Weighed by the sim, not read by Upgrades: said in the spec's tooltip.
 const NOT_READ = {
@@ -75,7 +88,6 @@ const NOT_READ = {
   SpellPiercing: "spell penetration", BlockValue: "block value", HP5: "health per 5 sec",
   FeralCombatSkill: "feral combat skill", PhysicalDamage: "weapon damage bonuses",
 };
-const SCHOOLS = ["ArcaneDamage", "FireDamage", "FrostDamage", "HolyDamage", "NatureDamage", "ShadowDamage"];
 const UNIT = { ap: "Attack Power", agi: "Agility", sd: "Spell Damage", heal: "Healing", sta: "Stamina" };
 
 // Turns a sim preset into Upgrades' weights: { w, skip, schoolNote }.
@@ -195,7 +207,13 @@ function average(list, keys) {
     const parts = [`name = ${lua(name)}`, `role = ${lua(role)}`, `unit = ${lua(UNIT[unit])}`, `from = ${lua(from)}`];
     if (note) parts.push(`note = ${lua(note)}`);
     if (c.skip.length) parts.push(`skip = ${lua(c.skip.join(", "))}`);
-    if (SCHOOLS.some((s) => sim[s] > 0)) parts.push("schools = true");
+    if (HAND_SCHOOLS[key]) {
+      if (SCHOOL_KEYS.some((k) => c.w[k])) throw new Error(key + ": has measured schools and hand-set ones");
+      for (const k of HAND_SCHOOLS[key]) c.w[k] = c.w.sd;
+    }
+    // The schools its spells are (the stats pane counts these when Spell Damage is ticked).
+    const schools = SCHOOL_KEYS.filter((k) => c.w[k] > 0);
+    if (schools.length) parts.push(`schools = { ${schools.map(lua).join(", ")} }`);
     parts.push(`w = ${weights(c.w)}`);
     if (twoHand) {
       const t = convert(twoHand, unit, hunter);

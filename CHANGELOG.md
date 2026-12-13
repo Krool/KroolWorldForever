@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.47.2
+
+- **Loot Browser: one school's spell damage counts only for its spells.** An item's "Increases damage
+  done by Shadow spells" no longer counts as Spell Damage for a class that casts no Shadow (Shadoweave
+  Mask for a Shaman). Spec weights give each school its worth from WoWSims (Elemental: Nature and some
+  Fire), a Fire or Frost mage counts its own school, and with Spell Damage ticked the schools of your
+  spec or class count. An item's tooltip says when its school does not count, and the Spell Damage
+  row says which schools do.
+
 ## 0.47.1
 
 - **Map Icons: mailboxes as Questie draws them.** QuestieDB lists 73 mailboxes from later versions
