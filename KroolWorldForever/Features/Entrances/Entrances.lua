@@ -324,6 +324,13 @@ local function HideFrom(n)
 	end
 end
 
+-- Map Icons hides every icon of the world map, its parts' too (Icons On The World Map: its map button's
+-- left click). Alone (no host), this part's own switches decide.
+local function HostHides()
+	local H = root.HostOf(ns)
+	return H ~= nil and H.enabled == true and type(H.WorldMapOn) == "function" and not H.WorldMapOn()
+end
+
 -- Puts the pins of the map being looked at where they belong, and hides the rest.
 function ns.Refresh()
 	local map = Map()
@@ -331,7 +338,7 @@ function ns.Refresh()
 		return
 	end
 	-- (with OpenMap's map on, its own icons stand in: root.Map.OpenMapShowing)
-	if not ns.enabled or not map:IsShown() or root.Map.OpenMapShowing() then
+	if not ns.enabled or not map:IsShown() or root.Map.OpenMapShowing() or HostHides() then
 		HideFrom(1)
 		return
 	end

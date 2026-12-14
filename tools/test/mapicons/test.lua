@@ -89,6 +89,10 @@ for _, key in ipairs({ "flightmaster", "innkeeper", "banker", "auctioneer", "mai
 	QUESTIE_FILES[TRACK .. key] = true
 end
 QUESTIE_FILES["Interface\\raidframe\\raid-icon-rez"] = true
+-- The game's icons Map Icons draws (Questie's choices; each in the client's file list, 2026-12-13).
+for _, icon in ipairs({ "Spell_Fire_FlameBlades", "INV_Hammer_20", "ClassIcon_Mage", "ClassIcon_Shaman" }) do
+	QUESTIE_FILES["Interface\\Icons\\" .. icon] = true
+end
 local function PinTitled(title)
 	for _, pin in ipairs(Shown()) do
 		local tip = TipOf(pin)
@@ -520,8 +524,11 @@ local SOLD = {
 }
 local OBJECTS = {
 	[142075] = { "Mailbox", { [SW] = { { 51, 51 } }, [1537] = { { 50, 50 } }, [14] = { { 40, 40 } } } },
-	[102] = { "Forge", { [SW] = { { 42, 41 } } } },
-	[103] = { "Anvil", { [SW] = { { 42, 42 } } } },
+	-- Forges and anvils: entries on Questie's lists, whatever their name; an "Anvil" off them is not taken.
+	[1685] = { "Forge", { [SW] = { { 42, 41 } } } },
+	[1744] = { "Anvil", { [SW] = { { 42, 42 } } } },
+	[17191] = { "Heavy Anvil", { [SW] = { { 30, 30 } } } },
+	[103] = { "Anvil", { [SW] = { { 70, 70 } } } },
 	[104] = { "Meeting Stone", { [1537] = { { 40, 40 } } } },
 	[105] = { "Barrel", { [SW] = { { 20, 20 } } } },
 	-- A second entry for Stormwind's mailbox, 0.1% (about 2 yards) from 142075's: one mailbox, not a fourth.
@@ -685,7 +692,8 @@ check("Winter Veil's vendor is no food vendor", (function()
 end)(), false)
 check("found: the weapon master (by title)", found.weapon and #found.weapon, 1)
 check("found: the portal trainer", found.portalTrainer and #found.portalTrainer, 1)
-check("found: a forge and an anvil", found.forge and #found.forge, 2)
+check("found: the forge (Questie's list)", found.forge and #found.forge, 1)
+check("found: two anvils, one named otherwise; not the one off Questie's list", found.anvil and #found.anvil, 2)
 check("found: the meeting stone", found.meeting and #found.meeting, 1)
 check("found: the spirit healer, twice", found.spirit and #found.spirit, 2)
 check("found: the blacksmith repairs too", found.repair and #found.repair, 1)
@@ -724,9 +732,12 @@ check("a pin that showed an item icon shows the atlas whole", art.coords and art
 check("a file inline", ns.InlineArt(ns.KIND.bags.atlas, 14):sub(1, 2), "|T")
 check("a tracking file inline, whole", ns.InlineArt(ns.KIND.mail.atlas, 14), "|TInterface\\Minimap\\tracking\\mailbox:14:14|t")
 for _, kind in ipairs(ns.KINDS) do
-	if kind.questie and type(kind.atlas) == "string" and kind.atlas:find("^Interface") then
-		check(kind.key .. ": a file Questie draws on Forever", QUESTIE_FILES[kind.atlas], true)
+	if type(kind.atlas) == "string" and kind.atlas:find("^Interface") then
+		check(kind.key .. ": a file in the client", QUESTIE_FILES[kind.atlas], true)
 	end
+end
+for _, p in ipairs(ns.PROFESSIONS) do
+	check(p.name .. " trainers: the profession's icon (a file id)", type(p.icon), "number")
 end
 check("an atlas inline", ns.InlineArt("food", 14):sub(1, 2), "|A")
 check("a vendor of only another class's goods is no reagent vendor", ns.SellsFor(ns.KIND.reagent)[1], 17020)
@@ -849,9 +860,28 @@ set("classTrainerZone", true)
 shown = FolkShown()
 check("Class Trainers: a mage sees the mage trainer", shown["Jennea Cannon"] ~= nil, true)
 check("not the warrior trainer", shown["Ander Germaine"], nil)
+check("...in its class's icon", shown["Jennea Cannon"] and shown["Jennea Cannon"].icon.file, "Interface\\Icons\\ClassIcon_Mage")
+check("Only For My Professions: on at first (0.48.0)", ns.db.folkProfessions, true)
+do -- 0.48.0's one-time move: a saved off (the load wrote the old default) is taken back; the anvils take
+	-- the old Forges And Anvils row's switches; a choice made after it stays.
+	local sv = { features = { mapicons = { folkProfessions = false, forgeZone = true, forgeSize = 20 } } }
+	ns.MigrateSaved(sv)
+	local d = sv.features.mapicons
+	check("move: the saved off goes, so the new default holds", d.folkProfessions, nil)
+	check("move: the anvils take the forges' switches", d.anvilZone == true and d.anvilSize == 20, true)
+	d.folkProfessions = false
+	ns.MigrateSaved(sv)
+	check("move: once only (an off chosen after it stays)", d.folkProfessions, false)
+	ns.MigrateSaved({})
+	ns.MigrateSaved({ features = {} })
+	check("move: nothing saved yet is fine", true, true)
+end
+set("folkProfessions", false)
 set("profTrainerZone", true)
 shown = FolkShown()
 check("Profession Trainers: the blacksmith", shown["Therum Deepforge"] ~= nil, true)
+check("...in Blacksmithing's icon (Forever's SkillLine 164)", shown["Therum Deepforge"] and shown["Therum Deepforge"].icon.file, 136241)
+check("...the alchemist in Alchemy's", shown["Lilyssia Nightbreeze"] and shown["Lilyssia Nightbreeze"].icon.file, 136240)
 check("Profession Trainers: the alchemist", shown["Lilyssia Nightbreeze"] ~= nil, true)
 set("folkProfessions", true)
 shown = FolkShown()
@@ -876,6 +906,30 @@ Skills = { [164] = 75 }
 Clock = Clock + 31
 set("folkProfessions", false)
 set("profTrainerZone", false)
+-- Forges and anvils: their own kinds, Smelting's icon and Questie's hammer; with Only For My Professions,
+-- a forge for a miner, an anvil for a blacksmith or an engineer (Forever's recipes; Questie the same).
+set("forgeZone", true)
+set("anvilZone", true)
+shown = FolkShown()
+check("Forges: the forge", shown["Forge"] and shown["Forge"].icon.file, "Interface\\Icons\\Spell_Fire_FlameBlades")
+check("Anvils: the anvil", shown["Anvil"] and shown["Anvil"].icon.file, "Interface\\Icons\\INV_Hammer_20")
+check("...and the one named otherwise", shown["Heavy Anvil"] ~= nil, true)
+set("folkProfessions", true)
+shown = FolkShown()
+check("Only For My Professions, a blacksmith: the anvils stay", shown["Anvil"] ~= nil and shown["Heavy Anvil"] ~= nil, true)
+check("...the forge goes (no Mining)", shown["Forge"], nil)
+Skills = { [186] = 30 }
+Clock = Clock + 31
+set("folkProfessions", false)
+set("folkProfessions", true)
+shown = FolkShown()
+check("a miner: the forge", shown["Forge"] ~= nil, true)
+check("...not the anvils", shown["Anvil"], nil)
+Skills = { [164] = 75 }
+Clock = Clock + 31
+set("folkProfessions", false)
+set("forgeZone", false)
+set("anvilZone", false)
 set("tradeZone", true)
 shown = FolkShown()
 check("Trade Supplies On Zone Maps: the trade vendor", shown["Brother Kristoff"] ~= nil, true)
@@ -1075,9 +1129,10 @@ OpenMap(1453)
 local qShown = FolkShown()
 check("...Stormwind's map has no mailbox of ours", qShown["Mailbox"], nil)
 check("...but still its banker (Questie's Banker is off)", qShown["Olivia Burgess"] ~= nil, true)
-check("forges and anvils: Questie draws both only when both are ticked", ns.QuestieDraws(ns.KIND.forge, "zone"), false)
+check("forges: Questie's Forge ticked, it draws them", ns.QuestieDraws(ns.KIND.forge, "zone"), true)
+check("anvils: its Anvil is not", ns.QuestieDraws(ns.KIND.anvil, "zone"), false)
 QP.townsfolkConfig.Anvil = true
-check("...both ticked: it does", ns.QuestieDraws(ns.KIND.forge, "zone"), true)
+check("...ticked: it draws them", ns.QuestieDraws(ns.KIND.anvil, "zone"), true)
 QP.hideIconsOnContinents = true
 check("Questie's Hide Icons On Continents: ours show on continent maps", ns.QuestieDraws(ns.KIND.mail, "continent"), false)
 QP.enableMiniMapIcons = false
@@ -1163,15 +1218,54 @@ check("grid: and on", E.enabled, true)
 check("grid: the townsfolk group says where they come from", grid.headers[2].note.text, "from QuestieDB")
 ns.HideGrid()
 
--- The world map's button opens the grid.
+-- The world map's button, as Questie's (2026-12-13): a left click hides or shows every Map Icons icon on
+-- the world map, its parts' too; a right click opens the grid.
 WorldMapFrame.ScrollContainer = CreateFrame("Frame")
 ns.RefreshMapButton()
 local button = ns.MapButton()
-check("the world map has the grid's button", button and button:IsShown(), true)
-button.scripts.OnClick(button)
-check("its click opens the grid", ns.GridFrame():IsShown(), true)
-button.scripts.OnClick(button)
+check("the world map has Map Icons' button", button and button:IsShown(), true)
+button.scripts.OnClick(button, "RightButton")
+check("a right click opens the grid", ns.GridFrame():IsShown(), true)
+button.scripts.OnClick(button, "RightButton")
 check("and closes it", ns.GridFrame():IsShown(), false)
+do
+	local function PartPins(P)
+		local n = 0
+		for _, p in ipairs(P.Pins()) do
+			if p:IsShown() then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	OpenMap(1453)
+	local folk, doors, docks = select(2, FolkShown()), PartPins(E), PartPins(T)
+	check("Stormwind: townsfolk, a door and a dock to hide", folk > 0 and doors > 0 and docks > 0, true)
+	GameTooltip:Reset()
+	button.scripts.OnEnter(button)
+	check("its tooltip: Left Click", GameTooltip.left[1], "Left Click")
+	check("...Hide Map Icons", GameTooltip.right[1], "Hide Map Icons")
+	check("...Right Click: the grid", GameTooltip.left[2] == "Right Click" and GameTooltip.right[2]:find("Choose Icons") ~= nil, true)
+	RunTickers()
+	local mini = #Shown()
+	button.scripts.OnClick(button, "LeftButton")
+	check("a left click: Icons On The World Map off", ns.db.worldMapIcons, false)
+	check("...the townsfolk leave the map", select(2, FolkShown()), 0)
+	check("...the doors too (Dungeon Entrances, its part)", PartPins(E), 0)
+	check("...and the docks (Boats And Zeppelins)", PartPins(T), 0)
+	OpenMap(1453)
+	check("...a map opened again shows none", select(2, FolkShown()) + PartPins(E) + PartPins(T), 0)
+	RunTickers()
+	check("...the minimap keeps its icons", #Shown(), mini)
+	check("...the button greys", rawget(button.kwfIcon, "desaturated"), true)
+	check("...the hub card says so", ns.HubStatus():find("^Hidden on the world map") ~= nil, true)
+	GameTooltip:Reset()
+	button.scripts.OnEnter(button)
+	check("its tooltip now: Show Map Icons", GameTooltip.right[1], "Show Map Icons")
+	button.scripts.OnClick(button, "LeftButton")
+	check("a second left click: all back", select(2, FolkShown()) == folk and PartPins(E) == doors and PartPins(T) == docks, true)
+	check("...in colour", rawget(button.kwfIcon, "desaturated"), false)
+end
 set("mapButton", false)
 check("Button On The World Map off: hidden", button:IsShown(), false)
 set("mapButton", true)

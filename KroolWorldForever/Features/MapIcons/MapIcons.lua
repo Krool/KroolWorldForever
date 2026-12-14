@@ -14,7 +14,8 @@ local ns = root.Feature("mapicons")
 ns.title = "Map Icons"
 ns.description = "Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, "
 	.. "and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. "
-	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or the button on the world map). "
+	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or a right click on the world map's button; a left click hides them all on the world map). "
+	.. "Profession trainers, forges and anvils show only for your professions (a setting). "
 	.. "Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
 ns.blurb = "Dungeons, travel, townsfolk and vendors on your maps"
@@ -39,9 +40,9 @@ ns.options = {
 	{
 		key = "folkProfessions",
 		type = "toggle",
-		label = "Only Trainers Of My Professions",
-		tooltip = "Profession Trainers shows only the trainers of the professions this character has, and the riding trainers. Off: every profession's. A character with no profession yet sees them all.",
-		default = false,
+		label = "Only For My Professions",
+		tooltip = "Profession trainers show only for the professions this character has (riding trainers always), forges only to miners, and anvils only to blacksmiths and engineers, as Questie does. A character with no profession yet sees them all. Off: every one. Class trainers are always your class's.",
+		default = true,
 	},
 	{
 		key = "folkTowns",
@@ -65,10 +66,17 @@ ns.options = {
 		default = false,
 	},
 	{
+		key = "worldMapIcons",
+		type = "toggle",
+		label = "Icons On The World Map",
+		tooltip = "Every Map Icons icon on the world map: townsfolk, vendors, dungeons, raids, boats and portals. Off hides them all and keeps each kind's switches, as Questie's map button does. A left click on the world map's button turns this off and on. The minimap keeps its icons.",
+		default = true,
+	},
+	{
 		key = "mapButton",
 		type = "toggle",
 		label = "Button On The World Map",
-		tooltip = "A small button in the world map's corner that opens the grid.",
+		tooltip = "A small button in the world map's corner: a left click hides or shows Map Icons' icons on the world map, a right click opens the grid.",
 		default = true,
 	},
 	-- The minimap switches of the parts' kinds (the grid sets them).
@@ -81,6 +89,31 @@ for _, opt in ipairs(ns.FolkOptions()) do
 	ns.options[#ns.options + 1] = opt
 end
 ns.slash = { "/kwmap", "/kwmapicons" }
+
+-- 0.48.0: Only For My Professions is on by default (owner, 2026-12-13: "if you are herbalist and not
+-- mining youd see herbalist trainers"); it shipped off, and the load wrote that into every slice, so a
+-- saved off is taken back once. Forges And Anvils became two kinds: the anvils take the forges' switches.
+function ns.MigrateSaved(sv)
+	local d = type(sv) == "table" and type(sv.features) == "table" and sv.features.mapicons
+	if type(d) ~= "table" or d.mine048 then
+		return
+	end
+	d.mine048 = true
+	if d.folkProfessions == false then
+		d.folkProfessions = nil
+	end
+	for _, cell in ipairs({ "Zone", "Continent", "Minimap", "Size", "Alpha" }) do
+		if d["anvil" .. cell] == nil and d["forge" .. cell] ~= nil then
+			d["anvil" .. cell] = d["forge" .. cell]
+		end
+	end
+end
+
+-- Does the world map show Map Icons' icons? (Icons On The World Map: the map button's left click, as
+-- Questie's. Owner, 2026-12-13: "a main toggle here". The parts ask it too.)
+function ns.WorldMapOn()
+	return not (type(ns.db) == "table" and ns.db.worldMapIcons == false)
+end
 
 -- Is a cell of a kind on? (A kind without that cell: false.)
 function ns.CellOn(kind, cell)
@@ -239,6 +272,9 @@ function ns.HubStatus()
 	if #bits == 0 then
 		return "No kind is on"
 	end
+	if not ns.WorldMapOn() then
+		table.insert(bits, 1, "Hidden on the world map")
+	end
 	return table.concat(bits, "; ")
 end
 
@@ -263,6 +299,13 @@ function ns.OnOptionChanged(key)
 		ns.ForgetFolk() -- (who shows changed: sort them again)
 	end
 	ns.Redraw()
+	if key == "worldMapIcons" then
+		for _, P in ipairs(root.PartsOf(ns)) do -- (their pins ask ns.WorldMapOn)
+			if P.enabled and type(P.Refresh) == "function" then
+				root.TryQuiet(ns, "the parts' pins", P.Refresh)
+			end
+		end
+	end
 	if ns.enabled and ns.StartFolk then
 		ns.StartFolk() -- (a kind just turned on may need the scan)
 	end

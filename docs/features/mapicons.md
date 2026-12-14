@@ -45,13 +45,22 @@ well with Questie, OpenMap and other popular addons.
      profession trainers, battlemasters, stable masters, reagents, poisons, ammunition; `raidframe\
      raid-icon-rez` for spirit healers; the item icons for food, bags, potions and trade supplies by file id, their border cropped).
      Each file is in the client's file list (wago.tools `/api/files`, 2026-12-13). Where Questie
-     draws a picture of its own (weapon masters, barbers, forges and anvils, meeting stones: its
-     `Icons\*.blp`) the kind keeps a proven atlas, as do the parts' kinds. So do portal trainers:
+     draws a picture of its own (weapon masters, barbers, meeting stones: its `Icons\*.blp`) the
+     kind keeps a proven atlas, as do the parts' kinds. Forges and anvils (0.48.0, two kinds) take
+     the game's icons that Questie's station pictures copy: `Spell_Fire_FlameBlades` (Smelting's)
+     and `INV_Hammer_20`. A spot can wear its own (`ns.SpotArt`): a profession trainer its
+     profession's icon, Forever's `SkillLine.SpellIconFileID` (build 71309; Riding's is line 762's;
+     Questie's name for Skinning's, `INV_Misc_Pelt_Wolf_01`, is not in the file list, the id is), a
+     class trainer `Interface\Icons\ClassIcon_<Class>`. So do portal trainers:
      Questie's `Interface\Minimap\vehicle-alliancemageportal` is not in the client's file list.
    - Options the grid sets are kept off Blizzard's page: `hidden` (never there) and `grid` (not
      there on a host's page), in the Registry contract. Setups saves them like any other.
-   - `Grid.lua`: the window (`/kwmap`, the settings page's button, a button in the world map's
-     corner), the parts' own switches heading the first group.
+   - `Grid.lua`: the window (`/kwmap`, the settings page's button, a right click on the button in
+     the world map's corner), the parts' own switches heading the first group, Only For My
+     Professions heading the townsfolk. The button's left click flips Icons On The World Map
+     (`worldMapIcons`, 0.48.0, owner: "a main toggle here", as Questie's): off hides every Map Icons
+     icon on the world map, the parts' too (each part's Refresh asks `H.WorldMapOn()` of its host;
+     alone it has none). The minimap keeps its icons, as Questie's button keeps its own.
    - `Townsfolk.lua`: the QuestieDB scan (250 ids a frame on one ticker, once per session, only
      once a townsfolk kind is on), world map pins (zone and continent), the minimap's, tooltips, a
      click for the game's map pin, `/kwmap <kind>` and `/kwmap go <kind>`.
@@ -65,9 +74,19 @@ well with Questie, OpenMap and other popular addons.
    - Review (2026-12-10) against the real data and Questie's menu:
      - Class trainers by any title with a class word ("High Priest", "Grand Master Rogue"), a
        hunter's Pet Trainer, a warlock's Demon Trainer (a vendor, no trainer flag): 267, every class.
-     - Riding trainers join Profession Trainers (10) and stay with Only Trainers Of My Professions.
-     - Only Trainers Of My Professions reads Forever's child skill lines (Alchemy 2937 and so on),
-       where the rank is; the classic ids alone read nothing.
+     - Riding trainers join Profession Trainers (10) and stay with Only For My Professions.
+     - Only For My Professions (`folkProfessions`; Only Trainers Of My Professions before 0.48.0,
+       off then, on since: the load had written the old off into every slice, so `MigrateSaved`
+       takes a saved off back once, marked `mine048`) reads Forever's child skill lines (Alchemy
+       2937 and so on), where the rank is; the classic ids alone read nothing. Since 0.48.0 it also
+       keeps forges to miners and anvils to blacksmiths and engineers (`forProf`): Forever's
+       recipes say so (SpellCastingRequirements.RequiresSpellFocus on 71309: focus 1, the anvil, for
+       Blacksmithing and Engineering; focus 3, the forge, for Mining's smelting and one SoD-era
+       engineering spell), and Questie's ProfessionStations.lua gates them the same way.
+     - Forges and anvils come from Questie's lists (ProfessionStations.lua), kept to the entries
+       with Forever spawns: 68 forges, 160 anvils. Every object QuestieDB names "Forge" or "Anvil"
+       is on them; they add 4 forges and 10 anvils named otherwise. The anvils took the old Forges
+       And Anvils row's switches.
      - Winter Veil's Smokywood Pastures vendors are left out (6 sold food). No other holiday NPC
        was among the spots.
      - A spawn listed twice is one; an NPC of several kinds is one icon (the first kind), its
@@ -105,7 +124,7 @@ well with Questie, OpenMap and other popular addons.
      `enabled`, `enableMapIcons` (zone and continent maps; continent maps not with
      `hideIconsOnContinents`) or `enableMiniMapIcons` (the minimap), and every key in the kind's
      `questie` list is ticked in `townsfolkConfig` (Questie 12.19.1, MapIconVisibility.lua and
-     QuestieMenu.lua). Forges And Anvils needs both Forge and Anvil, Food And Drink both Food and
+     QuestieMenu.lua). Forges answer to Forge and Anvils to Anvil (one row until 0.48.0), Food And Drink both Food and
      Drink; Profession Trainers has no key (Questie's are per profession). Show Both With Questie
      (`questieBoth`, off) draws ours as well. Read under pcall, never changed. The grid dims a cell
      Questie has and says so in its tooltip; the minimap ticker keeps running while any minimap
@@ -206,7 +225,8 @@ still takes everything off; a part's switch takes its rows off.
 - Which rows start on: the proposal stands (flight master, innkeeper, banker, auctioneer, mailbox
   and transmogrifier on zone maps; nothing of the townsfolk on the minimap; the rest off).
 - The quick menu: a button in the world map's corner that opens the grid (a setting hides it).
-  Profession trainers are one row, with Only Trainers Of My Professions, not a row each.
+  Profession trainers are one row, with Only For My Professions, not a row each. Since 0.48.0 its
+  left click hides every icon on the world map and its right click opens the grid, as Questie's.
 
 ## Working with the others
 

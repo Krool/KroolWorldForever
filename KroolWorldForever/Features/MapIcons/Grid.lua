@@ -3,7 +3,8 @@
 -- an option of Map Icons or of the part that draws the kind, set through root.SetOption, so Setups
 -- saves it like any other. A kind without a cell (portals on continent maps) shows a dash.
 --
--- Opened by /kwmap, the settings page's button, and a small button on the world map.
+-- Opened by /kwmap, the settings page's button, and a right click on the small button on the world map
+-- (its left click hides or shows every icon there).
 
 local _, root = ...
 local ns = root.Feature("mapicons")
@@ -159,10 +160,11 @@ local function NewRow(parent, kind)
 	return r
 end
 
--- A group's header: its name, and for Dungeons And Travel the parts' own switches.
+-- A group's header: its name; for Dungeons And Travel the parts' own switches, for Townsfolk Only For
+-- My Professions (owner, 2026-12-13: "a checkbox for yours").
 local function NewHeader(parent, g)
 	local h = CreateFrame("Frame", nil, parent)
-	h.tall = g == 1 and 50 or 30
+	h.tall = (g == 1 or g == 2) and 50 or 30
 	h:SetHeight(h.tall)
 	h.text = UI.Text(h, "GameFontNormal")
 	h.text:SetPoint("TOPLEFT", 4, -8)
@@ -198,6 +200,22 @@ local function NewHeader(parent, g)
 			h.parts[#h.parts + 1] = { cb = cb, P = P }
 			x = x + 34 + (label:GetStringWidth() or 120)
 		end
+	elseif g == 2 then
+		local cb = UI.Check(h, 22, function(_, on)
+			root.SetOption(ns, "folkProfessions", on)
+		end)
+		cb:SetPoint("TOPLEFT", 4, -26)
+		local label = UI.Text(h, "GameFontHighlightSmall")
+		label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+		label:SetText("Only For My Professions")
+		UI.Tip(cb, function()
+			for _, o in ipairs(ns.options) do
+				if o.key == "folkProfessions" then
+					return o.label, { o.tooltip }
+				end
+			end
+		end)
+		h.mine = cb
 	end
 	return h
 end
@@ -275,6 +293,9 @@ function ns.RefreshGrid()
 	for _, h in ipairs(frame.headers) do
 		for _, p in ipairs(h.parts) do
 			p.cb:SetChecked(type(p.P.db) == "table" and p.P.db.enabled and true or false)
+		end
+		if type(h.mine) == "table" then
+			h.mine:SetChecked(ns.db.folkProfessions == true)
 		end
 	end
 	for g = 2, #frame.headers do -- (the townsfolk and the vendors: QuestieDB's)
@@ -356,6 +377,31 @@ local button
 -- This crop keeps the parchment alone, centered.
 ns.BUTTON_CROP = { 0.12, 0.76, 0.12, 0.76 }
 
+-- As Questie's map button (owner, 2026-12-13): a left click hides or shows every Map Icons icon on the
+-- world map (Icons On The World Map), a right click opens the grid.
+local function ButtonTip(self)
+	if not GameTooltip then
+		return
+	end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Map Icons", 1, 0.82, 0)
+	GameTooltip:AddDoubleLine("Left Click", ns.WorldMapOn() and "Hide Map Icons" or "Show Map Icons", 0.4, 0.7, 1, 1, 1, 1)
+	GameTooltip:AddDoubleLine("Right Click", "Choose Icons (" .. ns.slash[1] .. ")", 0.4, 0.7, 1, 1, 1, 1)
+	GameTooltip:AddLine("Hide this button in Map Icons' settings.", 0.67, 0.67, 0.67, true)
+	GameTooltip:Show()
+end
+
+local function ButtonClick(self, mouse)
+	if mouse == "RightButton" then
+		ns.ToggleGrid()
+	else
+		root.SetOption(ns, "worldMapIcons", not ns.WorldMapOn())
+	end
+	if GameTooltip and self:IsMouseOver() then
+		ButtonTip(self) -- (its left click line says the other way now)
+	end
+end
+
 function ns.RefreshMapButton()
 	local map = WorldMapFrame
 	local want = ns.enabled and ns.db.mapButton ~= false
@@ -363,9 +409,8 @@ function ns.RefreshMapButton()
 		if not want or type(map) ~= "table" or type(map.ScrollContainer) ~= "table" then
 			return
 		end
-		button = UI.IconButton(map.ScrollContainer, 24, ns.icon, function()
-			ns.ToggleGrid()
-		end)
+		button = UI.IconButton(map.ScrollContainer, 24, ns.icon, ButtonClick)
+		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		for _, tex in ipairs({ button:GetRegions() }) do -- the icon and its glow
 			if type(tex) == "table" and type(tex.SetTexCoord) == "function" then
 				tex:SetTexCoord(unpack(ns.BUTTON_CROP))
@@ -373,9 +418,15 @@ function ns.RefreshMapButton()
 		end
 		button:SetPoint("BOTTOMRIGHT", map.ScrollContainer, "BOTTOMRIGHT", -8, 8)
 		button:SetFrameLevel((map.ScrollContainer:GetFrameLevel() or 0) + 200)
-		UI.Tip(button, function()
-			return "Map Icons", { "Which icons show where: " .. ns.slash[1] .. " opens it too.", "|cffaaaaaaHide this button in Map Icons' settings.|r" }
+		button:SetScript("OnEnter", ButtonTip)
+		button:SetScript("OnLeave", function()
+			if GameTooltip then
+				GameTooltip:Hide()
+			end
 		end)
+	end
+	if button.kwfIcon then
+		button.kwfIcon:SetDesaturated(not ns.WorldMapOn()) -- (grey while the icons are hidden)
 	end
 	button:SetShown(want and true or false)
 end

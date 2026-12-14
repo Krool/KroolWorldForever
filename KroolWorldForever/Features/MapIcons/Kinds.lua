@@ -11,7 +11,9 @@
 --   trainers; "profession": a profession's), objects (exact English object names), or sells (a
 --   vendor: an NPC QuestieDB lists as a seller of one of these items, lib.Item.vendors; byClass: a
 --   list per class, the player's own). class: only that class (or, a set, those classes) sees the row.
---   ids: the only object entries the kind takes (mailboxes: ns.MAILBOXES). questie: the keys of Questie's
+--   ids: the only object entries the kind takes (mailboxes: ns.MAILBOXES); with no objects, it takes them
+--   whatever their name (forges and anvils). forProf: the professions that use it (Only For My
+--   Professions: shown only to a character with one, as Questie does). questie: the keys of Questie's
 --   Townsfolk menu that draw the same kind (all of them on: Questie draws it; MapIcons.lua, QuestieDraws).
 --   The item lists are the game's standard vendor goods, each checked against QuestieDB's Forever
 --   data with tools/mapicons-data/probe-questiedb.js (2026-12-10: every id has 18 or more sellers).
@@ -20,10 +22,13 @@
 -- icons?"): the same files as Questie 12.19.1's Townsfolk menu and map icons (QuestieMenu.lua: its texture
 -- map, and Interface\Minimap\tracking\<key> for the rest; the vendors by file id), which it draws on
 -- Forever; each file is in the client's file list (wago.tools /api/files, 2026-12-13). Where Questie draws
--- its own picture (weapon masters, barbers, forges and anvils, meeting stones), or a file the client lacks
+-- its own picture (weapon masters, barbers, meeting stones), or a file the client lacks
 -- (portal trainers: Interface\Minimap\vehicle-alliancemageportal is not in the file list), the kind keeps an atlas on
 -- the minimap icon sheet (UiTextureAtlas 647, build 71309, the forever atlas list:
--- tools/killvalue-data/cache/<build>/UiTextureAtlasMember.csv), as do the parts' kinds.
+-- tools/killvalue-data/cache/<build>/UiTextureAtlasMember.csv), as do the parts' kinds. Forges and anvils
+-- take the game's icons Questie's station pictures copy (Spell_Fire_FlameBlades, Smelting's; INV_Hammer_20).
+-- A spot can wear its own (Townsfolk.lua, ns.SpotArt): a profession trainer its profession's, a class
+-- trainer the class's (Interface\Icons\ClassIcon_<Class>, in the file list).
 
 local _, root = ...
 local ns = root.Feature("mapicons")
@@ -83,6 +88,40 @@ for _, id in ipairs({
 	ns.MAILBOXES[id] = true
 end
 
+-- Forges and anvils: Questie's lists (Questie 12.19.1, Modules/Map/ProfessionStations.lua, every game's
+-- entries; GPL-3.0), kept to those with spawns in QuestieDB's Forever data (2026-12-13: 68 forges,
+-- 160 anvils). Every object QuestieDB names "Forge" or "Anvil" is on them; they add a few named
+-- otherwise. Forever's recipes say who needs them (SpellCastingRequirements.RequiresSpellFocus, build
+-- 71309: an anvil, focus 1, for Blacksmithing and Engineering; a forge, focus 3, for Mining's smelting).
+local function Set(list)
+	local out = {}
+	for _, id in ipairs(list) do
+		out[id] = true
+	end
+	return out
+end
+ns.FORGES = Set({
+	1685, 1743, 1745, 1749, 1797, 1896, 2015, 2573, 2575, 2727, 2728, 3223, 4090, 17190,
+	19902, 20738, 20986, 21679, 23304, 23305, 24745, 24746, 34571, 34572, 38491, 50831, 50983, 50984,
+	50985, 51949, 52175, 52176, 56897, 92490, 113754, 130668, 138317, 141838, 141841, 142078, 144133, 147285,
+	148960, 152034, 152042, 152045, 153459, 169969, 171716, 171717, 173063, 173064, 173095, 174045, 175144, 175851,
+	176509, 176895, 178684, 179844, 179863, 179886, 179924, 180913, 181130, 184617, 186630, 617854,
+})
+ns.ANVILS = Set({
+	1744, 1748, 1796, 1897, 2010, 2014, 2572, 2574, 2726, 2729, 3187, 3222, 4087, 4088,
+	4089, 17191, 19874, 20689, 20739, 21678, 21701, 23302, 23303, 32570, 32571, 32572, 32573, 32574,
+	32578, 32580, 32581, 32582, 32583, 32584, 32585, 32590, 32591, 32592, 32593, 32594, 32595, 32596,
+	32847, 32848, 32849, 32850, 32851, 32852, 34025, 34026, 34027, 34028, 34029, 34030, 34031, 34032,
+	34033, 34034, 34035, 34036, 34037, 34038, 38492, 38493, 38494, 38495, 40303, 50468, 50830, 51702,
+	51703, 51704, 51705, 51706, 51707, 51948, 61035, 61036, 77813, 92419, 92489, 104555, 113753, 123244,
+	130666, 130667, 138316, 141839, 141840, 142077, 144132, 146441, 147036, 147037, 147038, 147039, 147040, 147041,
+	147042, 147043, 147044, 147045, 147046, 147047, 147048, 147049, 147279, 147282, 147283, 147284, 147786, 147787,
+	147792, 147793, 148956, 148957, 148958, 148959, 152032, 152033, 152041, 152046, 153240, 153460, 161489, 169966,
+	169968, 171713, 171714, 171715, 172911, 173065, 173066, 173094, 175078, 175145, 175383, 175743, 175744, 175852,
+	176508, 176894, 178685, 179391, 179392, 179393, 179394, 179395, 179396, 179397, 179862, 179864, 179887, 180914,
+	181131, 181234, 181596, 184616, 186631, 617856,
+})
+
 ns.KINDS = {
 	-- Dungeons And Travel: the parts' kinds.
 	{
@@ -127,7 +166,7 @@ ns.KINDS = {
 	{ key = "inn", label = "Innkeepers", atlas = TRACK .. "innkeeper", group = 2, flag = "INNKEEPER", on = true, questie = { "Innkeeper" } },
 	{ key = "bank", label = "Bankers", atlas = TRACK .. "banker", group = 2, flag = "BANKER", on = true, questie = { "Banker" } },
 	{ key = "auction", label = "Auctioneers", atlas = TRACK .. "auctioneer", group = 2, flag = "AUCTIONEER", on = true, questie = { "Auctioneer" } },
-	{ key = "mail", label = "Mailboxes", atlas = TRACK .. "mailbox", group = 2, objects = { "Mailbox" }, ids = ns.MAILBOXES, on = true, questie = { "Mailbox" } },
+	{ key = "mail", label = "Mailboxes", atlas = TRACK .. "mailbox", group = 2, ids = ns.MAILBOXES, on = true, questie = { "Mailbox" } },
 	{ key = "transmog", label = "Transmogrifiers", atlas = TRACK .. "transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true, questie = { "Transmogrifier" } },
 	{ key = "repair", label = "Repair", atlas = TRACK .. "repair", group = 2, flag = "REPAIR", questie = { "Repair" } },
 	{
@@ -145,13 +184,33 @@ ns.KINDS = {
 		atlas = TRACK .. "profession",
 		group = 2,
 		trainer = "profession",
-		tip = "Every profession's trainers and the riding trainers, or only your professions' with Only Trainers Of My Professions (riding trainers stay).",
+		tip = "Every profession's trainers and the riding trainers, or only your professions' with Only For My Professions (riding trainers stay). Each in its profession's icon.",
 	},
 	{ key = "weapon", label = "Weapon Masters", atlas = "class", group = 2, title = "Weapon Master", questie = { "Weapon Master" } },
 	{ key = "battle", label = "Battlemasters", atlas = TRACK .. "battlemaster", group = 2, flag = "BATTLEMASTER", questie = { "Battlemaster" } },
 	{ key = "barber", label = "Barbers", atlas = "barbershop-32x32", group = 2, flag = "BARBER", questie = { "Barber" } },
 	{ key = "spirit", label = "Spirit Healers", atlas = "Interface\\raidframe\\raid-icon-rez", group = 2, flag = "SPIRIT_HEALER", questie = { "Spirit Healer" } },
-	{ key = "forge", label = "Forges And Anvils", atlas = "upgradeitem-32x32", group = 2, objects = { "Forge", "Anvil" }, questie = { "Forge", "Anvil" } },
+	-- (Forges: Smelting's icon; anvils: Questie's, a smith's hammer.)
+	{
+		key = "forge",
+		label = "Forges",
+		atlas = "Interface\\Icons\\Spell_Fire_FlameBlades",
+		group = 2,
+		ids = ns.FORGES,
+		forProf = { "Mining" },
+		questie = { "Forge" },
+		tip = "For smelting. With Only For My Professions, only a miner sees them.",
+	},
+	{
+		key = "anvil",
+		label = "Anvils",
+		atlas = "Interface\\Icons\\INV_Hammer_20",
+		group = 2,
+		ids = ns.ANVILS,
+		forProf = { "Blacksmithing", "Engineering" },
+		questie = { "Anvil" },
+		tip = "For blacksmiths and engineers. With Only For My Professions, only they see them.",
+	},
 	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" }, questie = { "Meeting Stones" } },
 	{ key = "stable", label = "Stable Masters", atlas = TRACK .. "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER", questie = { "Stable Master" } },
 	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE", questie = { "Portal Trainer" } },

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.48.0
+
+- **Map Icons: hide every icon from the world map button.** Like Questie's map button, a left click on
+  Map Icons' button in the world map's corner hides or shows every Map Icons icon on the world map:
+  townsfolk, vendors, dungeons, raids, boats and portals. A right click opens the grid. The minimap
+  keeps its icons. The setting is Icons On The World Map.
+- **Map Icons: only for your professions.** Only For My Professions is now on at first and sits in the
+  grid above the townsfolk. Profession trainers show only for the professions you have, forges only
+  to miners, and anvils only to blacksmiths and engineers, as Forever's recipes need them and as
+  Questie does. Class trainers were already only your class's.
+- **Map Icons: forges and anvils are separate rows.** Forges wear Smelting's icon and anvils a smith's
+  hammer, and both come from Questie's lists, which add a few named otherwise. Anvils start with the
+  old row's switches.
+- **Map Icons: each trainer in its own icon.** A profession trainer shows its profession's icon from
+  the game (a cooking trainer, Cooking's) and a class trainer your class's.
+
 ## 0.47.4
 
 - **Map Icons: smooth on the minimap.** Minimap icons now follow you every frame as you walk, turn

@@ -100,6 +100,9 @@ function Widget:SetTexture(file)
 	self.file = file
 	self.atlas = nil
 end
+function Widget:SetDesaturated(on)
+	self.desaturated = on and true or false
+end
 function Widget:SetPoint(point, ...)
 	self.point = point
 	self.anchor = { point, ... }

@@ -74,7 +74,9 @@ those headers when you reuse a file.
    its own addon, which is not bundled.
    https://github.com/Questie/Questie, Copyright (C) the Questie contributors. The
    mailbox entries of its Modules/QuestieMenu/Mailboxes.lua (version 12.19.1), the
-   only objects Map Icons draws as mailboxes (Features/MapIcons/Kinds.lua).
+   only objects Map Icons draws as mailboxes, and the forge and anvil entries of its
+   Modules/Map/ProfessionStations.lua, kept to those with Forever spawns
+   (Features/MapIcons/Kinds.lua).
 
 6. OpenMap (MIT License)
    https://www.curseforge.com/wow/addons/openmap, v0.8.17, its Data/Forever/Places.lua:
