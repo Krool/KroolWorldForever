@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.49.1
+
+- **Map Icons: profession trainers no longer show twice beside Questie.** When Questie draws a
+  profession's trainers (ticked in its Profession Trainers menu, or yours with its Known Professions),
+  Map Icons leaves those trainers to it on the world map and the minimap, as it already did for every
+  other kind Questie draws. Show Both With Questie still draws both.
+
 ## 0.49.0
 
 - **Map Icons: a quick menu on the world map button.** A right click on the button in the world map's

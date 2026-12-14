@@ -191,38 +191,68 @@ local function QuestieProfile()
 	return type(profile) == "table" and profile or nil
 end
 
--- Does Questie draw this kind on this map ("zone", "continent" or "minimap")? As Questie decides it
--- (Questie 12.19.1, MapIconVisibility.lua and QuestieMenu.lua): Questie on, its Map Icons (zone and
--- continent maps, continent maps unless Hide Icons On Continents) or Minimap Icons on, and every one of the
--- kind's keys ticked in its Townsfolk menu. Show Both With Questie turns this off.
+-- Questie's settings when it draws townsfolk on this map ("zone", "continent" or "minimap"), else nil: as
+-- Questie decides it (Questie 12.19.1, MapIconVisibility.lua), Questie on, and its Map Icons (zone and
+-- continent maps, continent maps unless Hide Icons On Continents) or Minimap Icons on.
+local function QuestieOn(surface)
+	local p = QuestieProfile()
+	if not p or not p.enabled or type(p.townsfolkConfig) ~= "table" then
+		return nil
+	end
+	if surface == "minimap" then
+		if not p.enableMiniMapIcons then
+			return nil
+		end
+	elseif not p.enableMapIcons or (surface == "continent" and p.hideIconsOnContinents) then
+		return nil
+	end
+	return p
+end
+
+-- Does Questie draw this kind on this map? Every one of the kind's keys ticked in its Townsfolk menu
+-- (QuestieMenu.lua). Show Both With Questie turns this off.
 function ns.QuestieDraws(kind, surface)
 	if ns.db.questieBoth == true or type(kind) ~= "table" or type(kind.questie) ~= "table" then
 		return false
 	end
 	local ok, yes = pcall(function()
-		local p = QuestieProfile()
-		if not p or not p.enabled then
-			return false
-		end
-		if surface == "minimap" then
-			if not p.enableMiniMapIcons then
-				return false
-			end
-		elseif not p.enableMapIcons or (surface == "continent" and p.hideIconsOnContinents) then
-			return false
-		end
-		local cfg = p.townsfolkConfig
-		if type(cfg) ~= "table" then
+		local p = QuestieOn(surface)
+		if not p then
 			return false
 		end
 		for _, key in ipairs(kind.questie) do
-			if cfg[key] ~= true then
+			if p.townsfolkConfig[key] ~= true then
 				return false
 			end
 		end
 		return true
 	end)
 	return ok and yes == true
+end
+
+-- The professions whose trainers Questie draws on this map: { ["Alchemy"] = true, ... }, or nil for none.
+-- Its Profession Trainers menu ticks each profession by its skill line (QuestieProfessions.professionKeys:
+-- Alchemy 171 ... Riding 762), and its Known Professions adds the character's own (QuestieMenu.lua,
+-- isTracked). Those trainers are left to it, as a whole kind is (Townsfolk.lua).
+function ns.QuestieTrainers(surface)
+	if ns.db.questieBoth == true or type(ns.PROFESSIONS) ~= "table" then
+		return nil
+	end
+	local ok, set = pcall(function()
+		local p = QuestieOn(surface)
+		if not p then
+			return nil
+		end
+		local mine = p.townsfolkKnownProfessions == true and ns.MyProfessions() or nil
+		local out, any = {}, false
+		for _, prof in ipairs(ns.PROFESSIONS) do
+			if p.townsfolkConfig[prof.skill or prof.lines[1]] == true or (mine and mine[prof.name]) then
+				out[prof.name], any = true, true
+			end
+		end
+		return any and out or nil
+	end)
+	return ok and set or nil
 end
 
 -- Does Map Icons draw this kind on this map: its switch on, and Questie not drawing it there?

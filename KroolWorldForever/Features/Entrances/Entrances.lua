@@ -223,7 +223,7 @@ function ns.Style(shown)
 			break
 		end
 	end
-	local size = tonumber(ns.db[kind .. "Size"]) or 24
+	local size = tonumber(ns.db[kind .. "Size"]) or 20
 	local alpha = (tonumber(ns.db[kind .. "Alpha"]) or 100) / 100
 	return ns.ATLAS[kind], size, alpha
 end

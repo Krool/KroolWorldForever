@@ -91,6 +91,8 @@ end
 -- icon: the profession's own icon, as Questie draws its trainers (owner, 2026-12-13: "cooking trainer looks
 -- like the cooking icon"): Forever's SkillLine.SpellIconFileID (build 71309), the icon the game shows for
 -- the profession. Riding's is its skill line 762's.
+-- The first line is also Questie's key for the profession's trainers (ns.QuestieTrainers); Riding has none
+-- to read a rank from, so its key is skill.
 ns.PROFESSIONS = {
 	{ name = "Alchemy", lines = { 171, 2937 }, words = { "Alchemist", "Alchemy" }, icon = 136240 },
 	{ name = "Blacksmithing", lines = { 164, 2938 }, words = { "Blacksmith", "Armorsmith", "Weaponsmith", "Armor Crafter", "Weapon Crafter" }, icon = 136241 },
@@ -104,7 +106,7 @@ ns.PROFESSIONS = {
 	{ name = "Cooking", lines = { 185, 2939 }, words = { "Cook", "Chef", "Butcher" }, icon = 133971 },
 	{ name = "Fishing", lines = { 356, 2943 }, words = { "Fisher", "Fishing" }, icon = 136245 },
 	{ name = "First Aid", lines = { 129, 2942 }, words = { "First Aid", "Physician", "Medic", "Surgeon", "Doctor" }, icon = 135966 },
-	{ name = "Riding", lines = {}, words = { "Riding", "Mechanostrider Pilot" }, always = true, icon = 132164 },
+	{ name = "Riding", lines = {}, skill = 762, words = { "Riding", "Mechanostrider Pilot" }, always = true, icon = 132164 },
 }
 ns.PROFESSION = {}
 for _, p in ipairs(ns.PROFESSIONS) do
@@ -594,6 +596,12 @@ function ns.FolkShows(spot)
 	return true
 end
 
+-- Is this spot a trainer of a profession Questie draws on this map (leave: ns.QuestieTrainers)? Left to
+-- it, as a kind Questie draws is (ns.Showing), so the trainers of your professions do not show twice.
+local function LeftToQuestie(leave, kind, spot)
+	return leave ~= nil and kind.trainer == "profession" and spot.prof ~= nil and leave[spot.prof] == true
+end
+
 -- A spot's own picture: a profession trainer's profession, a class trainer's class (the game's class icon),
 -- else its kind's.
 function ns.SpotArt(spot)
@@ -628,11 +636,12 @@ function ns.FolkMinimapPins(want)
 		return out
 	end
 	local drawn = {} -- (an NPC of several kinds: once, as the first of them)
+	local leave = ns.QuestieTrainers("minimap")
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and want(kind.key) then
 			local _, _, alpha = ns.FolkStyle(kind)
 			for _, spot in ipairs(found[kind.key] or {}) do
-				if not drawn[spot.uid] and ns.FolkShows(spot) then
+				if not drawn[spot.uid] and ns.FolkShows(spot) and not LeftToQuestie(leave, kind, spot) then
 					drawn[spot.uid] = true
 					out[#out + 1] = {
 						continent = spot.continent,
@@ -806,11 +815,19 @@ function ns.FolkOn(uiMapID)
 	-- A zone map shows its own zone's townsfolk (as Questie does): a city's are on the city's map, not
 	-- crowded into a corner of the zone around it. An NPC of several kinds shows once.
 	local drawn = {}
+	local surface = wide and "continent" or "zone"
+	local leave = ns.QuestieTrainers(surface)
 	for _, kind in ipairs(ns.KINDS) do
-		if not kind.part and ns.Showing(kind, wide and "continent" or "zone") then
+		if not kind.part and ns.Showing(kind, surface) then
 			for _, spot in ipairs(found[kind.key] or {}) do
 				local z = not wide and ns.Zones[spot.area]
-				if not drawn[spot.uid] and (wide or (z and z.ui == uiMapID)) and (not here or here == spot.continent) and ns.FolkShows(spot) then
+				if
+					not drawn[spot.uid]
+					and (wide or (z and z.ui == uiMapID))
+					and (not here or here == spot.continent)
+					and ns.FolkShows(spot)
+					and not LeftToQuestie(leave, kind, spot)
+				then
 					local x, y = PlaceOn(uiMapID, spot)
 					if x then
 						drawn[spot.uid] = true
@@ -835,6 +852,12 @@ local function TownSig()
 			bits[#bits + 1] = kind.key
 		end
 	end
+	local leave = ns.QuestieTrainers("continent") -- (the professions whose trainers are Questie's)
+	for _, p in ipairs(ns.PROFESSIONS) do
+		if leave and leave[p.name] then
+			bits[#bits + 1] = "q:" .. p.name
+		end
+	end
 	return table.concat(bits, ",")
 end
 
@@ -849,10 +872,11 @@ function ns.Towns()
 	end
 	-- The spots of each zone, then chains of neighbours within ns.TOWN_LINK of each other.
 	local byArea, areas, seen = {}, {}, {} -- (an NPC of several kinds counts once)
+	local leave = ns.QuestieTrainers("continent")
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and ns.Showing(kind, "continent") then
 			for _, spot in ipairs(found and found[kind.key] or {}) do
-				if not seen[spot.uid] and ns.FolkShows(spot) then
+				if not seen[spot.uid] and ns.FolkShows(spot) and not LeftToQuestie(leave, kind, spot) then
 					seen[spot.uid] = true
 					if not byArea[spot.area] then
 						byArea[spot.area] = {}

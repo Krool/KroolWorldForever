@@ -1195,6 +1195,69 @@ check("Show Both With Questie: ours show beside Questie's", ns.Showing(ns.KIND.m
 OpenMap(1453)
 check("...on Stormwind's map too", FolkShown()["Mailbox"] ~= nil, true)
 set("questieBoth", false)
+-- Questie's profession trainers: those it draws (its Profession Trainers menu ticks a profession by its skill
+-- line; Known Professions adds the character's own) are left to it, trainer by trainer.
+local hadSkills = Skills
+set("profTrainerZone", true)
+set("profTrainerMinimap", true)
+set("profTrainerContinent", true)
+OpenMap(1453)
+check("no profession ticked in Questie: our blacksmith shows", FolkShown()["Therum Deepforge"] ~= nil, true)
+check("...none left to it", ns.QuestieTrainers("zone"), nil)
+QP.townsfolkConfig[164] = true
+OpenMap(1453)
+qShown = FolkShown()
+check("Questie's Blacksmithing trainers ticked: our blacksmith is left to it", qShown["Therum Deepforge"], nil)
+check("...the alchemist stays ours", qShown["Lilyssia Nightbreeze"] ~= nil, true)
+local function MinimapArt(file)
+	local n = 0
+	for _, p in ipairs(ns.FolkMinimapPins(function(k)
+		return k == "profTrainer"
+	end)) do
+		if p.atlas == file then
+			n = n + 1
+		end
+	end
+	return n
+end
+check("...on the minimap too", MinimapArt(136241), 0)
+check("...where the alchemist stays", MinimapArt(136240) > 0, true)
+local function InTown(name)
+	for _, t in ipairs(ns.Towns()) do
+		for _, s in ipairs(t.spots) do
+			if s.name == name then
+				return true
+			end
+		end
+	end
+	return false
+end
+check("...and out of the continent map's towns", InTown("Therum Deepforge"), false)
+check("...where the alchemist stays", InTown("Lilyssia Nightbreeze"), true)
+QP.hideIconsOnContinents = true
+check("...Questie's Hide Icons On Continents: back in the towns", InTown("Therum Deepforge"), true)
+QP.hideIconsOnContinents = false
+QP.townsfolkConfig[164] = nil
+QP.townsfolkKnownProfessions = true
+Skills = { [171] = 40 }
+Clock = Clock + 31
+OpenMap(1453)
+qShown = FolkShown()
+check("Questie's Known Professions: an alchemist's alchemy trainer is left to it", qShown["Lilyssia Nightbreeze"], nil)
+check("...the blacksmith, not known, stays ours", qShown["Therum Deepforge"] ~= nil, true)
+QP.townsfolkConfig[762] = true
+OpenMap(1453)
+check("Questie's Riding trainers ticked (762): the riding instructor is left to it", FolkShown()["Randal Worth"], nil)
+set("questieBoth", true)
+qShown = FolkShown()
+check("Show Both With Questie: every trainer ours again", qShown["Lilyssia Nightbreeze"] ~= nil and qShown["Randal Worth"] ~= nil, true)
+set("questieBoth", false)
+QP.townsfolkConfig[762], QP.townsfolkKnownProfessions = nil, nil
+Skills = hadSkills
+Clock = Clock + 31
+set("profTrainerZone", false)
+set("profTrainerMinimap", false)
+set("profTrainerContinent", false)
 check("parts' kinds are never Questie's", ns.QuestieDraws(ns.KIND.dungeon, "zone"), false)
 Questie = { db = "broken" }
 check("a Questie without its settings: ours show", ns.QuestieDraws(ns.KIND.mail, "zone"), false)

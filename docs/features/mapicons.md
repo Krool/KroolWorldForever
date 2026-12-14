@@ -136,8 +136,13 @@ well with Questie, OpenMap and other popular addons.
      `enabled`, `enableMapIcons` (zone and continent maps; continent maps not with
      `hideIconsOnContinents`) or `enableMiniMapIcons` (the minimap), and every key in the kind's
      `questie` list is ticked in `townsfolkConfig` (Questie 12.19.1, MapIconVisibility.lua and
-     QuestieMenu.lua). Forges answer to Forge and Anvils to Anvil (one row until 0.48.0), Food And Drink both Food and
-     Drink; Profession Trainers has no key (Questie's are per profession). Show Both With Questie
+     QuestieMenu.lua). Forges answer to Forge and Anvils to Anvil (one row until 0.48.0), Food to Food
+     and Drink to Drink (one row, Food And Drink, until 0.49.0). Profession Trainers has no key: Questie
+     ticks each profession by its skill line (`townsfolkConfig[171]`, Alchemy; Riding 762), and its
+     Known Professions (`townsfolkKnownProfessions`) adds the character's own. Since 0.49.1
+     `ns.QuestieTrainers` names those professions and their trainers are left to it, trainer by
+     trainer, on the zone map, the continent map's towns and the minimap (0.49.0 turned Profession
+     Trainers on at first, and a Questie user saw their own trainers twice). Show Both With Questie
      (`questieBoth`, off) draws ours as well. Read under pcall, never changed. The grid dims a cell
      Questie has and says so in its tooltip; the minimap ticker keeps running while any minimap
      switch is on, since Questie's menu can change at any time.

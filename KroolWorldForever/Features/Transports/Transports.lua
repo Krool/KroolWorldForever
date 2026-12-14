@@ -775,7 +775,7 @@ function ns.Refresh()
 		shown = onOpenMap and ns.DocksOnOpenMap(id) or ns.DocksOn(id)
 	end
 	local canvas = map:GetCanvas()
-	local size = tonumber(ns.db.size) or 22
+	local size = tonumber(ns.db.size) or 18
 	local level = onOpenMap and Maps.OpenMapLevel(ns.LEVEL) or ns.LEVEL
 	for i, at in ipairs(shown) do
 		local pin = pins[i] or NewPin(canvas)
