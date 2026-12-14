@@ -87,7 +87,9 @@ before writing addon code.
   and `OnOptionChanged` in sync); a new option `type` needs a case in Setups' `Fit()`. Types:
   `toggle`, `range`, and `choice` (a dropdown: `choices = {{value=, label=}, ...}`, string values,
   checked with `root.ChoiceHas`). A feature that takes over another addon's saved data defines
-  `F.MigrateSaved(sv)`; Init runs it before the roster and the slices read the table.
+  `F.MigrateSaved(sv)`; Init runs it before the roster and the slices read the table. Init writes
+  every default into the slice, so a changed default needs one too: set `F.MIGRATED = N` (a new
+  slice gets `db.migrated = N`) and move only values still at the old default (Map Icons, 0.49.0).
 - **Tooltip hooks cannot be removed.** Register once in OnEnable and check `ns.enabled` inside.
 - **Advice only.** Features never delete, sell, loot or click for the player. Any action needs the
   owner's explicit OK. The one approved exception (2026-10-21) is **Setups**: it changes bars,

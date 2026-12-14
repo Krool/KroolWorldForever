@@ -39,9 +39,10 @@ ns.GROUPS = { "Dungeons And Travel", "Townsfolk", "Vendors" }
 
 -- Vendor goods (item ids).
 ns.SELLS = {
-	-- Food and drink: water, milk and juice; breads, cheeses, meats, fish, fruit and mushrooms.
+	-- Drink: water, milk and juice.
+	drink = { 159, 1179, 1205, 1708, 1645, 8766 },
+	-- Food: breads, cheeses, meats, fish, fruit and mushrooms.
 	food = {
-		159, 1179, 1205, 1708, 1645, 8766,
 		4540, 4541, 4542, 4544, 4601, 8950, 2070, 414, 422, 1707, 3927, 8932,
 		117, 2287, 3770, 3771, 4599, 8952, 787, 4592, 4593, 4594, 21552, 8957,
 		4536, 4537, 4538, 4539, 4602, 8953, 4604, 4605, 4606, 4607, 4608, 8948,
@@ -100,6 +101,13 @@ local function Set(list)
 	end
 	return out
 end
+-- Moonwells, for a tailor's Mooncloth: Questie's list (the same file), kept to those with Forever spawns
+-- (2026-12-13: 16 entries, 29 spawns, Kalimdor's and Stormwind's). Its Alchemy Labs are left out: all 4
+-- spawns stand in Scholomance and Blackwing Lair, which have no open-world map.
+ns.MOONWELLS = Set({
+	19549, 19550, 19551, 19552, 20806, 148501, 174795, 400010, 177272, 177273, 177275, 177277, 177278, 177279,
+	177280, 177281,
+})
 ns.FORGES = Set({
 	1685, 1743, 1745, 1749, 1797, 1896, 2015, 2573, 2575, 2727, 2728, 3223, 4090, 17190,
 	19902, 20738, 20986, 21679, 23304, 23305, 24745, 24746, 34571, 34572, 38491, 50831, 50983, 50984,
@@ -164,10 +172,10 @@ ns.KINDS = {
 	-- Townsfolk: QuestieDB's NPCs and objects.
 	{ key = "flight", label = "Flight Masters", atlas = TRACK .. "flightmaster", group = 2, flag = "FLIGHT_MASTER", on = true, questie = { "Flight Master" } },
 	{ key = "inn", label = "Innkeepers", atlas = TRACK .. "innkeeper", group = 2, flag = "INNKEEPER", on = true, questie = { "Innkeeper" } },
-	{ key = "bank", label = "Bankers", atlas = TRACK .. "banker", group = 2, flag = "BANKER", on = true, questie = { "Banker" } },
-	{ key = "auction", label = "Auctioneers", atlas = TRACK .. "auctioneer", group = 2, flag = "AUCTIONEER", on = true, questie = { "Auctioneer" } },
+	{ key = "bank", label = "Bankers", atlas = TRACK .. "banker", group = 2, flag = "BANKER", questie = { "Banker" } },
+	{ key = "auction", label = "Auctioneers", atlas = TRACK .. "auctioneer", group = 2, flag = "AUCTIONEER", questie = { "Auctioneer" } },
 	{ key = "mail", label = "Mailboxes", atlas = TRACK .. "mailbox", group = 2, ids = ns.MAILBOXES, on = true, questie = { "Mailbox" } },
-	{ key = "transmog", label = "Transmogrifiers", atlas = TRACK .. "transmogrifier", group = 2, flag = "TRANSMOGRIFIER", on = true, questie = { "Transmogrifier" } },
+	{ key = "transmog", label = "Transmogrifiers", atlas = TRACK .. "transmogrifier", group = 2, flag = "TRANSMOGRIFIER", questie = { "Transmogrifier" } },
 	{ key = "repair", label = "Repair", atlas = TRACK .. "repair", group = 2, flag = "REPAIR", questie = { "Repair" } },
 	{
 		key = "classTrainer",
@@ -175,6 +183,7 @@ ns.KINDS = {
 		atlas = TRACK .. "class",
 		group = 2,
 		trainer = "class",
+		on = true,
 		questie = { "Class Trainer" },
 		tip = "Your class's trainers; a hunter's pet trainers and a warlock's demon trainers too.",
 	},
@@ -184,9 +193,10 @@ ns.KINDS = {
 		atlas = TRACK .. "profession",
 		group = 2,
 		trainer = "profession",
+		on = true,
 		tip = "Every profession's trainers and the riding trainers, or only your professions' with Only For My Professions (riding trainers stay). Each in its profession's icon.",
 	},
-	{ key = "weapon", label = "Weapon Masters", atlas = "class", group = 2, title = "Weapon Master", questie = { "Weapon Master" } },
+	{ key = "weapon", label = "Weapon Masters", atlas = "Interface\\Icons\\Ability_DualWield", group = 2, title = "Weapon Master", questie = { "Weapon Master" } },
 	{ key = "battle", label = "Battlemasters", atlas = TRACK .. "battlemaster", group = 2, flag = "BATTLEMASTER", questie = { "Battlemaster" } },
 	{ key = "barber", label = "Barbers", atlas = "barbershop-32x32", group = 2, flag = "BARBER", questie = { "Barber" } },
 	{ key = "spirit", label = "Spirit Healers", atlas = "Interface\\raidframe\\raid-icon-rez", group = 2, flag = "SPIRIT_HEALER", questie = { "Spirit Healer" } },
@@ -211,12 +221,23 @@ ns.KINDS = {
 		questie = { "Anvil" },
 		tip = "For blacksmiths and engineers. With Only For My Professions, only they see them.",
 	},
-	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" }, questie = { "Meeting Stones" } },
+	{
+		key = "moonwell",
+		label = "Moonwells",
+		atlas = "Interface\\Icons\\INV_Fabric_Moonrag_01",
+		group = 2,
+		ids = ns.MOONWELLS,
+		forProf = { "Tailoring" },
+		questie = { "Moonwell" },
+		tip = "For a tailor's Mooncloth. With Only For My Professions, only a tailor sees them.",
+	},
+	{ key = "meeting", label = "Meeting Stones", atlas = "warlockportal-yellow-32x32", group = 2, objects = { "Meeting Stone" }, on = true, questie = { "Meeting Stones" } },
 	{ key = "stable", label = "Stable Masters", atlas = TRACK .. "stablemaster", group = 2, flag = "STABLEMASTER", class = "HUNTER", questie = { "Stable Master" } },
 	{ key = "portalTrainer", label = "Portal Trainers", atlas = "mageportalalliance", group = 2, title = "Portal Trainer", class = "MAGE", questie = { "Portal Trainer" } },
 	-- Vendors: by what they sell.
-	{ key = "food", label = "Food And Drink", atlas = 133964, group = 3, sells = "food", questie = { "Food", "Drink" }, tip = "Vendors of food and water (a hunter's pet food too)." },
-	-- (Food, bags, potions and trade supplies: the item icons Questie draws for them, by file id.)
+	{ key = "food", label = "Food", atlas = 133964, group = 3, sells = "food", questie = { "Food" }, tip = "Vendors of bread, cheese, meat, fish, fruit and mushrooms (a hunter's pet food too)." },
+	{ key = "drink", label = "Drink", atlas = 134712, group = 3, sells = "drink", questie = { "Drink" }, tip = "Vendors of water, milk and juice." },
+	-- (Food, drink, bags, potions and trade supplies: the item icons Questie draws for them, by file id.)
 	{ key = "bags", label = "Bags", atlas = 133634, group = 3, sells = "bags", questie = { "Bags" }, tip = "Vendors of the four brown bags, 6 to 12 slots." },
 	{ key = "potion", label = "Potions", atlas = 134831, group = 3, sells = "potion", questie = { "Potions" }, tip = "Vendors of healing and mana potions." },
 	{
@@ -252,7 +273,9 @@ ns.KINDS = {
 }
 
 -- A kind's art is an atlas, a texture file ("Interface\\Minimap\\tracking\\mailbox") or an item icon (a file id,
--- or "Interface\\Icons\\..."): put it on a texture, or inline. An item icon's border is cropped.
+-- or "Interface\\Icons\\..."): put it on a texture, or inline. On a map an item icon keeps its dark border, as
+-- Questie's do, so it reads as an icon on the parchment (owner's screenshots, 2026-12-13); inline, in a line of
+-- text, its border is cropped.
 local function IsFile(art)
 	return type(art) == "number" or (type(art) == "string" and art:find("^Interface\\") ~= nil)
 end
@@ -262,13 +285,8 @@ end
 function ns.SetArt(tex, art)
 	if IsFile(art) then
 		tex:SetTexture(art)
-		if IsIcon(art) then
-			tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		else
-			tex:SetTexCoord(0, 1, 0, 1)
-		end
+		tex:SetTexCoord(0, 1, 0, 1) -- (whole: an item icon keeps its border on the map)
 	else
-		tex:SetTexCoord(0, 1, 0, 1) -- (a pooled pin may have shown a file icon, cropped)
 		tex:SetAtlas(art)
 	end
 end
@@ -285,7 +303,7 @@ for _, k in ipairs(ns.KINDS) do
 end
 
 -- The world map size and opacity ranges of a townsfolk kind.
-ns.FOLK_SIZE = { min = 8, max = 32, step = 2, default = 16 }
+ns.FOLK_SIZE = { min = 8, max = 32, step = 2, default = 12 } -- (12 since 0.49.0: Questie draws its at about 10)
 ns.FOLK_ALPHA = { min = 10, max = 100, step = 10, default = 100 }
 
 -- The option a cell of a kind is: its feature and key, or nil for a kind without that cell.

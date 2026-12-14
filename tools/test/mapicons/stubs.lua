@@ -72,3 +72,60 @@ end
 function CreateSettingsListSectionHeaderInitializer(name, tooltip)
 	return { text = "header: " .. name, tooltip = tooltip }
 end
+
+-- Blizzard_Menu's context menu, as far as Map Icons' quick menu uses it: the generator runs at once into
+-- a tree of descriptions (MenuStub.last) the test reads, and a test "clicks" a checkbox by calling its
+-- setter, as Menu's Pick does before it refreshes the menu (MenuResponse.Refresh).
+MenuStub = { opened = 0 }
+local function MenuDesc(kind, text, a, b)
+	local d = { kind = kind, text = text, children = {} }
+	if kind == "checkbox" then
+		d.isSelected, d.setSelected = a, b
+	elseif kind == "button" then
+		d.callback = a
+	end
+	local function Add(c)
+		d.children[#d.children + 1] = c
+		return c
+	end
+	function d:CreateCheckbox(t, isSelected, setSelected)
+		return Add(MenuDesc("checkbox", t, isSelected, setSelected))
+	end
+	function d:CreateButton(t, callback)
+		return Add(MenuDesc("button", t, callback))
+	end
+	function d:CreateTitle(t)
+		return Add(MenuDesc("title", t))
+	end
+	function d:CreateDivider()
+		return Add(MenuDesc("divider"))
+	end
+	function d:SetTooltip(fn)
+		self.tooltip = fn
+	end
+	return d
+end
+MenuUtil = {
+	CreateContextMenu = function(owner, generator)
+		local top = MenuDesc("root")
+		generator(owner, top)
+		MenuStub.last, MenuStub.owner = top, owner
+		MenuStub.opened = MenuStub.opened + 1
+		return {}
+	end,
+}
+MenuResponse = { Open = 1, Refresh = 2, Close = 3, CloseAll = 4 }
+-- The description in a menu (or its submenus) whose text ends with label.
+function MenuStub.Find(label, d)
+	d = d or MenuStub.last
+	for _, c in ipairs(d and d.children or {}) do
+		if type(c.text) == "string" and c.text:sub(-#label) == label then
+			return c
+		end
+		local found = MenuStub.Find(label, c)
+		if found then
+			return found
+		end
+	end
+	return nil
+end

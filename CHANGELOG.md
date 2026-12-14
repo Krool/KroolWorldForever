@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.49.0
+
+- **Map Icons: a quick menu on the world map button.** A right click on the button in the world map's
+  corner opens a menu, as Questie's does: a checkbox per townsfolk kind, the vendors and the dungeons
+  and travel in their own submenus, Icons On The World Map and Only For My Professions. It stays open,
+  and the map changes under it as you tick. More Options opens the grid, for continent maps, the
+  minimap, size and opacity.
+- **Map Icons: fewer icons at first, and smaller.** On at first: flight masters, innkeepers, mailboxes
+  and meeting stones (Questie's four), and the trainers of your class and professions. Bankers,
+  auctioneers and transmogrifiers now start off. Townsfolk icons are 12 instead of 16, dungeons and raids
+  20 instead of 24, and boats 18 instead of 22. A switch or size you never changed takes the new
+  default once; one you set yourself stays.
+- **Map Icons: drink and moonwells.** Drink is its own row now (water, milk and juice), apart from
+  food, and starts with the old Food And Drink row's switches. Moonwells, where tailors make Mooncloth,
+  are a new row that shows to tailors with Only For My Professions.
+- **Map Icons: icons that read on the map.** Item icons keep their dark border, as Questie's do, and
+  weapon masters show crossed swords instead of the class trainer's book.
+- **Map Icons: the world map button sits further in.** The map's frame no longer hides its bottom edge.
+
 ## 0.48.0
 
 - **Map Icons: hide every icon from the world map button.** Like Questie's map button, a left click on

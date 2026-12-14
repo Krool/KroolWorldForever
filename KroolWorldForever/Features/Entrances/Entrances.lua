@@ -17,6 +17,22 @@
 local _, root = ...
 local ns = root.Feature("entrances")
 
+-- 0.49.0's smaller icons (owner, 2026-12-13: "our default icon sizes are a little too big"): 20, not 24.
+-- A size still at the old default (Init wrote it in) takes the new one; a changed one stays.
+ns.MIGRATED = 49
+function ns.MigrateSaved(sv)
+	local d = type(sv) == "table" and type(sv.features) == "table" and sv.features.entrances
+	if type(d) ~= "table" or (tonumber(d.migrated) or 0) >= 49 then
+		return
+	end
+	for _, key in ipairs({ "dungeonSize", "raidSize" }) do
+		if d[key] == 24 then
+			d[key] = nil
+		end
+	end
+	d.migrated = 49
+end
+
 ns.GROUP = 400 -- yards: doors this close on one continent share a pin
 
 -- Both on the object icons sheet (UiTextureAtlasMember 6091 and 6092, sheet 647, build 71309), the
@@ -456,7 +472,7 @@ ns.options = {
 		type = "range",
 		label = "Dungeon Icon Size",
 		tooltip = "How big a dungeon's icon is on the map. A pin that holds a dungeon and a raid takes the dungeon's look.",
-		default = 24,
+		default = 20,
 		min = 12,
 		max = 40,
 		step = 2,
@@ -467,7 +483,7 @@ ns.options = {
 		type = "range",
 		label = "Raid Icon Size",
 		tooltip = "How big a raid's icon is on the map.",
-		default = 24,
+		default = 20,
 		min = 12,
 		max = 40,
 		step = 2,

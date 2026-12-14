@@ -20,6 +20,8 @@
 --   ns.OnPartChanged(P)               optional, on a host (root.ID.parts): its part P turned on or off
 --   ns.MigrateSaved(sv)               optional: runs before the slices are made, with the whole saved
 --                                     table, to carry over what an older standalone build saved there
+--   ns.MIGRATED                       optional number: a slice made new gets db.migrated = it, so a
+--                                     MigrateSaved step for an older slice ("migrated" below N) skips it
 --   ns:RegisterEvent(event, fn)       fn(event, ...) runs only while the feature is enabled
 --   ns.OnOpen()                       optional: the feature's own window; /kw <key> opens it, the
 --                                     hub card gets an Open button, and so does the settings page

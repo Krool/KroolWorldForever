@@ -3,8 +3,8 @@
 -- an option of Map Icons or of the part that draws the kind, set through root.SetOption, so Setups
 -- saves it like any other. A kind without a cell (portals on continent maps) shows a dash.
 --
--- Opened by /kwmap, the settings page's button, and a right click on the small button on the world map
--- (its left click hides or shows every icon there).
+-- Opened by /kwmap, the settings page's button, and the quick menu's last line. The quick menu is the
+-- right click on the small button on the world map (its left click hides or shows every icon there).
 
 local _, root = ...
 local ns = root.Feature("mapicons")
@@ -368,6 +368,117 @@ function ns.GridFrame()
 	return frame
 end
 
+-- ---------------------------------------------------------------- the quick menu
+
+-- The world map button's right click (owner, 2026-12-13, beside Questie's: "theirs is responsive when i
+-- select things the maps changes"): Blizzard's context menu (Blizzard_Menu's MenuUtil, loaded first on
+-- Mainline and on Forever), at the cursor, so it covers the map's corner and not the map. A checkbox per
+-- kind for zone maps; a checkbox answers MenuResponse.Refresh, so the menu stays open and the map
+-- redraws under it. The grid keeps the other columns (continent maps, the minimap, size, opacity): the
+-- menu's last line opens it. Without MenuUtil the right click opens the grid, as before.
+local function Tooltip(desc, fn)
+	if type(desc) == "table" and type(desc.SetTooltip) == "function" then
+		desc:SetTooltip(function(tooltip)
+			local title, lines = fn()
+			if not title then
+				return
+			end
+			tooltip:SetText(title, 1, 0.82, 0)
+			for _, line in ipairs(lines or {}) do
+				tooltip:AddLine(line, 1, 1, 1, true)
+			end
+		end)
+	end
+end
+
+local function OptionTip(key)
+	for _, o in ipairs(ns.options) do
+		if o.key == key then
+			return o.label, { o.tooltip }
+		end
+	end
+	return nil
+end
+
+local function MenuKind(parent, kind)
+	if not ns.Cell(kind, "zone") then
+		return
+	end
+	local cb = parent:CreateCheckbox(ns.InlineArt(kind.atlas, 16) .. " " .. kind.label, function()
+		return ns.CellOn(kind, "zone")
+	end, function()
+		Set(kind, "zone", not ns.CellOn(kind, "zone"))
+	end)
+	Tooltip(cb, function()
+		return CellTip(kind, "zone")
+	end)
+end
+
+local function MenuOption(parent, key, label)
+	local cb = parent:CreateCheckbox(label, function()
+		return ns.db[key] ~= false
+	end, function()
+		root.SetOption(ns, key, ns.db[key] == false)
+	end)
+	Tooltip(cb, function()
+		return OptionTip(key)
+	end)
+end
+
+function ns.MenuGenerator(_, menu)
+	menu:CreateTitle(ns.title or "Map Icons")
+	MenuOption(menu, "worldMapIcons", "Icons On The World Map")
+	MenuOption(menu, "folkProfessions", "Only For My Professions")
+	menu:CreateDivider()
+	if ns.folkMissing then
+		menu:CreateTitle("|cffff8080Townsfolk need the QuestieDB addon|r")
+	end
+	for _, kind in ipairs(ns.KINDS) do
+		if kind.group == 2 and ns.ForMyClass(kind) then
+			MenuKind(menu, kind)
+		end
+	end
+	menu:CreateDivider()
+	local vendors = menu:CreateButton(ns.GROUPS[3])
+	for _, kind in ipairs(ns.KINDS) do
+		if kind.group == 3 and ns.ForMyClass(kind) then
+			MenuKind(vendors, kind)
+		end
+	end
+	local travel = menu:CreateButton(ns.GROUPS[1])
+	local seen = {}
+	for _, kind in ipairs(ns.KINDS) do -- (each part's own switch, then its rows; Dungeon Entrances first)
+		local P = kind.group == 1 and kind.part and root.features[kind.part]
+		if P and root.HostOf(P) == ns then
+			if not seen[P] then
+				seen[P] = true
+				local cb = travel:CreateCheckbox(P.title or P.key, function()
+					return type(P.db) == "table" and P.db.enabled == true
+				end, function()
+					root.SetOption(P, "enabled", not (type(P.db) == "table" and P.db.enabled == true))
+					ns.Redraw()
+				end)
+				Tooltip(cb, function()
+					return P.title or P.key, { P.description or "", "Off: none of its icons show, on any map." }
+				end)
+			end
+			MenuKind(travel, kind)
+		end
+	end
+	menu:CreateDivider()
+	menu:CreateButton("More Options (" .. ns.slash[1] .. ")", function()
+		ns.OpenGrid()
+	end)
+end
+
+function ns.OpenMenu(owner)
+	if type(MenuUtil) ~= "table" or type(MenuUtil.CreateContextMenu) ~= "function" then
+		ns.ToggleGrid()
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, ns.MenuGenerator)
+end
+
 -- ---------------------------------------------------------------- the world map's button
 
 local button
@@ -378,7 +489,7 @@ local button
 ns.BUTTON_CROP = { 0.12, 0.76, 0.12, 0.76 }
 
 -- As Questie's map button (owner, 2026-12-13): a left click hides or shows every Map Icons icon on the
--- world map (Icons On The World Map), a right click opens the grid.
+-- world map (Icons On The World Map), a right click opens the quick menu.
 local function ButtonTip(self)
 	if not GameTooltip then
 		return
@@ -386,14 +497,18 @@ local function ButtonTip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetText("Map Icons", 1, 0.82, 0)
 	GameTooltip:AddDoubleLine("Left Click", ns.WorldMapOn() and "Hide Map Icons" or "Show Map Icons", 0.4, 0.7, 1, 1, 1, 1)
-	GameTooltip:AddDoubleLine("Right Click", "Choose Icons (" .. ns.slash[1] .. ")", 0.4, 0.7, 1, 1, 1, 1)
+	GameTooltip:AddDoubleLine("Right Click", "Choose Icons", 0.4, 0.7, 1, 1, 1, 1)
 	GameTooltip:AddLine("Hide this button in Map Icons' settings.", 0.67, 0.67, 0.67, true)
 	GameTooltip:Show()
 end
 
 local function ButtonClick(self, mouse)
 	if mouse == "RightButton" then
-		ns.ToggleGrid()
+		if GameTooltip then
+			GameTooltip:Hide()
+		end
+		root.Try(ns, "the quick menu", ns.OpenMenu, self)
+		return
 	else
 		root.SetOption(ns, "worldMapIcons", not ns.WorldMapOn())
 	end
@@ -416,7 +531,9 @@ function ns.RefreshMapButton()
 				tex:SetTexCoord(unpack(ns.BUTTON_CROP))
 			end
 		end
-		button:SetPoint("BOTTOMRIGHT", map.ScrollContainer, "BOTTOMRIGHT", -8, 8)
+		-- (Up and in from the corner: at 8 the map frame's grey border covered its bottom edge, owner's
+		-- screenshot, 2026-12-13.)
+		button:SetPoint("BOTTOMRIGHT", map.ScrollContainer, "BOTTOMRIGHT", -16, 20)
 		button:SetFrameLevel((map.ScrollContainer:GetFrameLevel() or 0) + 200)
 		button:SetScript("OnEnter", ButtonTip)
 		button:SetScript("OnLeave", function()

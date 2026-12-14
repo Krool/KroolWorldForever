@@ -35,10 +35,14 @@ local function Load()
 	root.Try(nil, "character roster", root.InitChars, sv)
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
-		if type(sv.features[key]) ~= "table" then
-			sv.features[key] = {} -- damaged saved data: start the slice over rather than abort the load
+		local fresh = type(sv.features[key]) ~= "table"
+		if fresh then
+			sv.features[key] = {} -- (new, or damaged saved data: start the slice over rather than abort the load)
 		end
 		F.db = sv.features[key]
+		if fresh and F.MIGRATED then
+			F.db.migrated = F.MIGRATED -- (a new slice has nothing to migrate: MigrateSaved's steps skip it)
+		end
 		root.Try(F, "defaults", ApplyDefaults, F)
 		if F.OnLoad then
 			root.Try(F, "load", F.OnLoad)
@@ -55,7 +59,7 @@ local function Login()
 		if not F.embedded then
 			root.Try(F, "login", function()
 				if type(F.db) ~= "table" then
-					F.db = {} -- the load stopped before this slice was made
+					F.db = { migrated = F.MIGRATED } -- the load stopped before this slice was made
 					ApplyDefaults(F)
 				end
 				root.SetEnabled(F, F.db.enabled)

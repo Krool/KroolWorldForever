@@ -90,7 +90,7 @@ for _, key in ipairs({ "flightmaster", "innkeeper", "banker", "auctioneer", "mai
 end
 QUESTIE_FILES["Interface\\raidframe\\raid-icon-rez"] = true
 -- The game's icons Map Icons draws (Questie's choices; each in the client's file list, 2026-12-13).
-for _, icon in ipairs({ "Spell_Fire_FlameBlades", "INV_Hammer_20", "ClassIcon_Mage", "ClassIcon_Shaman" }) do
+for _, icon in ipairs({ "Spell_Fire_FlameBlades", "INV_Hammer_20", "INV_Fabric_Moonrag_01", "Ability_DualWield", "ClassIcon_Mage", "ClassIcon_Shaman" }) do
 	QUESTIE_FILES["Interface\\Icons\\" .. icon] = true
 end
 local function PinTitled(title)
@@ -698,7 +698,8 @@ check("found: the meeting stone", found.meeting and #found.meeting, 1)
 check("found: the spirit healer, twice", found.spirit and #found.spirit, 2)
 check("found: the blacksmith repairs too", found.repair and #found.repair, 1)
 check("found: no plain vendor kind", found.vendor, nil)
-check("vendors: food and drink, the innkeeper's water too", found.food and #found.food, 2)
+check("vendors: food", found.food and #found.food, 1)
+check("vendors: drink, the innkeeper's water (Questie's own row since 0.49.0)", found.drink and #found.drink, 2)
 check("vendors: a mage's reagents", found.reagent and #found.reagent, 1)
 check("vendors: the poison vendor", found.poison and #found.poison, 1)
 check("vendors: the bowyer", found.ammo and #found.ammo, 1)
@@ -718,16 +719,17 @@ local tex = {
 		art.coords = { a, b, c, d }
 	end,
 }
--- Questie's pictures (2026-12-13): its tracking files whole, item icons (by file id) without their border.
+-- Questie's pictures (2026-12-13): its tracking files, and item icons (by file id) with their dark border,
+-- as Questie draws them, so they read on the parchment.
 ns.SetArt(tex, ns.KIND.bags.atlas)
 check("the bag kind's art is Questie's bag icon (by file id)", art.file, 133634)
-check("...an item icon, its border cropped", art.coords and art.coords[1], 0.08)
+check("...an item icon, its border kept", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
 ns.SetArt(tex, ns.KIND.mail.atlas)
 check("a mailbox: Questie's tracking picture", art.file, "Interface\\Minimap\\tracking\\mailbox")
 check("...whole", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
 ns.SetArt(tex, ns.KIND.bags.atlas)
-ns.SetArt(tex, ns.KIND.weapon.atlas)
-check("the weapon master kind's an atlas (Questie's is its own picture)", art.atlas, "class")
+ns.SetArt(tex, ns.KIND.barber.atlas)
+check("the barber kind's an atlas (Questie's is its own picture)", art.atlas, "barbershop-32x32")
 check("a pin that showed an item icon shows the atlas whole", art.coords and art.coords[1] == 0 and art.coords[2] == 1, true)
 check("a file inline", ns.InlineArt(ns.KIND.bags.atlas, 14):sub(1, 2), "|T")
 check("a tracking file inline, whole", ns.InlineArt(ns.KIND.mail.atlas, 14), "|TInterface\\Minimap\\tracking\\mailbox:14:14|t")
@@ -757,8 +759,10 @@ check("Map Icons listens for QuestieDB's language", #L10N.onLocaleChanged, 1)
 check("a class trainer's class", mage and mage.classOf, "Mage")
 check("a profession trainer's profession", found.profTrainer[1].prof ~= nil, true)
 
--- The world map: Stormwind City shows what is on by default (flight masters, innkeepers, bankers,
--- auctioneers, mailboxes, transmogrifiers).
+-- The world map: Stormwind City shows what is on by default (since 0.49.0, owner: "our default on icons
+-- is probably a bit too much"): Questie's four (flight masters, innkeepers, mailboxes, meeting stones) and
+-- the trainers of your class and professions.
+local DEFAULT_SW = 6
 local function FolkShown()
 	local names, n = {}, 0
 	for _, pin in ipairs(ns.FolkPins()) do
@@ -771,14 +775,17 @@ local function FolkShown()
 end
 OpenMap(1453)
 local shown, n = FolkShown()
-check("Stormwind: the default kinds", n, 6)
+check("Stormwind: the default kinds", n, DEFAULT_SW)
 check("Stormwind: the flight master", shown["Dungar Longdrink"] ~= nil, true)
 check("Stormwind: a mailbox", shown["Mailbox"] ~= nil, true)
-check("Stormwind: not the trainers (off by default)", shown["Jennea Cannon"], nil)
-check("Stormwind: not Ironforge's mailbox", n, 6)
+check("Stormwind: the mage trainer, a mage's class trainer", shown["Jennea Cannon"] ~= nil, true)
+check("Stormwind: not the bankers (off by default since 0.49.0)", shown["Olivia Burgess"], nil)
+set("bankZone", true)
+shown, n = FolkShown()
+check("Stormwind: Bankers on, the banker too", n, DEFAULT_SW + 1)
 local pin = shown["Olivia Burgess"]
 check("a banker's icon: Questie's", pin and pin.icon.file, TRACK .. "banker")
-check("its size", pin and pin.width, 16)
+check("its size: 12 (Questie's are about that; 16 before 0.49.0)", pin and pin.width, 12)
 check("on the map's canvas", pin and pin.anchor, MapCanvas)
 near("where the banker stands: across", pin and pin.px, 550)
 near("and down", pin and pin.py, -300)
@@ -876,6 +883,44 @@ do -- 0.48.0's one-time move: a saved off (the load wrote the old default) is ta
 	ns.MigrateSaved({ features = {} })
 	check("move: nothing saved yet is fine", true, true)
 end
+do -- 0.49.0's quieter defaults: a switch or size still at its old default takes the new one, a changed
+	-- one stays; Drink starts as Food (its other half); a 0.48.0 slice skips 0.48.0's move.
+	local d = {
+		mine048 = true,
+		folkProfessions = false,
+		bankZone = true,
+		auctionZone = false,
+		meetingZone = false,
+		classTrainerZone = true,
+		innSize = 16,
+		mailSize = 20,
+		foodZone = true,
+		foodMinimap = true,
+		foodSize = 16,
+	}
+	ns.MigrateSaved({ features = { mapicons = d } })
+	check("0.49.0: bankers, on by the old default, go to the new (off)", d.bankZone, nil)
+	check("...auctioneers, turned off, stay off", d.auctionZone, false)
+	check("...meeting stones, off by the old default, go to the new (on)", d.meetingZone, nil)
+	check("...class trainers, turned on, stay on", d.classTrainerZone, true)
+	check("...a size at 16 takes the new 12", d.innSize, nil)
+	check("...a size of 20 stays", d.mailSize, 20)
+	check("...Drink takes Food's switches", d.drinkZone == true and d.drinkMinimap == true, true)
+	check("...and its size the new default", d.drinkSize, nil)
+	check("...a 0.48.0 slice skips 0.48.0's move (an off chosen since stays)", d.folkProfessions, false)
+	check("...marked done", d.migrated, ns.MIGRATED)
+	d.bankZone = true
+	ns.MigrateSaved({ features = { mapicons = d } })
+	check("...once only", d.bankZone, true)
+	local E, T = root.features.entrances, root.features.transports
+	local e, t = { dungeonSize = 24, raidSize = 30 }, { size = 22 }
+	E.MigrateSaved({ features = { entrances = e } })
+	T.MigrateSaved({ features = { transports = t } })
+	check("...dungeons at 24 take the new 20", e.dungeonSize, nil)
+	check("...raids at 30 stay", e.raidSize, 30)
+	check("...boats at 22 take the new 18", t.size, nil)
+	check("a slice made new has nothing to move", ns.db.migrated, ns.MIGRATED)
+end
 set("folkProfessions", false)
 set("profTrainerZone", true)
 shown = FolkShown()
@@ -940,6 +985,7 @@ set("bankZone", false)
 check("Bankers On Zone Maps off: the banker goes", FolkShown()["Olivia Burgess"], nil)
 set("bankZone", true)
 -- An NPC of several kinds shows once: the innkeeper sells food too.
+set("drinkZone", true)
 set("foodZone", true)
 shown, n = FolkShown()
 local inns = 0
@@ -952,9 +998,10 @@ check("one NPC, two kinds on: one icon", inns, 1)
 check("as the first of them, the innkeeper", shown["Innkeeper Allison"].icon.file, TRACK .. "innkeeper")
 GameTooltip:Reset()
 shown["Innkeeper Allison"].scripts.OnEnter(shown["Innkeeper Allison"])
-check("its tooltip names the other", has(GameTooltip.lines, "Also: Food And Drink"), true)
+check("its tooltip names the other", has(GameTooltip.lines, "Also: Drink"), true)
 check("the baker has his own", shown["Thomas Miller"] ~= nil, true)
 set("foodZone", false)
+set("drinkZone", false)
 -- A zone map shows its own zone's: Stormwind's are not crowded into Elwynn Forest's corner.
 OpenMap(1429)
 check("Elwynn Forest: none of Stormwind's", select(2, FolkShown()), 0)
@@ -1219,15 +1266,60 @@ check("grid: the townsfolk group says where they come from", grid.headers[2].not
 ns.HideGrid()
 
 -- The world map's button, as Questie's (2026-12-13): a left click hides or shows every Map Icons icon on
--- the world map, its parts' too; a right click opens the grid.
+-- the world map, its parts' too; a right click opens the quick menu, which stays open while the map
+-- redraws under it ("theirs is responsive when i select things the maps changes").
 WorldMapFrame.ScrollContainer = CreateFrame("Frame")
 ns.RefreshMapButton()
 local button = ns.MapButton()
 check("the world map has Map Icons' button", button and button:IsShown(), true)
+check("...up and in from the map's corner (its border hid the bottom edge)", (rawget(button, "px") or 0) <= -16 and (rawget(button, "py") or 0) >= 20, true)
 button.scripts.OnClick(button, "RightButton")
-check("a right click opens the grid", ns.GridFrame():IsShown(), true)
-button.scripts.OnClick(button, "RightButton")
-check("and closes it", ns.GridFrame():IsShown(), false)
+check("a right click opens the quick menu", MenuStub.opened, 1)
+check("...not the grid", ns.GridFrame():IsShown(), false)
+do
+	local M = MenuStub.Find
+	check("...its title", MenuStub.last.children[1].text, "Map Icons")
+	check("...the world map's switch", M("Icons On The World Map") and M("Icons On The World Map").kind, "checkbox")
+	local mine = M("Only For My Professions")
+	local was = ns.db.folkProfessions
+	check("...Only For My Professions, as saved", mine.isSelected(), was ~= false)
+	mine.setSelected()
+	check("...a click flips it", ns.db.folkProfessions, was == false)
+	mine.setSelected()
+	check("...and back", ns.db.folkProfessions ~= false, was ~= false)
+	local inn = M("Innkeepers")
+	check("...a row per townsfolk kind, in its icon", inn and inn.text:find("|T") ~= nil, true)
+	check("...on (a default)", inn.isSelected(), true)
+	check("...a class's row only for that class (no Stable Masters for a mage)", M("Stable Masters"), nil)
+	check("...the vendors in a submenu", M("Vendors").kind == "button" and M("Food", M("Vendors")) ~= nil, true)
+	check("...Dungeons And Travel too, the parts' switches first", M("Dungeons And Travel").children[1].text, E.title)
+	OpenMap(1453)
+	local before = select(2, FolkShown())
+	inn.setSelected()
+	check("a click turns innkeepers off on zone maps", ns.db.innZone, false)
+	check("...and the open map loses them at once", select(2, FolkShown()) < before, true)
+	check("...the menu reads the new state", inn.isSelected(), false)
+	inn.setSelected()
+	check("...a second click: back", select(2, FolkShown()), before)
+	local tip = { lines = {} }
+	function tip:SetText(t)
+		self.title = t
+	end
+	function tip:AddLine(t)
+		self.lines[#self.lines + 1] = t
+	end
+	inn.tooltip(tip)
+	check("...each row has the grid's tooltip", tip.title, "Innkeepers")
+	M("More Options (/kwmap)").callback()
+	check("its last line opens the grid", ns.GridFrame():IsShown(), true)
+	ns.HideGrid()
+	local saved = MenuUtil
+	MenuUtil = nil
+	button.scripts.OnClick(button, "RightButton")
+	check("without Blizzard's menu a right click opens the grid", ns.GridFrame():IsShown(), true)
+	MenuUtil = saved
+	ns.HideGrid()
+end
 do
 	local function PartPins(P)
 		local n = 0

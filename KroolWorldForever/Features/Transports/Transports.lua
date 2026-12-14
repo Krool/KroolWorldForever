@@ -33,6 +33,20 @@
 local _, root = ...
 local ns = root.Feature("transports")
 
+-- 0.49.0's smaller pins (owner, 2026-12-13: "our default icon sizes are a little too big"): 18, not 22.
+-- A size still at the old default (Init wrote it in) takes the new one; a changed one stays.
+ns.MIGRATED = 49
+function ns.MigrateSaved(sv)
+	local d = type(sv) == "table" and type(sv.features) == "table" and sv.features.transports
+	if type(d) ~= "table" or (tonumber(d.migrated) or 0) >= 49 then
+		return
+	end
+	if d.size == 22 then
+		d.size = nil
+	end
+	d.migrated = 49
+end
+
 ns.DOCK = 100 -- yards: stops this close on one continent share a pin
 ns.AIR = 20 -- a stop this far above sea level is a zeppelin tower
 ns.GLIDE_ZOOM = 6 -- how close OpenMap's map comes in on a click's destination (its own docks use 6)
@@ -898,7 +912,7 @@ ns.options = {
 		type = "range",
 		label = "Pin Size",
 		tooltip = "How big a pin is on the map.",
-		default = 22,
+		default = 18,
 		min = 12,
 		max = 36,
 		step = 2,

@@ -14,8 +14,8 @@ local ns = root.Feature("mapicons")
 ns.title = "Map Icons"
 ns.description = "Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, "
 	.. "and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. "
-	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or a right click on the world map's button; a left click hides them all on the world map). "
-	.. "Profession trainers, forges and anvils show only for your professions (a setting). "
+	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap). A right click on the world map's button opens a quick menu of the kinds; a left click hides them all on the world map. "
+	.. "Profession trainers, forges, anvils and moonwells show only for your professions (a setting). "
 	.. "Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
 ns.blurb = "Dungeons, travel, townsfolk and vendors on your maps"
@@ -76,7 +76,7 @@ ns.options = {
 		key = "mapButton",
 		type = "toggle",
 		label = "Button On The World Map",
-		tooltip = "A small button in the world map's corner: a left click hides or shows Map Icons' icons on the world map, a right click opens the grid.",
+		tooltip = "A small button in the world map's corner: a left click hides or shows Map Icons' icons on the world map, a right click opens a menu of every kind, which stays open while the map changes.",
 		default = true,
 	},
 	-- The minimap switches of the parts' kinds (the grid sets them).
@@ -93,20 +93,53 @@ ns.slash = { "/kwmap", "/kwmapicons" }
 -- 0.48.0: Only For My Professions is on by default (owner, 2026-12-13: "if you are herbalist and not
 -- mining youd see herbalist trainers"); it shipped off, and the load wrote that into every slice, so a
 -- saved off is taken back once. Forges And Anvils became two kinds: the anvils take the forges' switches.
-function ns.MigrateSaved(sv)
-	local d = type(sv) == "table" and type(sv.features) == "table" and sv.features.mapicons
-	if type(d) ~= "table" or d.mine048 then
-		return
-	end
-	d.mine048 = true
-	if d.folkProfessions == false then
-		d.folkProfessions = nil
-	end
-	for _, cell in ipairs({ "Zone", "Continent", "Minimap", "Size", "Alpha" }) do
-		if d["anvil" .. cell] == nil and d["forge" .. cell] ~= nil then
-			d["anvil" .. cell] = d["forge" .. cell]
+--
+-- 0.49.0's quieter defaults (owner, 2026-12-13: "our default on icons is probably a bit too much" and
+-- "our default icon sizes are a little too big"): on, Questie's four (flight masters, innkeepers,
+-- mailboxes, meeting stones) and the trainers for your class and professions; bankers, auctioneers and
+-- transmogrifiers off; townsfolk 12 big, not 16. A switch or size still at its old default takes the new
+-- one (Init wrote the old one in; a changed one stays). Drink, Food And Drink's other half, starts as Food.
+-- (A slice made new is at 49 already: ns.MIGRATED.)
+ns.MIGRATED = 49
+ns.OLD_ZONE = { bank = true, auction = true, transmog = true, meeting = false, classTrainer = false, profTrainer = false }
+ns.OLD_FOLK_SIZE = 16
+local CELLS = { "Zone", "Continent", "Minimap", "Size", "Alpha" }
+
+local function Copy(d, to, from)
+	for _, cell in ipairs(CELLS) do
+		if d[to .. cell] == nil and d[from .. cell] ~= nil then
+			d[to .. cell] = d[from .. cell]
 		end
 	end
+end
+
+function ns.MigrateSaved(sv)
+	local d = type(sv) == "table" and type(sv.features) == "table" and sv.features.mapicons
+	if type(d) ~= "table" then
+		return
+	end
+	local at = tonumber(d.migrated) or (d.mine048 and 48 or 0)
+	if at < 48 then
+		if d.folkProfessions == false then
+			d.folkProfessions = nil
+		end
+		Copy(d, "anvil", "forge")
+	end
+	if at < 49 then
+		Copy(d, "drink", "food")
+		for key, old in pairs(ns.OLD_ZONE) do
+			if d[key .. "Zone"] == old then
+				d[key .. "Zone"] = nil
+			end
+		end
+		for _, k in ipairs(ns.KINDS) do
+			if not k.part and d[k.key .. "Size"] == ns.OLD_FOLK_SIZE then
+				d[k.key .. "Size"] = nil
+			end
+		end
+	end
+	d.migrated = ns.MIGRATED
+	d.mine048 = nil
 end
 
 -- Does the world map show Map Icons' icons? (Icons On The World Map: the map button's left click, as

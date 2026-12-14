@@ -43,10 +43,16 @@ well with Questie, OpenMap and other popular addons.
      draws (QuestieMenu.lua's texture map, and `Interface\Minimap\tracking\<key>` for the rest:
      flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, repair, class and
      profession trainers, battlemasters, stable masters, reagents, poisons, ammunition; `raidframe\
-     raid-icon-rez` for spirit healers; the item icons for food, bags, potions and trade supplies by file id, their border cropped).
+     raid-icon-rez` for spirit healers; the item icons for food, drink, bags, potions and trade supplies by file id,
+     their dark border kept on the map as Questie's are, so they read on the parchment, and cropped
+     inline in text; 0.49.0, from the owner's side-by-side shots).
      Each file is in the client's file list (wago.tools `/api/files`, 2026-12-13). Where Questie
      draws a picture of its own (weapon masters, barbers, meeting stones: its `Icons\*.blp`) the
-     kind keeps a proven atlas, as do the parts' kinds. Forges and anvils (0.48.0, two kinds) take
+     kind keeps a proven atlas, as do the parts' kinds; weapon masters, which shared the class
+     trainers' book, wear `Ability_DualWield` since 0.49.0 (in the file list). Moonwells (0.49.0,
+     for a tailor's Mooncloth; Questie's station list kept to Forever spawns, 16 entries) wear
+     `INV_Fabric_Moonrag_01`, Mooncloth's. Questie's Alchemy Labs stand only in Scholomance and
+     Blackwing Lair, which have no open-world map, so they are not a row. Forges and anvils (0.48.0, two kinds) take
      the game's icons that Questie's station pictures copy: `Spell_Fire_FlameBlades` (Smelting's)
      and `INV_Hammer_20`. A spot can wear its own (`ns.SpotArt`): a profession trainer its
      profession's icon, Forever's `SkillLine.SpellIconFileID` (build 71309; Riding's is line 762's;
@@ -55,9 +61,15 @@ well with Questie, OpenMap and other popular addons.
      Questie's `Interface\Minimap\vehicle-alliancemageportal` is not in the client's file list.
    - Options the grid sets are kept off Blizzard's page: `hidden` (never there) and `grid` (not
      there on a host's page), in the Registry contract. Setups saves them like any other.
-   - `Grid.lua`: the window (`/kwmap`, the settings page's button, a right click on the button in
-     the world map's corner), the parts' own switches heading the first group, Only For My
-     Professions heading the townsfolk. The button's left click flips Icons On The World Map
+   - `Grid.lua`: the window (`/kwmap`, the settings page's button, the quick menu's More Options),
+     the parts' own switches heading the first group, Only For My Professions heading the townsfolk.
+     The quick menu (0.49.0, owner beside Questie's: "theirs is responsive when i select things the
+     maps changes"): the button's right click opens Blizzard's context menu (`MenuUtil`, Blizzard_Menu,
+     LoadFirst on Mainline and Forever) at the cursor, so it covers the map's corner, not the map. A
+     checkbox per kind for zone maps (townsfolk in the menu, vendors and dungeons and travel in
+     submenus), Icons On The World Map and Only For My Professions on top; a checkbox answers
+     `MenuResponse.Refresh`, so the menu stays open while the map redraws. Without `MenuUtil` the
+     right click opens the grid. The button's left click flips Icons On The World Map
      (`worldMapIcons`, 0.48.0, owner: "a main toggle here", as Questie's): off hides every Map Icons
      icon on the world map, the parts' too (each part's Refresh asks `H.WorldMapOn()` of its host;
      alone it has none). The minimap keeps its icons, as Questie's button keeps its own.
@@ -222,11 +234,18 @@ still takes everything off; a part's switch takes its rows off.
 
 - Three store pages (2026-12-10): KW Boats And Zeppelins, KW Dungeon Entrances, and KW Map Icons
   with everything, which is what the bundle carries. One release with everything, vendors in it.
-- Which rows start on: the proposal stands (flight master, innkeeper, banker, auctioneer, mailbox
-  and transmogrifier on zone maps; nothing of the townsfolk on the minimap; the rest off).
-- The quick menu: a button in the world map's corner that opens the grid (a setting hides it).
-  Profession trainers are one row, with Only For My Professions, not a row each. Since 0.48.0 its
-  left click hides every icon on the world map and its right click opens the grid, as Questie's.
+- Which rows start on: since 0.49.0 (owner, 2026-12-13: "our default on icons is probably a bit too
+  much"), Questie's four (flight masters, innkeepers, mailboxes, meeting stones) and the trainers of
+  your class and professions, on zone maps; nothing of the townsfolk on the minimap; the rest off.
+  Before, the proposal: flight master, innkeeper, banker, auctioneer, mailbox and transmogrifier.
+  Sizes ("a little too big"): townsfolk 12 (Questie draws its at 16 x 1.2 x its 0.6 townsfolk scale,
+  about 11.5), dungeons and raids 20, boats 18. Init writes every default into the saved slice, so a
+  changed default needs a migration: `ns.MIGRATED` (the Registry contract) marks a new slice done,
+  and `MigrateSaved` moves a value still at the old default to the new one.
+- The quick menu: a button in the world map's corner (a setting hides it). Profession trainers are
+  one row, with Only For My Professions, not a row each. Since 0.48.0 its left click hides every icon
+  on the world map, as Questie's; since 0.49.0 its right click opens a menu of the kinds that stays
+  open while the map changes, as Questie's (it opened the grid, which covered the map).
 
 ## Working with the others
 
