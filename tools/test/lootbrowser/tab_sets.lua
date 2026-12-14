@@ -156,20 +156,24 @@ do
 		check("sets: the list says the side", champion.right, "Warrior, Horde")
 	end
 
-	-- Forever's own tier: pieces no table names are listed without a made-up name; the game names them.
+	-- Forever's own tier: its pieces are encrypted in the client, so their names come from ForeverDB's list of
+	-- new items (71427; before, none had a name). A piece no table names is listed without a made-up name, and
+	-- the game names it.
 	local mana = Find("Forever Tier", "Manaflare Regalia")
 	check("sets: Manaflare Regalia is in Forever Tier", type(mana), "table")
 	if mana then
 		local e = ns.CatalogItems(mana)[1]
-		check("sets: its first piece has no made-up name", ns.Item(e.id), "")
-		check("...and reads as the item until the game names it", ns.Colored(e.id):find("Item " .. e.id, 1, true) ~= nil, true)
-		local realName = C_Item.GetItemNameByID
-		C_Item.GetItemNameByID = function(id)
-			return id == e.id and "Manaflare Cowl" or nil
-		end
-		check("...then the game's name", ns.Item(e.id), "Manaflare Cowl")
-		C_Item.GetItemNameByID = realName
+		check("sets: its first piece has ForeverDB's name", ns.Item(e.id), "Manaflare Crown")
 	end
+	local nameless = 999999 -- (no table names it)
+	check("sets: a piece no table names has no made-up name", ns.Item(nameless), "")
+	check("...and reads as the item until the game names it", ns.Colored(nameless):find("Item " .. nameless, 1, true) ~= nil, true)
+	local realName = C_Item.GetItemNameByID
+	C_Item.GetItemNameByID = function(id)
+		return id == nameless and "Manaflare Cowl" or nil
+	end
+	check("...then the game's name", ns.Item(nameless), "Manaflare Cowl")
+	C_Item.GetItemNameByID = realName
 
 	-- Tier 2 is open: Onyxia's helms are. The rest of a set (Blackwing Lair, Ragnaros) is marked piece by piece.
 	local wrath = Find("Tier 2", "Battlegear of Wrath")

@@ -93,6 +93,18 @@ beside it); `eglink/` from github.com/JIVESCORP/eg-link-output-wowf; `att/` the 
 ItemSparse and LFGDungeons CSVs come from wago.tools into killvalue-data's cache (quoted newlines
 handled).
 
+For 71427 (2026-12-14, owner's OK): ForeverDB 0.91.0 (9.3 MB; `/api/dl/companion` answered 502, its
+target `https://foreverdb.net/downloads/ForeverDB.zip` worked), whose data is 71346's: ForeverDB extracts a
+build some days after it ships, so `gen-sets.js` takes an older GearSets.lua with a warning and keeps its credit
+line (a newer one still stops it). 0.91.0 calls Forever's class sets (2098 to 2115) "other" where 0.89.0
+said "forever": they are put in Forever Tier by id. `common.js` names what is still nameless from ForeverDB's
+`NewData.lua` (items new in an update, many encrypted in the client: 42 at 71427, the Gray Warden Saber Mount
+among them). ATT had no 71427 tables yet: `att/.config/.wago/ItemSearchName.<build>.csv` and
+`AreaTable.<build>.csv` were fetched from wago.tools with `&useHotfixes`, as ATT's own `.wago.update.bat`
+does; without it the export lacks the items the server sends (6,728 rows against 12,787), and boss lists
+lose classic drops (Rethilgore's Rugged Spaulders). The other generators' missing tables (Spell,
+ContentTuning, UiMap, UiTextureAtlasMember) went into killvalue-data's cache from wago.tools.
+
 - Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons.
   32 for 71309 (23 before). Levels are the Forever client's from ForeverDB_Helper (`lvSrc` "f"), else
   Loot.lua's, else classic-db's `instance_template` (Razorfen Kraul 29-38, was 24-40; no instance is

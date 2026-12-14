@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.49.3
+
+- **Data for game build 71427.** No game functions changed. Reagent Uses, Skill-Up Odds and Loot
+  Browser's Crafting tab know six new level 300 recipes: Blessed Moonwell Water, Dark Iron Brazier,
+  Wisplight Lantern, Moongazer's Lens, Drums of Glory and Shroud of Stars. Forever's own recipes take
+  fewer Elemental Earth, Air and Water, Globes of Water and Black Pearls. Disenchant Value knows four
+  more items that cannot be disenchanted.
+- **ForeverDB's newer data.** Loot Browser's boss loot and faction rewards, and Skill-Up Odds' trainer
+  fees, follow ForeverDB's latest export. The Watchers list the Gray Warden Saber Mount at Exalted, Forever
+  Tier's pieces have their names, and Loot Browser's Upgrades tab is rebuilt on today's tables.
+
 ## 0.49.2
 
 - **Map Icons: the world map button moved beside Questie's.** It sat on the map's quest log toggle in

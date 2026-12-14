@@ -111,7 +111,45 @@ function loadItems(build, allowFetch) {
     }
     console.log(`${filled} more items named from ATT's ItemDB`);
   }
+  // Still nameless: the items ForeverDB lists as new in an update (NewData.lua's `added`, rows
+  // { "item", id, "name", n, icon, "Epic Mount · item level 60 · ..." }), many of them encrypted in the client's
+  // files until Blizzard ships the key (the Gray Warden Saber Mount, a Watchers reward, at 71427). Quality is the
+  // description's first word.
+  const nd = path.join(SRC, "foreverdb", "ForeverDB", "Data", "NewData.lua");
+  if (fs.existsSync(nd)) {
+    const QUALITY = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
+    let filled = 0;
+    for (const m of fs.readFileSync(nd, "utf8").matchAll(/\{"item", (\d+), "((?:[^"\\]|\\.)*)", \d+, \d+, "((?:[^"\\]|\\.)*)"/g)) {
+      const e = items.get(+m[1]);
+      if (!e || e.name) continue;
+      const q = QUALITY[luaUnescape(m[3]).split(" ")[0]];
+      Object.assign(e, { name: luaUnescape(m[2]), quality: q === undefined ? 1 : q });
+      filled++;
+    }
+    console.log(`${filled} more items named from ForeverDB's new data`);
+  }
   return items;
+}
+
+// A Lua string literal's body as text: decimal byte escapes (\194\183) and the usual letters, read as UTF-8.
+function luaUnescape(s) {
+  const bytes = [];
+  const LETTERS = { n: 10, t: 9, r: 13, '"': 34, "'": 39, "\\": 92 };
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== "\\") {
+      for (const b of Buffer.from(s[i], "utf8")) bytes.push(b);
+      continue;
+    }
+    const d = s.slice(i + 1).match(/^\d{1,3}/);
+    if (d) {
+      bytes.push(+d[0]);
+      i += d[0].length;
+    } else {
+      const c = s[++i];
+      bytes.push(LETTERS[c] !== undefined ? LETTERS[c] : c.charCodeAt(0));
+    }
+  }
+  return Buffer.from(bytes).toString("utf8");
 }
 
 // classic-db's item_template for what is still missing: name, quality, and the quest an item starts.

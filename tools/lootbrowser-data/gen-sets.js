@@ -37,7 +37,16 @@ const gs = fs.readFileSync(setsFile, "utf8");
 const gb = fs.readFileSync(bonusFile, "utf8");
 const creditLine = gs.split(/\r?\n/)[0];
 if (!creditLine.startsWith("-- Data: ForeverDB.net (https://foreverdb.net)")) throw new Error("GearSets.lua's first line is not ForeverDB's credit line any more");
-if ((creditLine.match(/build (\d+(?:\.\d+)*)/) || [])[1] !== build) throw new Error(`GearSets.lua is for another build than ${build}: ${creditLine}`);
+// ForeverDB extracts a build some days after it ships (0.91.0 carried 71346 on the day 71427 went live), so an
+// older export is taken with a warning, as gen-trainers.js takes its Recipes.lua; the file keeps ForeverDB's own
+// credit line, which names the build its sets came from. A newer one means the wrong build was asked for.
+{
+  const fdb = (creditLine.match(/build (\d+(?:\.\d+)*)/) || [])[1];
+  const num = (b) => +String(b).split(".").pop();
+  if (!fdb) throw new Error("GearSets.lua's credit line names no build: " + creditLine);
+  if (num(fdb) > num(build)) throw new Error(`GearSets.lua is for a newer build (${fdb}) than ${build}: ${creditLine}`);
+  if (fdb !== build) console.warn(`ForeverDB's GearSets.lua is for build ${fdb}, not ${build}: its sets are used, and the file says so`);
+}
 const body = gs.slice(gs.indexOf("ns.gearSets="));
 if (body.includes("\\")) throw new Error("GearSets.lua holds an escape this reader does not know");
 const whereAt = body.indexOf(",where={");
@@ -278,6 +287,9 @@ put("aq", range(493, 510));
 put("ab", [...range(467, 473), ...range(483, 488)]);
 put("craft", [141, 142, 143, 144, 321, 421, 441, 442, 443, 444, 489, 490, 491, 1968, 1972]);
 put("other", [221, 241, 261, 492, 533, 534, 535, 536, 1969, 2071, 2130, 2132]);
+// Forever's own class sets (Manaflare Regalia to Grovekeeper Ferocity): ForeverDB 0.89.0 gave them the kind
+// "forever", 0.91.0 (data of 71346) "other" with level 60, so they are placed by id.
+put("forever", range(2098, 2115));
 // Sets left out, and why (printed each run).
 const LEFT_OUT = new Map([
 	[1963, "Inquisition Shockplate: a Season of Discovery set (ATT lists its pieces with Season of Discovery's item levels); no Forever source"],

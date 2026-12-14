@@ -365,6 +365,7 @@ function catalog(file) {
     if (!m || !group) continue;
     const lclosed = /closed = true/.test(m[2]) || /closed = true/.test(m[4]);
     for (const part of m[3].split(",")) {
+      if (/^s\d+:/.test(part)) continue; // Crafting's enchants ("s<spell>:<col>[:flags]", 0.46.0): a spell, not an item to wear
       const e = part.match(/^(\d+):([^:]*)(?::([a-z]*))?$/);
       if (!e) throw new Error(`${file}: item entry not understood: ${part}`);
       out.push({ head, group: group.name, gtip: group.tip, gclosed: group.closed, lhead, list: unq(m[1]), lclosed, id: +e[1], col: e[2], flags: e[3] || "" });

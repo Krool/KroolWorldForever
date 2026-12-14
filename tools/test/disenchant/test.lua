@@ -146,8 +146,8 @@ for _ in pairs(ns.Data.items) do
 	listed = listed + 1
 end
 -- 7994 classic pieces, less the 31 whose quality or item level Forever 71139 changed (left to the
--- bands), and 766 more that Forever's data says cannot be disenchanted (listed with 0)
-check("every classic piece Forever kept, and Forever's cannot-disenchant items, are listed", listed, 8729)
+-- bands), and 770 more that Forever's data says cannot be disenchanted (listed with 0; 766 until 71427)
+check("every classic piece Forever kept, and Forever's cannot-disenchant items, are listed", listed, 8733)
 -- Forever's NO_DISENCHANT flag, its tabards and cosmetics, and classic gear it made Miscellaneous
 check("Forever's flag: Theramore Signet is not disenchanted", ns.Data.items[271908], 0)
 check("so it has no table", ns.TableFor(271908, 3, 4, 63), nil)
