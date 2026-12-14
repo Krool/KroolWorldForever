@@ -858,7 +858,9 @@ local function ItemFacts(itemId)
 	local ok, name, _, quality, _, _, _, _, _, _, _, sellPrice, classID, _, bindType =
 		pcall(C_Item.GetItemInfo, itemId)
 	if ok and name then
-		return quality, bindType or 0, sellPrice or 0, classID == 12
+		-- A Quest-class item that is not bound trades like any other: the Map Fragments in Tanaris'
+		-- Pirate's Footlocker sell at auction (0.49.4).
+		return quality, bindType or 0, sellPrice or 0, classID == 12 and (bindType or 0) ~= 0
 	end
 	if not requested[itemId] then
 		requested[itemId] = true
@@ -874,8 +876,31 @@ local function ItemFacts(itemId)
 	return nil, nil, sell, false
 end
 
--- Unit price in copper and its source ("ah", "vendor", "quest"), or nil when unknown. For an
--- auction price, also the days since Auctionator last saw the item (nil when it cannot say).
+-- What opening a container gives, in copper: its coin and the priced items inside, by the
+-- baseline's Data.contents (0.49.4). nil when it holds nothing or is being priced already.
+local opening = {}
+local function ContentsValue(itemId)
+	local s = ns.Data and ns.Data.contents and ns.Data.contents[itemId]
+	if type(s) ~= "string" or opening[itemId] then
+		return nil
+	end
+	local coin, items = s:match("^([^|]*)|(.*)$")
+	local lo, hi = (coin or ""):match("^(%d+):(%d+)$")
+	local total = lo and (tonumber(lo) + tonumber(hi)) / 2 or 0
+	opening[itemId] = true
+	for _, p in ipairs(ParsePairs(items)) do
+		local price = FKV.Price(p[1])
+		if price then
+			total = total + p[2] * price
+		end
+	end
+	opening[itemId] = nil
+	return total > 0 and total or nil
+end
+
+-- Unit price in copper and its source ("ah", "vendor", "quest", "contents"), or nil when unknown.
+-- For an auction price, also the days since Auctionator last saw the item (nil when it cannot say).
+-- A container is worth the better of itself and what opening it gives.
 local function PriceUncached(itemId)
 	local quality, bind, vendor, isQuest = ItemFacts(itemId)
 	if bind == 4 or isQuest then
@@ -890,6 +915,10 @@ local function PriceUncached(itemId)
 	end
 	if cfg.vendor and vendor and vendor > 0 and (not best or vendor > best) then
 		best, src, age = vendor, "vendor", nil
+	end
+	local inside = ContentsValue(itemId)
+	if inside and (not best or inside > best) then
+		best, src, age = inside, "contents", nil
 	end
 	return best, src, age
 end

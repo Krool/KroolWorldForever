@@ -190,6 +190,40 @@ for (const ref of [...usedRefs].sort((a, b) => a - b)) {
   refLines.push("[" + ref + "]=\"" + encodeItems(ex.items, MIN_Q) + "\",");
 }
 
+// ---- containers (0.49.4) ----------------------------------------------------
+// A drop that opens for loot (item flag 4, item_loot_template) with no lock: Pirate's Footlocker
+// (Tanaris' Southsea pirates: a map fragment, Captain's Key or Ship Schedule, and a pirate
+// trinket), clams, crates, A Sack of Coins. The addon prices it at the better of itself and what
+// opening it gives (owner, 2026-12-14: "the pirates lockers in tanaris may not be accounted for").
+// Lockboxes (a lock id: a rogue's lockpicking or a key) are left out. Nested containers are
+// followed, so what they hold gets prices too.
+const itemLoot = loadLoot("item_loot_template");
+const containerLines = [];
+{
+  const queue = [...usedItems].filter((id) => itemLoot.has(id));
+  const seen = new Set();
+  let locked = 0;
+  while (queue.length) {
+    const id = queue.shift();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const r = itemRows.get(id);
+    if (!r || !(+r[iti.flags] & 4)) continue;
+    if (+r[iti.lockid]) { locked++; continue; }
+    const ex = expand(itemLoot.get(id), true, 0);
+    const lo = +r[iti.minmoneyloot] || 0, hi = +r[iti.maxmoneyloot] || 0;
+    const items = encodeItems(ex.items, MIN_Q);
+    if (!items && !hi) continue;
+    for (const it of ex.items.keys()) {
+      usedItems.add(it);
+      if (itemLoot.has(it) && !seen.has(it)) queue.push(it);
+    }
+    containerLines.push([id, "[" + id + "]=\"" + (lo || hi ? lo + ":" + hi : "") + "|" + items + "\", -- " + r[iti.name]]);
+  }
+  containerLines.sort((a, b) => a[0] - b[0]);
+  console.log("containers that can drop:", containerLines.length, "(" + locked + " locked left out)");
+}
+
 // ---- skinning guesses by kind ------------------------------------------------
 // Forever adds creatures this database lacks (Riverglades' Cinderscale dragonkin), and they skin
 // like their kind. A kind is creature type and family ("2:0" dragonkin, "1:1" wolf; the client's
@@ -270,6 +304,8 @@ const header = [
   "-- expQty = drop probability x average stack size, per kill.",
   "-- Data.skinPrior[\"type:family\"][level] = \"item:expQty,...\": the skinning guess for a creature",
   "--                           the baseline lacks (UnitCreatureType and UnitCreatureFamily ids).",
+  "-- Data.contents[item] = \"coinMin:coinMax|item:expQty,...\": what opening a dropped container gives",
+  "--                           (no lock; item_loot_template, the same loot rules), per open.",
   "-- Generated " + new Date().toISOString().slice(0, 10) + ": " + mobsWithData + " creatures, " +
     refLines.length + " reference pools, " + metaLines.length + " items, " + sellCount + " sell prices, " + bopCount + " bind-on-pickup.",
   "",
@@ -283,7 +319,8 @@ const out = header.join("\n") +
   "local sell = {\n" + sellLines.join("\n") + "\n}\n" +
   "local meta = {\n" + metaLines.join("\n") + "\n}\n" +
   "local skinPrior = {\n" + priorLines.join("\n") + "\n}\n" +
-  "ns.Data = { mob = mob, ref = ref, sell = sell, meta = meta, skinPrior = skinPrior, source =\"Era baseline (" + SOURCE_NAME + ")\", creatures = " + mobsWithData + ", items = " + metaLines.length + " }\n";
+  "local contents = {\n" + containerLines.map((c) => c[1]).join("\n") + "\n}\n" +
+  "ns.Data = { mob = mob, ref = ref, sell = sell, meta = meta, skinPrior = skinPrior, contents = contents, source =\"Era baseline (" + SOURCE_NAME + ")\", creatures = " + mobsWithData + ", items = " + metaLines.length + " }\n";
 fs.writeFileSync(OUT, out);
 console.log("wrote " + OUT + ": " + mobsWithData + " creatures, " + refLines.length + " refs, " +
   metaLines.length + " items, " + sellCount + " sell prices, " + bopCount + " BoP, " +

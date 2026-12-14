@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.49.4
+
+- **Kill Value counts what's inside containers.** A dropped container that opens without a key is
+  worth its coin and contents when that beats selling it, and its line says "(contents)". Tanaris'
+  pirates now count their Pirate's Footlocker by its Map Fragments, Captain's Key and coin; clams,
+  Sacks of Gems and the oozes' bags count the same way. Lockboxes are still left out. An unbound
+  Quest-class item like a Map Fragment now takes its auction price instead of counting as 0.
+
 ## 0.49.3
 
 - **Data for game build 71427.** No game functions changed. Reagent Uses, Skill-Up Odds and Loot

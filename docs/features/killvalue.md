@@ -214,8 +214,18 @@ lists AtlasLoot Classic Forever among its own sources.
   classic rule: (level - 10) x 10 below level 20, level x 5 from 20 on, against the baseline's
   creature level; skill bonuses count. Known profession but too low: a `skinning, needs N` line.
   Otherwise the line shows only with `Show Skinning Value`.
-* Quest-conditional loot rows and pickpocket loot are not in the baseline. Container contents
-  (clams, lockboxes) are not valued.
+* Quest-conditional loot rows and pickpocket loot are not in the baseline.
+* **Containers (0.49.4, owner's report: Tanaris' pirates drop Pirate's Footlocker, whose Map
+  Fragments sell for about 40s).** A drop that opens for loot (classic-db item flag 4 with an
+  `item_loot_template`) and has no lock is worth the better of itself and its contents:
+  `Data.contents[item] = "coinMin:coinMax|item:expQty,..."`, one open by the same loot rules as a
+  kill, each item at its own price (nested containers followed, a loop stopped). The line says
+  `(contents)`. 16 such containers drop from creatures: the footlocker, three clams, the Heavy
+  Crate, five Sacks of Gems, the oozes' Slimy, Scum Covered and Oozing Bags, the Scarab Bag and two
+  Hive dossiers.
+  Lockboxes (a lock id: lockpicking or a key) stay unvalued, 13 of them. A Quest-class item that
+  is not bound is priced like any other (the fragments are Quest class); a bound one, or any
+  bind-to-quest item, is still 0.
 * Forever GUIDs have obfuscated server and spawn parts; only the 6th dash field (the NPC id) is
   read, and a GUID that does not parse is treated as "unknown creature". Verified live: by
   2026-11-07 the saved data held 140 creatures learned this way, including ids the classic

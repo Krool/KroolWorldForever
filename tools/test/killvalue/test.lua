@@ -281,9 +281,14 @@ do
 	p, s = price(4)
 	check("quest item (bind 4) is worth 0", p, 0)
 	check("quest source", s, "quest")
-	ItemCache[5] = { sell = 900, quality = 1, class = 12 }
+	ItemCache[5] = { sell = 900, quality = 1, class = 12, bind = 1 }
 	p, s = price(5)
-	check("quest-class item is worth 0", p, 0)
+	check("bound quest-class item is worth 0", p, 0)
+	-- The Map Fragments in Pirate's Footlocker are Quest class and unbound: they sell at auction.
+	ItemCache[8] = { sell = 62, quality = 1, class = 12 }
+	p, s = price(8)
+	near("unbound quest-class item takes the AH price", p, 95000)
+	check("...from the AH", s, "ah")
 	ItemCache[6] = { sell = 50, quality = 1 }
 	p = price(6)
 	near("normal item takes the AH price", p, 95000)
@@ -341,6 +346,71 @@ do
 	FKV.ItemLoaded(9100010)
 	check("price follows the client once item data arrives", (FKV.Price(9100010)), 999)
 	check("unknown everywhere: no price", (FKV.Price(9199999)), nil)
+end
+
+-- containers: worth the better of themselves and what opening them gives (0.49.4)
+do
+	fresh()
+	local D = ns.Data
+	-- The baseline's own Pirate's Footlocker: coin, three Map Fragments, the key and the schedule.
+	local foot = D.contents and D.contents[9276]
+	check("the baseline knows what Pirate's Footlocker holds", type(foot), "string")
+	if type(foot) == "string" then
+		check("...its Map Fragments", foot:find("9251:0.25", 1, true) ~= nil and foot:find("9253:0.25", 1, true) ~= nil, true)
+		check("...and its coin", foot:match("^(%d+:%d+)|"), "47:302")
+	end
+	local locked = 0
+	for id in pairs(D.contents or {}) do
+		if id == 4632 or id == 6354 or id == 16882 then -- Ornate Bronze Lockbox, Small Locked Chest, Battered Junkbox
+			locked = locked + 1
+		end
+	end
+	check("lockboxes are left out", locked, 0)
+
+	-- A made-up container: 100..300 coin (200), half a white item, a quarter of a grey one.
+	D.contents[9100030] = "100:300|9100031:0.5,9100032:0.25"
+	ItemCache[9100030] = { sell = 100, quality = 1 }
+	ItemCache[9100031] = { sell = 50, quality = 1 }
+	ItemCache[9100032] = { sell = 40, quality = 0 }
+	Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id)
+		return id == 9100031 and 10000 or nil
+	end } } }
+	local p, s = FKV.Price(9100030)
+	near("a container is worth its coin and contents", p, 200 + 0.5 * 9500 + 0.25 * 40)
+	check("...shown as its contents", s, "contents")
+	-- Worth more sold than opened: its own price wins.
+	FKV.ClearPriceCache()
+	Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id)
+		return id == 9100030 and 100000 or nil
+	end } } }
+	p, s = FKV.Price(9100030)
+	near("a container that sells for more is priced as itself", p, 95000)
+	check("...from the AH", s, "ah")
+	-- One that holds itself does not loop.
+	FKV.ClearPriceCache()
+	Auctionator = nil
+	D.contents[9100033] = "|9100033:1,9100031:1"
+	ItemCache[9100033] = { sell = 0, quality = 1 }
+	p, s = FKV.Price(9100033)
+	check("a container that holds itself does not loop", p, 50)
+	check("...and counts what else is inside", s, "contents")
+	-- Opening a bound one still counts: what it holds may trade.
+	D.contents[9100034] = "|9100031:2"
+	ItemCache[9100034] = { sell = 0, quality = 1, bind = 1 }
+	check("a bound container is worth what is inside", (FKV.Price(9100034)), 100)
+	-- A quest container is worth nothing, like any quest item.
+	D.contents[9100035] = "|9100031:2"
+	ItemCache[9100035] = { sell = 0, quality = 1, bind = 4 }
+	check("a quest container stays at 0", (FKV.Price(9100035)), 0)
+	-- In a kill: a mob that drops the container half the time.
+	ns.Data.mob[9000040] = "0:0|9100030:0.5|||30:0:900"
+	FKV.ClearCaches()
+	local acc = FKV.Compute(9000040)
+	near("a kill counts the container by what is inside", acc.loot + acc.rare, 0.5 * (200 + 0.5 * 50 + 0.25 * 40))
+	for _, k in ipairs({ 9100030, 9100031, 9100032, 9100033, 9100034, 9100035 }) do
+		D.contents[k], ItemCache[k] = nil, nil
+	end
+	ns.Data.mob[9000040] = nil
 end
 
 -- ---------------------------------------------------------------- compute: baseline

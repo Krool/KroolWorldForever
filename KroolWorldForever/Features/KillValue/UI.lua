@@ -13,7 +13,7 @@ local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
 end
 
-local SRC_TAG = { vendor = " (vendor)", quest = " (quest)", ah = " (AH)" }
+local SRC_TAG = { vendor = " (vendor)", quest = " (quest)", ah = " (AH)", contents = " (contents)" }
 local OLD = "|cffff9955"
 
 -- " (AH)", or " (AH, seen 5 days ago)" when the auction price is old.
