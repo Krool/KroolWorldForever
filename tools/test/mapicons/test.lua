@@ -1332,13 +1332,65 @@ ns.HideGrid()
 -- the world map, its parts' too; a right click opens the quick menu, which stays open while the map
 -- redraws under it ("theirs is responsive when i select things the maps changes").
 WorldMapFrame.ScrollContainer = CreateFrame("Frame")
+local pinButton = CreateFrame("Button") -- Blizzard's map pin button, which Forever puts top left
+pinButton:Show()
+WorldMapFrame.WorldMapTrackingPinButton = pinButton
 ns.RefreshMapButton()
 local button = ns.MapButton()
+local function At(x, y)
+	return rawget(button, "point") == "TOPLEFT" and rawget(button, "anchor") == WorldMapFrame.ScrollContainer and rawget(button, "px") == x and rawget(button, "py") == y
+end
 check("the world map has Map Icons' button", button and button:IsShown(), true)
-check("...up and in from the map's corner (its border hid the bottom edge)", (rawget(button, "px") or 0) <= -16 and (rawget(button, "py") or 0) >= 20, true)
+check("...top left, under Blizzard's map pin button (off the quest log toggle, bottom right)", At(3, -32), true)
+-- Questie's two buttons stack under the pin button through Krowi_WorldMapButtons-1.4 (2026-12-14:
+-- "can we be near the questie spot?"): this one goes under them, read from the library's own list.
+do
+	local q1, q2 = CreateFrame("Button"), CreateFrame("Button")
+	q1:Show()
+	q2:Show()
+	local krowi = { AnchorPoint = "TOPLEFT", XOffset = 3, YOffset = 0, IsMainline = true, Buttons = { pinButton, q1, q2 } }
+	LibStub = setmetatable({
+		GetLibrary = function(_, name)
+			return name == "Krowi_WorldMapButtons-1.4" and krowi or nil
+		end,
+	}, {
+		__call = function(self, ...)
+			return self:GetLibrary(...)
+		end,
+	})
+	OpenMap(1453)
+	check("beside Questie: under its two buttons", At(3, -96), true)
+	q2:Hide()
+	OpenMap(1453)
+	check("...one hidden: up a place when the map opens again", At(3, -64), true)
+	krowi.Buttons[#krowi.Buttons + 1] = button
+	OpenMap(1453)
+	check("...never counting itself", At(3, -64), true)
+	krowi.XOffset, krowi.YOffset = 5, -4
+	OpenMap(1453)
+	check("...the library's offsets win", At(5, -68), true)
+	krowi.AnchorPoint = "TOPRIGHT" -- (a library that stacks elsewhere: not followed)
+	OpenMap(1453)
+	check("...a library stacking elsewhere is not followed", At(3, -32), true)
+	LibStub = nil
+	pinButton:Hide()
+	OpenMap(1453)
+	check("no library and no pin button: the corner", At(3, 0), true)
+	pinButton:Show()
+	OpenMap(1453)
+	check("...the pin button back: under it", At(3, -32), true)
+	CloseMap()
+end
+local played = {}
+local savedSound = PlaySound
+PlaySound = function(id)
+	played[#played + 1] = id
+end
 button.scripts.OnClick(button, "RightButton")
 check("a right click opens the quick menu", MenuStub.opened, 1)
 check("...not the grid", ns.GridFrame():IsShown(), false)
+check("...with no click sound of its own on the menu's", #played, 0)
+PlaySound = savedSound
 do
 	local M = MenuStub.Find
 	check("...its title", MenuStub.last.children[1].text, "Map Icons")
@@ -1403,8 +1455,14 @@ do
 	check("...Right Click: the grid", GameTooltip.left[2] == "Right Click" and GameTooltip.right[2]:find("Choose Icons") ~= nil, true)
 	RunTickers()
 	local mini = #Shown()
+	local clicks, savedSound = 0, PlaySound
+	PlaySound = function()
+		clicks = clicks + 1
+	end
 	button.scripts.OnClick(button, "LeftButton")
+	PlaySound = savedSound
 	check("a left click: Icons On The World Map off", ns.db.worldMapIcons, false)
+	check("...with a click", clicks, 1)
 	check("...the townsfolk leave the map", select(2, FolkShown()), 0)
 	check("...the doors too (Dungeon Entrances, its part)", PartPins(E), 0)
 	check("...and the docks (Boats And Zeppelins)", PartPins(T), 0)

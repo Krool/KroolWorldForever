@@ -148,8 +148,8 @@ well with Questie, OpenMap and other popular addons.
      switch is on, since Questie's menu can change at any time.
    - The real scan (`probe-questiedb.js` with the bundle's own Townsfolk.lua): 2,530 spots placed,
      2.9 s in fengari for every NPC, object and vendor item, a small part of that in the client.
-   - To check in the game: the grid's columns line up, the world map button's corner is free, and
-     the scan does not hitch.
+   - To check in the game: the grid's columns line up, the world map button sits under Questie's
+     (0.49.2) and its round mask and border look like theirs, and the scan does not hitch.
 
 ## The full plan (owner, 2026-12-10)
 
@@ -251,6 +251,17 @@ still takes everything off; a part's switch takes its rows off.
   one row, with Only For My Professions, not a row each. Since 0.48.0 its left click hides every icon
   on the world map, as Questie's; since 0.49.0 its right click opens a menu of the kinds that stays
   open while the map changes, as Questie's (it opened the grid, which covered the map).
+- Its place (0.49.2, owner's screenshot 2026-12-14: in the bottom right corner it sat on Blizzard's
+  quest log toggle; "can we be near the questie spot?"): the top left column of map buttons. Forever
+  moves Blizzard's map pin button to the canvas container's top left (Blizzard's forever code,
+  `Blizzard_WorldMap/Camelot/Blizzard_WorldMap.lua`: TOPLEFT, 3, 0), and Questie's map and Journey
+  buttons stack under it, 32 apart, through Krowi_WorldMapButtons-1.4. `StackSpot` (Grid.lua) counts
+  the shown buttons in that library's list, reading its offsets, and takes the next place; with no
+  library, the place under the pin button. It looks again each time the map opens or changes, as
+  the library does. The library's license is All Rights Reserved: it is read where Questie loaded
+  it, never copied. The button is built as Blizzard's pin button (32 square, the minimap's round
+  background, the tracking border, the zoom button's highlight, a round mask on the map icon), and
+  a right click no longer plays a click under the menu's own sound.
 
 ## Working with the others
 

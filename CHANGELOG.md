@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.49.2
+
+- **Map Icons: the world map button moved beside Questie's.** It sat on the map's quest log toggle in
+  the bottom right corner. Now it stands in the top left column under the map pin button and Questie's
+  buttons, round like theirs, and moves up when one of theirs is hidden. A right click plays only the
+  menu's sound.
+
 ## 0.49.1
 
 - **Map Icons: profession trainers no longer show twice beside Questie.** When Questie draws a

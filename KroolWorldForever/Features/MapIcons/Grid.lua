@@ -507,14 +507,111 @@ local function ButtonClick(self, mouse)
 		if GameTooltip then
 			GameTooltip:Hide()
 		end
-		root.Try(ns, "the quick menu", ns.OpenMenu, self)
+		root.Try(ns, "the quick menu", ns.OpenMenu, self) -- (the menu makes its own sound)
 		return
-	else
-		root.SetOption(ns, "worldMapIcons", not ns.WorldMapOn())
 	end
+	UI.Sound("click")
+	root.SetOption(ns, "worldMapIcons", not ns.WorldMapOn())
 	if GameTooltip and self:IsMouseOver() then
 		ButtonTip(self) -- (its left click line says the other way now)
 	end
+end
+
+-- Where the map's buttons stand on Forever (owner, 2026-12-14: in the map's bottom right corner it
+-- sat on Blizzard's quest log toggle; "can we be near the questie spot?"). Forever moves Blizzard's
+-- map pin button to the map's top left corner (Blizzard's forever code, 1.60.1 71427,
+-- Blizzard_WorldMap/Camelot/Blizzard_WorldMap.lua: TOPLEFT, 3, 0), and Questie's two buttons stack
+-- under it, 32 apart, through the shared Krowi_WorldMapButtons-1.4 library. This button takes the
+-- next place down. The library is only read where another addon loaded it (its license reserves its
+-- rights, so none of it is copied here), and its numbers win when it has them.
+local STACK = { x = 3, y = 0, step = 32 }
+local KROWI = "Krowi_WorldMapButtons-1.4"
+
+local function Shown(f)
+	return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() and true or false
+end
+
+-- The canvas container's top left corner, and how far down the buttons above this one reach.
+local function StackSpot(map)
+	local x, y, above = STACK.x, STACK.y, 0
+	local lib = type(LibStub) == "table" and type(LibStub.GetLibrary) == "function" and LibStub:GetLibrary(KROWI, true)
+	if type(lib) == "table" and type(lib.Buttons) == "table" and lib.AnchorPoint == "TOPLEFT" and lib.IsMainline then
+		x = type(lib.XOffset) == "number" and lib.XOffset or x
+		y = type(lib.YOffset) == "number" and lib.YOffset or y
+		for _, b in ipairs(lib.Buttons) do -- (Blizzard's pin button first, then Questie's)
+			if b ~= button and Shown(b) then
+				above = above + 1
+			end
+		end
+	elseif Shown(map.WorldMapTrackingPinButton) then
+		above = 1
+	end
+	return x, y - above * STACK.step
+end
+
+local function PlaceButton()
+	local map = WorldMapFrame
+	if not button or type(map) ~= "table" then
+		return
+	end
+	local box = type(map.GetCanvasContainer) == "function" and map:GetCanvasContainer() or nil
+	if type(box) ~= "table" then
+		box = map.ScrollContainer
+	end
+	local x, y = StackSpot(map)
+	button:ClearAllPoints()
+	button:SetPoint("TOPLEFT", box, "TOPLEFT", x, y)
+end
+
+local function Place()
+	root.TryQuiet(ns, "the map button's place", PlaceButton)
+end
+
+-- Built as Blizzard's map pin button and Questie's beside it (Blizzard_WorldMapTemplates.xml,
+-- WorldMapTrackingPinButtonTemplate: the minimap's round background, the tracking border, the zoom
+-- button's highlight; the round mask is Blizzard's TempPortraitAlphaMask, as its artifact relics use).
+local function NewButton(map)
+	local b = CreateFrame("Button", nil, map)
+	b:SetSize(32, 32)
+	b:SetFrameStrata("HIGH")
+	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	local back = b:CreateTexture(nil, "BACKGROUND")
+	back:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	back:SetSize(25, 25)
+	back:SetPoint("TOPLEFT", 2, -4)
+	local icon = b:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture(ns.icon)
+	local crop = ns.BUTTON_CROP
+	icon:SetTexCoord(crop[1], crop[2], crop[3], crop[4])
+	icon:SetSize(22, 22)
+	icon:SetPoint("TOPLEFT", 6, -5)
+	icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+	b.kwfIcon = icon
+	local border = b:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(54, 54)
+	border:SetPoint("TOPLEFT")
+	b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+	b:SetScript("OnMouseDown", function()
+		icon:SetPoint("TOPLEFT", 7, -6) -- (sinks, as Blizzard's does)
+	end)
+	b:SetScript("OnMouseUp", function()
+		icon:SetPoint("TOPLEFT", 6, -5)
+	end)
+	b:SetScript("OnClick", UI.Safe(ButtonClick, ns))
+	b:SetScript("OnEnter", ButtonTip)
+	b:SetScript("OnLeave", function()
+		if GameTooltip then
+			GameTooltip:Hide()
+		end
+	end)
+	-- Questie's buttons can show or hide after this one is placed: it looks again each time the map
+	-- opens or changes, as the library does (hooks cannot be removed; this only moves the button).
+	if type(hooksecurefunc) == "function" then
+		hooksecurefunc(map, "OnMapChanged", Place)
+	end
+	map:HookScript("OnShow", Place)
+	return b
 end
 
 function ns.RefreshMapButton()
@@ -524,27 +621,10 @@ function ns.RefreshMapButton()
 		if not want or type(map) ~= "table" or type(map.ScrollContainer) ~= "table" then
 			return
 		end
-		button = UI.IconButton(map.ScrollContainer, 24, ns.icon, ButtonClick)
-		button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-		for _, tex in ipairs({ button:GetRegions() }) do -- the icon and its glow
-			if type(tex) == "table" and type(tex.SetTexCoord) == "function" then
-				tex:SetTexCoord(unpack(ns.BUTTON_CROP))
-			end
-		end
-		-- (Up and in from the corner: at 8 the map frame's grey border covered its bottom edge, owner's
-		-- screenshot, 2026-12-13.)
-		button:SetPoint("BOTTOMRIGHT", map.ScrollContainer, "BOTTOMRIGHT", -16, 20)
-		button:SetFrameLevel((map.ScrollContainer:GetFrameLevel() or 0) + 200)
-		button:SetScript("OnEnter", ButtonTip)
-		button:SetScript("OnLeave", function()
-			if GameTooltip then
-				GameTooltip:Hide()
-			end
-		end)
+		button = NewButton(map)
 	end
-	if button.kwfIcon then
-		button.kwfIcon:SetDesaturated(not ns.WorldMapOn()) -- (grey while the icons are hidden)
-	end
+	Place()
+	button.kwfIcon:SetDesaturated(not ns.WorldMapOn()) -- (grey while the icons are hidden)
 	button:SetShown(want and true or false)
 end
 
