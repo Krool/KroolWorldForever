@@ -8,8 +8,8 @@
                        "version":  "0.49.0"
                    },
     "entrances":  {
-                      "hash":  "e4e831e7383500f20a5e107c18caf9aa2588fff22eab71f310d5e0cfb875d9d6",
-                      "version":  "0.49.0"
+                      "hash":  "54cfce8acd1bf030d5ea27122dc72f4f2459608dd0d63c0fd2b1d8c1ba1410b2",
+                      "version":  "0.49.1"
                   },
     "fishing":  {
                     "hash":  "4a73c7782f731ace5216fddba560b943a65890bffa79c630b1f219c13d2bada5",
@@ -36,8 +36,8 @@
                         "version":  "0.49.0"
                     },
     "mapicons":  {
-                     "hash":  "65151257be8d99bf62f7b49e6babcb2f345e6445349351c193015bacd8649eef",
-                     "version":  "0.49.0"
+                     "hash":  "c7d408fedbae36de4284796d97d0271f6c496d785e325e91624f5f140a921c70",
+                     "version":  "0.49.1"
                  },
     "movers":  {
                    "hash":  "2c2c28fbb035b1135cdcfec67dbf5c7fc0172608db4f65c311400fab11996902",
@@ -68,7 +68,7 @@
                     "version":  "0.49.0"
                 },
     "transports":  {
-                       "hash":  "6e78c6b2d48552b506b296e8d287849fb80bf099507663ffa83cf6f00fabe505",
-                       "version":  "0.49.0"
+                       "hash":  "035d4c99b4f47ddd42537daa5902f94492b9081e308d1db041e5b69588eff843",
+                       "version":  "0.49.1"
                    }
 }
