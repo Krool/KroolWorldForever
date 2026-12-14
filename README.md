@@ -386,7 +386,7 @@ On by default: yes. Part of Map Icons: on only while Map Icons is, its switch an
 | Show On Zone Maps | On | Shows the boat, zeppelin and airship pins on zone maps. Set in Map Icons' grid (`/kwmap`). |
 | Show On Continent Maps | On | Also shows the boat, zeppelin and airship pins on the continent maps and the world map. Set in Map Icons' grid (`/kwmap`). |
 | Show Portals And The Tram | On | Shows the portals and the Deeprun Tram's stops on zone maps. Set in Map Icons' grid (`/kwmap`). |
-| Pin Size | 22 (12 to 36) | How big a pin is on the map. Set in Map Icons' grid (`/kwmap`). |
+| Pin Size | 18 (12 to 36) | How big a pin is on the map. Set in Map Icons' grid (`/kwmap`). |
 | Pin Opacity | 100 (10 to 100) | How solid the pins are, in percent. Set in Map Icons' grid (`/kwmap`). |
 | Show On OpenMap's Map | Off | With the OpenMap addon: shows these pins on its map too, all of it at once. Turn off Boats and Zeppelins in OpenMap's menu, or both show. This switch is also in OpenMap's menu. Off: OpenMap's own icons stand in there. |
 
@@ -415,14 +415,14 @@ On by default: yes. Part of Map Icons: on only while Map Icons is, its switch an
 | Dungeons On Continent Maps | On | Shows dungeon entrances on the continent maps and the world map. Set in Map Icons' grid (`/kwmap`). |
 | Raids On Zone Maps | On | Shows raid entrances on zone maps. Set in Map Icons' grid (`/kwmap`). |
 | Raids On Continent Maps | On | Shows raid entrances on the continent maps and the world map. Set in Map Icons' grid (`/kwmap`). |
-| Dungeon Icon Size | 24 (12 to 40) | How big a dungeon's icon is on the map. A pin that holds a dungeon and a raid takes the dungeon's look. Set in Map Icons' grid (`/kwmap`). |
-| Raid Icon Size | 24 (12 to 40) | How big a raid's icon is on the map. Set in Map Icons' grid (`/kwmap`). |
+| Dungeon Icon Size | 20 (12 to 40) | How big a dungeon's icon is on the map. A pin that holds a dungeon and a raid takes the dungeon's look. Set in Map Icons' grid (`/kwmap`). |
+| Raid Icon Size | 20 (12 to 40) | How big a raid's icon is on the map. Set in Map Icons' grid (`/kwmap`). |
 | Dungeon Icon Opacity | 100 (20 to 100) | 100 is solid. Lower lets the map show through a dungeon's icon. Set in Map Icons' grid (`/kwmap`). |
 | Raid Icon Opacity | 100 (20 to 100) | 100 is solid. Lower lets the map show through a raid's icon. Set in Map Icons' grid (`/kwmap`). |
 
 ### Map Icons
 
-Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap, or a right click on the world map's button; a left click hides them all on the world map). Profession trainers, forges and anvils show only for your professions (a setting). Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off.
+Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap). A right click on the world map's button opens a quick menu of the kinds; a left click hides them all on the world map. Profession trainers, forges, anvils and moonwells show only for your professions (a setting). Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off.
 
 On by default: yes. Toggle: `/kwf mapicons on|off`. Commands: `/kwmap, /kwmapicons`.
 
@@ -435,7 +435,7 @@ On by default: yes. Toggle: `/kwf mapicons on|off`. Commands: `/kwmap, /kwmapico
 | Nearest Townsfolk On The Minimap's Edge | Off | When none of a townsfolk kind you show on the minimap is in sight, its nearest one waits on the minimap's edge, the way to go. |
 | Show Both With Questie | Off | Questie draws townsfolk too (the Townsfolk menu on its minimap button). Off: a kind Questie draws on a map is left to it there, so nothing shows twice. On: Map Icons draws its own as well. |
 | Icons On The World Map | On | Every Map Icons icon on the world map: townsfolk, vendors, dungeons, raids, boats and portals. Off hides them all and keeps each kind's switches, as Questie's map button does. A left click on the world map's button turns this off and on. The minimap keeps its icons. |
-| Button On The World Map | On | A small button in the world map's corner: a left click hides or shows Map Icons' icons on the world map, a right click opens the grid. |
+| Button On The World Map | On | A small button in the world map's corner: a left click hides or shows Map Icons' icons on the world map, a right click opens a menu of every kind, which stays open while the map changes. |
 
 ### Loot Browser
 
