@@ -8,7 +8,10 @@
 -- listed at, slot, kind, class limit, binding and sources, and the classes' armor and weapon rules. Its
 -- stats are NOT in the data: the game says them (C_Item.GetItemStats on the item's link, asked for with
 -- C_Item.RequestLoadItemDataByID and refreshed once when they arrive), plus the "Equip:" lines of the item's
--- tooltip for what the stat table leaves out. Advice only: nothing is equipped, bought or used from here.
+-- tooltip for what the stat table leaves out. Forever's on-equip spells (attack power, spell damage, healing,
+-- mana per 5 and the like) are in the data itself (TabUpgrades.lua's `equip`, from its ItemEffect and
+-- SpellEffect tables), so they score in any client language; only an item the data does not cover is read from
+-- its English "Equip:" lines. Advice only: nothing is equipped, bought or used from here.
 -- docs/features/lootbrowser-upgrades.md.
 
 local _, root = ...
@@ -483,15 +486,57 @@ local function TooltipStats(data, have)
 	return into
 end
 
--- Everything the game says an item gives: the stat table plus the equip lines. tip: returns the tooltip data.
+-- The data's equip-effect stats for an item (TabUpgrades.lua's equip[id] = "ap=14,sd=8,critp=1"), in our stats
+-- and only for a stat the game's table did not give, like EquipLine. nil when the data does not cover the item.
+-- Percents become rating (PER_PCT); a hunter's ranged stats (rap, rhitp) count for a hunter only.
+local DATA_PCT = { critp = { "crit", PER_PCT.crit }, hitp = { "hit", PER_PCT.hit }, rhitp = { "hit", PER_PCT.hit, true }, dodgep = { "avoid", PER_PCT.dodge }, parryp = { "avoid", PER_PCT.parry }, blockp = { "avoid", PER_PCT.block } }
+local function EquipData(id, have, hunter)
+	local d = D()
+	local s = d and type(d.equip) == "table" and id and d.equip[id]
+	if type(s) ~= "string" then
+		return nil
+	end
+	local into = {}
+	local function add(k, v)
+		if v > 0 and have[k] == nil then
+			if TAKE_MAX[k] then
+				into[k] = math.max(into[k] or 0, v)
+			else
+				into[k] = (into[k] or 0) + v
+			end
+		end
+	end
+	for k, v in s:gmatch("(%a+)=([%d%.]+)") do
+		v = tonumber(v)
+		local pct = DATA_PCT[k]
+		if not v then
+			-- not a number: nothing
+		elseif k == "rap" then
+			if hunter then
+				add("ap", v)
+			end
+		elseif pct then
+			if hunter or not pct[3] then
+				add(pct[1], v * pct[2])
+			end
+		elseif STAT_BY_KEY[k] or SCHOOL_BY_KEY[k] then
+			add(k, v)
+		end
+	end
+	return into
+end
+
+-- Everything the game says an item gives: the stat table plus the equip effects. The data first (no language
+-- in it); an item it does not cover is read from its tooltip's "Equip:" lines. tip: returns the tooltip data.
 local function Collect(link, tip)
 	local stats = RawStats(link)
-	local ok, data = pcall(tip)
-	if ok then
-		local more = TooltipStats(data, stats)
-		for k, v in pairs(more) do
-			stats[k] = v
-		end
+	local more = EquipData(ItemId(link), stats, PlayerClass() == "HUNTER")
+	if more == nil then
+		local ok, data = pcall(tip)
+		more = ok and TooltipStats(data, stats) or {}
+	end
+	for k, v in pairs(more) do
+		stats[k] = v
 	end
 	return stats
 end

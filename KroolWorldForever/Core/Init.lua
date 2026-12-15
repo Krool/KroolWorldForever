@@ -33,6 +33,7 @@ local function Load()
 	sv.session = (tonumber(sv.session) or 0) + 1 -- one per load, to tell this session's errors apart
 	root.session = sv.session
 	root.Try(nil, "character roster", root.InitChars, sv)
+	root.Try(nil, "general settings", root.InitGeneral, sv)
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
 		local fresh = type(sv.features[key]) ~= "table"
@@ -66,6 +67,7 @@ local function Login()
 			end)
 		end
 	end
+	root.Try(nil, "launchers", root.StartLaunchers) -- every addon is loaded now: LibStub knows its libraries
 end
 
 -- -------------------------------------------------------------------- slash
@@ -105,8 +107,10 @@ local function MainSlash(msg)
 		root.PrintErrors(arg)
 	elseif key == "search" or key == "find" then
 		root.OpenSearch(arg)
+	elseif key == "reset" then
+		root.UI.ResetWindows()
 	elseif key == "list" or key == "help" then
-		root.Print("/kw opens the hub; /kw search [words]; /kw settings; /kw errors; /kw chars; /kw track|untrack [name]; /kw forget <name>; /kw <feature> [on|off]:")
+		root.Print("/kw opens the hub; /kw search [words]; /kw settings; /kw errors; /kw chars; /kw track|untrack [name]; /kw forget <name>; /kw reset (windows back in the middle); /kw <feature> [on|off]:")
 		for _, k in ipairs(root.featureOrder) do
 			local f = root.features[k]
 			print(("  %s - %s %s"):format(k, f.title or k, FeatureState(f)))
@@ -149,6 +153,13 @@ local function StandaloneSlash(F)
 	end
 end
 
+-- A slash handler run as a reply to the player: its chat lines print in quiet chat too.
+local function Answering(fn)
+	return function(msg)
+		root.Answer(nil, "slash command", fn, msg)
+	end
+end
+
 local function RegisterSlash()
 	if ID.standalone then
 		for _, key in ipairs(root.featureOrder) do
@@ -159,7 +170,7 @@ local function RegisterSlash()
 					_G["SLASH_" .. ID.slashId .. i] = cmd
 				end
 				root.cmd = words[1]
-				SlashCmdList[ID.slashId] = StandaloneSlash(F)
+				SlashCmdList[ID.slashId] = Answering(StandaloneSlash(F))
 				-- its parts keep their own words (KW Map Icons: /kwe, /kwb)
 				for _, P in ipairs(root.PartsOf(F)) do
 					if P.slash and P.OnSlash then
@@ -167,7 +178,7 @@ local function RegisterSlash()
 						for i, cmd in ipairs(P.slash) do
 							_G["SLASH_" .. id .. i] = cmd
 						end
-						SlashCmdList[id] = StandaloneSlash(P)
+						SlashCmdList[id] = Answering(StandaloneSlash(P))
 					end
 				end
 				return
@@ -178,9 +189,7 @@ local function RegisterSlash()
 	for i, cmd in ipairs(ID.mainSlash) do
 		_G["SLASH_" .. ID.slashId .. i] = cmd
 	end
-	SlashCmdList[ID.slashId] = function(msg)
-		root.Try(nil, "slash command", MainSlash, msg)
-	end
+	SlashCmdList[ID.slashId] = Answering(MainSlash)
 	for _, key in ipairs(root.featureOrder) do
 		local F = root.features[key]
 		if F.slash and F.OnSlash and not F.embedded then
@@ -188,20 +197,20 @@ local function RegisterSlash()
 			for i, cmd in ipairs(F.slash) do
 				_G["SLASH_" .. id .. i] = cmd
 			end
-			SlashCmdList[id] = function(msg)
+			SlashCmdList[id] = Answering(function(msg)
 				if not F.enabled then
 					F:Print("is off. " .. HowOn(F))
 					return
 				end
 				root.Try(F, "slash command", F.OnSlash, msg)
-			end
+			end)
 		end
 	end
 end
 
 _G[ID.addon .. "_OnCompartmentClick"] = function()
 	if not root.yielded then
-		root.Try(nil, "hub", root.OpenHub)
+		root.Answer(nil, "hub", root.OpenHub)
 	end
 end
 

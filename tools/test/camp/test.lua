@@ -386,6 +386,72 @@ check("hidden auras: no camp buffs claimed", hiddenStatus:find("No camp buffs", 
 check("hidden auras: object tooltips stay quiet", Count(ShowObject("Lodestone")), 0)
 AurasHidden = false
 
+-- ---------------------------------------------------------------- other languages
+
+-- The class buffs are spell ids; the names shown and looked up are the game's.
+local allIds = true
+for _, b in pairs(D.BONUSES) do
+	for _, id in ipairs(b.notWith or {}) do
+		allIds = allIds and type(id) == "number" and D.BUFF_NAMES[id] ~= nil
+	end
+end
+check("every class buff is a spell id with an English name", allIds, true)
+check("ids: Blessing of Might", D.BONUSES.lodestone.notWith[1], 19740)
+Reset()
+AtCamp(true)
+SpellNames[19740] = "Segen der Macht"
+SpellNames[25782] = "Großer Segen der Macht"
+tt = ShowObject("Lodestone")
+check("German: the tooltip names the buff in German", has(tt.lines, "Does not stack with Segen der Macht"), true)
+Buffs["Segen der Macht"] = {}
+tt = ShowObject("Lodestone")
+check("German: found by its German name", has(tt.lines, "Does not stack with your Segen der Macht"), true)
+Buffs["Segen der Macht"] = nil
+Buffs["Blessing of Might"] = {}
+tt = ShowObject("Lodestone")
+check("German: the English name is not looked up", has(tt.lines, "your Blessing of Might"), false)
+Buffs["Blessing of Might"] = nil
+Buffs["Großer Segen der Macht"] = {}
+tt = ShowObject("Lodestone")
+check("German: the greater blessing counts", has(tt.lines, "your Großer Segen der Macht"), true)
+Buffs["Großer Segen der Macht"] = nil
+SpellNames[24907], SpellNames[17007] = "Mondkingestalt", "Rudelführer"
+tt = ShowObject("Chair")
+check("German: both chair buffs named", has(tt.lines, "Mondkingestalt or Rudelführer"), true)
+wipe(SpellNames)
+tt = ShowObject("Lodestone")
+check("a name the game lacks falls back to English", has(tt.lines, "Does not stack with Blessing of Might"), true)
+Buffs["Blessing of Might"] = {}
+tt = ShowObject("Lodestone")
+check("English fallback finds the buff", has(tt.lines, "your Blessing of Might"), true)
+Buffs["Blessing of Might"] = nil
+
+-- the probe: what a camp object's tooltip data carries
+Reset()
+AtCamp(true)
+db.objectEntries, db.objectGuid = nil, nil
+ObjectGuid = nil
+ShowObject("Lodestone")
+check("probe: no guid is noted once", db.objectGuid, false)
+check("probe: no entries yet", db.objectEntries, nil)
+ShowObject("Mailbox")
+ObjectGuid = "GameObject-0-6834-0-2-1731-0000ABCD"
+ShowObject("Mailbox")
+check("probe: an unknown object is not recorded", db.objectEntries, nil)
+ShowObject("Lodestone")
+check("probe: the entry kept by name", db.objectEntries and db.objectEntries["Lodestone"], 1731)
+ObjectGuid = "Creature-0-6834-0-2-1731-0000ABCD"
+ShowObject("Camp Chair")
+check("probe: a creature guid is not an entry", db.objectEntries["Camp Chair"], nil)
+ObjectGuid = Secret()
+ShowObject("Camp Chair")
+check("probe: a secret guid is skipped", db.objectEntries["Camp Chair"], nil)
+ObjectGuid = nil
+AtCamp(false)
+ShowObject("Camp Chair")
+check("probe: still learned away from a fire", db.objectGuid, false)
+Reset()
+
 Reset()
 AtCamp(true)
 capture(function()

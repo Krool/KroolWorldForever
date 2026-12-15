@@ -1307,6 +1307,21 @@ do
 	check("corpse always shows", left[1], "Kill value")
 	Units.mouseover = { guid = g, dead = false, canAttack = true }
 
+	FKV.cfg.creatures = false
+	left = Hover(G(9000070, "Y1"))
+	check("creatures option off: no line", #left, 0)
+	FKV.cfg.creatures = true
+	left = Hover(G(9000070, "Y2"))
+	check("creatures option on: line", left[1], "Kill value")
+	local total = FKV.Compute(9000070).total
+	FKV.cfg.minvalue = math.ceil(total / 100) + 5
+	left = Hover(G(9000070, "Y3"))
+	check("minimum above the total: no line", #left, 0)
+	FKV.cfg.minvalue = math.max(0, math.floor(total / 100))
+	left = Hover(G(9000070, "Y4"))
+	check("minimum at or below the total: line", left[1], "Kill value")
+	FKV.cfg.minvalue = 0
+
 	ns.enabled = false
 	left = Hover(G(9000070, "Y"))
 	check("disabled: no line", #left, 0)
@@ -1434,6 +1449,16 @@ do
 	check("unknown GUID entry falls back to the name", left[1], "Herb value")
 	left = HoverObject("Test Herb", "Creature-0-1-2-3-9990001-0000ABCD")
 	check("a creature GUID is not an object", left[1], "Herb value")
+	-- the probe: a node matched by its name notes whether the data had a GameObject GUID
+	ns.db.nodeProbe = nil
+	HoverObject("Test Herb", "GameObject-0-1-2-3-424242-0000ABCD")
+	HoverObject("Test Vein")
+	HoverObject("Filon de cobre", "GameObject-0-1-2-3-9990001-0000ABCD") -- by entry: not a name match
+	HoverObject("Mailbox", "GameObject-0-1-2-3-555-0000ABCD") -- not a node
+	check("probe: two name matches", ns.db.nodeProbe.named, 2)
+	check("probe: one had a GUID", ns.db.nodeProbe.guid, 1)
+	check("probe: its entry by name", ns.db.nodeProbe.entries["Test Herb"], 424242)
+	check("probe: no entry without a GUID", ns.db.nodeProbe.entries["Test Vein"], nil)
 	check("object GUID parse", FKV.ParseObjectGUID("GameObject-0-1-2-3-1731-AB"), 1731)
 	check("object GUID: malformed", FKV.ParseObjectGUID("GameObject-0-1-2-3-x-AB"), nil)
 	check("object GUID: secret", FKV.ParseObjectGUID(Secret()), nil)

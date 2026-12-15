@@ -343,6 +343,29 @@ out = slash("go molten core")
 check("/kwe go <name>: marked", has(out, "Marked on your map: Molten Core"), true)
 check("/kwe go <name>: the game's pin on the raid's own door, in its zone", Waypoint and Waypoint.uiMapID, 1428)
 check("/kwe go <name>: followed", Tracked, true)
+-- TomTom loaded (0.50.0): its arrow on the same spot, named, and the last one replaced.
+do
+	local added, removed = {}, {}
+	TomTom = {
+		AddWaypoint = function(_, m, x, y, opts)
+			added[#added + 1] = { m = m, x = x, y = y, title = opts and opts.title }
+			return #added
+		end,
+		RemoveWaypoint = function(_, uid)
+			removed[#removed + 1] = uid
+		end,
+	}
+	slash("go molten core")
+	check("TomTom: an arrow on the same map", added[1] and added[1].m, 1428)
+	check("...named for the door", added[1] and added[1].title, "Molten Core")
+	slash("go molten core")
+	check("...and the next one replaces it", removed[1], 1)
+	TomTom = nil
+	added = {}
+	slash("go molten core")
+	check("without TomTom only the game's pin", #added, 0)
+end
+
 Waypoint, Tracked = nil, false
 out = slash("go")
 check("/kwe go: the nearest", has(out, "Marked on your map: Blackfathom Deeps"), true)

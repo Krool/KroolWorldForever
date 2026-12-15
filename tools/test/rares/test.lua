@@ -355,6 +355,7 @@ check("screen message off", #ScreenMessages, 0)
 check("chat still on", has(out, "Silent"), true)
 SettingsSet(SV .. "sound", true)
 SettingsSet(SV .. "screen", true)
+
 SettingsSet(SV .. "marker", 7)
 check("marker option changes the macro", Button().attrs.macrotext1, "/cleartarget\n/targetexact Silent\n/tm [exists] !7")
 check("and the icon", Button().icon.texture, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
@@ -546,6 +547,55 @@ Clock = Clock + 400
 ok = pcall(FireEvent, "NAME_PLATE_UNIT_ADDED", "nameplate1")
 UnitClassification = saved
 check("errors stay inside", ok, true)
+
+-- alert sound choice
+SettingsSet(SV .. "sound", true)
+SettingsSet(SV .. "minvalue", 0)
+ns.db.ignore = {}
+local function SoundFor(choice, id, name)
+	reset()
+	SettingsSet(SV .. "alertsound", choice)
+	Rare("nameplate1", id, name, { guid = G(id, "22ABCDEF77") })
+	capture(function()
+		FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+	end)
+	return Sounds[1], #Sounds
+end
+check("sound choice: raid warning", (SoundFor("raid", 103, "SoundA")), 8959)
+check("sound choice: ready check falls back to its number", (SoundFor("ready", 104, "SoundB")), 8960)
+SOUNDKIT.MAP_PING = 3175
+check("sound choice: map ping from SOUNDKIT", (SoundFor("ping", 105, "SoundC")), 3175)
+check("sound choice: alarm", (SoundFor("alarm", 106, "SoundD")), 12889)
+local _, n = SoundFor("none", 107, "SoundE")
+check("sound choice: none is silent", n, 0)
+SettingsSet(SV .. "alertsound", "raid")
+
+-- minimum value
+local worth = KroolWorldForever.KillValue.Compute(462).total
+SettingsSet(SV .. "minvalue", math.ceil(worth / 100) + 10)
+reset()
+Rare("nameplate1", 462, "Vultros")
+out = capture(function()
+	FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+end)
+check("minimum above its worth: no sound", #Sounds, 0)
+check("minimum above its worth: no chat line", #out, 0)
+check("minimum above its worth: the button still points at it", Button().label.text, "Vultros")
+SettingsSet(SV .. "minvalue", math.max(1, math.floor(worth / 100)))
+reset()
+Rare("nameplate1", 462, "Vultros", { guid = G(462, "11ABCDEF99") })
+capture(function()
+	FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+end)
+check("minimum at or below its worth: alerts", #Sounds, 1)
+SettingsSet(SV .. "minvalue", 1000)
+reset()
+Rare("nameplate1", 9999999, "Unpriced")
+capture(function()
+	FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+end)
+check("a rare with no estimate still alerts", #Sounds, 1)
+SettingsSet(SV .. "minvalue", 0)
 
 realPrint(("\n%d checks, %d failed"):format(count, failures))
 if failures > 0 then

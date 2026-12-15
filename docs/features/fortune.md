@@ -100,3 +100,7 @@ the last 8 days, and the talks with Sayge recorded.
   record keeps the id.
 - That the online count is right. The visits log keeps `left` beside each answer: a refusal with
   `left` at 0, or an offer with `left` well above 0, means the count is off.
+
+## Other client languages (0.50.0)
+
+On a client whose `GetLocale()` is not enUS or enGB there is no "fortune" to find in the option text: exactly one option with the fortune not on you (`Have() == false`) counts as his offer. The saved talks show his offer page alone has one option (questions 3 or 4, the refusal 0, "your fortune is cast" 1 with the fortune on you). `visits[].ids` keeps logging the option ids, for matching by id later.

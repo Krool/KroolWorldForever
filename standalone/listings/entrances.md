@@ -18,7 +18,7 @@ A pin on the world map at the door of every dungeon and raid in WoW Forever, who
 - Forever's own map shows no entrances. The doors come from the game's own data, for the 28 dungeons and 4 raids Forever's dungeon finder lists.
 - Doors close together share a pin: Blackrock Mountain's four are one, and its tooltip lists each.
 - Dungeons and raids each have their own settings: show on zone maps, show on continent maps (and the world map), icon size, and opacity. Raids on the continent map but not on zone maps, say, or dungeons faded to half.
-- `/kwe` names the dungeons and raids of the zone you are in, or the nearest door. `/kwe <name>` finds one. `/kwe go <name>` puts the game's map pin on its door. `/kwe all` lists every one.
+- `/kwe` names the dungeons and raids of the zone you are in, or the nearest door. `/kwe <name>` finds one. `/kwe go <name>` puts the game's map pin on its door. `/kwe all` lists every one. With [TomTom](https://www.curseforge.com/wow/addons/tomtom) installed, the map pin also points its arrow there.
 - Forever's nine new dungeons, such as the City of Dalaran and Blackmaw Hold, have no door in the game's data: their pins are placed from the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map data (MIT License).
 - Levels come from [ForeverDB.net](https://foreverdb.net), which lists the levels the Forever client gives each dungeon and raid. For five of Forever's new dungeons they are the ranges Blizzard lists, from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT License).
 - With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon's map showing, these pins step aside: OpenMap draws its own dungeon entrances.

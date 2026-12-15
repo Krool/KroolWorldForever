@@ -499,6 +499,30 @@ h = 400
 hub.hooks.OnSizeChanged(hub)
 check("short: the cards scroll", hub.scrolls == true and hub.more:IsShown(), true)
 check("...and give the bar its room", hub.cards[1].blurb.width, 700 - 20 - 24 - 246)
+
+-- Columns (0.50.0): another each time a card of the hub's own width (450) fits beside the others.
+check("450 wide: one column", root.HubColumns(450), 1)
+check("905 wide: still one", root.HubColumns(905), 1)
+check("906 wide: two cards of 450 and the gap", root.HubColumns(906), 2)
+check("1362 wide: three", root.HubColumns(1362), 3)
+do
+	local at = {}
+	for i = 1, 3 do
+		local card = hub.cards[i]
+		card.SetPoint = function(_, point, x, y)
+			at[i] = { point, x, y }
+		end
+	end
+	w, h = 960, 2000
+	hub.hooks.OnSizeChanged(hub)
+	check("960 wide: two columns", hub.columns, 2)
+	check("...the second card beside the first", at[2] and at[2][2] > 0 and at[2][3] == 0, true)
+	check("...the third under the first", at[3] and at[3][2] == 0 and at[3][3] < 0, true)
+	check("...each card's text half the width", hub.cards[1].blurb.width, (960 - 20 - 6) / 2 - 246)
+	w, h = 700, 400
+	hub.hooks.OnSizeChanged(hub)
+	check("back to 700: one column", hub.columns, 1)
+end
 local grip = hub.kwfGrip
 check("the hub has a resize grip", type(grip) == "table", true)
 local sized
@@ -569,6 +593,195 @@ do
 	check("never smaller than the minimum", g.width == 300 and g.height == 200, true)
 end
 root.OpenHub()
+
+-- ---------------------------------------------------------------- general settings (0.50.0)
+
+local g = KroolWorldForeverDB.general
+check("general settings are made at load", type(g), "table")
+check("general: tooltip lines Always", g.tips, "ALWAYS")
+check("general: quiet chat off", g.quiet, false)
+check("general: window sounds on", g.sounds, true)
+check("general: window scale 100", g.scale, 100)
+check("general: windows unlocked", g.lock, false)
+check("general: no minimap button", g.minimap, false)
+check("the general settings are on the top page", RegisteredSettings.KroolWorldForever_general_tips ~= nil, true)
+check("...with a Reset Windows button", SettingsButtons["Reset Windows"] ~= nil, true)
+
+g.scale, g.tips, g.quiet = 500, "BOGUS", "yes"
+root.InitGeneral(KroolWorldForeverDB)
+check("a scale out of range goes back to its default", g.scale, 100)
+check("an unknown key goes back to Always", g.tips, "ALWAYS")
+check("a toggle that is not true or false goes back too", g.quiet, false)
+
+-- Tooltip lines: always, or while the chosen key is held.
+check("Always: tooltip lines show", root.TipsShown(), true)
+root.SetGeneral("tips", "SHIFT")
+check("the setting goes through the panel's own setting", g.tips, "SHIFT")
+ShiftDown = false
+check("While Holding Shift: none while it is up", root.TipsShown(), false)
+ShiftDown = true
+check("...and they show while it is held", root.TipsShown(), true)
+ShiftDown = false
+root.SetGeneral("tips", "ALT")
+check("a client without the key's call shows them", root.TipsShown(), true)
+root.SetGeneral("tips", "ALWAYS")
+
+-- Quiet chat: no line nobody asked for; replies and error notices still print.
+root.SetGeneral("quiet", true)
+out = capture(function()
+	probe:Print("unasked")
+	root.Say("a line under it")
+	root.Print("a core notice")
+end)
+check("quiet chat leaves out unprompted lines", #out, 0)
+out = capture(function()
+	root.Answer(probe, "test", function()
+		probe:Print("asked")
+	end)
+end)
+check("a reply still prints", has(out, "asked"), true)
+out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("list")
+end)
+check("a slash command's reply prints", has(out, "/kw opens the hub"), true)
+out = capture(function()
+	root.Try(probe, "quiet test", error, "a loud error")
+end)
+check("an error notice still prints", has(out, "a loud error"), true)
+out = capture(function()
+	root.UI.Safe(function()
+		probe:Print("clicked")
+	end)()
+end)
+check("a click's chat line prints", has(out, "clicked"), true)
+check("the reply count is back to 0", root.answering, 0)
+root.SetGeneral("quiet", false)
+out = capture(function()
+	probe:Print("unasked")
+end)
+check("with quiet chat off an unprompted line prints", has(out, "unasked"), true)
+
+-- Window sounds: off silences the windows' sounds, not an alert's chime.
+do
+	local played, realPlay = 0, PlaySound
+	PlaySound = function()
+		played = played + 1
+	end
+	root.SetGeneral("sounds", false)
+	root.UI.Sound("open")
+	root.UI.Sound("click")
+	root.UI.Sound("chime")
+	check("window sounds off: only the chime plays", played, 1)
+	root.SetGeneral("sounds", true)
+	root.UI.Sound("close")
+	check("...and back on", played, 2)
+	PlaySound = realPlay
+end
+
+-- Window scale and lock, and /kw reset.
+do
+	local real = CreateFrame
+	CreateFrame = function(...)
+		local f = real(...)
+		f.SetScale = function(self, s)
+			self.scale = s
+		end
+		f.StopMovingOrSizing = function(self)
+			self.stopped = true
+		end
+		f.SetPoint = function(self, p)
+			self.point = p
+		end
+		return f
+	end
+	root.SetGeneral("scale", 120)
+	local w = root.UI.Window("KroolWorldForeverGeneralTest", "Test", 300, 200)
+	CreateFrame = real
+	check("a new window takes the scale", w.scale, 1.2)
+	root.SetGeneral("scale", 80)
+	check("...and follows a change", w.scale, 0.8)
+	root.SetGeneral("scale", 100)
+	root.SetGeneral("lock", true)
+	w.hooks.OnDragStart(w)
+	check("a locked window stops as soon as it is dragged", w.stopped, true)
+	w.stopped = nil
+	root.SetGeneral("lock", false)
+	w.hooks.OnDragStart(w)
+	check("an unlocked one moves", rawget(w, "stopped"), nil)
+	KroolWorldForeverDB.positions = { KroolWorldForeverGeneralTest = { "TOPLEFT", "TOPLEFT", 5, -5 } }
+	KroolWorldForeverDB.sizes = { other = { 500, 400 } }
+	w.point = nil
+	out = capture(function()
+		SlashCmdList.KROOLWORLDFOREVER("reset")
+	end)
+	check("/kw reset puts a dragged window back in the middle", w.point, "CENTER")
+	check("...forgets where windows were dragged", next(KroolWorldForeverDB.positions), nil)
+	check("...and their sizes", next(KroolWorldForeverDB.sizes), nil)
+	check("...and says so", has(out, "back in the middle"), true)
+	capture(SettingsButtons["Reset Windows"].onClick)
+	check("the settings page's Reset Windows does the same", next(KroolWorldForeverDB.positions), nil)
+end
+
+-- Launchers: LibDataBroker and LibDBIcon when another addon has loaded them (LibStub).
+do
+	local objects, registered, shown = {}, {}, {}
+	local LDB = {
+		NewDataObject = function(_, name, obj)
+			objects[name] = obj
+			return obj
+		end,
+		GetDataObjectByName = function(_, name)
+			return objects[name]
+		end,
+	}
+	local DBI = {
+		IsRegistered = function(_, name)
+			return registered[name] ~= nil
+		end,
+		Register = function(_, name, _, db)
+			registered[name] = db
+		end,
+		Show = function(_, name)
+			shown[name] = true
+		end,
+		Hide = function(_, name)
+			shown[name] = false
+		end,
+	}
+	LibStub = setmetatable({}, {
+		__call = function(_, name)
+			if name == "LibDataBroker-1.1" then
+				return LDB
+			elseif name == "LibDBIcon-1.0" then
+				return DBI
+			end
+		end,
+	})
+	root.StartLaunchers()
+	local obj = objects.KroolWorldForever
+	check("a LibDataBroker launcher is made", type(obj), "table")
+	check("...of the launcher type", obj and obj.type, "launcher")
+	check("no minimap button until it is turned on", registered.KroolWorldForever, nil)
+	root.SetGeneral("minimap", true)
+	check("turned on: the button is registered", type(registered.KroolWorldForever), "table")
+	check("...and shown", shown.KroolWorldForever, true)
+	root.SetGeneral("minimap", false)
+	check("turned off: hidden", shown.KroolWorldForever, false)
+	check("...and LibDBIcon's saved data says so", KroolWorldForeverDB.general.minimapIcon.hide, true)
+	local opened, realOpen = 0, root.OpenHub
+	root.OpenHub = function()
+		opened = opened + 1
+	end
+	obj.OnClick(nil, "LeftButton")
+	check("clicking the launcher opens the hub", opened, 1)
+	root.OpenHub = realOpen
+	LibStub = nil
+	out = capture(function()
+		root.SetGeneral("minimap", true)
+	end)
+	check("without LibDBIcon, turning it on says what it needs", has(out, "LibDBIcon"), true)
+	root.SetGeneral("minimap", false)
+end
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

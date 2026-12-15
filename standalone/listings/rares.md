@@ -17,6 +17,7 @@ Rare spawn alert: a sound, a screen message and a chat line when a rare enemy is
 - The button goes away once the rare has your marker or dies, or a minute after you last saw it. Right-click hides it; shift-right-click ignores that rare.
 - `/kwr ignore` ignores your target or the last rare seen, `/kwr unignore <name or id>` undoes it, and `/kwr list` shows the list. The Sewer Beast in the Stormwind canals, always up, starts on it.
 - Values use Auctionator's prices when you have it, else vendor prices. The drop chances come from Kill Value's built-in classic drop tables. In the Krool World Forever bundle, with Kill Value on, they also count what you have looted.
+- Pick the sound: Raid Warning, Ready Check, Map Ping, Alarm Clock or None. Minimum Value (Silver) keeps it quiet for a rare worth less; the button and key still work for that rare, and a rare with no estimate always alerts.
 - `/kwr test` shows the button so you can place it (shift-drag) and try your key.
 
 **Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices.

@@ -142,10 +142,33 @@ function M.Yards(yards)
 	return s .. " yards"
 end
 
--- Puts the game's own map pin on a world position and follows it. maps: the maps to try, in order
--- (false entries are skipped); nil tries the zone the point lies in, then its continent. Returns
--- true when the pin is set. Only on the player's own ask: one pin replaces another they set before.
-function M.Pin(continent, x, y, maps)
+-- TomTom (another addon) loaded: its arrow points at the same spot as the game's pin (0.50.0). Only
+-- its public AddWaypoint and RemoveWaypoint are called; the last waypoint set here goes when the next
+-- one is set, so they do not pile up. Returns true when TomTom took it.
+local tomtomUid
+local function TomTomWaypoint(mapID, mx, my, title)
+	local T = _G.TomTom
+	if type(T) ~= "table" or type(T.AddWaypoint) ~= "function" then
+		return false
+	end
+	if tomtomUid and type(T.RemoveWaypoint) == "function" then
+		pcall(T.RemoveWaypoint, T, tomtomUid)
+	end
+	local ok, uid = pcall(T.AddWaypoint, T, mapID, mx, my, {
+		title = type(title) == "string" and title ~= "" and title or root.ID.title,
+		from = root.ID.title,
+		persistent = false,
+	})
+	tomtomUid = ok and uid or nil
+	return ok
+end
+M.TomTomWaypoint = TomTomWaypoint -- test seam
+
+-- Puts the game's own map pin on a world position and follows it, and TomTom's arrow too when TomTom is
+-- loaded. maps: the maps to try, in order (false entries are skipped); nil tries the zone the point lies
+-- in, then its continent. title: what TomTom's arrow calls it. Returns true when the pin is set. Only on
+-- the player's own ask: one pin replaces another they set before.
+function M.Pin(continent, x, y, maps, title)
 	local api = API()
 	if not api or type(api.SetUserWaypoint) ~= "function" or type(UiMapPoint) ~= "table" or type(UiMapPoint.CreateFromCoordinates) ~= "function" then
 		return false
@@ -173,6 +196,7 @@ function M.Pin(continent, x, y, maps)
 				end
 			end)
 			if ok then
+				TomTomWaypoint(mapID, mx, my, title)
 				return true
 			end
 		end

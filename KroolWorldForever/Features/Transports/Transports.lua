@@ -989,7 +989,7 @@ end
 -- Puts the game's own map pin on a dock and follows it. Returns true when the pin is set. The
 -- player asked for it by name (/kwb go), and one pin replaces another the player set before.
 function ns.Mark(dock)
-	return Maps.Pin(dock.continent, dock.x, dock.y, { dock.mapID or false, dock.top or false })
+	return Maps.Pin(dock.continent, dock.x, dock.y, { dock.mapID or false, dock.top or false }, ns.Label(dock))
 end
 
 -- The docks of the zone the player is in, as labels.

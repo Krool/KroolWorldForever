@@ -309,6 +309,14 @@ C_UnitAuras = {
 	end,
 }
 
+-- C_Spell.GetSpellName: SpellNames[id] = the name in the client's language (nil: not known).
+SpellNames = {}
+C_Spell = {
+	GetSpellName = function(id)
+		return SpellNames[id]
+	end,
+}
+
 PlayerLevel = 35
 function UnitLevel()
 	return PlayerLevel
@@ -323,11 +331,13 @@ function UnitXPMax()
 end
 
 -- Hovers a world object the way the client does: the post-calls for Object, with the name as
--- the first line. kind: a TooltipDataType to use instead (the chains of other kinds).
+-- the first line. kind: a TooltipDataType to use instead (the chains of other kinds). ObjectGuid
+-- (when set) is the data's guid.
+ObjectGuid = nil
 function ShowObject(name, tooltip, kind)
 	tooltip = tooltip or GameTooltip
 	GameTooltip:Reset()
-	local data = { type = kind or Enum.TooltipDataType.Object, lines = { { leftText = name } } }
+	local data = { type = kind or Enum.TooltipDataType.Object, lines = { { leftText = name } }, guid = ObjectGuid }
 	for _, fn in ipairs(TooltipChains[kind or Enum.TooltipDataType.Object] or {}) do
 		fn(tooltip, data)
 	end

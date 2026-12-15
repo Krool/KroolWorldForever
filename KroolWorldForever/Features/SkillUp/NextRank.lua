@@ -33,6 +33,21 @@ local function Text(v)
 	return type(v) == "string" and not Secret(v) and v ~= "" and v or nil
 end
 
+-- Whether the client speaks English: only another language gets the game's name in place of ours.
+local function English()
+	local locale = GetLocale and GetLocale()
+	return locale == nil or locale == "enUS" or locale == "enGB"
+end
+
+-- A spell's name in the player's language on a client that is not English, else the data's English one.
+local function SpellText(english, id)
+	if English() or not id then
+		return english
+	end
+	local S = C_Spell
+	return S and Text(Call(S.GetSpellName, id)) or english
+end
+
 -- The player's side ("A" or "H") and level, or nil where the client will not say.
 local function Side()
 	if type(UnitFactionGroup) ~= "function" then
@@ -317,7 +332,7 @@ end
 
 -- Puts the game's map pin on a teacher. Returns true when it is set.
 function ns.PinTeacher(s)
-	return s and s.spot and Map.Pin(s.spot[1], s.spot[2], s.spot[3]) or false
+	return s and s.spot and Map.Pin(s.spot[1], s.spot[2], s.spot[3], nil, s.name) or false
 end
 
 -- ------------------------------------------------------------------ recipes few trainers teach
@@ -430,8 +445,8 @@ function ns.WhereTaught(recipe)
 		end
 		out.spec = {
 			id = rec.spec,
-			name = spec[1],
-			who = spec.who or spec[1],
+			name = SpellText(spec[1], rec.spec),
+			who = spec.who or SpellText(spec[1], rec.spec),
 			line = spec.line,
 			known = KnowsSpell(rec.spec),
 			level = level,

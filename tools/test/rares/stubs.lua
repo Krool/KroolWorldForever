@@ -295,6 +295,22 @@ Settings = {
 		OpenedCategory = id
 	end,
 }
+-- Alert Sound is a dropdown.
+Settings.VarType.String = "string"
+Dropdowns = {}
+Settings.CreateDropdown = function(_, setting, options)
+	Dropdowns[setting.key] = options()
+end
+Settings.CreateControlTextContainer = function()
+	local c = { data = {} }
+	function c:Add(value, label)
+		self.data[#self.data + 1] = { value = value, label = label }
+	end
+	function c:GetData()
+		return self.data
+	end
+	return c
+end
 function SettingsSet(variable, value)
 	RegisteredSettings[variable]:SetValue(value)
 end

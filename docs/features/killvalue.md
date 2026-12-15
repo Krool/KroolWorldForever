@@ -353,3 +353,7 @@ parsing including obfuscated, malformed and secret values, blending math, corpse
 caps, price guards, loot capture, gathering windows and skills, the one-time cleanup on real
 launch data, tooltip degradation, slash commands), then runs the repo's `api-lint.js` against
 the Forever API allowlist.
+
+## Node probe (0.50.0)
+
+When a herb, vein or pool is matched by its English name (not by `Nodes.id`), `KroolWorldForeverDB.features.killvalue.nodeProbe` counts it (`named`), how many of those tooltips carried a GameObject GUID (`guid`) and their entries by name (`entries`, at most 40). `guid` above 0 means object tooltips do carry the GUID and the entries can fill `Nodes.id` gaps; 0 after many matches means world object tooltips carry none.

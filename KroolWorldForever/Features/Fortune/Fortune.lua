@@ -501,10 +501,16 @@ local function OnGossip()
 		end
 		ids[#ids + 1] = type(o) == "table" and Plain(o.gossipOptionID, "number") or 0
 	end
+	local have = Have()
+	-- Another language has no "fortune" to find. His offer page is the only one with exactly one
+	-- option (questions have 3 or 4) while the fortune is not on you ("cast" has one, with it on you).
+	local locale = GetLocale and GetLocale()
+	if not offered and #options == 1 and have == false and locale ~= "enUS" and locale ~= "enGB" then
+		offered = true
+	end
 	if #options > 0 and not offered then
 		return -- a question page: neither an offer nor a refusal
 	end
-	local have = Have()
 	-- With the fortune on you, the one fortune button is his "your fortune is cast" page, not an offer.
 	local verdict = offered and have ~= true and "offered" or (#options == 0 and have ~= true and "refused" or "unknown")
 	local okT, text = pcall(C_GossipInfo.GetText)
@@ -577,7 +583,7 @@ end
 
 -- Both run on every tooltip of their kind; any failure must degrade to no line.
 local function OnUnitTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or type(data) ~= "table" then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or type(data) ~= "table" or not root.TipsShown() then
 		return
 	end
 	root.TryQuiet(ns, "Sayge tooltip", AddSaygeLines, tooltip, data)
@@ -585,7 +591,7 @@ end
 ns.OnUnitTooltip = OnUnitTooltip -- test seam
 
 local function OnAuraTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or type(data) ~= "table" then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or type(data) ~= "table" or not root.TipsShown() then
 		return
 	end
 	root.TryQuiet(ns, "buff tooltip", AddFortuneLines, tooltip, data)

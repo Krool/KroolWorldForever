@@ -212,6 +212,37 @@ near("rotated, facing east: and level", ry, 0)
 rx, ry = ns.Offset(0, 0, 100, 0, 300, 0)
 near("facing north: unchanged", ry, 1 / 3)
 
+-- Square minimaps (0.50.0): a minimap addon's GetMinimapShape. 240 yards north-east on each axis is
+-- 0.8 of the radius each way: past the circle, inside the square.
+check("no GetMinimapShape: round", ns.MinimapShape()[1], true)
+check("a corner icon past the circle is hidden on a round minimap", ns.Offset(0, 0, 240, -240, 300, nil, ns.MinimapShape()), nil)
+GetMinimapShape = function()
+	return "SQUARE"
+end
+local square = ns.MinimapShape()
+check("SQUARE: every quarter square", square[1] == false and square[4] == false, true)
+rx, ry = ns.Offset(0, 0, 240, -240, 300, nil, square)
+near("...so the corner icon shows, right", rx, 0.8)
+near("...and up", ry, 0.8)
+check("...but past the square's side it is hidden", ns.Offset(0, 0, 280, 0, 300, nil, square), nil)
+rx, ry = ns.EdgeOffset(0, 0, 1000, -1000, nil, square)
+near("an edge icon to the north-east waits in the square's corner, right", rx, ns.EDGE)
+near("...and up", ry, ns.EDGE)
+rx, ry = ns.EdgeOffset(0, 0, 1000, -1000, nil, nil)
+near("on a round minimap it waits on the circle", rx, ns.EDGE / math.sqrt(2))
+GetMinimapShape = function()
+	return "CORNER-TOPRIGHT"
+end
+local corner = ns.MinimapShape()
+check("CORNER-TOPRIGHT: the upper right quarter round", corner[3], true)
+check("...so the north-east corner icon stays hidden there", ns.Offset(0, 0, 240, -240, 300, nil, corner), nil)
+check("...and shows in the square south-west", ns.Offset(0, 0, -240, 240, 300, nil, corner) ~= nil, true)
+GetMinimapShape = function()
+	return "BLOB"
+end
+check("an unknown shape counts as round", ns.MinimapShape()[2], true)
+GetMinimapShape = nil
+
 -- ---------------------------------------------------------------- the minimap
 
 -- 100 yards south of the Deadmines' door (-11207.8, 1681.2), on the Eastern Kingdoms.

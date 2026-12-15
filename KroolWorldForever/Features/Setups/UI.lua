@@ -317,7 +317,7 @@ end
 
 local function PrintReport(report)
 	for _, line in ipairs(report.lines or {}) do
-		print("  " .. line)
+		root.Say("  " .. line) -- the automatic apply's report too: quiet chat leaves it out with its header
 	end
 end
 
@@ -1220,7 +1220,7 @@ local function Settle(wasNew)
 		ns.db.pendingReport = nil
 		ns:Print(("applied %s:"):format(tostring(pending.name)))
 		for _, line in ipairs(pending.lines or {}) do
-			print("  " .. line)
+			root.Say("  " .. line)
 		end
 	end
 	local c = ns.db.chars[ns.CharKey()]

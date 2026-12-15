@@ -1628,6 +1628,16 @@ do
 	check("taught by: the nearest of your side", lines:find("Taught by:\n  Peter Galen, Master Dragonscale Leatherworker", 1, true) ~= nil, true)
 	check("...a click for the pin", lines:find("Click for a map pin on the nearest.", 1, true) ~= nil, true)
 	check("...not the Horde's Thorkaf", lines:find("Thorkaf", 1, true), nil)
+	TestLocale = "deDE"
+	SpellNames[DRAGONSCALE] = "Drachenschuppenlederverarbeitung"
+	check("deDE: the specialization is named by the game", ns.WhereTaught(GAUNTLETS).spec.name, "Drachenschuppenlederverarbeitung")
+	check("deDE: its noun stays the data's", ns.WhereTaught(GAUNTLETS).spec.who, "Dragonscale Leatherworker")
+	SpellNames[DRAGONSCALE] = nil
+	check("deDE: no name from the game: ours", ns.WhereTaught(GAUNTLETS).spec.name, "Dragonscale Leatherworking")
+	TestLocale = "enUS"
+	SpellNames[DRAGONSCALE] = "Drachenschuppenlederverarbeitung"
+	check("enUS: the data's name even when the game answers", ns.WhereTaught(GAUNTLETS).spec.name, "Dragonscale Leatherworking")
+	SpellNames[DRAGONSCALE] = nil
 	check("the row tag: needs the specialization", ns.UnknownTag(gauntlets):find("needs Dragonscale Leatherworking", 1, true) ~= nil, true)
 	check("the short form", ns.LearnShort(gauntlets):find("Only Dragonscale Leatherworkers can learn it: get Dragonscale Leatherworking first (level 40).", 1, true) ~= nil, true)
 	check("the panel leaves it out", ns.CannotLearn(GAUNTLETS), true)

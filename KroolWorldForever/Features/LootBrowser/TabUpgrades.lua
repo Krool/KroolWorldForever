@@ -39,6 +39,8 @@
 --     list it at when that differs (a quest reward: the quest's start level; else the item level less 5),
 --     its InventoryType, class * 100 + subclass, the class bitmask when it limits the item (else 0), flags
 --     (b binds on pickup), then up to 4 src indices joined by ",".
+--   equip[id] = "key=value,...": stats an item gives through its on-equip spells (Forever's ItemEffect and SpellEffect tables): ap, rap (ranged attack
+--     power, a hunter's), sd, heal, school damage sdArcane..sdShadow, mp5, def, and percents critp, hitp, rhitp (ranged hit, a hunter's), dodgep, parryp, blockp.
 --   prof[CLASS] = { a = "armor subclass:level,...", w = "weapon subclass:level,...", dw = level it can dual wield (0 never) }.
 -- }
 
@@ -7491,6 +7493,36 @@ ns.TabData.upgrades = { build = "1.60.1.71427",
 		[287075] = "2Belgrom's Revenge",
 		[287076] = "2Noggle's Razorblade",
 		[290333] = "2Berdun's Trusty Rifle",
+	},
+	equip = {
+		[12930] = "sd=15,heal=15",
+		[13255] = "rhitp=3",
+		[13965] = "critp=1",
+		[13968] = "critp=1",
+		[17754] = "rhitp=1",
+		[18296] = "rhitp=1",
+		[18388] = "rhitp=1",
+		[18467] = "sd=18,heal=18",
+		[18471] = "sd=18,heal=18",
+		[18537] = "ap=30,rap=30",
+		[19120] = "ap=14,rap=14",
+		[22207] = "rhitp=1",
+		[270225] = "sd=8,heal=8",
+		[270275] = "ap=14,rap=14",
+		[270276] = "sd=8,heal=8",
+		[271903] = "mp5=5",
+		[271905] = "mp5=3",
+		[272059] = "mp5=3",
+		[272061] = "mp5=5",
+		[273817] = "ap=12,rap=12",
+		[278203] = "sd=7,heal=22",
+		[278264] = "rhitp=2",
+		[278433] = "ap=36,rap=36",
+		[278545] = "sd=6,heal=18",
+		[278611] = "critp=1",
+		[278656] = "sd=21,heal=21",
+		[278970] = "sd=8,heal=25",
+		[279863] = "sd=4,heal=11",
 	},
 	info = {
 		[647] = "52;;17;208;0;;1606,1",

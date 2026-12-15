@@ -491,10 +491,46 @@ ns.Recheck = Recheck -- test seam
 
 -- -------------------------------------------------------------------- alerts
 
+-- The Alert Sound choices: { SOUNDKIT name, numeric fallback }, as Core/Widgets.lua's SOUNDS does.
+-- Names and ids checked 2026-12-15 in Gethe/wow-ui-source, branch forever,
+-- Interface/AddOns/Blizzard_SharedXML/Mainline/SoundKitConstants.lua.
+local ALERT_SOUNDS = {
+	raid = { "RAID_WARNING", 8959 }, -- a raid warning
+	ready = { "READY_CHECK", 8960 }, -- the ready check horn
+	ping = { "MAP_PING", 3175 }, -- a map ping
+	alarm = { "ALARM_CLOCK_WARNING_3", 12889 }, -- the alarm clock chime
+}
+
+local function PlayAlertSound(choice)
+	local s = ALERT_SOUNDS[choice or "raid"]
+	if not s then
+		return -- "none", or a value this version does not know
+	end
+	pcall(PlaySound, (type(SOUNDKIT) == "table" and SOUNDKIT[s[1]]) or s[2])
+end
+ns.PlayAlertSound = PlayAlertSound -- test seam
+
+-- Worth at least the minimum (silver)? A rare Kill Value has no number for (off, unknown, still
+-- learning) is never held back.
+local function WorthEnough(npcId)
+	local min = tonumber(ns.db.minvalue) or 0
+	if min <= 0 then
+		return true
+	end
+	local acc = Worth(npcId)
+	if not acc or type(acc.total) ~= "number" then
+		return true
+	end
+	return acc.total >= min * 100
+end
+
 local function Alert(r)
 	local db = ns.db
+	if not WorthEnough(r.npcId) then
+		return
+	end
 	if db.sound then
-		pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
+		PlayAlertSound(db.alertsound)
 	end
 	if db.screen and RaidNotice_AddMessage and RaidWarningFrame then
 		pcall(RaidNotice_AddMessage, RaidWarningFrame, "Rare: " .. Describe(r), ChatTypeInfo and ChatTypeInfo.RAID_WARNING or { r = 1, g = 0.82, b = 0 })
@@ -510,7 +546,7 @@ local function Alert(r)
 		ns:Print(badge .. " |cffffd100" .. Describe(r) .. "|r" .. (how and (" - " .. how) or ""))
 		local worth = WorthLine(r.npcId)
 		if worth then
-			print("  |cff33ff99" .. worth .. "|r")
+			root.Say("  |cff33ff99" .. worth .. "|r") -- quiet chat leaves it out with the line above
 		end
 	end
 end
@@ -582,7 +618,31 @@ ns.description = "Tells you when a rare enemy is near and gives you a button and
 ns.icon = MARKER_ICON .. "8"
 ns.blurb = "Alert and one-key skull for rare enemies"
 ns.options = {
-	{ key = "sound", type = "toggle", label = "Play A Sound", tooltip = "The raid warning sound when a rare shows up.", default = true },
+	{ key = "sound", type = "toggle", label = "Play A Sound", tooltip = "Plays the Alert Sound when a rare shows up.", default = true },
+	{
+		key = "alertsound",
+		type = "choice",
+		label = "Alert Sound",
+		tooltip = "Which sound plays for a rare. None keeps it silent even with Play A Sound on.",
+		default = "raid",
+		choices = {
+			{ value = "raid", label = "Raid Warning" },
+			{ value = "ready", label = "Ready Check" },
+			{ value = "ping", label = "Map Ping" },
+			{ value = "alarm", label = "Alarm Clock" },
+			{ value = "none", label = "None" },
+		},
+	},
+	{
+		key = "minvalue",
+		type = "range",
+		label = "Minimum Value (Silver)",
+		tooltip = "Only alerts for a rare whose estimated kill is worth at least this many silver (100 silver = 1 gold), by Kill Value's drop numbers. 0 alerts for every rare. A rare with no estimate always alerts. The button and the key still work for a rare that stays quiet.",
+		default = 0,
+		min = 0,
+		max = 1000,
+		step = 10,
+	},
 	{ key = "screen", type = "toggle", label = "Show A Screen Message", tooltip = "The rare's name in the middle of the screen, like a raid warning.", default = true },
 	{ key = "chat", type = "toggle", label = "Chat Message", tooltip = "A chat line with the rare's name and level, and how to target it. A second line says what it is worth and its best drops.", default = true },
 	{

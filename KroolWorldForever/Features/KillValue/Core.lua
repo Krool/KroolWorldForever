@@ -64,6 +64,8 @@ FKV.DEFAULTS = {
 	skin = false, -- also show the gathering value of creatures the player cannot gather (not in the total)
 	friendly = false, -- show the line on friendly (non-attackable) creatures too
 	nodes = true, -- value line on herb, mining vein and fishing pool tooltips
+	creatures = true, -- value line on creature (unit) tooltips
+	minvalue = 0, -- silver: a creature line is left out when the kill's total is below this (0 = always show)
 	learn = true, -- record loot from corpses you open
 	hello = true, -- login message
 }

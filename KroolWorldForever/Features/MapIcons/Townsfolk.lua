@@ -777,7 +777,7 @@ function ns.PinSpot(spot)
 	if not spot then
 		return false
 	end
-	local ok = Maps.Pin(spot.continent, spot.x, spot.y)
+	local ok = Maps.Pin(spot.continent, spot.x, spot.y, nil, spot.name)
 	if ok then
 		root.UI.Sound("click")
 	end

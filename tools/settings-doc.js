@@ -41,12 +41,7 @@ run(
   "collect",
   `local out = {}
   local function s(v) return (tostring(v == nil and "" or v):gsub("[\\t\\n]", " ")) end
-  for _, key in ipairs(__ns.featureOrder) do
-    local F = __ns.features[key]
-    local H = __ns.HostOf and __ns.HostOf(F)
-    out[#out + 1] = table.concat({ "F", key, s(F.title or key), s(F.description), s(table.concat(F.slash or {}, ", ")), s(F.defaultEnabled ~= false), s(H and (H.title or H.key)) }, "\\t")
-    for _, o in ipairs(F.options) do
-      if not o.hidden then
+  local function Option(o, H)
       local range, default = o.type == "range" and (o.min .. " to " .. o.max) or "", o.default
       if o.type == "choice" then
         local labels = {}
@@ -59,6 +54,19 @@ run(
         range = "one of " .. table.concat(labels, ", ")
       end
       out[#out + 1] = table.concat({ "O", s(o.type), s(o.label), s(default), s(range), s(o.tooltip), s(H and o.grid and (H.title or H.key)) }, "\\t")
+  end
+  -- The General page (Core/General.lua) first: G, then its options.
+  out[#out + 1] = "G"
+  for _, o in ipairs(__ns.GENERAL or {}) do
+    Option(o, nil)
+  end
+  for _, key in ipairs(__ns.featureOrder) do
+    local F = __ns.features[key]
+    local H = __ns.HostOf and __ns.HostOf(F)
+    out[#out + 1] = table.concat({ "F", key, s(F.title or key), s(F.description), s(table.concat(F.slash or {}, ", ")), s(F.defaultEnabled ~= false), s(H and (H.title or H.key)) }, "\\t")
+    for _, o in ipairs(F.options) do
+      if not o.hidden then
+        Option(o, H)
       end
     end
   end
@@ -80,8 +88,12 @@ let skipping = false;
 for (const line of lines) {
   const p = line.split("\t");
   if (p[0] === "F") skipping = held.has(p[1]);
+  if (p[0] === "G") skipping = false;
   if (skipping) continue;
-  if (p[0] === "F") {
+  if (p[0] === "G") {
+    md.push("", "### General", "", "Settings for every feature at once, account-wide: on the top page of Options > AddOns > Krool World Forever, and at the end of a single addon's page. `/kw reset` puts every window you moved or resized back in the middle of the screen (the settings page has a Reset Windows button too).", "");
+    md.push("| Setting | Default | What it does |", "|---|---|---|");
+  } else if (p[0] === "F") {
     const host = p[6] || "";
     const part = host ? ` Part of ${host}: on only while ${host} is, its switch and settings on ${poss(host)} page.` : "";
     md.push("", `### ${p[2]}`, "", p[3], "");

@@ -130,6 +130,12 @@ function ns.ItemArrived(id)
 	return false
 end
 
+-- Whether the client speaks English: only another language gets the game's item names in place of ours.
+local function EnglishClient()
+	local locale = GetLocale and GetLocale()
+	return locale == nil or locale == "enUS" or locale == "enGB"
+end
+
 -- name, quality of an item from the data, the dungeons' or any tab's, else the game's ("" and 1 when no
 -- one has it yet).
 function ns.Item(id)
@@ -149,7 +155,11 @@ function ns.Item(id)
 		end
 		return "", 1
 	end
-	return s:sub(2), tonumber(s:sub(1, 1)) or 1
+	local name = s:sub(2)
+	if not EnglishClient() then
+		name = ClientItem(id) or name -- the game's name in the player's language once it has the item
+	end
+	return name, tonumber(s:sub(1, 1)) or 1
 end
 
 -- A spell's name (a Crafting tab enchant): the game's, else the data's ("" when neither has it).

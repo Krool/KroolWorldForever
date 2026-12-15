@@ -161,33 +161,86 @@ local function ReleaseAll()
 	end
 end
 
+-- The minimap's shape, by quarter (0.50.0). Blizzard's is round; a minimap addon that squares it
+-- (ElvUI, SexyMap and others) defines the global GetMinimapShape, by the convention HereBeDragons-Pins
+-- and LibDBIcon read. Each shape lists its quarters as { upper left, lower left, upper right,
+-- lower right }: true where that quarter is round.
+local SHAPES = {
+	["ROUND"] = { true, true, true, true },
+	["SQUARE"] = { false, false, false, false },
+	["CORNER-TOPLEFT"] = { true, false, false, false },
+	["CORNER-TOPRIGHT"] = { false, false, true, false },
+	["CORNER-BOTTOMLEFT"] = { false, true, false, false },
+	["CORNER-BOTTOMRIGHT"] = { false, false, false, true },
+	["SIDE-LEFT"] = { true, true, false, false },
+	["SIDE-RIGHT"] = { false, false, true, true },
+	["SIDE-TOP"] = { true, false, true, false },
+	["SIDE-BOTTOM"] = { false, true, false, true },
+	["TRICORNER-TOPLEFT"] = { true, true, true, false },
+	["TRICORNER-TOPRIGHT"] = { true, false, true, true },
+	["TRICORNER-BOTTOMLEFT"] = { true, true, false, true },
+	["TRICORNER-BOTTOMRIGHT"] = { false, true, true, true },
+}
+
+-- The quarters of the minimap's shape now (SHAPES); round when no addon says otherwise.
+function ns.MinimapShape()
+	local fn = _G.GetMinimapShape
+	if type(fn) == "function" then
+		local ok, shape = pcall(fn)
+		if ok and type(shape) == "string" and not Secret(shape) and SHAPES[shape] then
+			return SHAPES[shape]
+		end
+	end
+	return SHAPES.ROUND
+end
+
+-- Whether the quarter an offset falls in is round (right and up positive).
+local function RoundAt(shape, dx, dy)
+	if not shape then
+		return true
+	end
+	return shape[(dx < 0 and 1 or 3) + (dy > 0 and 0 or 1)] ~= false
+end
+
 -- Where an icon goes from the minimap's center, as a share of its half width and half height
--- (right and up positive), or nil past the edge. Exposed for the tests.
-function ns.Offset(px, py, ix, iy, radius, facing)
+-- (right and up positive), or nil past the edge: a circle in a round quarter, the square's sides in a
+-- square one. shape: ns.MinimapShape()'s quarters (nil: round). Exposed for the tests.
+function ns.Offset(px, py, ix, iy, radius, facing, shape)
 	local dx, dy = (py - iy) / radius, (ix - px) / radius -- east, north
 	if facing then
 		local c, s = math.cos(facing), math.sin(facing)
 		dx, dy = dx * c + dy * s, dy * c - dx * s
 	end
-	if dx * dx + dy * dy > ns.EDGE * ns.EDGE then
+	local far
+	if RoundAt(shape, dx, dy) then
+		far = dx * dx + dy * dy > ns.EDGE * ns.EDGE
+	else
+		far = math.max(math.abs(dx), math.abs(dy)) > ns.EDGE
+	end
+	if far then
 		return nil
 	end
 	return dx, dy
 end
 
--- Where an icon out of sight waits on the minimap's edge: its direction, at ns.EDGE of the radius.
-function ns.EdgeOffset(px, py, ix, iy, facing)
+-- Where an icon out of sight waits on the minimap's edge: its direction, at ns.EDGE of the radius (on
+-- the circle, or on the square's side in a square quarter).
+function ns.EdgeOffset(px, py, ix, iy, facing, shape)
 	local dx, dy = py - iy, ix - px -- east, north
 	local d = math.sqrt(dx * dx + dy * dy)
 	if d <= 0 then
 		return nil
 	end
-	dx, dy = dx / d * ns.EDGE, dy / d * ns.EDGE
+	dx, dy = dx / d, dy / d
 	if facing then
 		local c, s = math.cos(facing), math.sin(facing)
 		dx, dy = dx * c + dy * s, dy * c - dx * s
 	end
-	return dx, dy
+	local stretch = 1
+	if not RoundAt(shape, dx, dy) then
+		stretch = 1 / math.max(math.abs(dx), math.abs(dy)) -- out along the direction to the square's side
+	end
+	return dx * ns.EDGE * stretch, dy * ns.EDGE * stretch
 end
 
 -- Moves the held pins to where the player now stands, and shows those inside the edge (and, for a kind
@@ -208,11 +261,12 @@ local function Place(force)
 		return
 	end
 	last.x, last.y, last.facing, last.radius, last.hw, last.hh = px, py, facing, radius, hw, hh
+	local shape = last.shape
 	local seen = {}
 	for _, h in ipairs(held) do
 		if not h.edge then
 			local it, pin = h.item, h.pin
-			local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing)
+			local dx, dy = ns.Offset(px, py, it.x, it.y, radius, facing, shape)
 			if dx then
 				pin:ClearAllPoints()
 				pin:SetPoint("CENTER", mini, "CENTER", dx * hw, dy * hh)
@@ -230,7 +284,7 @@ local function Place(force)
 			local it, pin = h.item, h.pin
 			local dx, dy
 			if not seen[it.kind] then
-				dx, dy = ns.EdgeOffset(px, py, it.x, it.y, facing)
+				dx, dy = ns.EdgeOffset(px, py, it.x, it.y, facing, shape)
 			end
 			if dx then
 				pin:ClearAllPoints()
@@ -267,7 +321,14 @@ function ns.UpdateMinimap()
 	-- What to hold: the icons within the reach and the margin, and each kind's nearest for the edge.
 	local want, wantEdge = {}, {}
 	local c = items[continent]
-	local reach = radius + ns.MARGIN
+	last.shape = ns.MinimapShape() -- once a sweep: Place reads it every frame between sweeps
+	local corner = 1
+	for _, round in ipairs(last.shape) do
+		if round == false then
+			corner = 1.42 -- a square quarter's corner reaches farther than the circle: hold those icons too
+		end
+	end
+	local reach = radius * corner + ns.MARGIN
 	if c then
 		local cells = math.ceil(reach / ns.CELL)
 		local pcx, pcy = math.floor(px / ns.CELL), math.floor(py / ns.CELL)

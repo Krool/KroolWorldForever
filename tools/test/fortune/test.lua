@@ -346,6 +346,46 @@ capture(function()
 	FireEvent("GOSSIP_SHOW")
 end)
 check("offered early: ready", Status():find("Ready for a new fortune", 1, true) ~= nil, true)
+
+-- another client language: no "fortune" in the option, so one option and no fortune on you is the offer
+local nv = #db.visits
+TestLocale = "deDE"
+Advance(10)
+Gossip.options = { { name = "Ich bin bereit, mein Schicksal zu erfahren!", gossipOptionID = 777 } }
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("deDE: one option, no fortune on you: offered", db.visits[#db.visits].verdict, "offered")
+check("deDE: the option id is still logged", db.visits[#db.visits].ids[1], 777)
+Advance(10)
+Gossip.options = { { name = "a" }, { name = "b" }, { name = "c" } }
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("deDE: three options: a question page, not logged", #db.visits, nv + 1)
+Advance(10)
+Gossip.options = {}
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("deDE: no options: refused", db.visits[#db.visits].verdict, "refused")
+Gain(DAMAGE)
+Advance(10)
+Gossip.options = { { name = "Ich bin bereit, mein Schicksal zu erfahren!" } }
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("deDE: one option with the fortune on you is not an offer", db.visits[#db.visits].verdict ~= "offered", true)
+Remove(DAMAGE)
+TestLocale = "enGB"
+Advance(10)
+nv = #db.visits
+Gossip.options = { { name = "Ich bin bereit" } }
+capture(function()
+	FireEvent("GOSSIP_SHOW")
+end)
+check("enGB: no English fortune word, one option: not an offer (as before)", #db.visits, nv)
+TestLocale = "enUS"
 UnitGUIDs.npc = nil
 
 -- ---------------------------------------------------------------- logged out (2026-11-10)

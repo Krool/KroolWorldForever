@@ -154,6 +154,18 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
    counts nothing (before 0.45.3 it counted as mana). Ranged hit and ranged attack power
    (`ITEM_MOD_RANGED_ATTACK_POWER_SHORT`) count for a hunter only. `ITEM_MOD_EXTRA_ARMOR_SHORT` (bonus
    armor) counts as armor. Every value is checked with `issecretvalue` first.
+   **Equip effects from the data first (2026-12-15).** Forever's items that give a stat through an on-equip spell
+   are in `TabUpgrades.lua`'s `equip[id] = "ap=14,sd=8,critp=1"`, so they score on a client in any language
+   (the English lines above are read only for an item the data does not cover). Source: Forever's ItemEffect
+   (TriggerType 1, on equip), ItemXItemEffect and SpellEffect (Effect 6, apply aura; aura 99 attack power, 124
+   ranged attack power, 13 damage done by school mask, 135 healing done, 85 mana per 5, 30 skill 95 defense,
+   52/57/290 crit, 54 ranged hit, 55 spell hit, 49 dodge, 47 parry, 51 block), minus spells that need a form
+   (SpellShapeshift) or an area (SpellCastingRequirements). Percents stay percent and become rating here
+   (PER_PCT). At 71427 this is 28 items: Forever's own area-themed gear and a few classic items with ranged hit or spell power. Most classic stats (crit, hit, spell power, defense...) are ItemSparse stats,
+   which `GetItemStats` gives. `tools/lootbrowser-data/equipstats.js` reads the tables,
+   `compare-equipstats.js <build>` checks them against the English parser: 23 of 29 items agree; the data counts the
+   base of "+30 Attack Power, doubled against Mechanical units" (the parser rejects the comma), "Increases spell damage and healing by up to 18" (a wording the parser lacks) and ranged hit, which shares its table shape with one off-hand hit item (278264), counted for hunters. Andonisus (22736) has
+   no stat in its spell (aura 89) and stays on the English line.
 3. Unsent items: `C_Item.RequestLoadItemDataByID`, at most 40 per pass, each id once. A run of
    `GET_ITEM_INFO_RECEIVED` / `ITEM_DATA_LOAD_RESULT` makes one `C_Timer.After(0.3)` refresh, which asks for
    the next 40. A load that fails (`success == false`) is asked for once more on the next pass, then

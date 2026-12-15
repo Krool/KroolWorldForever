@@ -22,6 +22,7 @@ Hover a creature and its tooltip says what one kill is worth on average.
 - It learns what you skin too. A creature this game added, such as a Riverglades dragonkin, gets a skinning guess from creatures of its kind until you have skinned it.
 - Herbs, mining veins and fishing pools show what one is worth: everything it yields, every mine of a vein counted, and the Herbalism or Mining it needs when yours is too low. `/fkv node <name>` gives the breakdown.
 - `/fkv` gives the full breakdown for your target; `/fkv id <npcId>` for any creature.
+- Show On Creatures turns the creature line off and keeps the herb, vein and pool values and the search. Minimum Value (Silver) leaves out creatures worth less.
 - Inside instances the game hides creature tooltip data from addons, so it shows nothing there.
 
 **Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices. [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) (optional) for creature names and zones in the search; without it, the search finds items only.

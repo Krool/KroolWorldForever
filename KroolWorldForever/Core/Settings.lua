@@ -131,6 +131,34 @@ local function FillHost(category, F)
 	end
 end
 
+-- The General settings (Core/General.lua) under a "General" header, then a Reset Windows button: on the
+-- bundle's top page, and at the end of a standalone's page.
+local function FillGeneral(category)
+	local g = root.general
+	if type(g) ~= "table" then
+		return
+	end
+	local layout = SettingsPanel and SettingsPanel.GetLayout and SettingsPanel:GetLayout(category)
+	if layout and CreateSettingsListSectionHeaderInitializer then
+		layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("General", "Settings for the whole addon."))
+	end
+	local G = { key = "general", db = g }
+	root.generalSettings = {}
+	for _, opt in ipairs(root.GENERAL) do
+		local setting = AddOption(category, G, opt)
+		root.generalSettings[opt.key] = setting
+		if setting then
+			OnChange(setting, function(value)
+				root.Answer(nil, "settings", root.OnGeneralChanged, opt.key, value)
+			end)
+		end
+	end
+	if layout and CreateSettingsButtonInitializer then
+		layout:AddInitializer(CreateSettingsButtonInitializer("", "Reset Windows", root.UI.Safe(root.UI.ResetWindows),
+			"Puts every window you moved or resized back in the middle of the screen, at its own size.", true))
+	end
+end
+
 -- The bundle: a parent category with a hub button and one subcategory per feature. A standalone
 -- (one feature, plus embedded providers that have no page, and parts that share its page): a
 -- single top-level category named for the addon, holding that feature's page.
@@ -144,6 +172,7 @@ function root.BuildSettings()
 					F.category = category
 					root.category = category
 					FillHost(category, F)
+					root.Try(nil, "general settings", FillGeneral, category)
 					Settings.RegisterAddOnCategory(category)
 				end)
 				return
@@ -161,6 +190,7 @@ function root.BuildSettings()
 			end, "Every feature with its switch and the way in. Also /kw.", true))
 		end)
 	end
+	root.Try(nil, "general settings", FillGeneral, parent)
 	for _, key in ipairs(root.CardOrder()) do
 		local F = root.features[key]
 		root.Try(F, "settings", function()

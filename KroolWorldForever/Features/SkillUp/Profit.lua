@@ -142,7 +142,7 @@ local function OnItemTooltip(tooltip, data)
 	if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then
 		return
 	end
-	if not (ns.enabled and ns.db and ns.db.profit) or type(data) ~= "table" then
+	if not (ns.enabled and ns.db and ns.db.profit) or type(data) ~= "table" or (tooltip == GameTooltip and not root.TipsShown()) then
 		return
 	end
 	local item = data.id

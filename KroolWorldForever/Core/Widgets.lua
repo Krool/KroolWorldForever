@@ -35,9 +35,10 @@ UI.ATLAS = {
 
 -- Wraps a script handler so an error prints a line (once) and is logged instead of reaching the
 -- client. F: the feature it belongs to (optional).
+-- A click answers the player, so its chat lines print in quiet chat too (root.Answer).
 function UI.Safe(fn, F)
 	return function(...)
-		root.Try(F, "window", fn, ...)
+		root.Answer(F, "window", fn, ...)
 	end
 end
 
@@ -97,9 +98,15 @@ local SOUNDS = {
 	page = { "IG_QUEST_LIST_OPEN", 875 }, -- the quest log opening: a page turn
 }
 
+-- The window sounds the General page's Window Sounds switch turns off (the chime is an alert's).
+local WINDOW_SOUND = { open = true, close = true, click = true, on = true, off = true, page = true }
+
 function UI.Sound(kind)
 	local s = SOUNDS[kind]
 	if not s or type(PlaySound) ~= "function" then
+		return
+	end
+	if WINDOW_SOUND[kind] and root.General and root.General("sounds") == false then
 		return
 	end
 	local id = (type(SOUNDKIT) == "table" and SOUNDKIT[s[1]]) or s[2]
@@ -544,8 +551,51 @@ end
 
 -- -------------------------------------------------------------------- windows
 
+-- Every window the kit knows, for the General page's Window Scale and Lock Windows (0.50.0).
+local windows = setmetatable({}, { __mode = "k" })
+
+local function Scale()
+	local pct = root.General and tonumber(root.General("scale")) or 100
+	return math.min(150, math.max(70, pct or 100)) / 100
+end
+
+local function Locked()
+	return root.General ~= nil and root.General("lock") == true
+end
+
+-- Puts a window under the General page's scale and lock: UI.Window and UI.Polish call it. Panels
+-- parented to Blizzard's windows (Market Movers' price graph on the auction house) keep their scale.
+function UI.Track(frame)
+	if type(frame) ~= "table" or windows[frame] then
+		return
+	end
+	windows[frame] = true
+	if frame.SetScale then
+		frame:SetScale(Scale())
+	end
+	if frame.HookScript then
+		-- After the window's own drag start: a locked window stops at once and stays where it was.
+		frame:HookScript("OnDragStart", function(self)
+			if Locked() and self.StopMovingOrSizing then
+				self:StopMovingOrSizing()
+			end
+		end)
+	end
+end
+
+-- The scale changed (the lock is read on every drag).
+function UI.ApplyWindowSettings()
+	local s = Scale()
+	for frame in pairs(windows) do
+		if frame.SetScale then
+			pcall(frame.SetScale, frame, s)
+		end
+	end
+end
+
 -- The open animation and Blizzard's open/close sounds for a window built elsewhere (Setups).
 function UI.Polish(frame)
+	UI.Track(frame)
 	local intro = UI.Intro(frame)
 	if type(frame.HookScript) ~= "function" then
 		return
@@ -645,6 +695,30 @@ local function Sizes()
 end
 
 local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-" -- the chat window's (FloatingChatFrame.xml)
+local resizable = setmetatable({}, { __mode = "k" }) -- frame -> { key, w, h }: its sizes key and own size
+
+-- /kw reset and the General page's Reset Windows: every window that was dragged or resized goes back
+-- to the middle of the screen at its own size, now if it is built and next time if not. Windows that
+-- keep their own place (Market Movers beside the auction house) and opacity are left alone.
+function UI.ResetWindows()
+	local places, sizes = Positions(), Sizes()
+	for frame in pairs(windows) do
+		local name = frame.GetName and frame:GetName()
+		if places and type(name) == "string" and places[name] ~= nil then
+			frame:ClearAllPoints()
+			frame:SetPoint("CENTER")
+		end
+		local r = resizable[frame]
+		if r and sizes and sizes[r.key] ~= nil then
+			frame:SetSize(r.w, r.h)
+		end
+	end
+	local sv = _G[root.ID.db]
+	if type(sv) == "table" then
+		sv.positions, sv.sizes = {}, {}
+	end
+	root.Print("windows are back in the middle of the screen, at their own size.")
+end
 
 -- Lets the player resize a window from a grip in its bottom-right corner (0.37.0). The size is saved
 -- under key and comes back next time; right-click the grip for the window's own size again. Never
@@ -724,6 +798,7 @@ function UI.Resizable(frame, key, minW, minH, onSize)
 	UI.Tip(grip, function()
 		return "Resize", { "Drag to resize the window. It keeps its size next time.", "|cffaaaaaaRight-click for its normal size, in the middle of the screen.|r" }
 	end)
+	resizable[frame] = { key = key, w = defW, h = defH }
 	if onSize then
 		-- Hooked, not set: the window's template may have a handler of its own.
 		frame:HookScript("OnSizeChanged", UI.Safe(function(self)

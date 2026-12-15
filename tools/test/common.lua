@@ -1,5 +1,11 @@
 -- Loaded before every suite's stubs.lua: what all the stub clients share.
 
+-- The client's language: a test sets TestLocale to try another ("deDE").
+TestLocale = "enUS"
+function GetLocale()
+	return TestLocale
+end
+
 -- Secret values. In the client a secret errors when addon code compares it, does math on it,
 -- indexes it or calls it; the one safe thing is issecretvalue(v). Secret() errors the same way
 -- wherever Lua lets a value object: an index, an assignment into it, a call, arithmetic,

@@ -108,6 +108,9 @@ end
 
 local function AddLines(tooltip, data)
 	local cfg = FKV.cfg
+	if cfg.creatures == false then
+		return
+	end
 	local npcId = FKV.ParseGUID(data and data.guid)
 	local unit = TooltipUnit(tooltip)
 	if not npcId or not IsAttackable(unit) then
@@ -125,6 +128,11 @@ local function AddLines(tooltip, data)
 		end
 		tooltip:AddDoubleLine(LINE_LABEL, tag, 0.2, 1, 0.6, 1, 1, 1)
 		AddGatherLine(tooltip, acc, cfg)
+		return
+	end
+	-- A creature still learning has no total to compare, so it keeps its line (above): the line
+	-- is what tells the player it is being learned.
+	if type(acc.total) == "number" and acc.total < (cfg.minvalue or 0) * 100 then
 		return
 	end
 	if acc.known == 0 and acc.unknown > 0 and acc.gold <= 0 then
@@ -186,6 +194,34 @@ local function Plain(v, kind)
 	return v
 end
 
+-- Evidence for matching nodes by entry on every client: when a node is matched by its name, note
+-- whether the tooltip data carried a GameObject GUID and its entry. ns.db.nodeProbe =
+-- { named = matches, guid = of those with a GUID, entries = { [name] = entry } (capped) }.
+local PROBE_NAMES = 40
+local function ProbeNode(data, text)
+	local db = ns.db
+	if not db or Secret(text) or type(text) ~= "string" then
+		return
+	end
+	local probe = type(db.nodeProbe) == "table" and db.nodeProbe or { named = 0, guid = 0, entries = {} }
+	db.nodeProbe = probe
+	probe.named = (probe.named or 0) + 1
+	local entry = FKV.ParseObjectGUID(data.guid)
+	if not entry then
+		return
+	end
+	probe.guid = (probe.guid or 0) + 1
+	probe.entries = type(probe.entries) == "table" and probe.entries or {}
+	local known = probe.entries[text] ~= nil
+	local count = 0
+	for _ in pairs(probe.entries) do
+		count = count + 1
+	end
+	if known or count < PROBE_NAMES then
+		probe.entries[text] = entry
+	end
+end
+
 -- The node a world tooltip shows: by the GUID's template entry when the data carries one (any
 -- client language), else by the name on its first line.
 local function NodeName(data)
@@ -232,6 +268,9 @@ local function AddNodeLines(tooltip, data)
 	if not acc then
 		return
 	end
+	if not FKV.NodeById(FKV.ParseObjectGUID(data.guid)) then
+		pcall(ProbeNode, data, name) -- matched by its name
+	end
 	local tag = "|cff888888(baseline)|r"
 	if acc.known == 0 then
 		tag = "|cff888888(no prices)|r"
@@ -267,7 +306,7 @@ local lastObject
 -- Runs on every world object tooltip (Camp Guide's hook sees the same ones); any failure must
 -- degrade to no line. Object names are not secret outside instances; inside, Plain drops them.
 local function OnObjectTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db) then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db) or not root.TipsShown() then
 		return
 	end
 	if type(data) ~= "table" or data == lastObject then
@@ -283,7 +322,7 @@ local lastData
 -- Runs on every unit tooltip; any failure must degrade to "no line", never an error popup.
 -- Inside instances unit tooltip data is secret, so nothing is looked up there.
 local function OnUnitTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db) then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db) or not root.TipsShown() then
 		return
 	end
 	if type(data) ~= "table" or data == lastData then
@@ -489,6 +528,8 @@ ns.options = {
 	{ key = "skin", type = "toggle", label = "Show Skinning Value", tooltip = "Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it.", default = FKV.DEFAULTS.skin },
 	{ key = "friendly", type = "toggle", label = "Show On Friendly Creatures", tooltip = "Also adds the line to creatures you cannot attack.", default = FKV.DEFAULTS.friendly },
 	{ key = "nodes", type = "toggle", label = "Show On Herbs, Veins And Pools", tooltip = "Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low.", default = FKV.DEFAULTS.nodes },
+	{ key = "creatures", type = "toggle", label = "Show On Creatures", tooltip = "Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein and pool lines and the drop search without a line on every creature.", default = FKV.DEFAULTS.creatures },
+	{ key = "minvalue", type = "range", label = "Minimum Value (Silver)", tooltip = "Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line.", default = FKV.DEFAULTS.minvalue, min = 0, max = 200, step = 5 },
 	{ key = "hello", type = "toggle", label = "Login Message", tooltip = "Prints one line at login.", default = FKV.DEFAULTS.hello },
 	{ key = "detail", type = "range", label = "Contributor Lines", tooltip = "Top drops listed under the total (0 = none).", default = FKV.DEFAULTS.detail, min = 0, max = 10, step = 1 },
 	{ key = "cut", type = "range", label = "Auction House Cut %", tooltip = "Taken off Auctionator prices.", default = FKV.DEFAULTS.cut, min = 0, max = 100, step = 1 },
@@ -506,10 +547,11 @@ local TOGGLES = {
 	skin = { "skin", "skinning line for creatures you cannot skin" },
 	friendly = { "friendly", "line on friendly creatures" },
 	nodes = { "nodes", "herb, vein and pool values" },
+	creatures = { "creatures", "line on creature tooltips" },
 	hello = { "hello", "login message" },
 }
 
-local CONFIG_ORDER = { "detail", "cut", "rare", "learn", "vendor", "ah", "gather", "skin", "friendly", "nodes", "hello" }
+local CONFIG_ORDER = { "detail", "cut", "rare", "minvalue", "learn", "vendor", "ah", "gather", "skin", "friendly", "nodes", "creatures", "hello" }
 local CONFIG_HELP = {
 	detail = "contributor lines under the total",
 	cut = "auction house cut %",
@@ -521,6 +563,8 @@ local CONFIG_HELP = {
 	skin = "skinning line when you cannot (not in total)",
 	friendly = "show on friendly creatures",
 	nodes = "value on herb, vein and pool tooltips",
+	creatures = "value line on creature tooltips",
+	minvalue = "silver: no creature line below this total",
 	hello = "login message",
 }
 

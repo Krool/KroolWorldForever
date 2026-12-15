@@ -345,7 +345,7 @@ local function Annotate(tooltip, data)
 end
 
 local function OnItemTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or not root.TipsShown() then
 		return
 	end
 	-- Secret first: even a truth test on a secret value errors, and this runs outside TryQuiet.

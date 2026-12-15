@@ -203,7 +203,18 @@ local function FeatureMatches(words)
 	return out
 end
 
--- Fits the cards to the window: as wide as it is, and a scroll bar only when they do not all fit.
+-- How many columns of cards a list `cw` wide holds (0.50.0): a new one each time another card of the
+-- hub's own width (W - 20) fits beside the others, so cards never get narrower than at first.
+local CARD_W = W - 20
+function root.HubColumns(cw)
+	if type(cw) ~= "number" then
+		return 1
+	end
+	return math.max(1, math.floor((cw + GAP) / (CARD_W + GAP)))
+end
+
+-- Fits the cards to the window: as many columns as its width holds (root.HubColumns), each card as wide
+-- as its column, and a scroll bar only when they do not all fit.
 local function Layout()
 	if not hub then
 		return
@@ -212,9 +223,17 @@ local function Layout()
 	w = type(w) == "number" and w > 0 and w or W
 	h = type(h) == "number" and h > 0 and h or MIN_H
 	local n = #hub.cards
-	local need = n * (CARD_H + GAP) - GAP
 	local room = h - (-TOP + 30) - BOTTOM
-	local scrolls = need > room + 0.5
+	local function Need(cols)
+		return math.ceil(n / cols) * (CARD_H + GAP) - GAP
+	end
+	-- Columns without a scroll bar first; if the cards still do not fit, the bar takes its width.
+	local cols = root.HubColumns(w - 20)
+	local scrolls = Need(cols) > room + 0.5
+	if scrolls then
+		cols = root.HubColumns(w - 20 - SCROLLBAR)
+	end
+	local need = Need(cols)
 	local scroll = hub.scroll
 	scroll:ClearAllPoints()
 	scroll:SetPoint("TOPLEFT", 10, TOP - 30)
@@ -227,10 +246,17 @@ local function Layout()
 	end
 	local cw = w - 20 - (scrolls and SCROLLBAR or 0)
 	hub.content:SetWidth(cw)
-	for _, card in ipairs(hub.cards) do
-		card.blurb:SetWidth(cw - CARD_TEXT)
-		card.status:SetWidth(cw - CARD_TEXT)
+	hub.content:SetHeight(math.max(1, need))
+	local cardW = (cw - (cols - 1) * GAP) / cols
+	for i, card in ipairs(hub.cards) do
+		local row, col = math.floor((i - 1) / cols), (i - 1) % cols
+		card:ClearAllPoints()
+		card:SetPoint("TOPLEFT", col * (cardW + GAP), -row * (CARD_H + GAP))
+		card:SetWidth(cardW)
+		card.blurb:SetWidth(cardW - CARD_TEXT)
+		card.status:SetWidth(cardW - CARD_TEXT)
 	end
+	hub.columns = cols
 	hub.divider:SetWidth(math.max(40, w - 84))
 	hub.more:SetShown(scrolls and not hub.searching)
 	hub.scrolls = scrolls

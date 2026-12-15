@@ -24,7 +24,7 @@ A pin on the world map at every boat dock and zeppelin tower in WoW Forever, say
 - Two boats or zeppelins that leave from one place share a pin, which lists both destinations.
 - Zone maps also show the Deeprun Tram and the portal between Rut'theran Village and Darnassus.
 - High Order Skyborne also get a pin at Dalaran's portal to Stormwind, on zone maps. Other characters do not see it.
-- `/kwb` lists the boats and zeppelins of the zone you are in, or names the nearest dock. `/kwb <place>` lists what goes to a place. `/kwb go` puts the game's map pin on the nearest dock. `/kwb all` lists every dock.
+- `/kwb` lists the boats and zeppelins of the zone you are in, or names the nearest dock. `/kwb <place>` lists what goes to a place. `/kwb go` puts the game's map pin on the nearest dock. `/kwb all` lists every dock. With [TomTom](https://www.curseforge.com/wow/addons/tomtom) installed, the map pin also points its arrow there.
 - The routes are read from the game's own data, so the new ones, such as Stormwind to Darkshore, are there with the classic ones. It cannot tell when the next boat arrives, or whether a route is running yet.
 - Options: show on zone maps, show on continent maps, show the portals and the tram, the pin size and opacity, and show on OpenMap's map.
 - With the [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon, its map shows its own boats and zeppelins, and these pins step aside there. Prefer these? Turn on Show On OpenMap's Map (in these settings or OpenMap's menu) and turn off Boats and Zeppelins in OpenMap's menu: the pins then cover all of OpenMap's map, and a click glides it to the destination.

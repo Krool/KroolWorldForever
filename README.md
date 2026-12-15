@@ -191,6 +191,19 @@ its own settings. The tables below are generated from the features' own definiti
 `tools/settings-doc.js`. Do not edit them by hand.
 
 <!-- settings:begin -->
+### General
+
+Settings for every feature at once, account-wide: on the top page of Options > AddOns > Krool World Forever, and at the end of a single addon's page. `/kw reset` puts every window you moved or resized back in the middle of the screen (the settings page has a Reset Windows button too).
+
+| Setting | Default | What it does |
+|---|---|---|
+| Tooltip Lines | Always (one of Always, While Holding Shift, While Holding Ctrl, While Holding Alt) | When the lines this addon adds to tooltips show: always, or only while you hold a key as you point at something. Covers items, creatures, herbs, veins, camp objects and buffs. Bag items update as you press the key; elsewhere, hold it before you point. |
+| Quiet Chat | Off | Leaves out the chat lines features print on their own: alerts, reminders and notices. Replies to your commands and clicks still show, and so does an error notice. |
+| Window Sounds | On | The open, close and click sounds of this addon's windows. Alerts keep their own sound settings. |
+| Window Scale | 100 (70 to 150) | The size of this addon's windows, in percent. |
+| Lock Windows | Off | Windows stay where they are: dragging them does nothing. |
+| Minimap Button | Off | A button on the minimap edge: click to open, right-click for the settings, drag to move it. It needs LibDBIcon, which Questie, BugSack and many other addons bring; without one there is no button. |
+
 ### Quest Trash
 
 Marks quest items you can safely delete on their tooltips. Needs QuestieDB.
@@ -218,6 +231,8 @@ On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue
 | Show Skinning Value | Off | Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it. |
 | Show On Friendly Creatures | Off | Also adds the line to creatures you cannot attack. |
 | Show On Herbs, Veins And Pools | On | Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
+| Show On Creatures | On | Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein and pool lines and the drop search without a line on every creature. |
+| Minimum Value (Silver) | 0 (0 to 200) | Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line. |
 | Login Message | On | Prints one line at login. |
 | Contributor Lines | 3 (0 to 10) | Top drops listed under the total (0 = none). |
 | Auction House Cut % | 5 (0 to 100) | Taken off Auctionator prices. |
@@ -244,7 +259,9 @@ On by default: yes. Toggle: `/kwf rares on|off`. Commands: `/kwr, /rarealert`.
 
 | Setting | Default | What it does |
 |---|---|---|
-| Play A Sound | On | The raid warning sound when a rare shows up. |
+| Play A Sound | On | Plays the Alert Sound when a rare shows up. |
+| Alert Sound | Raid Warning (one of Raid Warning, Ready Check, Map Ping, Alarm Clock, None) | Which sound plays for a rare. None keeps it silent even with Play A Sound on. |
+| Minimum Value (Silver) | 0 (0 to 1000) | Only alerts for a rare whose estimated kill is worth at least this many silver (100 silver = 1 gold), by Kill Value's drop numbers. 0 alerts for every rare. A rare with no estimate always alerts. The button and the key still work for a rare that stays quiet. |
 | Show A Screen Message | On | The rare's name in the middle of the screen, like a raid warning. |
 | Chat Message | On | A chat line with the rare's name and level, and how to target it. A second line says what it is worth and its best drops. |
 | Show The Mark Button | On | A marker button near the top of the screen while a rare is near. Click it to target the rare and mark it. It goes once the rare has your marker or dies, or a minute after you last saw it. Right-click hides it; shift-right-click ignores that rare; shift-drag moves it. The key in Key Bindings > AddOns > Krool World works either way. |

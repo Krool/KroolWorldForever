@@ -4,6 +4,10 @@
 //
 //   node tools/lootbrowser-data/gen-upgrades.js <build>
 //
+// It also writes `equip`: the stats Forever's items give through their on-equip spells (ItemEffect, ItemXItemEffect,
+// SpellEffect; equipstats.js), for every item that has one, candidate or not (Upgrades reads them first, so the
+// stats do not depend on the client's language). compare-equipstats.js checks them against the English parser.
+//
 // Run it after the other Loot Browser generators: it reads Data.lua and the Tab*.lua files they write.
 //
 // Sources (credited in the file this writes and in README.md's License section):
@@ -36,6 +40,7 @@ const fs = require("fs");
 const path = require("path");
 const { load } = require("../killvalue-data/classicdb");
 const C = require("./common");
+const EQUIP = require("./equipstats");
 
 const build = process.argv[2];
 C.checkBuild(build, "gen-upgrades.js");
@@ -752,6 +757,8 @@ out.push("--   info[id] = \"level;band;slot;kind;mask;flags;sources\": the level
 out.push("--     list it at when that differs (a quest reward: the quest's start level; else the item level less 5),");
 out.push("--     its InventoryType, class * 100 + subclass, the class bitmask when it limits the item (else 0), flags");
 out.push("--     (b binds on pickup), then up to 4 src indices joined by \",\".");
+out.push("--   equip[id] = \"key=value,...\": stats an item gives through its on-equip spells (Forever's ItemEffect and SpellEffect tables): ap, rap (ranged attack");
+out.push("--     power, a hunter's), sd, heal, school damage sdArcane..sdShadow, mp5, def, and percents critp, hitp, rhitp (ranged hit, a hunter's), dodgep, parryp, blockp.");
 out.push("--   prof[CLASS] = { a = \"armor subclass:level,...\", w = \"weapon subclass:level,...\", dw = level it can dual wield (0 never) }.");
 out.push("-- }");
 out.push("");
@@ -780,6 +787,15 @@ for (const id of ids2) {
   if (named.has(id)) continue;
   ownNames++;
   L.push(`\t\t[${id}] = ${C.luaString(record.get(id).q + record.get(id).name)},`);
+}
+L.push("\t},");
+L.push("\tequip = {");
+const equip = EQUIP.load(build);
+const KEYS = ["ap", "rap", "sd", "heal", "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow", "mp5", "def", "critp", "hitp", "rhitp", "dodgep", "parryp", "blockp"];
+for (const id of [...equip.stats.keys()].sort((a, b) => a - b)) {
+  const s = equip.stats.get(id);
+  const parts = KEYS.filter((k) => s[k] > 0).map((k) => `${k}=${+s[k].toFixed(2)}`);
+  if (parts.length) L.push(`\t\t[${id}] = "${parts.join(",")}",`);
 }
 L.push("\t},");
 L.push("\tinfo = {");

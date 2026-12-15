@@ -30,6 +30,10 @@
 --   ns.HubAction()                    optional: { label, tip, fn } for a button on the hub card, or nil
 --                                     (features without their own window only)
 --   ns.actions = { {label=, tooltip=, fn=}, ... }   optional buttons on the feature's settings page
+--   ns:Print(msg)                     a chat line; quiet chat (Core/General.lua) leaves it out unless it
+--                                     answers the player (a slash command or a click). A raw print that
+--                                     can run unprompted goes through root.Say instead.
+--   A tooltip hook asks root.TipsShown() first (the General page's Tooltip Lines key).
 --
 -- File scope must stay free of game calls so tools/settings-doc.js can load the definitions
 -- outside the client. Do game work in OnLoad/OnEnable.
@@ -44,7 +48,15 @@ _G[root.ID.addon] = root.public -- public API: KroolWorldForever.QuestTrash, .Ki
 -- Chat lines start with the addon's bag icon (border trimmed, sized to the chat font) and its name.
 local PREFIX = "|TInterface\\Icons\\INV_Misc_Bag_10:0:0:0:0:64:64:5:59:5:59|t " .. root.ID.chat
 
-local function Print(self, msg)
+-- Quiet chat (General.lua) leaves out a line nobody asked for; always = true prints it anyway (errors).
+local function Quiet()
+	return root.Quiet ~= nil and root.Quiet()
+end
+
+local function Print(self, msg, always)
+	if not always and Quiet() then
+		return
+	end
 	if root.ID.standalone and not self.embedded and not root.HostOf(self) then
 		print(PREFIX .. ": " .. msg) -- the addon is the feature: its title is already the prefix
 		return
@@ -104,7 +116,10 @@ function root.CardOrder()
 	return out
 end
 
-function root.Print(msg)
+function root.Print(msg, always)
+	if not always and Quiet() then
+		return
+	end
 	print(PREFIX .. ": " .. msg)
 end
 
@@ -194,9 +209,9 @@ function root.Report(F, where, err, quiet)
 	printed[id] = true
 	local line = "|cffff5555error|r in " .. where .. ": " .. msg .. " |cffaaaaaa(shown once; " .. root.cmd .. " errors)|r"
 	if F and F.Print then
-		F:Print(line)
+		F:Print(line, true)
 	else
-		root.Print(line)
+		root.Print(line, true)
 	end
 end
 

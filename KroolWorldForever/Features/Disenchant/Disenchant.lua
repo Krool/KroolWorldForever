@@ -247,7 +247,7 @@ local function OnItemTooltip(tooltip, data)
 	if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then
 		return
 	end
-	if not (ns.enabled and ns.db and ns.db.tooltip) then
+	if not (ns.enabled and ns.db and ns.db.tooltip) or (tooltip == GameTooltip and not root.TipsShown()) then
 		return
 	end
 	-- Secret first: even a truth test on a secret value errors, and this runs outside TryQuiet.

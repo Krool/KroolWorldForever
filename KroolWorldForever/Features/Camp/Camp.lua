@@ -100,10 +100,24 @@ function ns.BonusText(key, level)
 	return prefix .. b.text:format(band[2])
 end
 
+-- A class buff's name in the game's language (every rank shares it), else our English one.
+function ns.BuffName(id)
+	local fn = C_Spell and C_Spell.GetSpellName
+	if fn then
+		local ok, name = pcall(fn, id)
+		name = ok and Plain(name, "string") or nil
+		if name and name ~= "" then
+			return name
+		end
+	end
+	return ns.Data.BUFF_NAMES[id]
+end
+
 -- The class buff you have that this bonus does not stack with, or nil.
 function ns.Blocker(key)
 	local b = ns.Data.BONUSES[key]
-	for _, name in ipairs(b.notWith or {}) do
+	for _, id in ipairs(b.notWith or {}) do
+		local name = ns.BuffName(id)
 		if HasBuff(name) then
 			return name
 		end
@@ -182,7 +196,14 @@ local function AddWrapped(tooltip, text)
 end
 
 local function NotWithText(b)
-	return b.say or b.notWith[1]
+	if b.sayAll then
+		local names = {}
+		for _, id in ipairs(b.notWith) do
+			names[#names + 1] = ns.BuffName(id)
+		end
+		return table.concat(names, " or ")
+	end
+	return ns.BuffName(b.notWith[1])
 end
 
 local function AddBonusLines(tooltip, key, level)
@@ -251,6 +272,25 @@ local function ObjectName(data)
 	return strtrim(text)
 end
 
+-- Evidence for matching camp objects by entry instead of an English name: when one is matched by
+-- its name, keep the GameObject entry of its GUID (ns.db.objectEntries[name] = entry), or
+-- ns.db.objectGuid = false when the tooltip data had no GameObject GUID. Learned data, not an option.
+local function ProbeObject(data, name)
+	local db = ns.db
+	if not db then
+		return
+	end
+	local guid = data.guid
+	local entry = not Secret(guid) and type(guid) == "string" and guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+	entry = entry and tonumber(entry)
+	if entry and entry > 0 then
+		db.objectEntries = type(db.objectEntries) == "table" and db.objectEntries or {}
+		db.objectEntries[name] = entry
+	elseif db.objectGuid == nil then
+		db.objectGuid = false
+	end
+end
+
 local function AnnotateObject(tooltip, data)
 	local D = ns.Data
 	local name = ObjectName(data)
@@ -262,6 +302,7 @@ local function AnnotateObject(tooltip, data)
 	if not (isFire or obj) then
 		return
 	end
+	pcall(ProbeObject, data, name)
 	if not ns.Nearby() then
 		ns.Forget() -- away from the camp: what was hovered there no longer applies
 		return
@@ -333,7 +374,7 @@ end
 
 -- Both run on every tooltip of their kind; any failure must degrade to no line.
 local function OnObjectTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or type(data) ~= "table" then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.tooltip) or type(data) ~= "table" or not root.TipsShown() then
 		return
 	end
 	root.TryQuiet(ns, "tooltip", AnnotateObject, tooltip, data)
@@ -341,7 +382,7 @@ end
 ns.OnObjectTooltip = OnObjectTooltip -- test seam
 
 local function OnAuraTooltip(tooltip, data)
-	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.benefits) or type(data) ~= "table" then
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.benefits) or type(data) ~= "table" or not root.TipsShown() then
 		return
 	end
 	root.TryQuiet(ns, "buff tooltip", AnnotateBenefits, tooltip, data)

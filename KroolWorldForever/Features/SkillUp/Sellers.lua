@@ -296,10 +296,10 @@ function ns.PinSeller(s)
 	if not (spot and spot[1] and spot[2]) then
 		return false
 	end
-	if spot.map and Map.Pin(spot[1], spot[2], spot[3], { spot.map }) then
+	if spot.map and Map.Pin(spot[1], spot[2], spot[3], { spot.map }, s.name) then
 		return true
 	end
-	return Map.Pin(spot[1], spot[2], spot[3])
+	return Map.Pin(spot[1], spot[2], spot[3], nil, s.name)
 end
 
 -- Test seam: forget what was read (QuestieDB loaded late, another map list).

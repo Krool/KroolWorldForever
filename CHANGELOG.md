@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.50.0
+
+- **General settings for the whole addon.** A General section on the top settings page, and at the end
+  of each single addon's page:
+  - **Tooltip Lines:** always, or only while you hold Shift, Ctrl or Alt. It covers every line the
+    addon adds to items, creatures, herbs, veins, camp objects and buffs. Bag items update as you press
+    the key; elsewhere, hold it before you point. A link you click open in chat always shows them.
+  - **Quiet Chat:** leaves out the lines features print on their own, such as alerts, reminders and
+    notices. Replies to your commands and clicks, and error notices, still print.
+  - **Window Sounds:** the open, close and click sounds of the addon's windows. Alert sounds keep their
+    own settings.
+  - **Window Scale** (70% to 150%) and **Lock Windows**.
+  - **Reset Windows**, or `/kw reset`: every window you moved or resized goes back to the middle of
+    the screen at its own size.
+  - **Minimap Button**, off at first: click to open, right-click for the settings. It needs LibDBIcon,
+    which Questie, BugSack and many other addons load.
+- **A launcher for Titan Panel, ElvUI and other LibDataBroker displays**, whenever one of your addons
+  loads LibDataBroker.
+- **The hub takes columns.** Widen the /kw window and the cards sit side by side: two once two cards of
+  its usual width fit, three after that.
+- **TomTom.** With TomTom installed, putting the map pin on something also points TomTom's arrow there,
+  with its name: Map Icons' townsfolk, Dungeon Entrances' doors, Boats And Zeppelins' docks, and
+  Skill-Up Odds' trainers and recipe sellers.
+- **Map Icons on square minimaps.** With an addon that squares the minimap (ElvUI, SexyMap and
+  others), icons reach the corners, and an icon out of range waits on the square's edge.
+- **Kill Value: Show On Creatures and Minimum Value (Silver).** Turn the creature line off and keep
+  the herb, vein and pool values and the drop search, or leave out creatures worth less than a number
+  of silver.
+- **Rare Alert: Alert Sound and Minimum Value (Silver).** Pick Raid Warning, Ready Check, Map Ping,
+  Alarm Clock or None, and stay quiet for a rare Kill Value prices under a number of silver. The mark
+  button and key still work for it, and a rare with no estimate still alerts.
+- **Other client languages.**
+  - Camp Guide finds your class buffs by spell, so "does not stack with" works in any language, and
+    names them in yours.
+  - Sayge's Fortune notices his offer on a client that is not English.
+  - Loot Browser shows item names in your language, and Skill-Up Odds the specialization's name.
+  - Loot Browser's Upgrades reads the stats Forever's items give through equip effects from the game's
+    data, not the English tooltip text. Four items it missed before count now.
+  - Camp Guide and Kill Value note what the game says about camp objects, herbs and veins, so a later
+    version can find them without their English names.
+- **The addon list's description fits.** The bundle's description in the AddOns list was longer than
+  the game shows. It is shorter now.
+
 ## 0.49.5
 
 - **Map Icons: no profession, no profession icons.** With Only For My Professions on, a character with

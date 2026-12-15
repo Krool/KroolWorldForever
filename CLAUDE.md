@@ -91,6 +91,15 @@ before writing addon code.
   every default into the slice, so a changed default needs one too: set `F.MIGRATED = N` (a new
   slice gets `db.migrated = N`) and move only values still at the old default (Map Icons, 0.49.0).
 - **Tooltip hooks cannot be removed.** Register once in OnEnable and check `ns.enabled` inside.
+- **General settings** (`Core/General.lua`, 0.50.0; `<db>.general`, account-wide, not a feature slice,
+  so Setups never copies them). A tooltip hook on GameTooltip also returns early unless
+  `root.TipsShown()` (Tooltip Lines: Always or while Shift/Ctrl/Alt is held; ItemRefTooltip always
+  shows; a window's own row tooltips are not gated). Quiet Chat drops `ns:Print`/`root.Print` lines
+  unless they answer the player: slash handlers, `UI.Safe` clicks and the compartment run under
+  `root.Answer`. A raw `print` that can run unprompted (an event, a timer) goes through `root.Say`;
+  error notices always print. `UI.Window`/`UI.Polish` windows take Window Scale and Lock Windows
+  (`UI.Track`); `/kw reset` and Reset Windows clear `<db>.positions`/`sizes`. Launchers: LibDataBroker
+  and LibDBIcon only through `LibStub` at login, never embedded.
 - **Advice only.** Features never delete, sell, loot or click for the player. Any action needs the
   owner's explicit OK. The one approved exception (2026-10-21) is **Setups**: it changes bars,
   bindings, macros, layouts, CVars and the addon list, only out of combat, with an undo snapshot
@@ -260,6 +269,9 @@ before writing addon code.
   instances, bosses, rares, trash, zone drops and chances (Dungeon Entrances' list plus classic-db,
   joined with ForeverDB, EG Link and ATT downloaded by hand into its `cache/`; regenerate after
   Entrances; same build check; docs/features/lootbrowser.md); its `gen-<tab>.js <build>` write the other tabs' `Tab*.lua`
+  (`gen-upgrades.js` also writes `equip`, the stats of items' on-equip spells, through `equipstats.js`: it needs
+  SpellEffect, ItemEffect, ItemXItemEffect, SpellShapeshift and SpellCastingRequirements in killvalue-data's
+  cache; `compare-equipstats.js <build>` checks them against the English tooltip parser)
   (order and inputs: docs/features/lootbrowser.md, "Limits and next steps"); `tools/mapicons-data/gen-zones.js
   <build>` Map Icons' `Zones.lua`, each area's map rectangle for placing QuestieDB's townsfolk (same build
   check and cache), and `probe-questiedb.js`, a dev tool that runs a Lua script against the installed
@@ -276,4 +288,5 @@ before writing addon code.
 - Format config: `stylua.toml` (tabs, Lua51). No luacheck: the static checks are run.js's syntax
   pass and the API lint.
 - The hub (`Core/Hub.lua`) shows as many cards as the screen fits (`root.HubRows`) and scrolls the
-  rest, so a new feature needs no hub layout work.
+  rest, and sets them side by side when widened (`root.HubColumns`: a column per 450-wide card), so a
+  new feature needs no hub layout work.

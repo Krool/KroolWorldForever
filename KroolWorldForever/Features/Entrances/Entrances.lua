@@ -559,7 +559,7 @@ end
 -- Puts the game's own map pin on an instance's door and follows it. Returns true when the pin is
 -- set. The player asked for it by name (/kwe go), and one pin replaces another they set before.
 function ns.Mark(inst)
-	return Maps.Pin(inst.continent, inst.x, inst.y)
+	return Maps.Pin(inst.continent, inst.x, inst.y, nil, ns.Name(inst))
 end
 
 -- The instances whose door is on the zone map the player is on, by name.

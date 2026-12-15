@@ -91,8 +91,9 @@ do
 
 	-- ------------------------------------------------------------ stand-ins for the client
 	-- Our own items replace the data (the real tables go back at the end), before the tab first indexes it.
-	local realItems, realInfo, realSrc = d.items, d.info, d.src
+	local realItems, realInfo, realSrc, realEquip = d.items, d.info, d.src, d.equip
 	d.items, d.info, d.src = {}, {}, {}
+	d.equip = {} -- the on-equip spell stats (gen-upgrades.js): filled below for the items that have them
 	local function add(id, name, info, src)
 		d.items[id] = name
 		d.src[#d.src + 1] = src
@@ -181,6 +182,23 @@ do
 	Tips[900017] = { lines = {
 		{ leftText = "Equip: Improves your chance to hit with ranged weapons by 3.1%." },
 	} }
+	-- Stats the data gives (d.equip), whatever language the tooltip speaks: a German client's "Ausruesten:" lines score
+	-- nothing, so only the data can score these. A helm with data and a German tooltip; one whose English line
+	-- disagrees with its data (the data wins); the worn helm with data; and a hunter's ranged stats.
+	add(900030, "3Test Helm Data", "29;;1;401;0;;", "-wData")
+	add(900031, "3Test Helm Data Wins", "29;;1;401;0;;", "-wDataWins")
+	add(900032, "3Test Helm Data Hunter", "29;;1;401;0;;", "-wDataHunter")
+	add(900034, "3Test Helm Data Archer", "29;;1;401;0;;", "-wDataArcher") -- 900032 again, loaded once the class is a hunter's (stats are kept per item)
+	d.items[900033] = "2Worn Data Helm"
+	d.equip[900030] = "ap=20,sd=10,critp=2"
+	d.equip[900031] = "ap=8,critp=1"
+	d.equip[900032] = "ap=10,rap=16,rhitp=2"
+	d.equip[900033], d.equip[900034] = "ap=30", "ap=10,rap=16,rhitp=2"
+	Stats[900030], Stats[900031], Stats[900032], Stats[900033], Stats[900034] = {}, {}, {}, {}, {}
+	Tips[900030] = { lines = { { leftText = "Ausruesten: Erhoeht Angriffskraft um 99." }, { leftText = "Ausruesten: Verbessert Eure Chance, einen kritischen Treffer zu erzielen, um 9%." } } }
+	Tips[900031] = { lines = { { leftText = "Equip: +90 Attack Power." }, { leftText = "Equip: Improves your chance to get a critical strike by 9%." } } }
+	Tips[900033] = { lines = { { leftText = "Ausruesten: Erhoeht Angriffskraft um 1." } } }
+	Loaded[900030], Loaded[900031], Loaded[900032], Loaded[900033] = true, true, true, true
 	local function link(id)
 		return "|cff1eff00|Hitem:" .. id .. "::::::::30:::::|h[Item " .. id .. "]|h|r"
 	end
@@ -482,6 +500,43 @@ do
 	check("...and the ranged attack power stat counts as attack power (30 x 0.5 = +15)", plain(rowWith(f.right, "29 Test Helm Ranged").right.text), "+15")
 	click(f.mid, "Attack Power")
 	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+	click(f.mid, "From Your Gear")
+
+	-- ------------------------------------------------------------ equip effects from the data
+	ns.db.up.guess, ns.db.up.weights, ns.db.up.stats = false, nil, { ap = true }
+	ns.RefreshWindow()
+	check("data: attack power 20 with a German tooltip scores 0.5 x 20 (+10)", plain(rowWith(f.right, "29 Test Helm Data").right.text), "+10")
+	check("...the data's attack power, not the English line's 90 (+4)", plain(rowWith(f.right, "29 Test Helm Data Wins").right.text), "+4")
+	ns.db.up.stats = { crit = true }
+	ns.RefreshWindow()
+	check("data: a percent becomes rating, 2% is 28 (+28), not the German line's 9%", plain(rowWith(f.right, "29 Test Helm Data").right.text), "+28")
+	check("...and the data's 1% beats the English line's 9% (+14)", plain(rowWith(f.right, "29 Test Helm Data Wins").right.text), "+14")
+	ns.db.up.stats = { sd = true }
+	ns.RefreshWindow()
+	check("data: spell damage 10 (+10)", plain(rowWith(f.right, "29 Test Helm Data").right.text), "+10")
+	ns.db.up.stats = { hit = true }
+	ns.RefreshWindow()
+	check("data: a warrior gets no ranged hit", rowWith(f.right, "29 Test Helm Data Hunter"), nil)
+	ns.db.up.stats = { ap = true }
+	ns.RefreshWindow()
+	check("...nor a ranged attack power over the melee one (10 x 0.5 = +5)", plain(rowWith(f.right, "29 Test Helm Data Hunter").right.text), "+5")
+	Class[1], Class[2], Class[3] = "Hunter", "HUNTER", 3
+	Loaded[900034] = true
+	ns.RefreshWindow()
+	check("...a hunter takes the larger of the two (16 x 0.5 = +8)", plain(rowWith(f.right, "29 Test Helm Data Archer").right.text), "+8")
+	ns.db.up.stats = { hit = true }
+	ns.RefreshWindow()
+	check("...and ranged hit 2% is 20 rating, weighed 1.5 (+30)", plain(rowWith(f.right, "29 Test Helm Data Archer").right.text), "+30")
+	Loaded[900034] = false
+	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+	ns.db.up.stats = { ap = true }
+	Worn[1] = 900033
+	ns.RefreshWindow()
+	check("the worn piece's data counts too: 30 attack power worn, the 20 and 8 are no upgrade", rowWith(f.right, "29 Test Helm Data") == nil and rowWith(f.right, "29 Test Helm Data Wins") == nil, true)
+	check("...but the hunter's 10 less 30 neither", rowWith(f.right, "29 Test Helm Data Hunter"), nil)
+	Worn[1] = 900100
+	ns.db.up.guess, ns.db.up.stats = true, {}
+	ns.RefreshWindow()
 	click(f.mid, "From Your Gear")
 
 	-- ------------------------------------------------------------ weapons: two-handers, the off hand
@@ -786,7 +841,7 @@ do
 	local ok = pcall(ns.RefreshWindow)
 	check("a secret level does not error (it counts as level 1)", ok, true)
 	check("...a band at level 1 reads 1-4, not past it", plain(rowWith(f.mid, "Next 3 Levels").right.text) .. "|" .. plain(rowWith(f.mid, "Your Level").right.text), "1-4|1")
-	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 12: pick it under Levels.")
+	check("...and points to the band that has items", f.empty.text, "Nothing for your class at levels 1-4. Any Level has 16: pick it under Levels.")
 	Units.player.level = 60
 	ns.RefreshWindow()
 	check("at the cap a band stops at 60", plain(rowWith(f.mid, "Next 10 Levels").right.text), "55-60")
@@ -804,7 +859,7 @@ do
 	local a, b, c, e = ns.RefreshUpgrades(f, nil)
 	check("without data the tab says so", e, "No upgrade data in this build.")
 	ns.TabData.upgrades = saved
-	d.items, d.info, d.src = realItems, realInfo, realSrc
+	d.items, d.info, d.src, d.equip = realItems, realInfo, realSrc, realEquip
 
 	-- ------------------------------------------------------------ off
 	capture(function()

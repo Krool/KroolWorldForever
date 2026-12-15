@@ -79,6 +79,9 @@ local function OnItemTooltip(tip, data)
 	if (tip ~= GameTooltip and tip ~= ItemRefTooltip) or not ns.enabled or not ns.db or type(data) ~= "table" then
 		return
 	end
+	if tip == GameTooltip and not root.TipsShown() then
+		return -- the General page's Tooltip Lines key is not held
+	end
 	local id = data.id
 	if Secret(id) or type(id) ~= "number" then
 		return

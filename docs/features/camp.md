@@ -76,3 +76,8 @@ The hub card shows Camp Benefits' time left, "Sitting by a campfire", "A campfir
 - With a class buff on, the matching object says "Does not stack with your ...".
 - The Camp Benefits buff gets its clash line or "None of these overlap".
 - A value against the game's (your Stamina before and after a First Aid Kit).
+
+## Other client languages (0.50.0)
+
+- The class buffs a camp bonus does not stack with are spell ids (`D.BUFF_NAMES`, confirmed in wago.tools SpellName at 71427); the game names them in the player's language.
+- Camp objects are still matched by the English name on the tooltip's first line. A probe records what the tooltip data carries when one is matched: `KroolWorldForeverDB.features.camp.objectEntries[name] = <GameObject entry>`, or `objectGuid = false` when the data had no GameObject GUID. Read it after the owner has hovered camp objects: entries there let a later version match by entry in any language.

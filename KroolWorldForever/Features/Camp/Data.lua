@@ -19,7 +19,28 @@ D.WELCOMING = { 1229739, 1289723 } -- Welcoming Campfire: the minute spent sitti
 D.BOOSTED_REST = 1229451 -- no more rested experience from a Camp Tent for an hour
 
 -- The buffs, by the first object that gives it. notWith: the class buffs it does not stack with
--- (English aura names, every rank shares one).
+-- (spell ids: every rank of a buff shares one name, so one id per name is enough; the game gives the
+-- name in the player's language, BUFF_NAMES is the English one for when it does not).
+D.BUFF_NAMES = { -- ids confirmed against wago.tools SpellName, build 1.60.1.71427
+	[1243] = "Power Word: Fortitude",
+	[21562] = "Prayer of Fortitude",
+	[20217] = "Blessing of Kings",
+	[25898] = "Greater Blessing of Kings",
+	[19742] = "Blessing of Wisdom",
+	[25894] = "Greater Blessing of Wisdom",
+	[8076] = "Strength of Earth",
+	[19740] = "Blessing of Might",
+	[25782] = "Greater Blessing of Might",
+	[1126] = "Mark of the Wild",
+	[21849] = "Gift of the Wild",
+	[1459] = "Arcane Intellect",
+	[23028] = "Arcane Brilliance",
+	[24907] = "Moonkin Aura",
+	[17007] = "Leader of the Pack",
+	[14752] = "Divine Spirit",
+	[27681] = "Prayer of Spirit",
+}
+
 D.BONUSES = {
 	kit = {
 		object = "First Aid Kit",
@@ -27,14 +48,14 @@ D.BONUSES = {
 		spell = 1230124,
 		text = "+%d Stamina",
 		bands = { { 1, 3 }, { 12, 8 }, { 24, 21 }, { 36, 34 }, { 48, 45 }, { 60, 56 } },
-		notWith = { "Power Word: Fortitude", "Prayer of Fortitude" },
+		notWith = { 1243, 21562 },
 	},
 	bowl = {
 		object = "Fish Bowl",
 		prof = "Fishing",
 		spell = 1230098,
 		fixed = "+8% all stats",
-		notWith = { "Blessing of Kings", "Greater Blessing of Kings" },
+		notWith = { 20217, 25898 },
 	},
 	well = {
 		object = "Mana Well",
@@ -42,7 +63,7 @@ D.BONUSES = {
 		spell = 1230587,
 		text = "+%d mana every 5 seconds",
 		bands = { { 1, 10 }, { 24, 15 }, { 34, 20 }, { 44, 24 }, { 54, 29 } },
-		notWith = { "Blessing of Wisdom", "Greater Blessing of Wisdom" },
+		notWith = { 19742, 25894 },
 	},
 	wheel = {
 		object = "Sharpening Wheel",
@@ -50,7 +71,7 @@ D.BONUSES = {
 		spell = 1230172,
 		text = "+%d Strength",
 		bands = { { 1, 6 }, { 24, 11 }, { 38, 20 }, { 52, 34 } },
-		notWith = { "Strength of Earth" },
+		notWith = { 8076 },
 	},
 	lodestone = {
 		object = "Lodestone",
@@ -58,7 +79,7 @@ D.BONUSES = {
 		spell = 1230164,
 		text = "+%d melee attack power",
 		bands = { { 1, 12 }, { 12, 20 }, { 22, 32 }, { 32, 49 }, { 42, 67 }, { 52, 90 } },
-		notWith = { "Blessing of Might", "Greater Blessing of Might" },
+		notWith = { 19740, 25782 },
 	},
 	lute = {
 		object = "Enchanted Lute",
@@ -74,7 +95,7 @@ D.BONUSES = {
 			{ 50, 260, 12, 16 },
 			{ 60, 308, 13, 22 },
 		},
-		notWith = { "Mark of the Wild", "Gift of the Wild" },
+		notWith = { 1126, 21849 },
 	},
 	candle = {
 		object = "Incense Candle",
@@ -82,15 +103,15 @@ D.BONUSES = {
 		spell = 1229513,
 		text = "+%d Intellect",
 		bands = { { 1, 2 }, { 14, 6 }, { 28, 12 }, { 42, 18 }, { 56, 25 } },
-		notWith = { "Arcane Intellect", "Arcane Brilliance" },
+		notWith = { 1459, 23028 },
 	},
 	chair = {
 		object = "Camp Chair",
 		prof = "Skinning",
 		spell = 1229519,
 		fixed = "+2% critical strike, attacks and spells",
-		notWith = { "Moonkin Aura", "Leader of the Pack" },
-		say = "Moonkin Aura or Leader of the Pack",
+		notWith = { 24907, 17007 },
+		sayAll = true, -- name both, not just the first
 	},
 	banner = {
 		object = "Faction Banner",
@@ -98,7 +119,7 @@ D.BONUSES = {
 		spell = 1229718,
 		text = "+%d Spirit, your faction only",
 		bands = { { 1, 14 }, { 40, 19 }, { 50, 27 }, { 60, 32 } },
-		notWith = { "Divine Spirit", "Prayer of Spirit" },
+		notWith = { 14752, 27681 },
 	},
 	tent = {
 		object = "Camp Tent",

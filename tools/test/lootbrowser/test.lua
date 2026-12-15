@@ -110,6 +110,33 @@ do
 		check("...flagged measured over 41 kills", hammer and hammer.measured and hammer.kills, 41)
 	check("its name and quality come with the data", select(1, ns.Item(7230)), "Smite's Mighty Hammer")
 	check("rare quality, from classic-db (the client table lacks it)", select(2, ns.Item(7230)), 3)
+	do -- another client language: the game's name once it has the item, the data's until then
+		local savedName, savedQ, savedReq = C_Item.GetItemNameByID, C_Item.GetItemQualityByID, C_Item.RequestLoadItemDataByID
+		local cache, asked = {}, {}
+		C_Item.GetItemNameByID = function(id)
+			return cache[id]
+		end
+		C_Item.GetItemQualityByID = function()
+			return 2
+		end
+		C_Item.RequestLoadItemDataByID = function(id)
+			asked[id] = true
+		end
+		cache[7230] = "Schmiedehammer des Schmiedes"
+		check("enUS: the data's name even when the game has one", ns.Item(7230), "Smite's Mighty Hammer")
+		TestLocale = "deDE"
+		local name, q = ns.Item(7230)
+		check("deDE: the game's name", name, "Schmiedehammer des Schmiedes")
+		check("deDE: the data's quality still", q, 3)
+		check("deDE: search sees the game's name", ns.Colored(7230):find("Schmiedehammer", 1, true) ~= nil, true)
+		cache[7230] = nil
+		check("deDE: not cached yet: the data's name", ns.Item(7230), "Smite's Mighty Hammer")
+		TestLocale = "enGB"
+		cache[7230] = "Schmiedehammer des Schmiedes"
+		check("enGB: the data's name", ns.Item(7230), "Smite's Mighty Hammer")
+		TestLocale = "enUS"
+		C_Item.GetItemNameByID, C_Item.GetItemQualityByID, C_Item.RequestLoadItemDataByID = savedName, savedQ, savedReq
+	end
 	check("colored blue", ns.Colored(7230), "|cff0070ddSmite's Mighty Hammer|r")
 	local mc = ns.Instance(409)
 	check("Molten Core is a raid", mc and mc.raid, true)
