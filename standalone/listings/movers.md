@@ -18,14 +18,16 @@ After Auctionator scans the auction house, see what is priced unusually: items t
   - **Other:** everything else that isn't gear, such as potions and recipes, rising and falling.
   - **Bargains:** items listed under what a vendor pays for them, and items far under their usual price. A bargain with fewer than 5 listed says so, such as "1 listed": it may be gone before you buy a stack.
   - **My Bags:** what you carry, against its usual price, the best to sell first.
-- "Usual" is the middle price of the last days, up to a week, so one odd day does not move it.
+- "Usual" is the median of the daily prices over the last week (fewer days at first), so one odd day does not move it.
 - Each row shows a small trend line, the usual price, the price now, the change and the units listed. Hover a row for the days behind the usual price.
 - Click a row to search that item in Auctionator. Shift-click to link it in chat.
 - It keeps its own daily record of the scans, so the first comparison comes the day after your first scan.
 - **Price history:** when you look at one item in the auction house, to buy or to sell, a small window beside the house draws its lowest price on each recorded day (up to two weeks), over a line at its usual price. Hover a point for that day. It goes away when you search for something else.
 - The window opens beside the auction house, not over it, once per visit and only when there is something to show. It closes with the auction house. Drag it and it stays where you put it.
 - A small button on the auction house shows the number of movers and bargains and opens the window.
-- Settings:
+- Options:
+  - opening the window after a full scan, on or off;
+  - the auction house button, on or off;
   - what counts as "in quantity";
   - the fewest units listed for other items;
   - the smallest change shown;
@@ -37,7 +39,7 @@ After Auctionator scans the auction house, see what is priced unusually: items t
 
 **Needs:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator): its full scans are what this reads. Without it the window says to install Auctionator and shows nothing else.
 
-`/kwm` opens the window, `/kwm bargains` and `/kwm bags` open those tabs, and `/kwm print` puts the top moves in chat. Settings: Esc > Options > AddOns > KW Market Movers.
+`/kwm` opens the window, `/kwm bargains` and `/kwm bags` open those tabs, `/kwm print` puts the top moves in chat, and `/kwm reset` puts the window and the price history back beside the auction house. Settings: Esc > Options > AddOns > KW Market Movers.
 
 Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.
 

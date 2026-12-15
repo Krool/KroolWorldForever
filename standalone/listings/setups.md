@@ -19,7 +19,7 @@ Setting up a new character's bars and keys by hand takes a while. KW Setups save
 - Applies only out of combat, only when you click Apply, and always saves an undo point first (`/kws undo`).
 - Mark a setup Use For New Characters and a brand-new character (level 1, no experience, no money) gets it on its first login. Any other character is never changed without a click.
 - Game settings shared by the whole account are left alone, since every character already has them.
-- Every character that logs in gets an automatic setup. `/kws chars` lists them: untick a bank alt to leave it out.
+- Each character that logs in is saved as a setup of its own, kept up to date, so any character can copy any other. `/kws chars` lists your characters: untick a bank alt to leave it out.
 
 `/kws` opens the window. Settings: Esc > Options > AddOns > KW Setups.
 

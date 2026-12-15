@@ -7,7 +7,7 @@
 
 ## Summary
 
-One-key fishing: one key casts your line and reels in the bite. Space can do it only while a fishing pole is equipped, and a double right-click works too.
+One-key fishing: one key casts your line and reels in the bite. A double right-click works too, and you can let Space fish while a fishing pole is equipped and jump otherwise.
 
 ## Description
 

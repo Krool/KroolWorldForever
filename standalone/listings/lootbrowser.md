@@ -26,12 +26,12 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
   - **PvP:** battleground reputation gear, gear bought with Marks of Honor, and rank gear.
   - **Sets:** every item set, its bonuses, and where each piece comes from.
   - **World Drops:** gear by level, recipes, and what Forever added.
-  - **Upgrades:** pick a slot and a level range, such as your next 3 levels, and it lists the items that beat what you wear for the stats you choose, the stats it reads from your gear, or your spec's stat weights (it reads which talent tree has your most points; weights from [WoWSims](https://wowsims.com/forever)), best first, with where each comes from. Click one a boss drops to open that boss.
+  - **Upgrades:** pick a slot and a level range, such as your next 3 levels, and it lists the items that beat what you wear, best first, with where each comes from. It weighs stats by the ones you choose, the ones it reads from your gear, or your spec's stat weights (your spec is the talent tree with the most points; weights from [WoWSims](https://wowsims.com/forever)). Click one a boss drops to open that boss.
   - **Wishlist:** Alt-click any item in the window to put it on your wishlist (a star marks it, and the bosses that drop it), and again to take it off. The tab lists your wishlist by the dungeon or raid that drops each item, with the chance. Each character keeps its own, and your other characters' lists are there too.
 - Every item tooltip, in your bags, chat links and the auction house, says where the item drops: the bosses, trash and zones, with the chance, and for gear its quests, vendors and other sources. Hold Shift for more than three. It also says whose wishlist the item is on. A setting turns the drop lines off.
 - The search box finds an item, a boss or a dungeon by name; on the other tabs, their lists and items. `/kwloot <name>` opens that dungeon, raid or boss.
 - The first time, it opens on the dungeon you are in, or one for your level; after that, where you left it. Drag the corner to resize it: the window keeps its size and place, and each tab keeps its scroll. The Opacity slider at the bottom lets the world show through it.
-- Settings: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, and show world drops on bosses.
+- Options: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, and show world drops on bosses.
 - It only shows: it never equips, buys or uses anything.
 
 Settings: Esc > Options > AddOns > KW Loot Browser.

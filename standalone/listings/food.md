@@ -15,11 +15,11 @@ A gentle reminder to eat in WoW Forever: after a kill that gives you experience,
 - After a kill that gives you experience, when you have no food buff, a small card fades in with a soft chime and names the best buff food in your bags.
 - Only kill experience counts. Quest and exploration experience never bring it.
 - It waits until combat is over, then shows a second later.
-- It reminds at most once every 15 minutes. Set anything from 5 to 60.
+- It reminds at most once every 15 minutes. Set it from 5 to 60 minutes, in steps of 5.
 - In Forever most cooked food and fish make you Well Fed. It knows every one of them, and the few foods that buff you as you eat (Blessed Sunfruit, Dirge's Kickin' Chimaerok Chops), from the game's own data. While you eat buff food it stays quiet.
 - It suggests the highest-level buff food in your bags that you can eat, or says you have none.
 - Hover the card to keep it, click it to hide it, shift-drag it to move it.
-- Settings: minutes between reminders, the sound (Soft Chime, Page Turn or None), only remind when you carry buff food, and a chat line as well.
+- Options: minutes between reminders, the sound (Soft Chime, Page Turn or None), only remind when you carry buff food, and a chat line as well.
 - It never eats for you.
 - Inside dungeons and raids the game hides your buffs from addons, so it stays quiet there. At max level kills give no experience, so it rests.
 - `/kwfood` shows your food buff and the best buff food in your bags. `/kwfood test` shows the card.
