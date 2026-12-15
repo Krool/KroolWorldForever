@@ -1,74 +1,74 @@
 {
     "camp":  {
-                 "hash":  "7c01420378877c1bfeb6aa7d5845f67e2da121fb7399bdef664248a7638c2845",
-                 "version":  "0.49.0"
+                 "hash":  "1fc0b667f0cdc0477d919bc21206b8d5b52948336ac8d69ba884cfff9ec8b599",
+                 "version":  "0.50.0"
              },
     "disenchant":  {
-                       "hash":  "6f5ff397cfe5c3dd2ced111ffabd473bdfd679e5fd636cf14abe9fece87aa2c3",
-                       "version":  "0.49.3"
+                       "hash":  "9e12c943e41b0b8f4745f832b66c8beb9929386eb26e362a109c41ed19237958",
+                       "version":  "0.50.0"
                    },
     "entrances":  {
-                      "hash":  "6d5c0515feeb9bc6fd60602713bec139bf0723baaf2e18ef208ae4fdcaebcf67",
-                      "version":  "0.49.3"
+                      "hash":  "3bc17d8db2e2841647e03385193f191ed58476b08721d236faa038ef9b76acad",
+                      "version":  "0.50.0"
                   },
     "fishing":  {
-                    "hash":  "4a73c7782f731ace5216fddba560b943a65890bffa79c630b1f219c13d2bada5",
-                    "version":  "0.49.0"
+                    "hash":  "95d568018630c069356d6e10697eb3d672dddd24f86ddb52bdca9171d316f627",
+                    "version":  "0.50.0"
                 },
     "food":  {
-                 "hash":  "4b9d740e5639b3e6fdf4b3fb2df083b27f9ba7116786eb3b9ed79e457d7f52cd",
-                 "version":  "0.49.3"
+                 "hash":  "636f66d0780efc7ece24630150f57a54d2ad07fd609f23bac8d85c71131c3d14",
+                 "version":  "0.50.0"
              },
     "fortune":  {
-                    "hash":  "c2f266863c611ad3f5073097fa73d9c2a6ceb27263fa3f1872a4f1db851a0b8e",
-                    "version":  "0.49.0"
+                    "hash":  "d773b172acc7c02913fd57981c8efc3fe2333c5f62b4836bc018a04e35759ade",
+                    "version":  "0.50.0"
                 },
     "killvalue":  {
-                      "hash":  "6a768629cdb23215eb864d35fea58ec17980ae48cfadcff38c6236bade26c204",
-                      "version":  "0.49.4"
+                      "hash":  "6cde963e7272762a0ace28d609881d02f9af3615230ea0aedc637dcdbc80bf38",
+                      "version":  "0.50.0"
                   },
     "leastvaluable":  {
-                          "hash":  "dfcc974657110c86f75819dde4517461a4066f21d62c97668a5b685724af449f",
-                          "version":  "0.49.3"
+                          "hash":  "745f1060524512027bc18fc0fd2bcf226953298d748d88198ec201b2431f091c",
+                          "version":  "0.50.0"
                       },
     "lootbrowser":  {
-                        "hash":  "069c7c6144dd7c6c7cf3421bed047e3d31c792087a4a1f7d0a775a4df7e5c11c",
-                        "version":  "0.49.3"
+                        "hash":  "d6f53d981726a779725ea762c6638cd69331c1bf76fa3bc863318e2e72dfe0d9",
+                        "version":  "0.50.0"
                     },
     "mapicons":  {
-                     "hash":  "545546a562c8de84e80e942dbd93b75b31c843789f1bd501b6edb23d578b9895",
-                     "version":  "0.49.5"
+                     "hash":  "65ec2ee1689cbe2dc4bcb2a4d665677de5e435465fb74947e691be442c944760",
+                     "version":  "0.50.0"
                  },
     "movers":  {
-                   "hash":  "2c2c28fbb035b1135cdcfec67dbf5c7fc0172608db4f65c311400fab11996902",
-                   "version":  "0.49.0"
+                   "hash":  "3861436044c0190bb488f911d50e299f6ad3a69a6c0ba08d5485d9f030cab198",
+                   "version":  "0.50.0"
                },
     "questtrash":  {
-                       "hash":  "b734057365b6a84dab0b33872c75d08d3fa6d130dadf73b7719ccaceee0da99f",
-                       "version":  "0.49.3"
+                       "hash":  "745fed802effb31cd15b7e4f150d17370305ac0c49aa4bd748cd92b7ad80da73",
+                       "version":  "0.50.0"
                    },
     "rares":  {
-                  "hash":  "916d3c988f2f8d049a984faa443c9a3cad414ed13708f100f71c10055cc128d1",
-                  "version":  "0.49.4"
+                  "hash":  "9d7bdb32f5c4e1c20c5f315b3e93a7700d00f7fd161396ebd6ae73cab71c70bd",
+                  "version":  "0.50.0"
               },
     "reagents":  {
-                     "hash":  "5d90eb378916426a41cc9859ac98ef562277f9b21775ba6420eb69b01577663a",
-                     "version":  "0.49.3"
+                     "hash":  "f39c1d526de73895974869cfda1d0f106835593d08865b87f443e04b3cbfc69c",
+                     "version":  "0.50.0"
                  },
     "rewardvalue":  {
-                        "hash":  "000cde11f936ca136c0e01b30fc813bbb192c552eedc3dab317e5613a8acb4b1",
-                        "version":  "0.49.3"
+                        "hash":  "b88121907ea7047bc9d3cc151eb7ac50e384396a7b9cd7f471da710ad053cfdb",
+                        "version":  "0.50.0"
                     },
     "setups":  {
-                   "hash":  "a39fe3205ee6b71a12ede6f7742bb9b3de4ccc7c16a1a8b693ae4967d0406813",
-                   "version":  "0.49.0"
+                   "hash":  "12591aac28fee0da7ee1e8af0141a0e581ef338d6ec57790e1627ccf50a4c629",
+                   "version":  "0.50.0"
                },
     "skillup":  {
-                    "hash":  "031ce935fc8da9fda367febeb8a107c1ca7dfc9b42d4e36311676217d28763ab",
-                    "version":  "0.49.3"
+                    "hash":  "15a6f048b426558243523d20bb356563d241d216c92482bd51f7822505cb5cfa",
+                    "version":  "0.50.0"
                 },
     "transports":  {
-                       "hash":  "20b58ab0ec65eea2edae2b16c4eaf1dbbf848a0f442206d2e0685874e9d2b26e",
-                       "version":  "0.49.3"
+                       "hash":  "3d88d658c295947663a33fa97975312a1492b20fc2041788172ee4351dc4aba7",
+                       "version":  "0.50.0"
                    }
 }
