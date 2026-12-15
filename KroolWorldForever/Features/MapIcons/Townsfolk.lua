@@ -536,28 +536,79 @@ function ns.Hostile(spot)
 end
 
 local myProfs, myProfsAt = nil, nil
--- The professions this character has: { ["Alchemy"] = true, ... }, or nil when the client will not say.
-function ns.MyProfessions()
+-- The professions this character has: { ["Alchemy"] = true, ... } (empty: none yet), or nil when the
+-- client cannot say (no C_SkillInfo). Read again after 30 seconds, or now with fresh.
+-- 0.49.5 (owner, 2026-12-14): none is none. With Only For My Professions a character with no
+-- profession sees no profession trainer (riding's stay), forge, anvil or moonwell; before, it saw all.
+function ns.MyProfessions(fresh)
 	local now = type(GetTime) == "function" and GetTime() or 0
-	if myProfs ~= nil and myProfsAt and now - myProfsAt < 30 then
-		return myProfs or nil
+	if not fresh and myProfs ~= nil and myProfsAt and now - myProfsAt < 30 then
+		return myProfs
 	end
 	local S = type(C_SkillInfo) == "table" and C_SkillInfo or nil
 	if not S or type(S.GetSkillLineInfoByID) ~= "function" then
+		myProfs, myProfsAt = nil, nil
 		return nil
 	end
-	local mine, any = {}, false
+	local mine = {}
 	for _, p in ipairs(ns.PROFESSIONS) do
 		for _, line in ipairs(p.lines) do
 			local ok, info = pcall(S.GetSkillLineInfoByID, line)
 			if ok and type(info) == "table" and Num(info.rank) and info.rank > 0 then
-				mine[p.name], any = true, true
+				mine[p.name] = true
 			end
 		end
 	end
-	-- None at all: the client said nothing, or there is none yet; every trainer shows then.
-	myProfs, myProfsAt = any and mine or false, now
-	return myProfs or nil
+	myProfs, myProfsAt = mine, now
+	return mine
+end
+
+-- The professions as one string ("Alchemy,Mining"; "" for none, "?" when the client cannot say).
+function ns.ProfessionsSig(fresh)
+	local mine = ns.MyProfessions(fresh)
+	if not mine then
+		return "?"
+	end
+	local names = {}
+	for _, p in ipairs(ns.PROFESSIONS) do
+		if mine[p.name] then
+			names[#names + 1] = p.name
+		end
+	end
+	return table.concat(names, ",")
+end
+
+-- SKILL_LINES_CHANGED (a profession learned or dropped, the skills loading at login, and every
+-- skill-up): true when the professions read now differ from the last time it asked.
+local profSig
+function ns.ProfessionsChanged()
+	local sig = ns.ProfessionsSig(true)
+	if sig == profSig then
+		return false
+	end
+	profSig = sig
+	return true
+end
+
+-- Is a forge or anvil in a town: in a capital, or within ns.TOWN_LINK of an innkeeper or a mailbox of
+-- either faction? Measured on QuestieDB's Forever data (2026-12-14): 51 of 78 forges and 90 of 156
+-- anvils are, and none more out to 400 yards; the rest stand at camps, mines, dig sites and ruins
+-- (Moonbrook, Ironband's Excavation, Hillsbrad Fields, Thorium Point). Kept on the spot.
+function ns.InTown(spot)
+	if spot.inTown == nil then
+		local yes = ns.CAPITALS[spot.area] ~= nil
+		local link = ns.TOWN_LINK * ns.TOWN_LINK
+		for _, key in ipairs({ "inn", "mail" }) do
+			for _, o in ipairs(not yes and found and found[key] or {}) do
+				if o.continent == spot.continent and (o.x - spot.x) ^ 2 + (o.y - spot.y) ^ 2 <= link then
+					yes = true
+					break
+				end
+			end
+		end
+		spot.inTown = yes
+	end
+	return spot.inTown
 end
 
 -- Does a spot show, by the switches that are not per map (faction, class, professions)?
@@ -569,6 +620,9 @@ function ns.FolkShows(spot)
 	if ns.db.folkFaction ~= false and ns.Hostile(spot) then
 		return false
 	end
+	if kind.townsOnly and ns.db[kind.townsOnly] ~= false and not ns.InTown(spot) then
+		return false
+	end
 	if kind.trainer == "class" then
 		local mine = CLASS_NAME[ns.MyClass() or ""]
 		return mine ~= nil and spot.classOf == mine
@@ -576,7 +630,7 @@ function ns.FolkShows(spot)
 	if kind.forProf and ns.db.folkProfessions == true then
 		local mine = ns.MyProfessions()
 		if mine == nil then
-			return true -- (no profession yet, or the client will not say: all of them)
+			return true -- (the client cannot say: all of them)
 		end
 		for _, p in ipairs(kind.forProf) do
 			if mine[p] then
@@ -846,7 +900,14 @@ ns.TOWN_LINK = 250 -- a town: the townsfolk of one zone each within this of anot
 
 -- What decides the towns: which kinds are on for continent maps, and who shows.
 local function TownSig()
-	local bits = { tostring(found), tostring(ns.db.folkFaction), tostring(ns.db.folkProfessions) }
+	local bits = {
+		tostring(found),
+		tostring(ns.db.folkFaction),
+		tostring(ns.db.folkProfessions),
+		ns.db.folkProfessions == true and ns.ProfessionsSig() or "",
+		tostring(ns.db.forgeTowns),
+		tostring(ns.db.anvilTowns),
+	}
 	for _, kind in ipairs(ns.KINDS) do
 		if not kind.part and ns.Showing(kind, "continent") then
 			bits[#bits + 1] = kind.key

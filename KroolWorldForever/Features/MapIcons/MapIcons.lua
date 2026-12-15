@@ -15,7 +15,7 @@ ns.title = "Map Icons"
 ns.description = "Icons on your world map and minimap: dungeon and raid entrances, boat docks, zeppelin towers, portals and the tram, "
 	.. "and with the QuestieDB addon the townsfolk and vendors: flight masters, innkeepers, bankers, auctioneers, mailboxes, transmogrifiers, trainers, food and drink, reagents and more. "
 	.. "Every kind has its own switches for zone maps, continent maps and the minimap, a size and an opacity, all in one grid (/kwmap). A right click on the world map's button opens a quick menu of the kinds; a left click hides them all on the world map. "
-	.. "Profession trainers, forges, anvils and moonwells show only for your professions (a setting). "
+	.. "Profession trainers, forges, anvils and moonwells show only for your professions, and forges and anvils only in towns (settings). "
 	.. "Click a townsfolk icon to put the map pin on it; /kwmap bank names the nearest banker. Next to Questie, a kind Questie already draws is left to it. Turning Map Icons off takes every icon off."
 ns.icon = "Interface\\Icons\\INV_Misc_Map_01"
 ns.blurb = "Dungeons, travel, townsfolk and vendors on your maps"
@@ -41,7 +41,21 @@ ns.options = {
 		key = "folkProfessions",
 		type = "toggle",
 		label = "Only For My Professions",
-		tooltip = "Profession trainers show only for the professions this character has (riding trainers always), forges only to miners, and anvils only to blacksmiths and engineers, as Questie does. A character with no profession yet sees them all. Off: every one. Class trainers are always your class's.",
+		tooltip = "Profession trainers show only for the professions this character has (riding trainers always), forges only to miners, anvils only to blacksmiths and engineers, and moonwells only to tailors, as Questie does. A character with no profession sees none of them until it learns one. Off: every one. Class trainers are always your class's.",
+		default = true,
+	},
+	{
+		key = "forgeTowns",
+		type = "toggle",
+		label = "Forges Only In Towns",
+		tooltip = "Forges show only in towns and cities: within 250 yards of an innkeeper or a mailbox, or in a capital. Off: the ones at camps, mines, dig sites and ruins too.",
+		default = true,
+	},
+	{
+		key = "anvilTowns",
+		type = "toggle",
+		label = "Anvils Only In Towns",
+		tooltip = "Anvils show only in towns and cities: within 250 yards of an innkeeper or a mailbox, or in a capital. Off: the ones at camps, mines, dig sites and ruins too.",
 		default = true,
 	},
 	{
@@ -358,7 +372,7 @@ function ns.Redraw()
 end
 
 function ns.OnOptionChanged(key)
-	if (key == "folkFaction" or key == "folkProfessions") and ns.ForgetFolk then
+	if (key == "folkFaction" or key == "folkProfessions" or key == "forgeTowns" or key == "anvilTowns") and ns.ForgetFolk then
 		ns.ForgetFolk() -- (who shows changed: sort them again)
 	end
 	ns.Redraw()
@@ -373,6 +387,14 @@ function ns.OnOptionChanged(key)
 		ns.StartFolk() -- (a kind just turned on may need the scan)
 	end
 end
+
+-- A profession learned or dropped changes who shows with Only For My Professions: redraw then, not on
+-- every skill-up (0.49.5).
+ns:RegisterEvent("SKILL_LINES_CHANGED", function()
+	if ns.ProfessionsChanged and ns.ProfessionsChanged() and ns.db.folkProfessions == true then
+		ns.Redraw()
+	end
+end)
 
 -- A part turned on or off (its own switch, or this one's reaching it): ask the parts again.
 function ns.OnPartChanged()

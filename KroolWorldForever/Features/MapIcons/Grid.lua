@@ -429,6 +429,8 @@ function ns.MenuGenerator(_, menu)
 	menu:CreateTitle(ns.title or "Map Icons")
 	MenuOption(menu, "worldMapIcons", "Icons On The World Map")
 	MenuOption(menu, "folkProfessions", "Only For My Professions")
+	MenuOption(menu, "forgeTowns", "Forges Only In Towns")
+	MenuOption(menu, "anvilTowns", "Anvils Only In Towns")
 	menu:CreateDivider()
 	if ns.folkMissing then
 		menu:CreateTitle("|cffff8080Townsfolk need the QuestieDB addon|r")

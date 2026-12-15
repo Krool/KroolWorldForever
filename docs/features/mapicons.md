@@ -95,6 +95,21 @@ well with Questie, OpenMap and other popular addons.
        recipes say so (SpellCastingRequirements.RequiresSpellFocus on 71309: focus 1, the anvil, for
        Blacksmithing and Engineering; focus 3, the forge, for Mining's smelting and one SoD-era
        engineering spell), and Questie's ProfessionStations.lua gates them the same way.
+     - No profession is none (0.49.5, owner 2026-12-14: "hide trainers until they learn a profession
+       if they have that checked"): with Only For My Professions a character with no profession sees no
+       profession trainer (riding's stay), forge, anvil or moonwell. Until 0.49.5 it saw them all.
+       `ns.MyProfessions` answers nil (all show) only when the client has no `C_SkillInfo`.
+       SKILL_LINES_CHANGED re-reads the professions and redraws when they changed (a profession
+       learned at the trainer shows its icons at once; a skill-up redraws nothing).
+     - Forges Only In Towns and Anvils Only In Towns (0.49.5, `forgeTowns`, `anvilTowns`, on at
+       first; owner: "i want them split out as separate options"): a station is in a town when it
+       stands in a capital or within `ns.TOWN_LINK` (250 yards, the towns' own link) of an innkeeper
+       or a mailbox of either side (`ns.InTown`, kept on the spot; flight masters alone do not
+       count: Thorium Point is an outpost). Measured on QuestieDB's Forever data (2026-12-14,
+       5-yard merge): 51 of 78 forges and 90 of 156 anvils are in towns, and the count stays the
+       same out to 400 yards; the closest left out stand 445 yards off (Westfall's Moonbrook). The
+       rest are at camps, mines, dig sites and ruins (Ironband's Excavation, Hillsbrad Fields).
+       Both are in the world map button's menu too.
      - Forges and anvils come from Questie's lists (ProfessionStations.lua), kept to the entries
        with Forever spawns: 68 forges, 160 anvils. Every object QuestieDB names "Forge" or "Anvil"
        is on them; they add 4 forges and 10 anvils named otherwise. The anvils took the old Forges
@@ -114,7 +129,13 @@ well with Questie, OpenMap and other popular addons.
        Taking every "Mailbox" gave Stormwind 42 (0.45.4 called them real; the owner's map with
        Questie's mailboxes on, 2026-12-13, shows 4: 142075, 144128, 144129, 144131). Questie's list
        is 54 spawns, every entry in QuestieDB. The one classic entry with a spawn that Questie
-       leaves out is 144179 (1 spawn), left out here too. Forges, anvils and meeting stones are
+       leaves out is 144179 (1 spawn), left out here too. Darnassus (the owner's report of a
+       missing mailbox, rechecked 2026-12-14 on QuestieDB 1.1.14): Questie's list has one, 142110
+       outside the bank (41.6, 41.9), placed on Darnassus' map (1457), nothing drawn over it. QuestieDB
+       adds 703896, four spawns around the auction house and Tradesmen's Terrace (54 to 62, 52 to 56),
+       one of the later-version entries, like Stormwind's 696264 to 696751 that the owner's map showed
+       Forever does not have. If Forever has mailboxes there after all, 703896 is the entry to add.
+       Forges, anvils and meeting stones are
        classic entries but one (617854, a forge in area 16651, which Zones.lua does not place).
        NPCs need no list: the high ids with townsfolk flags are Forever's own (its barbers,
        transmogrifiers and capital battlemasters), and Questie draws the same NPCs from the same

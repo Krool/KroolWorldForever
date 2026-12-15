@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.49.5
+
+- **Map Icons: no profession, no profession icons.** With Only For My Professions on, a character with
+  no profession sees no profession trainers, forges, anvils or moonwells until it learns one (riding
+  trainers stay). Learning a profession puts its icons on the map at once.
+- **Map Icons: Forges Only In Towns and Anvils Only In Towns.** Two new settings, on at first, also in
+  the world map button's menu. A forge or anvil shows only in a capital or within 250 yards of an
+  innkeeper or a mailbox, so the ones at camps, mines, dig sites and ruins stay off the map. That keeps
+  51 of 78 forges and 90 of 156 anvils.
+
 ## 0.49.4
 
 - **Kill Value counts what's inside containers.** A dropped container that opens without a key is

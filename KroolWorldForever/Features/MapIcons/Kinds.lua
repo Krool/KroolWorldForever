@@ -13,7 +13,8 @@
 --   list per class, the player's own). class: only that class (or, a set, those classes) sees the row.
 --   ids: the only object entries the kind takes (mailboxes: ns.MAILBOXES); with no objects, it takes them
 --   whatever their name (forges and anvils). forProf: the professions that use it (Only For My
---   Professions: shown only to a character with one, as Questie does). questie: the keys of Questie's
+--   Professions: shown only to a character with one, as Questie does). townsOnly: the option that keeps it to towns (ns.InTown).
+--   questie: the keys of Questie's
 --   Townsfolk menu that draw the same kind (all of them on: Questie draws it; MapIcons.lua, QuestieDraws).
 --   The item lists are the game's standard vendor goods, each checked against QuestieDB's Forever
 --   data with tools/mapicons-data/probe-questiedb.js (2026-12-10: every id has 18 or more sellers).
@@ -208,8 +209,9 @@ ns.KINDS = {
 		group = 2,
 		ids = ns.FORGES,
 		forProf = { "Mining" },
+		townsOnly = "forgeTowns",
 		questie = { "Forge" },
-		tip = "For smelting. With Only For My Professions, only a miner sees them.",
+		tip = "For smelting. With Only For My Professions, only a miner sees them; with Forges Only In Towns, only those in towns and cities.",
 	},
 	{
 		key = "anvil",
@@ -218,8 +220,9 @@ ns.KINDS = {
 		group = 2,
 		ids = ns.ANVILS,
 		forProf = { "Blacksmithing", "Engineering" },
+		townsOnly = "anvilTowns",
 		questie = { "Anvil" },
-		tip = "For blacksmiths and engineers. With Only For My Professions, only they see them.",
+		tip = "For blacksmiths and engineers. With Only For My Professions, only they see them; with Anvils Only In Towns, only those in towns and cities.",
 	},
 	{
 		key = "moonwell",

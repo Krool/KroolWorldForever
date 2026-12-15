@@ -529,6 +529,11 @@ local OBJECTS = {
 	[1744] = { "Anvil", { [SW] = { { 42, 42 } } } },
 	[17191] = { "Heavy Anvil", { [SW] = { { 30, 30 } } } },
 	[103] = { "Anvil", { [SW] = { { 70, 70 } } } },
+	-- Durotar (area 14, no capital): an anvil 64 yards from its mailbox (40, 40), and a forge and an anvil
+	-- 70 yards from Doras, a flight master, the mailbox 530 yards off (Forges/Anvils Only In Towns).
+	[2726] = { "Anvil", { [14] = { { 41, 41 } } } },
+	[2727] = { "Forge", { [14] = { { 50, 52 } } } },
+	[2729] = { "Anvil", { [14] = { { 50, 52 } } } },
 	[104] = { "Meeting Stone", { [1537] = { { 40, 40 } } } },
 	[105] = { "Barrel", { [SW] = { { 20, 20 } } } },
 	-- A second entry for Stormwind's mailbox, 0.1% (about 2 yards) from 142075's: one mailbox, not a fourth.
@@ -692,8 +697,8 @@ check("Winter Veil's vendor is no food vendor", (function()
 end)(), false)
 check("found: the weapon master (by title)", found.weapon and #found.weapon, 1)
 check("found: the portal trainer", found.portalTrainer and #found.portalTrainer, 1)
-check("found: the forge (Questie's list)", found.forge and #found.forge, 1)
-check("found: two anvils, one named otherwise; not the one off Questie's list", found.anvil and #found.anvil, 2)
+check("found: the forges (Questie's list): Stormwind's and Durotar's", found.forge and #found.forge, 2)
+check("found: four anvils, one named otherwise; not the one off Questie's list", found.anvil and #found.anvil, 4)
 check("found: the meeting stone", found.meeting and #found.meeting, 1)
 check("found: the spirit healer, twice", found.spirit and #found.spirit, 2)
 check("found: the blacksmith repairs too", found.repair and #found.repair, 1)
@@ -942,12 +947,31 @@ set("folkProfessions", true)
 shown = FolkShown()
 check("a rank on Forever's child line counts", shown["Lilyssia Nightbreeze"] ~= nil, true)
 check("and the blacksmith, unlearned, goes", shown["Therum Deepforge"], nil)
+-- No profession at all: none of their trainers until one is learned (owner, 2026-12-14; it saw them all
+-- before 0.49.5). Riding's stay.
 Skills = {}
 Clock = Clock + 31
 set("folkProfessions", false)
 set("folkProfessions", true)
-check("no profession at all: every trainer shows", FolkShown()["Therum Deepforge"] ~= nil, true)
+shown = FolkShown()
+check("no profession: no profession trainer", shown["Therum Deepforge"] == nil and shown["Lilyssia Nightbreeze"] == nil, true)
+check("...the riding instructor stays", shown["Randal Worth"] ~= nil, true)
+-- Learning one redraws at once (SKILL_LINES_CHANGED), with no wait for the 30 second re-read.
 Skills = { [164] = 75 }
+FireEvent("SKILL_LINES_CHANGED")
+check("a profession learned: its trainer shows at once", FolkShown()["Therum Deepforge"] ~= nil, true)
+check("...not another's", FolkShown()["Lilyssia Nightbreeze"], nil)
+check("a skill-up that changes no profession does not redraw", ns.ProfessionsChanged(), false)
+-- A client with no C_SkillInfo cannot say: every trainer shows.
+do
+	local real = C_SkillInfo
+	C_SkillInfo = nil
+	Clock = Clock + 31
+	set("folkProfessions", false)
+	set("folkProfessions", true)
+	check("the client cannot say: every trainer", FolkShown()["Lilyssia Nightbreeze"] ~= nil, true)
+	C_SkillInfo = real
+end
 Clock = Clock + 31
 set("folkProfessions", false)
 set("profTrainerZone", false)
@@ -970,9 +994,64 @@ set("folkProfessions", true)
 shown = FolkShown()
 check("a miner: the forge", shown["Forge"] ~= nil, true)
 check("...not the anvils", shown["Anvil"], nil)
+Skills = {}
+Clock = Clock + 31
+set("folkProfessions", false)
+set("folkProfessions", true)
+shown = FolkShown()
+check("no profession: no forge or anvil", shown["Forge"] == nil and shown["Anvil"] == nil and shown["Heavy Anvil"] == nil, true)
 Skills = { [164] = 75 }
 Clock = Clock + 31
 set("folkProfessions", false)
+-- Only in towns (0.49.5, owner: "split out as separate options"): within ns.TOWN_LINK of an innkeeper or
+-- a mailbox, or in a capital; flight masters alone do not make a town.
+do
+	local found = ns.FolkFound()
+	local function Spot(kind, id)
+		for _, s in ipairs(found[kind] or {}) do
+			if s.id == id then
+				return s
+			end
+		end
+	end
+	local byMail, forge, anvil, capital = Spot("anvil", 2726), Spot("forge", 2727), Spot("anvil", 2729), Spot("forge", 1685)
+	check("Durotar's three stations are found", byMail ~= nil and forge ~= nil and anvil ~= nil, true)
+	-- This test world makes Durotar a Horde capital (above); here it is a zone, its stations no side's.
+	ns.CAPITALS[14] = nil
+	for _, s in ipairs({ byMail, forge, anvil }) do
+		s.side, s.inTown = nil, nil
+	end
+	check("Forges Only In Towns: on at first", ns.db.forgeTowns, true)
+	check("Anvils Only In Towns: on at first", ns.db.anvilTowns, true)
+	check("an anvil by a mailbox is in a town", ns.InTown(byMail), true)
+	check("one by only a flight master is not", ns.InTown(anvil), false)
+	check("a capital's forge is", ns.InTown(capital), true)
+	check("...and shows", ns.FolkShows(capital), true)
+	check("the forge out of town does not show", ns.FolkShows(forge), false)
+	check("...nor the anvil", ns.FolkShows(anvil), false)
+	check("the anvil in town does", ns.FolkShows(byMail), true)
+	set("forgeTowns", false)
+	check("Forges Only In Towns off: the forge out of town shows", ns.FolkShows(forge), true)
+	check("...the anvil out of town still does not (its own switch)", ns.FolkShows(anvil), false)
+	set("anvilTowns", false)
+	check("Anvils Only In Towns off: it shows", ns.FolkShows(anvil), true)
+	set("forgeTowns", true)
+	check("...and the forge's switch leaves it", ns.FolkShows(anvil), true)
+	set("anvilTowns", true)
+	-- An innkeeper makes a town as a mailbox does: a made-up station 50 yards from Innkeeper Allison, in
+	-- no capital, with the mailboxes taken away for the check.
+	local mails = found.mail
+	found.mail = {}
+	local fake = { continent = capital.continent, x = found.inn[1].x + 50, y = found.inn[1].y, area = 14 }
+	check("by an innkeeper is in a town", ns.InTown(fake), true)
+	found.mail = mails
+	local far = { continent = capital.continent, x = found.inn[1].x + 5000, y = found.inn[1].y, area = 14 }
+	check("far from both is not", ns.InTown(far), false)
+	ns.CAPITALS[14] = "H"
+	for _, s in ipairs({ byMail, forge, anvil }) do
+		s.side, s.inTown = "H", nil
+	end
+end
 set("forgeZone", false)
 set("anvilZone", false)
 set("tradeZone", true)
@@ -1402,6 +1481,11 @@ do
 	check("...a click flips it", ns.db.folkProfessions, was == false)
 	mine.setSelected()
 	check("...and back", ns.db.folkProfessions ~= false, was ~= false)
+	local forges, anvils = M("Forges Only In Towns"), M("Anvils Only In Towns")
+	check("...Forges and Anvils Only In Towns, each its own", forges ~= nil and anvils ~= nil and forges ~= anvils, true)
+	forges.setSelected()
+	check("...a click flips the forges' alone", ns.db.forgeTowns == false and ns.db.anvilTowns ~= false, true)
+	forges.setSelected()
 	local inn = M("Innkeepers")
 	check("...a row per townsfolk kind, in its icon", inn and inn.text:find("|T") ~= nil, true)
 	check("...on (a default)", inn.isSelected(), true)
