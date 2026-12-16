@@ -24,16 +24,16 @@
                     "version":  "0.50.0"
                 },
     "killvalue":  {
-                      "hash":  "6cde963e7272762a0ace28d609881d02f9af3615230ea0aedc637dcdbc80bf38",
-                      "version":  "0.50.0"
+                      "hash":  "8f4ccca3110bf01bf0e72fb72e19bc8894503cdf154b1515b3bf654ae388891d",
+                      "version":  "0.50.3"
                   },
     "leastvaluable":  {
                           "hash":  "745f1060524512027bc18fc0fd2bcf226953298d748d88198ec201b2431f091c",
                           "version":  "0.50.0"
                       },
     "lootbrowser":  {
-                        "hash":  "64f8d9baf3da3d4cb99e7921fa2f1d305d3c2ed35b33646868098b845497ac3c",
-                        "version":  "0.50.2"
+                        "hash":  "ba123f12caf504f95f1587aebfd47fbbb71fa68172c713e0f3059f702f7838e6",
+                        "version":  "0.50.3"
                     },
     "mapicons":  {
                      "hash":  "65ec2ee1689cbe2dc4bcb2a4d665677de5e435465fb74947e691be442c944760",
@@ -48,8 +48,8 @@
                        "version":  "0.50.1"
                    },
     "rares":  {
-                  "hash":  "9d7bdb32f5c4e1c20c5f315b3e93a7700d00f7fd161396ebd6ae73cab71c70bd",
-                  "version":  "0.50.0"
+                  "hash":  "2237738dfeb53c64ac962a3024dd9f2458d8bceefa66a347a8a5c48aea9b197d",
+                  "version":  "0.50.3"
               },
     "reagents":  {
                      "hash":  "f39c1d526de73895974869cfda1d0f106835593d08865b87f443e04b3cbfc69c",
