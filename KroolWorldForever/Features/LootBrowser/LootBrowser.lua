@@ -16,7 +16,7 @@ ns.description = "Every dungeon and raid, its bosses in order, its rares and its
 	.. "Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. "
 	.. "Tabs under it: Crafting, Factions, PvP, Sets, World Drops, Upgrades (what beats your gear in your next few levels) and Wishlist. "
 	.. "Alt-click any item to put it on your wishlist: its tab lists them by the dungeon or raid that drops them. "
-	.. "Every item tooltip (your bags, chat links, the auction house) says where the item drops, and whose wishlist it is on. "
+	.. "Every item tooltip (your bags, chat links, the auction house) says where the item drops, and whose wishlist it is on, and gear how many Upgrades points it adds or loses against what you wear. "
 	.. "Chances are measured in Forever where enough kills were recorded, else Classic data: "
 	.. "Forever may have changed some drops."
 ns.icon = 134344 -- the lockboxes' icon (Item.csv IconFileDataID of Ornate Bronze Lockbox, build 1.60.1.71309)
@@ -55,6 +55,13 @@ ns.options = {
 		type = "toggle",
 		label = "Show Where Items Drop On Tooltips",
 		tooltip = "Every item's tooltip (your bags, chat links, the auction house) lists the bosses, trash and zones that drop it with their chances, and for gear its quests, vendors and other sources. Three lines; hold Shift for more.",
+		default = true,
+	},
+	{
+		key = "upTip",
+		type = "toggle",
+		label = "Show Upgrade Points On Tooltips",
+		tooltip = "Gear you could wear shows, on its tooltip, how many points it would add or lose against what you wear in its slot, scored as the Upgrades tab scores (its spec weights or stats, and the hit cap). Hold Shift for each stat's part.",
 		default = true,
 	},
 	{

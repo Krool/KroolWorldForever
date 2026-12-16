@@ -372,6 +372,7 @@ local function Finish()
 	end
 	if s then
 		found = s.out
+		ns.SideObjects(found)
 		ns.Redraw()
 	end
 end
@@ -515,6 +516,57 @@ function ns.ForgetFolk()
 	ns.folkPlaces = {}
 end
 ns.folkPlaces = {}
+
+-- Objects have no side of their own, and outside the capitals (AddSpots) they had none: an Alliance
+-- player saw Shadowprey Village's mailbox (owner, 2026-12-16: "a mailbox icon shows for me as alliance in
+-- the west horde city in desolace"). Now an object takes the side of the townsfolk within ns.TOWN_LINK:
+-- at least SIDE_MIN of one faction's, more than twice all the others (the other faction's and neutral
+-- "AH" ones) together. A neutral town (Booty Bay, Gadgetzan) or a mixed one leaves it to both. Returns
+-- how many objects took a side.
+local SIDE_MIN = 2
+function ns.SideObjects(out)
+	local cell = ns.TOWN_LINK
+	local grid, seen = {}, {}
+	local function Key(continent, cx, cy)
+		return continent .. ":" .. cx .. ":" .. cy
+	end
+	for _, list in pairs(out or {}) do
+		for _, spot in ipairs(list) do
+			if spot.npc and not seen[spot.uid] then
+				seen[spot.uid] = true
+				local k = Key(spot.continent, math.floor(spot.x / cell), math.floor(spot.y / cell))
+				grid[k] = grid[k] or {}
+				table.insert(grid[k], spot)
+			end
+		end
+	end
+	local link, sided = cell * cell, 0
+	for _, list in pairs(out or {}) do
+		for _, spot in ipairs(list) do
+			if spot.object and spot.side == nil then
+				local count = { A = 0, H = 0, AH = 0 }
+				local cx, cy = math.floor(spot.x / cell), math.floor(spot.y / cell)
+				for dx = -1, 1 do
+					for dy = -1, 1 do
+						for _, n in ipairs(grid[Key(spot.continent, cx + dx, cy + dy)] or {}) do
+							if count[n.side or ""] and (n.x - spot.x) ^ 2 + (n.y - spot.y) ^ 2 <= link then
+								count[n.side] = count[n.side] + 1
+							end
+						end
+					end
+				end
+				for _, side in ipairs({ "A", "H" }) do
+					local others = count.A + count.H + count.AH - count[side]
+					if count[side] >= SIDE_MIN and count[side] > 2 * others then
+						spot.side = side
+						sided = sided + 1
+					end
+				end
+			end
+		end
+	end
+	return sided
+end
 
 -- ---------------------------------------------------------------- who shows
 

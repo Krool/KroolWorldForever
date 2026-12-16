@@ -691,6 +691,32 @@ check("found: a Mailbox entry not on Questie's list is left out", (function()
 	end
 	return "left out"
 end)(), "left out")
+-- Objects take the side of the townsfolk around them (0.51.0, owner: "a mailbox icon shows for me as alliance
+-- in the west horde city in desolace"): Shadowprey Village's mailbox is the Horde's.
+do
+	local function npc(side, x, y)
+		return { npc = true, side = side, continent = 1, x = x, y = y, uid = "n" .. x .. ":" .. y }
+	end
+	local function obj(x, y)
+		return { object = true, continent = 1, x = x, y = y, uid = "o" .. x .. ":" .. y }
+	end
+	local horde, lone, booty, mixed, far, capital = obj(1000, 1000), obj(5000, 5000), obj(9000, 9000), obj(13000, 13000), obj(20000, 20000), obj(30000, 30000)
+	capital.side = "A"
+	local out = {
+		inn = { npc("H", 1010, 1000), npc("AH", 9010, 9000), npc("A", 13010, 13000) },
+		flight = { npc("H", 1100, 1050), npc("H", 5100, 5000), npc("AH", 9100, 9000), npc("H", 13100, 13000), npc("H", 20300, 20000), npc("H", 20400, 20000), npc("H", 30010, 30000), npc("H", 30020, 30000) },
+		vendor = { npc("H", 1200, 1000), npc("AH", 1210, 1000) },
+		mail = { horde, lone, booty, mixed, far, capital },
+	}
+	check("sides: one object takes a side", ns.SideObjects(out), 1)
+	check("...a mailbox among Horde townsfolk is the Horde's (3 Horde, 1 neutral)", horde.side, "H")
+	check("...one Horde NPC is not enough", lone.side, nil)
+	check("...neutral townsfolk leave it to both (Booty Bay)", booty.side, nil)
+	check("...so do both factions' together", mixed.side, nil)
+	check("...townsfolk past 250 yards do not count", far.side, nil)
+	check("...a capital's side stays", capital.side, "A")
+	check("...nothing to read, nothing taken", ns.SideObjects(nil), 0)
+end
 check("Questie's list: 55 mailbox entries", (function()
 	local n = 0
 	for _ in pairs(ns.MAILBOXES) do

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.51.0
+
+- **Gear tooltips show the Upgrades points of the swap.** Hover a piece of gear you could wear, in your
+  bags, a quest reward, a vendor or a chat link, and Loot Browser says how many points it would add or lose
+  against what you wear in its slot: "Upgrades: +151 points", with the spec whose weights it used. It scores
+  the way the Upgrades tab does, hit cap included. Hold Shift for each stat's part. Setting: Show Upgrade
+  Points On Tooltips.
+- **Map Icons: the other faction's mailboxes stay off your map.** A mailbox, forge or anvil now belongs to the
+  faction of the townsfolk around it, so an Alliance player no longer sees Shadowprey Village's mailbox.
+  Neutral towns such as Booty Bay and Gadgetzan keep theirs for both.
+
 ## 0.50.3
 
 - **Kill Value counts kills that leave nothing to loot.** A corpse with nothing on it opens no loot

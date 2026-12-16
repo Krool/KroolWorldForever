@@ -84,7 +84,7 @@ local STATS = {
 	{ key = "crit", name = "Critical Strike", w = 1, tip = "Critical strike rating: 14 is 1% more crits." },
 	{ key = "hit", name = "Hit", w = 1.5, tip = "Hit rating: 10 is 1% fewer misses." },
 	{ key = "def", name = "Defense", w = 1.5, tip = "Defense skill: harder to crit, fewer hits land." },
-	{ key = "avoid", name = "Dodge, Parry, Block", w = 1, tip = "Avoidance rating: 12 dodge, 15 parry or 10 block is 1%." },
+	{ key = "avoid", name = "Dodge, Parry, Block", w = 1, tip = "Avoidance rating: 12 dodge, 15 parry or 5 block is 1%." },
 	{ key = "dps", name = "Weapon Damage Per Second", w = 5, tip = "How hard the weapon hits: most of a fighter's damage." },
 }
 local STAT_BY_KEY = {}
@@ -1218,7 +1218,8 @@ local function RangeText(lo, hi)
 end
 
 -- What every pass needs to know about you: { token, classId, rules, L, worn = { [item id] = true }, twoHand }.
-local function Context(L)
+-- light: leave the index alone (an item tooltip reads one item, never the whole tab's list).
+local function Context(L, light)
 	local token, classId = PlayerClass()
 	local ctx = { token = token, classId = classId, rules = Rules(token), L = L, worn = {} }
 	for _, e in ipairs(EQUIP_IDS) do
@@ -1227,7 +1228,9 @@ local function Context(L)
 			ctx.worn[w.id] = true
 		end
 	end
-	Index()
+	if not light then
+		Index()
+	end
 	ctx.twoHand = TwoHanded(Worn(16))
 	return ctx
 end
@@ -1548,13 +1551,9 @@ local function StatScore(key, stats, chosen, slotKey, room)
 	return Score({ [key] = stats[key] }, { [key] = chosen[key], dpsOff = chosen.dpsOff, dpsRanged = chosen.dpsRanged }, slotKey, room)
 end
 
-local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
-	local lines = {}
-	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
-	if W then
-		lines[#lines + 1] = ("In points of %s, by %s's weights."):format(W.spec.unit, W.spec.name)
-	end
-	lines[#lines + 1] = base.name and ("Compared with " .. base.name .. ".") or "Compared with an empty slot."
+-- Each stat the item or what you wear gives, and its part of the gain, into lines; the hit the cap leaves out; each
+-- school's damage and whether it counts. Item tooltips show these with Shift held (ns.SwapLines).
+local function StatLines(lines, stats, base, W, chosen, slotKey)
 	-- Each stat, and its part of the gain (0.50.2: "i see mask of unforgiven with 151 points higher but i dont see why").
 	for _, st in ipairs(STATS) do
 		local v, b = stats[st.key], base.stats and base.stats[st.key]
@@ -1586,6 +1585,17 @@ local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
 			end
 		end
 	end
+	return lines
+end
+
+local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
+	local lines = {}
+	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
+	if W then
+		lines[#lines + 1] = ("In points of %s, by %s's weights."):format(W.spec.unit, W.spec.name)
+	end
+	lines[#lines + 1] = base.name and ("Compared with " .. base.name .. ".") or "Compared with an empty slot."
+	StatLines(lines, stats, base, W, chosen, slotKey)
 	if rec.lv > 0 then
 		lines[#lines + 1] = ("Needs level %d."):format(rec.lv)
 	else
@@ -1772,21 +1782,13 @@ function ns.UpgradesVisible(frame, shown)
 	end
 end
 
--- The tab's three lists and what to say when the right one is empty (Window.lua lays them out).
-function ns.RefreshUpgrades(frame, query)
-	Watch()
+-- What scoring needs, read fresh: your gear, talents and hit (S.worn, S.tree, S.hit, S.schools) and the choices.
+-- Returns up, ctx, W, chosen and the guess's shares and source. keep: write the gear guess into the saved choices,
+-- as the tab does; an item tooltip only reads it. light: Context's.
+local function Prepare(keep, light)
 	S.worn, S.profs, S.hide, S.tree, S.hit = nil, nil, nil, nil, nil
-	local kit = ns.WindowKit()
-	local d = D()
-	frame.left.title:SetText("Slots")
-	frame.mid.title:SetText("Levels And Stats")
-	if not d then
-		frame.right.title:SetText("")
-		return {}, {}, {}, "No upgrade data in this build."
-	end
 	local up = Up()
-	local L = PlayerLevel()
-	local ctx = Context(L)
+	local ctx = Context(PlayerLevel(), light)
 	local W = Weights(up, ctx)
 	S.schools = MySchools(ctx, W) -- (before the guess: your spells' school damage is spell damage)
 	local guessed, shares, source = Guess()
@@ -1795,13 +1797,167 @@ function ns.RefreshUpgrades(frame, query)
 		chosen = W.w
 	elseif up.weights then
 		chosen = guessed -- From Your Talents before the first talent point: the gear guess
-	else
-		if up.guess and next(guessed) ~= nil then
+	elseif up.guess and next(guessed) ~= nil then
+		if keep then
 			up.stats = guessed
 		end
+		chosen = guessed
+	else
 		chosen = up.stats
 	end
 	S.hit = HitState(ctx, W, chosen)
+	return up, ctx, W, chosen, shares, source
+end
+
+-- ---------------------------------------------------------------- item tooltips (0.51.0)
+
+-- Owner, 2026-12-16: "when hovering gear to replace my gear, can we show the point value of the swap?" Any item
+-- tooltip (bags, quest rewards, vendors, the auction house, chat links) gets one line: the points the item would
+-- add or lose in its slot against what you wear there, scored as the Upgrades tab scores (its weights or stats,
+-- the hit cap). Shift adds each stat's part. Not for gear your class cannot wear, nor for the item you wear.
+local INVTYPE = {
+	INVTYPE_HEAD = 1, INVTYPE_NECK = 2, INVTYPE_SHOULDER = 3, INVTYPE_CHEST = 5, INVTYPE_WAIST = 6, INVTYPE_LEGS = 7,
+	INVTYPE_FEET = 8, INVTYPE_WRIST = 9, INVTYPE_HAND = 10, INVTYPE_FINGER = 11, INVTYPE_TRINKET = 12, INVTYPE_WEAPON = 13,
+	INVTYPE_SHIELD = 14, INVTYPE_RANGED = 15, INVTYPE_CLOAK = 16, INVTYPE_2HWEAPON = 17, INVTYPE_ROBE = 20,
+	INVTYPE_WEAPONMAINHAND = 21, INVTYPE_WEAPONOFFHAND = 22, INVTYPE_HOLDABLE = 23, INVTYPE_THROWN = 25,
+	INVTYPE_RANGEDRIGHT = 26, INVTYPE_RELIC = 28,
+}
+
+-- An item's record for CanUse: the data's line when it lists the item (its class limit too), else the game's
+-- instant info (slot, class and subclass) and level. nil for anything that is not gear for a slot.
+local function RecOf(id)
+	local d = D()
+	local info = d and type(d.info) == "table" and d.info[id]
+	if type(info) == "string" then
+		local lv, inv, kind, mask = info:match("^(%d+);%d*;(%d+);(%d+);(%d+);")
+		if lv then
+			kind = tonumber(kind)
+			return { id = id, lv = tonumber(lv), inv = tonumber(inv), cls = math.floor(kind / 100), sub = kind % 100, mask = tonumber(mask) }
+		end
+	end
+	if not (C_Item and C_Item.GetItemInfoInstant) then
+		return nil
+	end
+	local ok, _, _, _, loc, _, cls, sub = pcall(C_Item.GetItemInfoInstant, id)
+	if not ok or Secret(loc) or Secret(cls) or Secret(sub) or type(cls) ~= "number" or type(sub) ~= "number" then
+		return nil
+	end
+	local inv = INVTYPE[loc]
+	if not inv then
+		return nil
+	end
+	local lv = 0
+	if C_Item.GetItemInfo then
+		local ok2, _, _, _, _, minLv = pcall(C_Item.GetItemInfo, id)
+		if ok2 and not Secret(minLv) and type(minLv) == "number" then
+			lv = minLv
+		end
+	end
+	return { id = id, lv = lv, inv = inv, cls = cls, sub = sub, mask = 0 }
+end
+
+-- The lines for an item's tooltip: { { left, right, r, g, b }, ... } (right may be nil), or nil. link: the
+-- tooltip's own (a random suffix's stats), else the item's; data: the tooltip's data, for "Equip:" lines.
+function ns.SwapLines(id, link, data, shift)
+	if not D() or type(id) ~= "number" then
+		return nil
+	end
+	local rec = RecOf(id)
+	if not rec then
+		return nil
+	end
+	local _, ctx, W, chosen = Prepare(false, true)
+	if next(chosen) == nil then
+		return nil
+	end
+	link = link or LinkOf(id)
+	if not link then
+		return nil
+	end
+	local key = "t" .. link
+	local stats = S.cache[key]
+	if not stats then
+		stats = Collect(link, function()
+			return data
+		end)
+		S.cache[key] = stats
+	end
+	local best, blocked
+	for _, slot in ipairs(SLOTS) do
+		local fits = false
+		for _, inv in ipairs(slot.inv) do
+			fits = fits or inv == rec.inv
+		end
+		local wear = fits and CanUse(rec, ctx.token, ctx.classId, ctx.rules, slot)
+		if wear then
+			if slot.key == "off" and ctx.twoHand then
+				blocked = true
+			else
+				for _, e in ipairs(rec.inv == TWO_HAND and { 16 } or slot.equip) do
+					local w = Worn(e)
+					if w and w.link == link then
+						return nil -- the item you wear (or its twin): nothing to swap
+					end
+				end
+				local base = Base(slot, rec.inv, chosen)
+				local gain = Score(stats, chosen, slot.key, base.room) - base.score
+				if not best or gain > best.gain then
+					best = { gain = gain, base = base, slot = slot, wear = math.max(wear, rec.lv) }
+				end
+			end
+		end
+	end
+	local whose = W and W.spec.name or "your stats"
+	if not best then
+		if blocked then
+			return { { "Upgrades: you wear a two-handed weapon", whose, 0.6, 0.6, 0.6 } }
+		end
+		return nil
+	end
+	local g = best.gain
+	local r, gr, b = 0.6, 0.6, 0.6
+	if g > 0.05 then
+		r, gr, b = 0.3, 1, 0.3
+	elseif g < -0.05 then
+		r, gr, b = 1, 0.4, 0.4
+	end
+	local text = ("Upgrades: %s%s points"):format(g >= 0 and "+" or "", Fmt(g))
+	if rec.inv == 13 then
+		text = text .. ", " .. best.slot.name:lower()
+	end
+	if best.wear > ctx.L then
+		text = text .. (" (level %d)"):format(best.wear)
+	end
+	local lines = { { text, whose, r, gr, b } }
+	if shift then
+		local more = {}
+		more[#more + 1] = best.base.name and ("Compared with " .. best.base.name .. ".") or "Compared with an empty slot."
+		StatLines(more, stats, best.base, W, chosen, best.slot.key)
+		for _, l in ipairs(more) do
+			if type(l) == "table" then
+				lines[#lines + 1] = { "  " .. l[1], nil, l[2], l[3], l[4] }
+			else
+				lines[#lines + 1] = { "  " .. l, nil, 0.8, 0.8, 0.8 }
+			end
+		end
+	end
+	return lines
+end
+
+-- The tab's three lists and what to say when the right one is empty (Window.lua lays them out).
+function ns.RefreshUpgrades(frame, query)
+	Watch()
+	local kit = ns.WindowKit()
+	local d = D()
+	frame.left.title:SetText("Slots")
+	frame.mid.title:SetText("Levels And Stats")
+	if not d then
+		S.worn, S.profs, S.hide, S.tree, S.hit = nil, nil, nil, nil, nil
+		frame.right.title:SetText("")
+		return {}, {}, {}, "No upgrade data in this build."
+	end
+	local up, ctx, W, chosen, shares, source = Prepare(true)
+	local L = ctx.L
 	local right = {}
 	local good, waiting, total, slot, band = RightRows(up, kit, ctx, query, chosen, right, W)
 	frame.right.title:SetText(("%s, %s"):format(slot.name, band.name:lower()))

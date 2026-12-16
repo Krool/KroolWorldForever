@@ -2,7 +2,8 @@
 -- drops"): your bags, chat links, the auction house. The dungeon and raid bosses, trash and zones that drop
 -- it with their chances (Data.lua), then for gear its quests, vendors and other sources (the Upgrades data:
 -- ns.GearSources), and whose wishlist it is on (Wishlist.lua). Three lines, or more with Shift held. The
--- window's own rows say all of this their own way, so their tooltips are left to Window.lua.
+-- window's own rows say all of this their own way, so their tooltips are left to Window.lua. First, for gear
+-- you could wear, the points it would add or lose in its slot (0.51.0, Upgrades.lua's ns.SwapLines).
 
 local _, root = ...
 local ns = root.Feature("lootbrowser")
@@ -46,7 +47,29 @@ function ns.WhereLines(id)
 	return out
 end
 
-local function Annotate(tip, id)
+-- The tooltip's own link when it is this item's (a random suffix's stats), else nil. A recipe's data links the
+-- item it makes (Disenchant Value's note): that link is not this item's.
+local function OwnLink(tip, id)
+	if type(tip.GetItem) ~= "function" then
+		return nil
+	end
+	local ok, _, l = pcall(tip.GetItem, tip)
+	if ok and not Secret(l) and type(l) == "string" and tonumber(l:match("item:(%d+)")) == id then
+		return l
+	end
+	return nil
+end
+
+local function Annotate(tip, id, data)
+	if ns.db.upTip ~= false and ns.SwapLines then
+		for _, l in ipairs(ns.SwapLines(id, OwnLink(tip, id), data, Shift()) or {}) do
+			if l[2] then
+				tip:AddDoubleLine(l[1], l[2], l[3], l[4], l[5], 0.6, 0.6, 0.6)
+			else
+				tip:AddLine(l[1], l[3], l[4], l[5])
+			end
+		end
+	end
 	for _, l in ipairs(ns.WishLines(id)) do
 		tip:AddLine(l[1], l[2], l[3], l[4])
 	end
@@ -90,7 +113,7 @@ local function OnItemTooltip(tip, data)
 	if ok and type(owner) == "table" and owner.lootRow == true then
 		return
 	end
-	root.TryQuiet(ns, "tooltip", Annotate, tip, id)
+	root.TryQuiet(ns, "tooltip", Annotate, tip, id, data)
 end
 ns.OnWhereTooltip = OnItemTooltip -- test seam
 

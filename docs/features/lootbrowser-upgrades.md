@@ -40,6 +40,22 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
 - Choices are saved in `ns.db.up` = `{ band, slot, stats = { [key] = true }, guess, weights }`; `weights` is
   "talents", a spec key from SpecWeights.lua, or nil (the Stats pane's choice scores). They are account-wide: a
   spec another class's character saved counts as "talents".
+- **On item tooltips (0.51.0, `ns.SwapLines`, Tooltip.lua).** Owner, 2026-12-16: "when hovering gear to
+  replace my gear, can we show the point value of the swap?" Every item tooltip (GameTooltip under the
+  General page's Tooltip Lines, and chat links) for gear your class can wear gets one line first:
+  "Upgrades: +151 points", green, or red for a loss, with the spec's name or "your stats" on the right. It
+  is the tab's own score: the same choices (`Prepare`, which the tab uses too; a tooltip never writes the gear
+  guess into `ns.db.up`), the hit cap, what you wear read fresh on each hover (the stats of worn items stay
+  cached by link). The item's stats come from the tooltip's own link, so a random suffix counts, and its
+  "Equip:" lines from the tooltip's data. Its slot and kind come from the data's line when Upgrades lists it
+  (its class limit too), else from `GetItemInfoInstant` and its level from `GetItemInfo`; a bag, shirt,
+  tabard, ammo or quiver has no line. A one-hander scores in the hand it gains most in ("..., off hand"
+  when that is the off hand, where your class must dual wield). An off-hand item while you wear a
+  two-hander says "Upgrades: you wear a two-handed weapon". Gear your class wears later says "(level 40)".
+  No line for the item you wear (its link is worn in that slot), for gear your class cannot wear, or with no
+  stat picked. Shift adds "Compared with ..." and each stat's line, as the tab's own tooltip has them.
+  Setting: Show Upgrade Points On Tooltips (`upTip`, on). It builds no index: a bag full of hovers reads
+  only the hovered item.
 
 ## Which items count
 

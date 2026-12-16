@@ -120,6 +120,15 @@ well with Questie, OpenMap and other popular addons.
        tooltip naming the rest. 57 NPCs were arrows, food and trade at once.
      - Zone maps show only their own zone's townsfolk (Questie's way): a city's are on the city.
      - Objects (mailboxes, forges) have no side; in the six capitals they take the city's.
+       **Elsewhere they take their town's (0.51.0, `ns.SideObjects`, run when the scan ends).** Owner,
+       2026-12-16: "a mailbox icon shows for me as alliance in the west horde city in desolace". An
+       object takes a side when the townsfolk NPCs within `ns.TOWN_LINK` (250 yards) include at least 2 of
+       that side, more than twice all the others together (the other side's and neutral "AH" ones). Then
+       Only Your Faction's Townsfolk hides it from the other faction, and with that off its tooltip names
+       the side in red. On QuestieDB's Forever data (2026-12-16, mailboxes only, NPCs with any flag past
+       gossip and quests): 26 Alliance, 21 Horde (Shadowprey Village's among them, Nijel's Point's
+       Alliance), 7 left to both (Booty Bay's two, Gadgetzan, Ratchet, Everlook, Cenarion Hold, Light's
+       Hope: all neutral townsfolk), none on the wrong side.
      - Objects of one kind within 5 yards of each other are one (0.45.4, `ns.MERGE_YARDS`).
        NPCs are never merged.
      - Mailboxes are only the 55 entries Questie draws (0.47.1, `ns.MAILBOXES`, from Questie

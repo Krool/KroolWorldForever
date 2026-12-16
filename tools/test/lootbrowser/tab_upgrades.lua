@@ -926,6 +926,81 @@ do
 		ns.RefreshWindow()
 	end
 
+	-- ------------------------------------------------------------ item tooltips: the swap's points (0.51.0)
+	-- Owner: "when hovering gear to replace my gear, can we show the point value of the swap?" Any item tooltip
+	-- (bags, quest rewards, vendors, chat links) says what the item adds or loses in its slot, as the tab scores it.
+	do
+		local bag = {}
+		local function tip(id, shift)
+			GameTooltip:SetOwner(bag)
+			GameTooltip:Reset()
+			ShiftDown = shift or false
+			GameTooltip:SetItemByID(id)
+			ShiftDown = false
+			return GameTooltip.left, GameTooltip.right
+		end
+		local function swap(id, shift)
+			local left, right = tip(id, shift)
+			for i, l in ipairs(left) do
+				if tostring(l):find("^Upgrades:") then
+					return l, right[i], i, left
+				end
+			end
+			return nil, nil, nil, left
+		end
+		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+		Units.player.level = 30
+		Worn = { [1] = 900100 } -- Worn Helm: 4 Strength, 3 Stamina
+		ns.db.up.guess, ns.db.up.weights, ns.db.up.stats = false, nil, { str = true, sta = true }
+		local l, r = swap(900001)
+		check("tooltip: an upgrade's points over what you wear (10 + 5 - 7 = +8)", l, "Upgrades: +8 points")
+		check("...scored on the stats you picked", r, "your stats")
+		check("...a better one (4 + 20 - 7 = +17)", (swap(900002)), "Upgrades: +17 points")
+		check("...a worse one says what it loses (Intellect is not picked: -7)", (swap(900003)), "Upgrades: -7 points")
+		check("...gear your class wears later says from when (plate at 40: 100 - 7)", (swap(900007)), "Upgrades: +93 points (level 40)")
+		check("...not gear for another class (a mage's helm)", (swap(900005)), nil)
+		check("...nor what you wear", (swap(900100)), nil)
+		local saveStats = ns.db.up.stats
+		ns.db.up.stats = {}
+		check("...nor with no stat picked", (swap(900001)), nil)
+		ns.db.up.stats = saveStats
+		-- An item the data does not list: the game's instant info gives its slot and kind.
+		ItemCache[900200] = { equip = "INVTYPE_HEAD", class = 4, sub = 3 }
+		Stats[900200], Loaded[900200] = { ITEM_MOD_STRENGTH_SHORT = 12 }, true
+		check("...an item the data does not list, from the game's info (12 - 7 = +5)", (swap(900200)), "Upgrades: +5 points")
+		ItemCache[900201] = { equip = "INVTYPE_BAG", class = 1, sub = 0 }
+		Loaded[900201] = true
+		check("...nothing for a bag", (swap(900201)), nil)
+		-- Shift: each stat's part.
+		local _, _, at, left = swap(900002, true)
+		local rest = table.concat(left, "\n", at + 1)
+		check("Shift: what it is compared with", rest:find("Compared with Worn Helm.", 1, true) ~= nil, true)
+		check("...and each stat's part", rest:find("Stamina: 20 (you have 3), +17", 1, true) ~= nil, true)
+		check("...without Shift, one line", (function()
+			local _, _, i, all = swap(900002)
+			return #all == i or not tostring(all[i + 1]):find("Compared with", 1, true)
+		end)(), true)
+		-- Spec weights name the spec.
+		ns.db.up.weights = "fury"
+		local _, who = swap(900001)
+		check("with spec weights the line names the spec", who, "Fury")
+		ns.db.up.weights = nil
+		-- Weapons: a one-hander goes where it gains most; a shield with a two-hander worn says why it cannot.
+		Worn[16], Worn[17] = 900103, 900104 -- Old Axe (5 Strength), Old Shield (6 Stamina)
+		check("a one-hander: main hand +7, off hand +6, so the main hand", (swap(900021)), "Upgrades: +7 points, main hand")
+		Worn[16], Worn[17] = 900020, nil
+		ItemCache[900202] = { equip = "INVTYPE_SHIELD", class = 4, sub = 6 }
+		Stats[900202], Loaded[900202] = { ITEM_MOD_STAMINA_SHORT = 9 }, true
+		check("a shield while you wear a two-hander", (swap(900202)), "Upgrades: you wear a two-handed weapon")
+		Worn[16] = nil
+		check("...and with a hand free it scores (9 - 0 = +9)", (swap(900202)), "Upgrades: +9 points")
+		-- The option, and the General page's tooltip key.
+		ns.db.upTip = false
+		check("Show Upgrade Points On Tooltips off: no line", (swap(900001)), nil)
+		ns.db.upTip = true
+		Worn = {}
+	end
+
 	-- ------------------------------------------------------------ level 1, the cap, errors and secrets
 	Units.player.level = Secret()
 	local ok = pcall(ns.RefreshWindow)
