@@ -58,6 +58,22 @@ Hover a herb, a mining vein or a fishing pool: its world tooltip gets `Herb valu
    Per NPC it stores corpses looted, total coin, and item quantities. A corpse counts once
    (deduped by full GUID, with a memory of the last 200). Storage is capped at 2500 creatures
    and 100 items per creature.
+   **Kills with nothing to loot (0.50.3).** A corpse with nothing on it opens no loot window, so
+   until 0.50.3 such kills never counted. A creature that drops no coin (beasts, elementals) read
+   high, and a drop Forever took off it could not fade. The owner's case (2026-12-16): Whirlwind
+   Stormwalker (11577) in Desolace showed classic-db's 84% Elemental Air (83.66%, no condition), and
+   6 kills gave none (0.16^6, about 1 in 50,000 if 84% held). Now your own killing blow counts
+   (`PARTY_KILL` with your or your pet's GUID; secret in instances, so open world only). It counts
+   when you play solo (`IsInGroup` false) and have the tap on the creature (`UnitIsTapDenied` false
+   on the target, mouseover, focus or a nameplate, not a player's summon). The corpse is looked at 2
+   seconds later: `CanLootUnit(guid)` answering hasLoot false counts a kill with nothing (`rec.n`
+   plus one, `rec.empty` plus one). This only happens for a creature with a baseline or learned
+   loot, so critters and totems get no record. If a loot window opens on that corpse later, its
+   loot joins the kill, which stops counting as empty. A corpse looted within the 2 seconds is
+   already counted. Empty GUIDs are kept like looted ones (`db.recentEmpty`, the last 200, across
+   reloads). `/fkv status` prints how many kills were empty. Not checked in game yet:
+   that Forever fires `PARTY_KILL` and answers `CanLootUnit` in the open world (both are in its API
+   docs, `CombatLogDocumentation` and `PlayerScriptDocumentation`).
 
 Blend, per item (coin works the same way), with K = 10 pseudo-kills:
 
@@ -191,9 +207,10 @@ lists AtlasLoot Classic Forever among its own sources.
   github.com/cmangos/classic-db. The repo's incremental `Updates\*.sql` files are not applied.
   Item and creature ids that Forever reused for different content will show the old numbers
   until you have looted enough to correct them.
-* **Looted corpses only.** A creature that sometimes drops nothing never opens a loot window, so
-  learned rates are per looted corpse and run slightly high for such creatures. The baseline
-  prior damps this.
+* **Empty corpses count only solo (0.50.3).** A kill with nothing to loot counts when it is your
+  killing blow, solo, on a creature you have the tap on (see Learned above). In a group, in an
+  instance, or for a kill not on any unit token, only looted corpses count, so learned rates
+  there still run high for creatures that often drop nothing. The baseline prior damps this.
 * Pickpocketing is ignored (a loot window on a live creature). Fishing, objects and item
   containers are ignored (their GUIDs are not creatures). A second window on a corpse you
   already looted, such as skinning, is ignored.

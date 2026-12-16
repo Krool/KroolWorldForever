@@ -142,7 +142,7 @@ local RAW = {
 }
 local TAKE_MAX = { ap = true, crit = true, hit = true, mp5 = true }
 -- An "Equip:" line in percent, in rating (what Forever's items give for 1%).
-local PER_PCT = { crit = 14, hit = 10, dodge = 12, parry = 15, block = 10 }
+local PER_PCT = { crit = 14, hit = 10, dodge = 12, parry = 15, block = 5 }
 -- Hit counts only up to the cap (0.50.2): the spec weights are what a point is worth below it (WoWSims measured Arms
 -- and Fury 2H on gear at the 8% cap, "Hit is its value below it"), and past it a point is worth nothing. In percent:
 -- 8 for melee and ranged, as WoWSims says; 16 for spells, Classic's spell cap against a raid boss.

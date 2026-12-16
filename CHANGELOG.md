@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.50.3
+
+- **Kill Value counts kills that leave nothing to loot.** A corpse with nothing on it opens no loot
+  window, so those kills never counted. A creature that drops no coin read too high, and a drop Forever
+  removed never faded. Whirlwind Stormwalkers in Desolace showed Classic's 84% Elemental Air after kills
+  that dropped none. Playing solo, your own kills with an empty corpse now count, and `/fkv status`
+  says how many.
+- **Upgrades counts a percent of block as 5 rating, not 10.** That is what Forever's items give
+  (2% block became 10 block rating). No item shows block as a percent today.
+
 ## 0.50.2
 
 - **Loot Browser's Upgrades lists only gear you can get.** 85 items from raids Forever has not opened got

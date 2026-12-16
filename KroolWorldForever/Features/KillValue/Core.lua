@@ -379,6 +379,7 @@ end
 
 local recentList, recentSet = {}, {}
 local skinList, skinSet = {}, {} -- gathered corpse GUIDs, for dedupe
+local emptyList, emptySet = {}, {} -- kills counted with nothing to loot (FKV.RecordEmpty)
 
 -- The era baseline's coin runs off by level on Forever (the owner's 129 creatures with 10+ kills:
 -- observed / baseline 0.71 at levels 1-9 up to 2.25 at 40-49). A factor per 10 levels, from the
@@ -500,6 +501,11 @@ function FKV.AttachDB(db)
 	for _, g in ipairs(skinList) do
 		skinSet[g] = true
 	end
+	db.recentEmpty = db.recentEmpty or {}
+	emptyList, emptySet = db.recentEmpty, {}
+	for _, g in ipairs(emptyList) do
+		emptySet[g] = true
+	end
 	FKV.learnedRev = (FKV.learnedRev or 0) + 1 -- the drop search rebuilds its learned index
 	FKV.cleaned = CleanGatherLoot(db) -- creatures cleaned now (reported at login)
 	FKV.BuildCoinFactors(db)
@@ -545,7 +551,9 @@ local function TrimItems(rec, keep)
 end
 
 -- Counts one looted corpse. Returns false when the GUID was already counted (reopened window,
--- LOOT_READY plus LOOT_OPENED, skinning after looting) or there is nowhere to store it.
+-- LOOT_READY plus LOOT_OPENED, skinning after looting) or there is nowhere to store it. A corpse
+-- already counted as a kill with nothing to loot (FKV.RecordEmpty) had loot after all: its loot
+-- joins that kill, which stops counting as empty.
 function FKV.RecordCorpse(npcId, guid, coin, items)
 	if not (ns.db and ns.db.learned) or not npcId or type(guid) ~= "string" then
 		return false
@@ -558,6 +566,8 @@ function FKV.RecordCorpse(npcId, guid, coin, items)
 	while #recentList > RECENT_MAX do
 		recentSet[table.remove(recentList, 1)] = nil
 	end
+	local wasEmpty = emptySet[guid]
+	emptySet[guid] = nil -- its emptyList entry goes when the list is trimmed
 	local rec = ns.db.learned[npcId]
 	if not rec then
 		rec = { n = 0, coin = 0, items = {} }
@@ -566,7 +576,11 @@ function FKV.RecordCorpse(npcId, guid, coin, items)
 	end
 	rec.name = rec.name or names[npcId] -- for the drop search, when QuestieDB cannot name it
 	FKV.learnedRev = (FKV.learnedRev or 0) + 1
-	rec.n = rec.n + 1
+	if wasEmpty and rec.n > 0 and (rec.empty or 0) > 0 then
+		rec.empty = rec.empty - 1
+	else
+		rec.n = rec.n + 1
+	end
 	rec.coin = rec.coin + (coin or 0)
 	for id, q in pairs(items or {}) do
 		rec.items[id] = (rec.items[id] or 0) + q
@@ -574,6 +588,136 @@ function FKV.RecordCorpse(npcId, guid, coin, items)
 	end
 	FKV.Invalidate(npcId)
 	return true
+end
+
+-- -------------------------------------------------------------------- kills with nothing to loot
+
+-- A corpse with nothing on it opens no loot window. Until 0.50.3 only corpses with loot counted, so a
+-- creature that often leaves nothing read high, and a drop Forever took off a creature with no coin
+-- never faded (Whirlwind Stormwalker: the baseline's 84% Elemental Air, none in the owner's 6 kills,
+-- 2026-12-16). Now your own killing blow (PARTY_KILL by you or your pet), played solo, on a creature
+-- you have the tap on is looked at again EMPTY_DELAY seconds later (the server marks a corpse
+-- lootable as it dies): CanLootUnit's hasLoot false is a kill with nothing to loot. Only for a
+-- creature with a baseline or learned loot, so a critter or a totem gets no record. Not in a group:
+-- a party member may loot the corpse first, or the loot may be theirs.
+local EMPTY_DELAY = 2
+
+-- Counts a kill whose corpse had nothing to loot. Returns false when the GUID was already counted
+-- or the creature has neither a baseline nor learned loot.
+function FKV.RecordEmpty(npcId, guid)
+	if not (ns.db and ns.db.learned) or not npcId or type(guid) ~= "string" then
+		return false
+	end
+	if recentSet[guid] or emptySet[guid] then
+		return false
+	end
+	local rec = ns.db.learned[npcId]
+	if not rec then
+		if not GetMob(npcId) then
+			return false
+		end
+		rec = { n = 0, coin = 0, items = {} }
+		ns.db.learned[npcId] = rec
+		EvictNPCs(npcId)
+	end
+	emptySet[guid] = true
+	emptyList[#emptyList + 1] = guid
+	while #emptyList > RECENT_MAX do
+		emptySet[table.remove(emptyList, 1)] = nil
+	end
+	rec.name = rec.name or names[npcId]
+	FKV.learnedRev = (FKV.learnedRev or 0) + 1
+	rec.n = rec.n + 1
+	rec.empty = (rec.empty or 0) + 1
+	FKV.Invalidate(npcId)
+	return true
+end
+
+-- The unit token a creature that just died is still on, or nil.
+local function KillToken(guid)
+	local function on(token)
+		local ok, g = pcall(UnitGUID, token)
+		return ok and not Secret(g) and g == guid
+	end
+	for _, token in ipairs({ "target", "mouseover", "focus" }) do
+		if on(token) then
+			return token
+		end
+	end
+	for i = 1, 40 do
+		if on("nameplate" .. i) then
+			return "nameplate" .. i
+		end
+	end
+	return nil
+end
+
+local function Mine(attacker)
+	for _, token in ipairs({ "player", "pet" }) do
+		local ok, g = pcall(UnitGUID, token)
+		if ok and not Secret(g) and g ~= nil and g == attacker then
+			return true
+		end
+	end
+	return false
+end
+
+-- PARTY_KILL. Schedules the look at the corpse when the kill is yours. Returns true when it did.
+function FKV.OnPartyKill(attacker, target)
+	if not (ns.db and cfg.learn) or Secret(attacker) or Secret(target) or type(target) ~= "string" then
+		return false
+	end
+	if not (C_Timer and C_Timer.After and CanLootUnit and IsInGroup and UnitIsTapDenied) then
+		return false
+	end
+	if not Mine(attacker) then
+		return false
+	end
+	local okG, grouped = pcall(IsInGroup)
+	if not okG or Secret(grouped) or grouped ~= false then
+		return false
+	end
+	local npcId = FKV.ParseGUID(target)
+	if not npcId or not (Learned(npcId) or GetMob(npcId)) then
+		return false
+	end
+	local token = KillToken(target)
+	if not token then
+		return false
+	end
+	local okT, denied = pcall(UnitIsTapDenied, token)
+	if not okT or Secret(denied) or denied ~= false then
+		return false
+	end
+	local okC, controlled = pcall(UnitPlayerControlled, token)
+	if not okC or Secret(controlled) or controlled ~= false then
+		return false
+	end
+	C_Timer.After(EMPTY_DELAY, function()
+		root.Try(ns, "empty corpse", FKV.CheckEmpty, npcId, target)
+	end)
+	return true
+end
+
+-- The look at the corpse: counts it when it has nothing to loot. Returns true when it counted.
+function FKV.CheckEmpty(npcId, guid)
+	if not (ns.enabled and ns.db and cfg.learn) then
+		return false
+	end
+	local ok, hasLoot = pcall(CanLootUnit, guid)
+	if not ok or Secret(hasLoot) or hasLoot ~= false then
+		return false
+	end
+	return FKV.RecordEmpty(npcId, guid)
+end
+
+-- Kills counted with nothing to loot, over every learned creature.
+function FKV.EmptyKills()
+	local n = 0
+	for _, rec in pairs((ns.db and ns.db.learned) or {}) do
+		n = n + (type(rec) == "table" and type(rec.empty) == "number" and rec.empty or 0)
+	end
+	return n
 end
 
 -- -------------------------------------------------------------------- what the tooltip saw

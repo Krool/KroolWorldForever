@@ -159,7 +159,7 @@ do
 	check("enabled after login", ns.enabled, true)
 	check("unit tooltip hook installed", type(TooltipCallbacks[Enum.TooltipDataType.Unit]), "function")
 	check("object tooltip hook installed", type(TooltipCallbacks[Enum.TooltipDataType.Object]), "function")
-	for _, e in ipairs({ "LOOT_READY", "LOOT_OPENED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED" }) do
+	for _, e in ipairs({ "LOOT_READY", "LOOT_OPENED", "PARTY_KILL", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED" }) do
 		local found = false
 		for _, f in ipairs(CreatedFrames) do
 			found = found or f.events[e] == true
@@ -949,6 +949,142 @@ do
 	local ok = pcall(FireEvent, "LOOT_OPENED")
 	GetNumLootItems = saved
 	check("loot event swallows errors", ok, true)
+end
+
+-- ---------------------------------------------------------------- kills with nothing to loot
+
+do
+	fresh()
+	setItems()
+	ns.Data.mob[9000170] = "|9100001:0.84|||36:0:100" -- no coin: an empty corpse opens no loot window
+	local Timers = {}
+	local savedTimer = C_Timer
+	C_Timer = {
+		After = function(sec, fn)
+			Timers[#Timers + 1] = { sec = sec, fn = fn }
+		end,
+	}
+	local function run()
+		local list = Timers
+		Timers = {}
+		for _, t in ipairs(list) do
+			t.fn()
+		end
+	end
+	local HasLoot = {} -- guid -> what CanLootUnit says
+	CanLootUnit = function(guid)
+		return HasLoot[guid], HasLoot[guid]
+	end
+	local grouped = false
+	IsInGroup = function()
+		return grouped
+	end
+	UnitIsTapDenied = function(token)
+		local u = Units[token]
+		return u and u.denied or false
+	end
+	local me, pet = "Player-4170-00000001", "Creature-0-4170-0-0-416-0000PET1"
+	local function kill(guid, token, opts)
+		opts = opts or {}
+		Units.player = { guid = me }
+		Units[token or "target"] = { guid = guid, dead = true, denied = opts.denied, controlled = opts.controlled }
+		return FKV.OnPartyKill(opts.attacker or me, guid)
+	end
+
+	local g1 = G(9000170, "E1")
+	check("empty: your kill is looked at", kill(g1), true)
+	check("empty: two seconds later", Timers[1] and Timers[1].sec, 2)
+	HasLoot[g1] = false
+	run()
+	local rec = FKV.GetLearned(9000170)
+	check("empty: a corpse with nothing to loot counts as a kill", rec and rec.n, 1)
+	check("empty: and as empty", rec and rec.empty, 1)
+	check("empty: the same corpse only once", FKV.RecordEmpty(9000170, g1), false)
+	local acc = FKV.Compute(9000170)
+	near("empty: the drop fades, (0 + 10 x 0.84) / 11", acc.top[1] and acc.top[1].qty, 8.4 / 11, 1e-6)
+	check("empty: the tooltip says blended", FKV.SourceTag(acc), "blended")
+
+	local g2 = G(9000170, "E2")
+	kill(g2)
+	HasLoot[g2] = true
+	run()
+	check("empty: a corpse with loot waits for its loot window", FKV.GetLearned(9000170).n, 1)
+
+	local g3 = G(9000170, "E3")
+	kill(g3)
+	HasLoot[g3] = false -- looted inside the two seconds
+	FKV.RecordCorpse(9000170, g3, 0, { [9100001] = 1 })
+	run()
+	check("empty: a corpse you looted at once is counted once", FKV.GetLearned(9000170).n, 2)
+	check("empty: and not as empty", FKV.GetLearned(9000170).empty, 1)
+
+	local g4 = G(9000170, "E4")
+	kill(g4)
+	HasLoot[g4] = false
+	run()
+	check("empty: counted", FKV.GetLearned(9000170).n, 3)
+	check("empty: a loot window on it after all", FKV.RecordCorpse(9000170, g4, 0, { [9100001] = 1 }), true)
+	check("empty: joins that kill", FKV.GetLearned(9000170).n, 3)
+	check("empty: which is no longer empty", FKV.GetLearned(9000170).empty, 1)
+	check("empty: its loot counts", FKV.GetLearned(9000170).items[9100001], 2)
+	check("empty: and a second window is ignored", FKV.RecordCorpse(9000170, g4, 0, { [9100001] = 1 }), false)
+
+	check("empty: someone else's tap is not looked at", kill(G(9000170, "T1"), "target", { denied = true }), false)
+	check("empty: a party member's killing blow is not", kill(G(9000170, "T2"), "target", { attacker = "Player-4170-00000002" }), false)
+	Units.pet = { guid = pet }
+	check("empty: your pet's is", kill(G(9000170, "T3"), "target", { attacker = pet }), true)
+	Units.pet = nil
+	check("empty: a creature on a nameplate is found", kill(G(9000170, "T4"), "nameplate7"), true)
+	Units = { player = { guid = me } }
+	check("empty: a creature on no unit token is not looked at", FKV.OnPartyKill(me, G(9000170, "T5")), false)
+	check("empty: a player's summon is not", kill(G(9000170, "T6"), "target", { controlled = true }), false)
+	grouped = true
+	check("empty: not in a group", kill(G(9000170, "T7")), false)
+	grouped = false
+	check("empty: a creature with no baseline and no loot is not (critters, totems)", kill(G(9000171, "C1")), false)
+	FKV.RecordCorpse(9000172, G(9000172, "L1"), 0, { [9100001] = 1 })
+	check("empty: one with learned loot is", kill(G(9000172, "L2")), true)
+	check("empty: a secret target is not", FKV.OnPartyKill(me, Secret()), false)
+	check("empty: a secret attacker is not", FKV.OnPartyKill(Secret(), G(9000170, "T8")), false)
+	check("empty: a non-creature is not", FKV.OnPartyKill(me, "Player-4170-00000003"), false)
+	FKV.cfg.learn = false
+	check("empty: learning off", kill(G(9000170, "T9")), false)
+	FKV.cfg.learn = true
+	run()
+
+	local n = FKV.GetLearned(9000170).n
+	HasLoot[G(9000170, "N1")] = nil
+	check("empty: CanLootUnit answering nothing counts nothing", FKV.CheckEmpty(9000170, G(9000170, "N1")), false)
+	HasLoot[G(9000170, "N2")] = Secret()
+	check("empty: a secret answer counts nothing", FKV.CheckEmpty(9000170, G(9000170, "N2")), false)
+	HasLoot[G(9000170, "N3")] = false
+	FKV.cfg.learn = false
+	check("empty: learning switched off before the look", FKV.CheckEmpty(9000170, G(9000170, "N3")), false)
+	FKV.cfg.learn = true
+	check("empty: none of those counted", FKV.GetLearned(9000170).n, n)
+
+	-- the event, and the status line
+	local g5 = G(9000170, "V1")
+	Units.target = { guid = g5, dead = true }
+	FireEvent("PARTY_KILL", me, g5)
+	check("empty: PARTY_KILL schedules the look", #Timers, 1)
+	HasLoot[g5] = false
+	run()
+	check("empty: and it counts", FKV.GetLearned(9000170).n, n + 1)
+	local out = capture(function()
+		SlashCmdList.KROOLWORLDFOREVER_KILLVALUE("status")
+	end)
+	check("empty: the status line counts them", has(out, "with nothing to loot"), true)
+	check("empty: EmptyKills sums them", FKV.EmptyKills(), FKV.GetLearned(9000170).empty)
+
+	-- kept across a reload
+	local db = ns.db
+	FKV.AttachDB(db)
+	check("empty: an empty corpse is still known after a reload", FKV.RecordEmpty(9000170, g5), false)
+
+	C_Timer = savedTimer
+	CanLootUnit, IsInGroup, UnitIsTapDenied = nil, nil, nil
+	check("empty: without the APIs nothing is looked at", kill(G(9000170, "X1")), false)
 end
 
 -- ---------------------------------------------------------------- gathering windows

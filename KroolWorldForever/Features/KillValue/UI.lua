@@ -462,7 +462,7 @@ local function Status()
 			tostring(D.source or "none")
 		)
 	)
-	Print(("learned: %d creatures, %d corpses looted (learning %s)"):format(npcs, corpses, FKV.cfg.learn and "on" or "off"))
+	Print(("learned: %d creatures, %d kills, %d of them with nothing to loot (learning %s)"):format(npcs, corpses, FKV.EmptyKills(), FKV.cfg.learn and "on" or "off"))
 	local gNpcs, gCorpses = 0, 0
 	for _, rec in pairs((ns.db and ns.db.skins) or {}) do
 		gNpcs = gNpcs + 1
@@ -521,7 +521,7 @@ function ns.HubStatus()
 	return "|cffaaaaaa" .. table.concat(parts, "  ·  ") .. "|r"
 end
 ns.options = {
-	{ key = "learn", type = "toggle", label = "Learn From My Loot", tooltip = "Records what corpses drop, and what you skin, herb or mine from them, so new or rebalanced creatures get real numbers.", default = FKV.DEFAULTS.learn },
+	{ key = "learn", type = "toggle", label = "Learn From My Loot", tooltip = "Records what corpses drop, and what you skin, herb or mine from them, so new or rebalanced creatures get real numbers. Playing solo, your kills that leave nothing to loot count too.", default = FKV.DEFAULTS.learn },
 	{ key = "vendor", type = "toggle", label = "Use Vendor Prices", tooltip = "Vendor sell price as fallback and floor.", default = FKV.DEFAULTS.vendor },
 	{ key = "ah", type = "toggle", label = "Use Auctionator Prices", tooltip = "If Auctionator is installed, price drops from the auction house minus the cut.", default = FKV.DEFAULTS.ah },
 	{ key = "gather", type = "toggle", label = "Add My Skinning To The Total", tooltip = "When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total.", default = FKV.DEFAULTS.gather },
@@ -730,6 +730,9 @@ ns:RegisterEvent("LOOT_READY", function()
 end)
 ns:RegisterEvent("LOOT_OPENED", function()
 	root.Try(ns, "loot", FKV.CaptureLoot)
+end)
+ns:RegisterEvent("PARTY_KILL", function(_, attacker, target)
+	root.Try(ns, "kill", FKV.OnPartyKill, attacker, target)
 end)
 ns:RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemId)
 	if not Secret(itemId) and itemId then -- the secret check first: testing a secret errors

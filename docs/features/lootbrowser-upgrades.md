@@ -160,7 +160,7 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
    the older spell wordings of crit, hit and spell power). Every other line scores nothing: procs, one
    spell's bonus ("of your Holy Shock"), a pet's or an enemy's stat, "against", "when", "while", "in
    ... areas", expertise, "damage every time you block", "Spell Damage received". A percent becomes rating
-   (crit 14, hit 10, dodge 12, parry 15, block 10 per 1%). "Increases healing done by up to X and damage
+   (crit 14, hit 10, dodge 12, parry 15, block 5 per 1%; block was 10 before 0.50.3, but Forever gives 5: 14 of the 15 Classic block items checked came out at 5 a percent). "Increases healing done by up to X and damage
    done by up to Y" is healing X, spell damage Y. A school damage line ("Increases damage done by Shadow
    spells and effects by up to 21.") is that school's stat (`sdShadow` and so on; a line listed twice counts
    once). Since 0.47.2 it counts only for spells of that school: Shadoweave Mask's Shadow damage scored as

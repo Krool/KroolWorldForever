@@ -196,6 +196,7 @@ do
 		{ leftText = "Equip: Improves your chance to hit with ranged weapons by 3.1%." },
 		{ leftText = "Equip: Reduces chance to be Dodged or Parried by 1.0%." },
 		{ leftText = "Equip: Deals 12 Holy damage every time you block." },
+		{ leftText = "Equip: Increases your chance to block attacks with a shield by 2%." },
 	} }
 	Tips[900017] = { lines = {
 		{ leftText = "Equip: Improves your chance to hit with ranged weapons by 3.1%." },
@@ -505,7 +506,7 @@ do
 	check("...and a ranged attack power stat is not a warrior's", rowWith(f.right, "29 Test Helm Ranged"), nil)
 	click(f.mid, "Hit")
 	click(f.mid, "Dodge, Parry, Block")
-	check("Dodge, Parry, Block: expertise and damage on a block count nothing", rowWith(f.right, "29 Test Helm Spell"), nil)
+	check("Dodge, Parry, Block: 2% block is 10 rating (Forever gives 5 a percent); expertise and damage on a block count nothing", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+10")
 	click(f.mid, "Dodge, Parry, Block")
 	-- A hunter's ranged stats count.
 	Class[1], Class[2], Class[3] = "Hunter", "HUNTER", 3
