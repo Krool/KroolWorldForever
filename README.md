@@ -224,7 +224,7 @@ On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue
 
 | Setting | Default | What it does |
 |---|---|---|
-| Learn From My Loot | On | Records what corpses drop, and what you skin, herb or mine from them, so new or rebalanced creatures get real numbers. |
+| Learn From My Loot | On | Records what corpses drop, and what you skin, herb or mine from them, so new or rebalanced creatures get real numbers. Playing solo, your kills that leave nothing to loot count too. |
 | Use Vendor Prices | On | Vendor sell price as fallback and floor. |
 | Use Auctionator Prices | On | If Auctionator is installed, price drops from the auction house minus the cut. |
 | Add My Skinning To The Total | On | When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total. |
