@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.50.1
+
+- **Quest Trash: an item the next quest still carries is kept.** Ruzzgot's Shipment read "Can be
+  deleted" once The Big Payback was turned in, though All's Well That Ends Well still takes it to the
+  Riverglades. When the quest after a finished one asks for nothing of its own, such as a "return to
+  someone" quest, its item now reads Keep until that quest is done too. The tooltip names it: "may
+  be delivered in All's Well That Ends Well".
+
 ## 0.50.0
 
 - **General settings for the whole addon.** A General section on the top settings page, and at the end

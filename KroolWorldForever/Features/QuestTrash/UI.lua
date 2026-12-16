@@ -19,6 +19,7 @@ local ROLE_TEXT = {
 	req = "used in",
 	prov = "given by",
 	related = "linked to",
+	next = "may be delivered in",
 }
 
 local STATE_COLOR = {

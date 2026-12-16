@@ -13,6 +13,8 @@
 --   Quest.objectives[6][3]       "use"    item used for a spell objective
 --   Quest.requiredSourceItems    "req"    carried, not an objective
 --   Quest.sourceItemId           "prov"   handed out when the quest is accepted
+--   Quest.nextQuestInChain       "next"   the quest after a done one, with no objectives of its
+--                                         own: it may want the item carried there (DeliveryAfter)
 --   C_Container.GetContainerItemQuestInfo "start" the quest a bag item starts, as the client
 --                                reports it (the "!" on its slot); learned from the bags
 -- The quest-side links need a full quest scan, which runs in slices after login. Until it
@@ -359,6 +361,34 @@ function FQT.QuestState(qid)
 	return StateOf(qid, 0, {})
 end
 
+-- The quest after a done one in its chain, when that quest has no objectives of its own: a "return
+-- to someone" quest that may want the item carried there (0.50.1). The Big Payback (95326) takes
+-- back Ruzzgot's Shipment, and the quest after it, All's Well That Ends Well (95327), carries it
+-- to the Riverglades, yet QuestieDB links no item to 95327 and its text does not name the
+-- shipment. A game takes a quest's items at the turn-in, so one still in the bags may be owed to
+-- the next quest. nil when there is no next quest or it asks for something of its own.
+local function DeliveryAfter(qid)
+	local v = Provider().Quest.GetAll(qid, { "nextQuestInChain" })
+	local nextQid = v and v[1]
+	if type(nextQid) ~= "number" or nextQid == 0 or nextQid == qid then
+		return nil
+	end
+	local w = Provider().Quest.GetAll(nextQid, { "objectives" })
+	if not w then
+		return nextQid -- not in the database: it reads "nodata", which keeps the item
+	end
+	local objectives = w[1]
+	if type(objectives) == "table" then
+		for _, part in pairs(objectives) do
+			if type(part) == "table" and next(part) ~= nil then
+				return nil
+			end
+		end
+	end
+	return nextQid
+end
+FQT.DeliveryAfter = DeliveryAfter
+
 -- -------------------------------------------------------------------- verdict
 
 local logItems -- [lowercase item name] = questID, from the player's quest log; nil = rebuild
@@ -669,12 +699,28 @@ function FQT.GetVerdict(itemID)
 				verdict, out = scan.done and "unknown" or "pending", {}
 			end
 		else
-			local has = {}
+			local has, linked, after = {}, {}, {}
 			out = {}
 			for _, link in ipairs(links) do
 				local state, why = FQT.QuestState(link[1])
 				out[#out + 1] = { link[1], link[2], state, why }
 				has[state] = true
+				linked[link[1]] = true
+				if state == "done" then
+					after[#after + 1] = DeliveryAfter(link[1])
+				end
+			end
+			-- The next quest of a done one, while it is not done itself (DeliveryAfter): one that is
+			-- done, closed or not yours left the item behind, so it adds nothing.
+			for _, qid in ipairs(after) do
+				if not linked[qid] then
+					linked[qid] = true
+					local state, why = FQT.QuestState(qid)
+					if state ~= "done" and state ~= "closed" and state ~= "never" then
+						out[#out + 1] = { qid, "next", state, why }
+						has[state] = true
+					end
+				end
 			end
 			if has.active then
 				verdict = "active"

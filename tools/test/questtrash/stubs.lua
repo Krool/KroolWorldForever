@@ -412,6 +412,7 @@ local NUMERIC = {
 	availableUntilCompleted = true,
 	questLevel = true,
 	requiredLevel = true,
+	nextQuestInChain = true,
 }
 
 -- Professions and reputations, for what an open quest asks of the player.

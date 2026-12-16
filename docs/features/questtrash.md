@@ -60,6 +60,16 @@ the feature says so at login and `/fqt status` reports it; the rest of the bundl
   - a quest it needs (`preQuestGroup`), or every one it could use (`preQuestSingle`), is closed for
     one of these reasons, followed up to six steps back. A prerequisite that is only race/class-locked
     does not close the quest after it, so a wrong race mask cannot spread down a chain.
+- **The next quest in a chain** (0.50.1): when a quest that used the item is done, the quest after
+  it (`nextQuestInChain`) counts as a link too ("may be delivered in"), but only while that quest is
+  not done, closed or race-locked, and only when it has no objectives of its own in QuestieDB (a
+  "return to someone" quest). The owner found Ruzzgot's Shipment (268810) read "Can be deleted":
+  QuestieDB links it to The Big Payback (95326) only, and the quest after it, All's Well That Ends
+  Well (95327, "Return to Friz Frazzlespark at Powderfuse Port in the Riverglades"), carries it there
+  with no objective, no item link and a text that does not name it. A game takes a quest's items at
+  the turn-in, so one still in the bags after it may be owed to the next quest. A next quest
+  QuestieDB lacks reads "No quest data" (keep). One step only: once the next quest is done too,
+  an item still in the bags was not needed.
 - **Grey quests stay Keep** (owner's call, 2026-11-13): a quest you have outleveled but not done is
   still "a quest still wants this". Since 0.27.0 its line says the quest's level, so the player
   can judge. The notes (`FQT.QuestNotes`: `questLevel`, `requiredLevel`, `requiredSkill`,

@@ -160,12 +160,30 @@ ItemClass[5060] = QUEST
 ItemClass[5061] = TRADE
 Quests[1061] = { name = "Other Road", availableUntilCompleted = 1060, objectives = { nil, nil, { { 5062 } } } }
 ItemClass[5062] = QUEST
+-- A chain whose next quest carries the item on (0.50.1): The Big Payback (95326) takes back
+-- Ruzzgot's Shipment, All's Well That Ends Well (95327) returns to the Riverglades with no
+-- objectives, and QuestieDB links the shipment to 95326 only. 5070 is the shipment.
+Quests[1070] = { name = "The Big Payback", nextQuestInChain = 1071, objectives = { nil, nil, { { 5070 } } } }
+Quests[1071] = { name = "All's Well That Ends Well", objectives = { {}, {}, {} } }
+ItemClass[5070] = QUEST
+-- 5071: the next quest collects something of its own, so it is not a delivery
+Quests[1072] = { name = "Gather First", nextQuestInChain = 1073, objectives = { nil, nil, { { 5071 } } } }
+Quests[1073] = { name = "Gather Next", objectives = { nil, nil, { { 5079 } } } }
+ItemClass[5071] = QUEST
+-- 5072: the next quest is done too, so the item was left behind
+Quests[1074] = { name = "Step One", nextQuestInChain = 1075, objectives = { nil, nil, { { 5072 } } } }
+Quests[1075] = { name = "Step Two" }
+ItemClass[5072] = QUEST
+-- 5073: the next quest is one QuestieDB does not have
+Quests[1076] = { name = "Into The Unknown", nextQuestInChain = 9998, objectives = { nil, nil, { { 5073 } } } }
+ItemClass[5073] = QUEST
 
 Completed[1001], Completed[1002], Completed[1003], Completed[16], Completed[1005] = true, true, true, true, true
 Completed[1010], Completed[1012], Completed[1014], Completed[1016], Completed[1018] = true, true, true, true, true
 Completed[1022], Completed[1032] = true, true
 Completed[1040], Completed[1041], Completed[1042], Completed[1044] = true, true, true, true
 Completed[1045], Completed[172] = true, true
+Completed[1070], Completed[1072], Completed[1074], Completed[1075], Completed[1076] = true, true, true, true, true
 
 -- ---------------------------------------------------------------- lifecycle
 
@@ -282,6 +300,24 @@ FQT.ClearCache()
 check("log: delivered, it has no data again", FQT.GetVerdict(5016), "unknown")
 check("relatedQuests link counts", FQT.GetVerdict(5018), "safe")
 check("spell objective item is linked", FQT.GetVerdict(5019), "maybe")
+-- The next quest in a chain may carry the item on (0.50.1, Ruzzgot's Shipment).
+check("chain: the quest after a done one, not taken yet -> maybe", FQT.GetVerdict(5070), "maybe")
+check("...never Can be deleted", has(HoverItem(5070), "Can be deleted"), false)
+check("...the tooltip names the next quest", has(HoverItem(5070), "may be delivered in"), true)
+check("...by its name", has(HoverItem(5070), "All's Well That Ends Well"), true)
+QuestLog[1071] = true
+FQT.ClearCache()
+check("chain: the next quest in the log -> active", FQT.GetVerdict(5070), "active")
+QuestLog[1071] = nil
+Completed[1071] = true
+FQT.ClearCache()
+check("chain: the next quest done too -> safe", FQT.GetVerdict(5070), "safe")
+Completed[1071] = nil
+FQT.ClearCache()
+check("chain: a next quest that collects its own items adds nothing", FQT.GetVerdict(5071), "safe")
+check("chain: a next quest already done adds nothing", FQT.GetVerdict(5072), "safe")
+check("chain: a next quest QuestieDB lacks -> unknown, kept", FQT.GetVerdict(5073), "unknown")
+check("chain: DeliveryAfter of a quest with no next quest", FQT.DeliveryAfter(1001), nil)
 check("never-delete list wins", FQT.GetVerdict(16309), "keep")
 check("never-delete list: its own wording", has(HoverItem(16309), "key/attunement item"), true)
 
