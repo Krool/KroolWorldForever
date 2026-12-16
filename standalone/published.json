@@ -32,12 +32,12 @@
                           "version":  "0.50.0"
                       },
     "lootbrowser":  {
-                        "hash":  "ba123f12caf504f95f1587aebfd47fbbb71fa68172c713e0f3059f702f7838e6",
-                        "version":  "0.50.3"
+                        "hash":  "fca8dabe4cbae671d061e2449d219b5567ee5846066d86d4bed064189b6697e4",
+                        "version":  "0.51.0"
                     },
     "mapicons":  {
-                     "hash":  "65ec2ee1689cbe2dc4bcb2a4d665677de5e435465fb74947e691be442c944760",
-                     "version":  "0.50.0"
+                     "hash":  "654961641373b0f9cc73d79733d7a3616f8c17716aa56876ed78ab3b2088ba6b",
+                     "version":  "0.51.0"
                  },
     "movers":  {
                    "hash":  "3861436044c0190bb488f911d50e299f6ad3a69a6c0ba08d5485d9f030cab198",
