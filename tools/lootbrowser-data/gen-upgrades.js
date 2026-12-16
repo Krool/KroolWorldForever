@@ -27,7 +27,8 @@
 //   class and faction limit and zone, vendors' factions.
 //
 // Left out: content Forever has not opened (common.js CLOSED_MAPS, CLOSED_NPCS; a quest in a closed zone; the
-// Zandalar Tribe and Brood of Nozdormu, whose standing comes only from closed raids), classic honor rank gear
+// Zandalar Tribe and Brood of Nozdormu, whose standing comes only from closed raids; Classic guesses that lead into
+// closed raids another way, and the Frozen Rune crafts: "closed content the lists do not name"), classic honor rank gear
 // (Forever's quartermasters sell only the Premier versions: ATT's .nyi/pvp gear.lua), random-suffix items (the
 // tab scores the base item, which has no stats), quests not yet in the game (<NYI>), and any item left with no
 // source.
@@ -156,7 +157,8 @@ function Source(p, itemSide, groups) {
     case "d": {
       if (p.length !== 6) throw new Error("dungeon source shape: " + p.join("^"));
       // A Classic-only boss chance on a world drop is the boss's share of the world-drop pool: a world drop.
-      if (classicOnly(p[5]) && groups.includes("w")) return { kind: "w", side: itemSide, text: "", map: 0, pct: 0 };
+      // (classic: Classic data only, like k, but not written: the window says nothing of it on a world drop.)
+      if (classicOnly(p[5]) && groups.includes("w")) return { kind: "w", side: itemSide, text: "", map: 0, pct: 0, classic: true };
       return { kind: "d", side: itemSide, boss: p[2], inst: +p[1], map: 0, pct: num(p[3]), k: classicOnly(p[5]) };
     }
     case "m":
@@ -166,7 +168,7 @@ function Source(p, itemSide, groups) {
     }
     case "w":
       if (p.length !== 4) throw new Error("world source shape: " + p.join("^"));
-      return { kind: "w", side: itemSide, text: "", map: 0, pct: 0 };
+      return { kind: "w", side: itemSide, text: "", map: 0, pct: 0, classic: classicOnly(p[3]) };
     case "x":
       if (p.length !== 4) throw new Error("container source shape: " + p.join("^"));
       return { kind: "x", side: itemSide, text: p[2], map: 0, pct: 0, k: classicOnly(p[3]) };
@@ -205,7 +207,7 @@ if (Object.keys(prof).length !== CLASSES.length) throw new Error("ns.prof has cl
 
 // ---------------------------------------------------------------- Forever's items
 const items = C.loadItems(build); // Item and ItemSparse; no fetch: the CSVs are cached
-const { columns, rows } = load();
+const { columns, rows, loadLoot } = load();
 C.fillFromClassic(items, columns, rows);
 const sh = items.sparseHead;
 const jLv = C.col(sh, "RequiredLevel"), jInv = C.col(sh, "InventoryType"), jAC = C.col(sh, "AllowableClass");
@@ -258,6 +260,127 @@ const quests = new Map();
     const choice = [1, 2, 3, 4, 5, 6].map((i) => +r[qc["rewchoiceitemid" + i]]).filter((x) => x > 0);
     const rew = [1, 2, 3, 4].map((i) => +r[qc["rewitemid" + i]]).filter((x) => x > 0);
     quests.set(+r[qc.entry], { title: r[qc.title], min: +r[qc.minlevel], side: raceSide(+r[qc.requiredraces]), classes: +r[qc.requiredclasses], closed: closedAreas.has(+r[qc.zoneorsort]), rewards: [...choice, ...rew] });
+  }
+}
+
+// ---------------------------------------------------------------- closed content the lists do not name
+// CLOSED_MAPS, CLOSED_NPCS and a quest's zone missed other ways into closed content (fixed 0.50.2: the Four
+// Horsemen Chest's rings, Molten Core and Ahn'Qiraj trash drops, Zul'Gurub's Paragons of Power, The Perfect
+// Poison, The Changing of Paths and the Frozen Rune crafts were listed). So, from classic-db:
+// - a creature or chest whose every spawn is in a closed map is closed (closedCreature, closedObject);
+// - an item whose every spawned creature or chest drop is closed, and that no vendor sells or container holds, is
+//   a closed drop (Frozen Rune, the Primal Hakkari pieces, Venoxis's Venom Sac);
+// - a quest is closed when it asks for more standing than a player starts with in a CLOSED_FACTIONS reputation,
+//   asks for a closed drop, only closed creatures or chests give it, or it follows such a quest (closedBy);
+// - a piece a FROZEN_RUNE_PATTERNS pattern teaches needs Frozen Runes (frozenCrafts).
+// The first three close only a source no one has seen in Forever (k): the data's Classic guesses.
+const spawnMaps = new Map(); // creature -> Set(map)
+const goMaps = new Map(); // gameobject -> Set(map)
+{
+  const addTo = (m, id, map) => (m.get(id) || m.set(id, new Set()).get(id)).add(map);
+  const c = columns("creature");
+  const mapOfGuid = new Map();
+  for (const r of rows("creature")) {
+    mapOfGuid.set(+r[c.guid], +r[c.map]);
+    if (+r[c.id]) addTo(spawnMaps, +r[c.id], +r[c.map]);
+  }
+  const se = columns("creature_spawn_entry");
+  for (const r of rows("creature_spawn_entry")) {
+    const m = mapOfGuid.get(+r[se.guid]);
+    if (m !== undefined) addTo(spawnMaps, +r[se.entry], m);
+  }
+  const g = columns("gameobject");
+  for (const r of rows("gameobject")) addTo(goMaps, +r[g.id], +r[g.map]);
+}
+const allClosed = (maps) => !!maps && maps.size > 0 && [...maps].every((m) => CLOSED_MAPS.has(m));
+const closedCreature = (npc) => CLOSED_NPCS.has(npc) || allClosed(spawnMaps.get(npc));
+const chestsByName = new Map(); // chest name -> [entry]
+const chestLoot = new Map(); // chest entry -> its loot template
+{
+  const gt = columns("gameobject_template");
+  for (const r of rows("gameobject_template")) {
+    if (+r[gt.type] !== 3 || !(+r[gt.data1] > 0)) continue;
+    chestLoot.set(+r[gt.entry], +r[gt.data1]);
+    (chestsByName.get(r[gt.name]) || chestsByName.set(r[gt.name], []).get(r[gt.name])).push(+r[gt.entry]);
+  }
+}
+const closedObject = (name) => {
+  const spawned = (chestsByName.get(name) || []).filter((e) => goMaps.has(e));
+  return spawned.length > 0 && spawned.every((e) => allClosed(goMaps.get(e)));
+};
+const closedDrop = new Set();
+{
+  const ref = loadLoot("reference_loot_template");
+  const dropsOf = (tpl, entry, depth, out) => {
+    for (const row of tpl.get(entry) || []) {
+      if (row.minOrRef < 0) {
+        if (depth < 8) dropsOf(ref, -row.minOrRef, depth + 1, out);
+      } else out.add(row.item);
+    }
+    return out;
+  };
+  const open = new Set(), shut = new Set();
+  const note = (found, closed) => {
+    for (const it of found) (closed ? shut : open).add(it);
+  };
+  const cl = loadLoot("creature_loot_template");
+  const ct = columns("creature_template");
+  for (const r of rows("creature_template")) {
+    const e = +r[ct.entry], lid = +r[ct.lootid];
+    if (lid && spawnMaps.has(e)) note(dropsOf(cl, lid, 0, new Set()), closedCreature(e));
+  }
+  const gl = loadLoot("gameobject_loot_template");
+  for (const [e, lid] of chestLoot) if (goMaps.has(e)) note(dropsOf(gl, lid, 0, new Set()), allClosed(goMaps.get(e)));
+  const il = loadLoot("item_loot_template");
+  for (const entry of il.keys()) note(dropsOf(il, entry, 0, new Set()), false);
+  const v = columns("npc_vendor");
+  for (const r of rows("npc_vendor")) open.add(+r[v.item]);
+  for (const it of shut) if (!open.has(it)) closedDrop.add(it);
+  for (const it of [22682, 19717, 22216]) if (!closedDrop.has(it)) throw new Error(`closed drops: ${it} (Frozen Rune, Primal Hakkari Armsplint, Venoxis's Venom Sac) should be one`);
+}
+// Standing a character starts with in each CLOSED_FACTIONS reputation (Brood of Nozdormu Hated, Zandalar Tribe Neutral).
+const FACTION_START = new Map([
+  [270, 0],
+  [910, -42000],
+]);
+{
+  const qc = columns("quest_template");
+  for (const k of ["prevquestid", "requiredminrepfaction", "requiredminrepvalue", "reqitemid1"]) if (qc[k] === undefined) throw new Error("quest_template lacks " + k);
+  const why = new Map(), prev = new Map();
+  for (const r of rows("quest_template")) {
+    const q = +r[qc.entry];
+    prev.set(q, Math.abs(+r[qc.prevquestid]));
+    const fac = +r[qc.requiredminrepfaction];
+    const need = [1, 2, 3, 4].map((i) => +r[qc["reqitemid" + i]]).find((it) => closedDrop.has(it));
+    if (CLOSED_FACTIONS.has(fac) && +r[qc.requiredminrepvalue] > FACTION_START.get(fac)) why.set(q, CLOSED_FACTIONS.get(fac) + " standing");
+    else if (need) why.set(q, "needs item " + need);
+  }
+  const givers = new Map(); // quest -> [ Set(map) ]
+  for (const [t, maps] of [["creature_questrelation", spawnMaps], ["gameobject_questrelation", goMaps]]) {
+    const c = columns(t);
+    for (const r of rows(t)) (givers.get(+r[c.quest]) || givers.set(+r[c.quest], []).get(+r[c.quest])).push(maps.get(+r[c.id]));
+  }
+  for (const [q, g] of givers) if (!why.has(q) && g.every(allClosed)) why.set(q, "given in a closed raid");
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [q, p] of prev) {
+      if (p && !why.has(q) && why.has(p)) {
+        why.set(q, "follows quest " + p);
+        grew = true;
+      }
+    }
+  }
+  for (const [q, w] of why) if (quests.has(q)) quests.get(q).closedBy = w;
+}
+const frozenCrafts = new Set();
+{
+  const byName = new Map();
+  for (const [id, it] of items) if (it.name) (byName.get(it.name) || byName.set(it.name, []).get(it.name)).push(id);
+  for (const p of C.FROZEN_RUNE_PATTERNS) {
+    const m = ((items.get(p) || {}).name || "").match(/^(?:Pattern|Plans): (.+)$/);
+    const made = m ? byName.get(m[1]) || [] : [];
+    if (made.length === 0) throw new Error(`FROZEN_RUNE_PATTERNS: no item made by ${p} (${(items.get(p) || {}).name})`);
+    for (const id of made) frozenCrafts.add(id);
   }
 }
 
@@ -625,6 +748,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     if (s.kind === "q") {
       const q = quests.get(s.quest);
       if (q && q.closed) return bump("closedQuest"), false;
+      if (q && q.closedBy && s.k) return bump("closedQuestNeeds"), false;
       if (NYI.test(s.text)) return bump("nyiQuest"), false;
       if (q && !s.side && q.side) s.side = q.side;
       if (q && q.classes) s.classes = q.classes;
@@ -632,6 +756,11 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     }
     if (s.kind === "d" && (CLOSED_MAPS.has(s.inst) || s.closed)) return bump("closedBoss"), false;
     if ((s.kind === "m" || s.kind === "R") && CLOSED_NPCS.has(s.npc)) return bump("closedCreature"), false;
+    // A creature no spawn row places (a summon: Molten Core's Flamewaker Elite) is closed when the item is a closed drop.
+    if ((s.kind === "m" || s.kind === "R") && s.k && (closedCreature(s.npc) || (!spawnMaps.has(s.npc) && closedDrop.has(id)))) return bump("closedCreatureSpawns"), false;
+    if (s.kind === "o" && s.k && closedObject(s.text)) return bump("closedObject"), false;
+    if (s.kind === "w" && s.classic && closedDrop.has(id)) return bump("closedWorldDrop"), false;
+    if (s.kind === "c" && frozenCrafts.has(id)) return bump("frozenRuneCraft"), false;
     if (s.kind === "r" && s.closed) return bump("closedReputation"), false;
     // Forever sells no honor rank gear: a rank (ForeverDB's guess from the name, or Classic's vendor) is no source.
     if (s.kind === "p" && s.rank) return bump("rankSource"), false;

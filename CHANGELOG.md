@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.50.2
+
+- **Loot Browser's Upgrades lists only gear you can get.** 85 items from raids Forever has not opened got
+  in another way and are gone: the Four Horsemen Chest's rings, Molten Core and Ahn'Qiraj trash drops,
+  Zul'Gurub's Paragons of Power, The Perfect Poison, the Ahn'Qiraj rings, Atiesh, the Ring of the Eternal
+  Flame and the Frozen Rune crafts (Glacial, Polar, Icy Scale, Icebane).
+- **Upgrades counts hit only up to the hit cap.** Your hit comes from the game, as the character sheet
+  adds it, and hit past 8% (16% for spells) now counts for nothing. Spec weights value hit highly below the
+  cap: 20 hit was worth 155 points by Retribution's or Enhancement's weights, even for a player already
+  capped. An item's tooltip now shows how much of the gain each stat gives, and how much of its hit
+  counts when the cap cuts it.
+
 ## 0.50.1
 
 - **Quest Trash: an item the next quest still carries is kept.** Ruzzgot's Shipment read "Can be

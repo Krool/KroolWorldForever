@@ -74,8 +74,9 @@ for (const [id, name] of C.CLOSED_FACTIONS) {
 // leatherworking.lua: listed with no seller), the Icebane plans from the client (ATT has only their spells,
 // blacksmithing.lua and naxxramas.lua). The pieces they make are in ATT's "crafted items/06 - Added With
 // Naxxramas.lua" and naxxramas.lua, both commented out, and classic-db names no seller. No other item on the tab
-// has a source that asks for Frozen Runes. Each must be on the tab (a missing one throws).
-const FROZEN_RUNE_PATTERNS = new Set([22684, 22685, 22686, 22687, 22692, 22694, 22695, 22696, 22697, 22698, 22703, 22704, 22705]);
+// has a source that asks for Frozen Runes. Each must be on the tab (a missing one throws). The list is common.js's
+// (gen-upgrades leaves out the pieces they make).
+const FROZEN_RUNE_PATTERNS = C.FROZEN_RUNE_PATTERNS;
 
 // The battleground factions: PvP's tab.
 const PVP_FACTIONS = new Set([

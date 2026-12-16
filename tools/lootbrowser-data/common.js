@@ -205,5 +205,9 @@ const CLOSED_FACTIONS = new Map([
   [910, "Brood of Nozdormu"],
 ]);
 const CLOSED_NOTE = "Not in Forever yet: Forever has not opened it.";
+// The 13 Naxxramas frost patterns and plans (Glacial, Polar, Icy Scale, Icebane): the crafts they teach need Frozen
+// Runes (22682), which only Naxxramas gives. Where the ids come from: gen-factions.js. The Factions tab closes the
+// patterns; Upgrades leaves out what they make.
+const FROZEN_RUNE_PATTERNS = new Set([22684, 22685, 22686, 22687, 22692, 22694, 22695, 22696, 22697, 22698, 22703, 22704, 22705]);
 
-module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_FACTIONS, CLOSED_NOTE };
+module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_FACTIONS, CLOSED_NOTE, FROZEN_RUNE_PATTERNS };

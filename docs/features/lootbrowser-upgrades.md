@@ -79,6 +79,27 @@ of 1,065 crit items give 14 per old 1%). The same weights for every class: the c
 makes it yours. The gain is the item's score minus the score of what it would replace (for Finger and
 Trinket the lower of the two; an empty slot scores 0).
 
+**Hit counts up to the cap (0.50.2).** Owner, 2026-12-16: "are you overcalculating hit? i see mask of unforgiven
+with 151 points higher but i dont see why". Forever's Mask of the Unforgiven is 13 Stamina, 14 crit rating, 20 hit
+rating and 6 defense (ForeverDB's Gear.lua). The units were right: WoWSims for Forever counts 10 hit rating and 14
+crit rating to 1% (`base_stats_auto_gen.go`), as Upgrades does. The weight was the trouble: a spec's hit weight is
+its worth below the cap (WoWSims measured Arms and Fury 2H at the 8% cap: "Hit is its value below it"), so 20 hit
+came to 155 points by Retribution's or Enhancement's weights (7.76 and 7.7 a point) whatever hit the player had.
+Now:
+- Your hit comes from the game as Forever's character sheet adds it (`PaperDollFrameStats.lua`, Camelot):
+  `GetCombatRatingBonus(CR_HIT_MELEE)` + `GetHitModifier()`, ranged for a hunter, spell
+  (`CR_HIT_SPELL`, `GetSpellHitModifier`) when the weights are a caster's or a healer's, or the stats picked
+  lead with spell damage or healing. The rating 1% takes is `GetCombatRating / GetCombatRatingBonus`, else 10.
+  When the game cannot say (an error, a secret), the hit on your worn gear stands in, without talents.
+- The cap: 8% for melee and ranged (WoWSims' number), 16% for spells (Classic's spell cap against a raid boss).
+  The room a slot has is the cap less your hit without the slot's item; the candidate and what you wear there
+  each count their hit only up to it (two hands share it). So swapping one hit piece for another past the cap
+  gains nothing for hit, and a piece whose hit would pass the cap counts only the part below it.
+- An item's tooltip splits the gain by stat ("Hit: 20 (you have 0), +155"), and says how much of its hit counts
+  when the cap cuts it ("Your hit is 7.0% and the cap 8%: 10 of its 20 hit counts.").
+- Not done: the cap against same-level creatures (5% for melee in Classic), which levelling meets more often
+  than a raid boss; weapon skill; Forever's own per-class cap text (`CR_<CLASS>_HIT_CAP_TOOLTIP`, a client string).
+
 ## Spec weights (0.47.0)
 
 Owner, 2026-12-13: "add another meta sort category on loot that looks at dominant tree and uses like something
@@ -117,8 +138,8 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
   its tooltip.
 - **What it cannot count:** haste, expertise, armor penetration, spell penetration, block value, health per 5,
   feral skill and the sim's physical damage bonus (each spec's tooltip lists its own). Haste and expertise are
-  on 4 and 8 of Forever's items (ItemSparse). Hit counts in full, though past the cap (8% melee) it is worth
-  next to nothing. A hunter's ranged AP items count as AP (melee plus ranged weight), and each school's spell
+  on 4 and 8 of Forever's items (ItemSparse). Hit counted in full until 0.50.2; it now counts only below the cap
+  (The score, above). A hunter's ranged AP items count as AP (melee plus ranged weight), and each school's spell
   damage at the sim's worth for it (0.47.2: see the Equip lines above); dodge's weight stands for Dodge,
   Parry, Block.
 - **The data:** `node tools\lootbrowser-data\gen-specweights.js <commit>` writes `SpecWeights.lua` from the
@@ -234,6 +255,22 @@ only from closed raids); honor rank gear (Forever's quartermasters sell only Pre
 RequiredPVPRank, and ForeverDB's rank sources, which are guesses from the name); random-suffix items (the
 client scores the base item, which has no stats); quests marked not in the game; an item left with no source.
 A boss chance from Classic's data on an item ForeverDB calls a world drop becomes a world drop.
+
+Closed content the lists do not name (0.50.2; owner, 2026-12-16: "i see a bunch of loot in loot browser i cant
+get like four horseman or aq gear"). ForeverDB's Classic guesses (`k`) reached closed raids other ways: the Four
+Horsemen Chest (an object source), Molten Core's Flamewaker and Ahn'Qiraj's Qiraji Lasher (creature drops),
+Zul'Gurub's Paragons of Power and The Heart of Hakkar, The Perfect Poison, The Path of the Protector and The
+Changing of Paths (quests in open zones), Naxxramas' Ring of the Eternal Flame (a world drop), and the Frozen Rune
+crafts (Glacial, Polar, Icy Scale, Icebane). gen-upgrades now reads classic-db for them ("closed content the lists
+do not name" in the generator): a creature or chest every spawn of which is in a closed map; an item whose every
+spawned creature or chest drop is closed and that no vendor sells or container holds (a closed drop: Frozen Rune,
+the Primal Hakkari pieces, the venom sacs); a quest that asks for more Brood of Nozdormu or Zandalar Tribe standing
+than a character starts with, asks for a closed drop, is given only in a closed raid, or follows such a quest; a
+summoned creature (no spawn row) when the item is a closed drop. These close only `k` sources, never one ForeverDB
+saw in Forever. The pieces `FROZEN_RUNE_PATTERNS` (common.js, shared with gen-factions) teach are matched by name
+("Pattern: Glacial Vest" makes Glacial Vest): Forever teaches them through other spell ids than Classic's.
+85 items left the list at 71427 (6,914 to 6,829), all from those raids; nothing else changed. The suite checks
+that none of their sources is back and that Mask of the Unforgiven stays.
 
 Shape: `ns.TabData.upgrades = { build, col, colTip, search, note, credits, prof, src, items, info }`.
 `src[n]` is a source string `<side><kind><text>[^<uiMap>[^<chance>[^k]]]`; `info[id]` is

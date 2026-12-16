@@ -70,6 +70,20 @@ do
 		end
 	end
 	check("no source in content Forever has not opened", closed, 0)
+	-- Closed raids reached another way (0.50.2, owner: "i see a bunch of loot in loot browser i cant get like four
+	-- horseman or aq gear"): a chest or creature only a closed raid has, a quest that needs a closed raid's drop or
+	-- standing, a craft that needs Frozen Runes.
+	local leaks = {}
+	for _, s in ipairs(d.src) do
+		for _, w in ipairs({ "Four Horsemen Chest", "Flamewaker", "Qiraji Lasher", "Paragons of Power", "The Perfect Poison", "The Changing of Paths", "The Heart of Hakkar", "Atiesh" }) do
+			if s:find(w, 1, true) then
+				leaks[#leaks + 1] = s
+			end
+		end
+	end
+	check("...nor one a closed raid stands behind (Four Horsemen Chest, Paragons of Power...)", table.concat(leaks, ", "), "")
+	check("...so no Seal of the Damned, Ritssyn's Ring of Chaos, Glacial Vest or Ring of the Eternal Flame", (d.info[23025] or d.info[21836] or d.info[22652] or d.info[23237]) == nil, true)
+	check("...while open gear stays: Mask of the Unforgiven", d.info[13404] ~= nil, true)
 	check("no honor rank source (Forever sells only Premier gear)", rank, 0)
 	local zephras = 0
 	for _, s in ipairs(d.src) do
@@ -118,9 +132,11 @@ do
 	add(900015, "3Test Helm Rare", "29;;1;403;0;;", "-RFernfeather^2521")
 	add(900020, "3Test Two-Hander", "29;;17;201;0;;", "-mBig Thing")
 	add(900021, "3Test One-Hander", "29;;13;200;0;;", "-mSmall Thing")
+	add(900040, "3Test Bracers Hit", "29;;9;401;0;;", "-wHit") -- the hit cap (0.50.2)
 	d.items[900100], d.items[900103], d.items[900104] = "2Worn Helm", "2Old Axe", "2Old Shield"
+	d.items[900041] = "2Worn Bracers Hit"
 
-	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900016] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true, [900015] = true }
+	local Loaded = { [900001] = true, [900002] = true, [900003] = true, [900004] = true, [900005] = true, [900006] = true, [900007] = true, [900009] = true, [900016] = true, [900010] = true, [900100] = true, [900101] = true, [900102] = true, [900011] = true, [900012] = true, [900013] = true, [900020] = true, [900021] = true, [900103] = true, [900104] = true, [900015] = true, [900040] = true, [900041] = true }
 	local Stats = {
 		[900015] = { ITEM_MOD_STAMINA_SHORT = 8 },
 		[900001] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_STAMINA_SHORT = 5, RESISTANCE0_NAME = 200 },
@@ -145,6 +161,8 @@ do
 		[900102] = { ITEM_MOD_INTELLECT_SHORT = 1 },
 		[900103] = { ITEM_MOD_STRENGTH_SHORT = 5, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5 },
 		[900104] = { ITEM_MOD_STAMINA_SHORT = 6 },
+		[900040] = { ITEM_MOD_HIT_RATING_SHORT = 20, ITEM_MOD_CRIT_RATING_SHORT = 14 },
+		[900041] = { ITEM_MOD_HIT_RATING_SHORT = 10 },
 	}
 	local Worn = { [1] = 900100, [5] = 900101, [11] = 900102 }
 	local Tips = {
@@ -501,6 +519,77 @@ do
 	click(f.mid, "Attack Power")
 	Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 	click(f.mid, "From Your Gear")
+
+	-- ------------------------------------------------------------ hit counts up to the cap (0.50.2)
+	-- Owner: "are you overcalculating hit? i see mask of unforgiven with 151 points higher but i dont see why". Test
+	-- Bracers Hit give 20 hit and 14 crit. Your hit comes from the game as Forever's character sheet adds it.
+	local Hit = { bonus = 0, mod = 0, rating = 0 }
+	CR_HIT_MELEE, CR_HIT_RANGED, CR_HIT_SPELL = 6, 7, 8
+	function GetCombatRatingBonus(cr)
+		return cr == 6 and Hit.bonus or 0
+	end
+	function GetCombatRating(cr)
+		return cr == 6 and Hit.rating or 0
+	end
+	function GetHitModifier()
+		return Hit.mod
+	end
+	function GetRangedHitModifier()
+		return 0
+	end
+	function GetSpellHitModifier()
+		return 0
+	end
+	local function bracers()
+		return rowWith(f.right, "29 Test Bracers Hit")
+	end
+	ns.db.up.guess, ns.db.up.weights, ns.db.up.stats, ns.db.up.slot = false, nil, { hit = true, crit = true }, "wrist"
+	ns.RefreshWindow()
+	check("hit: none yet, so all 20 count (20 x 1.5 + 14 = +44)", plain(bracers().right.text), "+44")
+	do
+		local text = flat(bracers().entry.lines)
+		check("...its tooltip splits the gain by stat", text:find("Hit: 20 (you have 0), +30", 1, true) ~= nil and text:find("Critical Strike: 14 (you have 0), +14", 1, true) ~= nil, true)
+		check("...and says nothing of the cap while all of it counts", text:find("the cap", 1, true), nil)
+	end
+	Hit.bonus, Hit.mod, Hit.rating = 5, 2, 50 -- 5% from 50 rating, 2% from talents
+	ns.RefreshWindow()
+	check("7% hit: 1% more reaches the cap, so 10 count (10 x 1.5 + 14 = +29)", plain(bracers().right.text), "+29")
+	do
+		local text = flat(bracers().entry.lines)
+		check("...the tooltip says why", text:find("Your hit is 7.0% and the cap 8%: 10 of its 20 hit counts.", 1, true) ~= nil, true)
+		check("...and the hit line counts only that", text:find("Hit: 20 (you have 0), +15", 1, true) ~= nil, true)
+	end
+	Hit.bonus, Hit.mod, Hit.rating = 7, 2, 70
+	ns.RefreshWindow()
+	check("9% hit: the hit counts nothing, the crit still does (+14)", plain(bracers().right.text), "+14")
+	ns.db.up.stats = { hit = true }
+	ns.RefreshWindow()
+	check("...so for hit alone they are no upgrade", bracers(), nil)
+	-- What the slot wears leaves with it: 8% with the worn bracers' 10, 7% without.
+	Worn[9] = 900041
+	Hit.bonus, Hit.mod, Hit.rating = 6, 2, 60
+	ns.RefreshWindow()
+	check("swapping 10 hit for 20 at the cap gains nothing", bracers(), nil)
+	Hit.bonus, Hit.mod, Hit.rating = 4, 2, 40
+	ns.RefreshWindow()
+	check("...below it, the 10 more count (+15)", plain(bracers().right.text), "+15")
+	Worn[9] = nil
+	Hit.bonus, Hit.mod, Hit.rating = 5, 2, 40 -- 8 rating to 1%: 7% is 56 of the cap's 64
+	ns.RefreshWindow()
+	check("the rating 1% takes comes from the game (8 of the 20 count, +12)", plain(bracers().right.text), "+12")
+	ns.db.up.stats = { sd = true, hit = true }
+	ns.RefreshWindow()
+	check("a caster's hit is spell hit, under its own 16% cap: all 20 count (+30)", plain(bracers().right.text), "+30")
+	ns.db.up.stats = { hit = true }
+	GetHitModifier = function()
+		return Secret()
+	end
+	local okHit = pcall(ns.RefreshWindow)
+	check("a secret hit modifier does not error", okHit, true)
+	check("...your gear's hit stands in (none worn: all 20 count, +30)", plain(bracers().right.text), "+30")
+	GetCombatRatingBonus, GetCombatRating, GetHitModifier, GetRangedHitModifier, GetSpellHitModifier = nil, nil, nil, nil, nil
+	CR_HIT_MELEE, CR_HIT_RANGED, CR_HIT_SPELL = nil, nil, nil
+	ns.db.up.slot = "head"
 
 	-- ------------------------------------------------------------ equip effects from the data
 	ns.db.up.guess, ns.db.up.weights, ns.db.up.stats = false, nil, { ap = true }

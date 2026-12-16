@@ -143,6 +143,17 @@ local RAW = {
 local TAKE_MAX = { ap = true, crit = true, hit = true, mp5 = true }
 -- An "Equip:" line in percent, in rating (what Forever's items give for 1%).
 local PER_PCT = { crit = 14, hit = 10, dodge = 12, parry = 15, block = 10 }
+-- Hit counts only up to the cap (0.50.2): the spec weights are what a point is worth below it (WoWSims measured Arms
+-- and Fury 2H on gear at the 8% cap, "Hit is its value below it"), and past it a point is worth nothing. In percent:
+-- 8 for melee and ranged, as WoWSims says; 16 for spells, Classic's spell cap against a raid boss.
+local HIT_CAP = { melee = 8, ranged = 8, spell = 16 }
+-- Your hit, as Forever's character sheet adds it (PaperDollFrameStats.lua, Camelot):
+-- GetCombatRatingBonus(CR_HIT_*) + the kind's modifier (talents, buffs).
+local HIT_API = {
+	melee = { cr = "CR_HIT_MELEE", mod = "GetHitModifier" },
+	ranged = { cr = "CR_HIT_RANGED", mod = "GetRangedHitModifier" },
+	spell = { cr = "CR_HIT_SPELL", mod = "GetSpellHitModifier" },
+}
 
 -- What the guess picks for a class whose gear gives it nothing to go on yet (a new character).
 local CLASS_STATS = {
@@ -611,6 +622,71 @@ local function Worn(equip)
 	return w or nil
 end
 
+-- A number a game function returns, or nil (missing, an error, a secret).
+local function Num(f, ...)
+	if type(f) ~= "function" then
+		return nil
+	end
+	local ok, v = pcall(f, ...)
+	if ok and not Secret(v) and type(v) == "number" then
+		return v
+	end
+	return nil
+end
+
+-- Your hit of one kind now, in percent, and the rating one percent takes; nil when the game cannot say.
+local function HitNow(kind)
+	local api = HIT_API[kind]
+	local cr = _G[api.cr]
+	if type(cr) ~= "number" then
+		return nil
+	end
+	local bonus, mod = Num(GetCombatRatingBonus, cr), Num(_G[api.mod])
+	if not bonus or not mod then
+		return nil
+	end
+	local rating = Num(GetCombatRating, cr)
+	local per = (rating and rating > 0 and bonus > 0) and rating / bonus or PER_PCT.hit
+	return bonus + mod, per
+end
+
+-- How much hit gear can still add: { kind, capPct, pct, cap, now } (cap and now in rating), or nil when the
+-- chosen stats do not score hit. The kind follows the weights' unit (spell for casters and healers), else the
+-- stats picked; a hunter's is ranged. When the game cannot say, your gear's hit stands in (talents then missed).
+local function HitState(ctx, W, chosen)
+	if not chosen.hit then
+		return nil
+	end
+	local kind = ctx.token == "HUNTER" and "ranged" or "melee"
+	if W then
+		if W.spec.unit == "Spell Damage" or W.spec.unit == "Healing" then
+			kind = "spell"
+		end
+	elseif (chosen.sd or chosen.heal) and not (chosen.str or chosen.agi or chosen.ap) then
+		kind = "spell"
+	end
+	local pct, per = HitNow(kind)
+	if not pct then
+		local n = 0
+		for _, e in ipairs(EQUIP_IDS) do
+			local w = Worn(e)
+			n = n + (w and w.stats.hit or 0)
+		end
+		pct, per = n / PER_PCT.hit, PER_PCT.hit
+	end
+	return { kind = kind, capPct = HIT_CAP[kind], pct = pct, cap = HIT_CAP[kind] * per, now = pct * per }
+end
+
+-- The hit a slot can still use, in rating: the cap less what you have without the slot's item (its hit, wornHit).
+-- nil: hit counts in full (not scored, or no state).
+local function HitRoom(wornHit)
+	local h = S.hit
+	if not h then
+		return nil
+	end
+	return math.max(0, h.cap - (h.now - (wornHit or 0)))
+end
+
 -- The zone a map id names (cached; "" when the game cannot say).
 local function Zone(map)
 	if not map or map == 0 then
@@ -1027,8 +1103,8 @@ end
 -- weights' { key = worth per point }, where weapon damage is worth dps in the main hand, dpsOff in the off hand
 -- and dpsRanged in the ranged slot (slotKey: the slot the item goes in).
 -- One school's damage: spec weights with schools (sdFire = ...) weigh each, as WoWSims does; otherwise Spell
--- Damage counts the largest of your spells' schools (SchoolPart).
-local function Score(stats, chosen, slotKey)
+-- Damage counts the largest of your spells' schools (SchoolPart). room: the hit that counts (HitRoom), nil for all.
+local function Score(stats, chosen, slotKey, room)
 	local t = 0
 	local weighed = false
 	for key, on in pairs(chosen) do
@@ -1043,7 +1119,11 @@ local function Score(stats, chosen, slotKey)
 					w = chosen.dpsRanged or 0
 				end
 			end
-			t = t + w * stats[key]
+			local v = stats[key]
+			if key == "hit" and room then
+				v = math.min(v, room)
+			end
+			t = t + w * v
 		elseif SCHOOL_BY_KEY[key] and type(on) == "number" then
 			weighed = true
 			t = t + on * (stats[key] or 0)
@@ -1086,13 +1166,15 @@ local function WornName(w)
 	return name ~= "" and name or "what you wear"
 end
 
--- What a candidate must beat: { score, stats, name }. The lower of a pair of slots (rings, trinkets); a
--- two-hander takes the main and off hand together.
+-- What a candidate must beat: { score, stats, name, room }. The lower of a pair of slots (rings, trinkets); a
+-- two-hander takes the main and off hand together. room: the hit a candidate for the slot can use (HitRoom).
 local function Base(slot, inv, chosen)
 	if slot.key == "main" and inv == TWO_HAND then
 		local m, o = Worn(16), Worn(17)
+		local mHit = m and m.stats.hit or 0
 		if not o then
-			return { score = m and Score(m.stats, chosen, "main") or 0, stats = m and m.stats, name = m and WornName(m) }
+			local room = HitRoom(mHit)
+			return { score = m and Score(m.stats, chosen, "main", room) or 0, stats = m and m.stats, name = m and WornName(m), room = room }
 		end
 		local stats = {}
 		for _, w in ipairs({ m or { stats = {} }, o }) do
@@ -1100,16 +1182,19 @@ local function Base(slot, inv, chosen)
 				stats[k] = (stats[k] or 0) + v
 			end
 		end
-		-- Each hand at its own worth: an off-hand weapon's damage counts as off-hand damage.
-		local score = (m and Score(m.stats, chosen, "main") or 0) + Score(o.stats, chosen, "off")
-		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o) }
+		-- Each hand at its own worth: an off-hand weapon's damage counts as off-hand damage. The hands share the room.
+		local room = HitRoom(mHit + (o.stats.hit or 0))
+		local left = room and math.max(0, room - math.min(mHit, room))
+		local score = (m and Score(m.stats, chosen, "main", room) or 0) + Score(o.stats, chosen, "off", left)
+		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room }
 	end
 	local best
 	for _, e in ipairs(slot.equip) do
 		local w = Worn(e)
-		local sc = w and Score(w.stats, chosen, slot.key) or 0
+		local room = HitRoom(w and w.stats.hit)
+		local sc = w and Score(w.stats, chosen, slot.key, room) or 0
 		if not best or sc < best.score then
-			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil }
+			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room }
 		end
 	end
 	return best
@@ -1172,7 +1257,7 @@ local function CountUpgrades(slot, lo, hi, ctx, chosen, budget)
 		if c then
 			seen = seen + 1
 			bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
-			if Score(c, chosen, slot.key) - bases[rec.inv].score > 0.0001 then
+			if Score(c, chosen, slot.key, bases[rec.inv].room) - bases[rec.inv].score > 0.0001 then
 				n = n + 1
 			end
 		end
@@ -1308,7 +1393,7 @@ local function SpecLines(spec, w, twoHand)
 		lines[#lines + 1] = spec.note
 	end
 	if (w.hit or 0) > 0 then
-		lines[#lines + 1] = "Hit is worth this much below the hit cap (8% for melee), and next to nothing past it: these weights count it in full."
+		lines[#lines + 1] = "Hit is worth this much below the hit cap (8% for melee and ranged, 16% for spells) and nothing past it: Upgrades counts only the hit an item adds under the cap, from your hit now."
 	end
 	if spec.schools then
 		lines[#lines + 1] = ("One school's spell damage counts only for %s spells."):format(SchoolNames(spec.schools))
@@ -1455,18 +1540,38 @@ local function MidRows(up, kit, L, source, shares, ctx, W, chosen)
 end
 
 -- The per-stat lines of an item's tooltip: what it gives for each stat you chose, and what you have there.
-local function ItemLines(rec, stats, base, gain, wearLv, W, chosen)
+-- One stat's part of a score (a STATS key but Spell Damage, which counts by school): how a gain splits by stat.
+local function StatScore(key, stats, chosen, slotKey, room)
+	if not stats or not stats[key] or key == "sd" then
+		return 0
+	end
+	return Score({ [key] = stats[key] }, { [key] = chosen[key], dpsOff = chosen.dpsOff, dpsRanged = chosen.dpsRanged }, slotKey, room)
+end
+
+local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
 	local lines = {}
 	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
 	if W then
 		lines[#lines + 1] = ("In points of %s, by %s's weights."):format(W.spec.unit, W.spec.name)
 	end
 	lines[#lines + 1] = base.name and ("Compared with " .. base.name .. ".") or "Compared with an empty slot."
+	-- Each stat, and its part of the gain (0.50.2: "i see mask of unforgiven with 151 points higher but i dont see why").
 	for _, st in ipairs(STATS) do
 		local v, b = stats[st.key], base.stats and base.stats[st.key]
 		if (v and v ~= 0) or (b and b ~= 0) then
-			lines[#lines + 1] = { ("%s: %s (you have %s)"):format(st.name, Fmt(v or 0), Fmt(b or 0)), 0.8, 0.8, 0.8 }
+			local text = ("%s: %s (you have %s)"):format(st.name, Fmt(v or 0), Fmt(b or 0))
+			if chosen[st.key] and st.key ~= "sd" then
+				local part = StatScore(st.key, stats, chosen, slotKey, base.room) - StatScore(st.key, base.stats, chosen, slotKey, base.room)
+				if math.abs(part) >= 0.05 then
+					text = text .. (", %s%s"):format(part >= 0 and "+" or "", Fmt(part))
+				end
+			end
+			lines[#lines + 1] = { text, 0.8, 0.8, 0.8 }
 		end
+	end
+	local h = S.hit
+	if h and (stats.hit or 0) > 0 and base.room and stats.hit > base.room then
+		lines[#lines + 1] = { ("Your hit is %.1f%% and the cap %d%%: %s of its %s hit counts."):format(h.pct, h.capPct, Fmt(base.room), Fmt(stats.hit)), 1, 0.82, 0 }
 	end
 	for _, sc in ipairs(SCHOOLS) do
 		local v, b = stats[sc.key], base.stats and base.stats[sc.key]
@@ -1525,7 +1630,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows, W)
 		end
 		bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
 		local base = bases[rec.inv]
-		local gain = Score(stats, chosen, slot.key) - base.score
+		local gain = Score(stats, chosen, slot.key, base.room) - base.score
 		if gain > 0.0001 then
 			scored[#scored + 1] = { rec = rec, stats = stats, gain = gain, base = base, wear = math.max(wear, rec.lv) }
 		end
@@ -1547,7 +1652,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows, W)
 		local id = e.rec.id
 		local owned = ns.Owned(id)
 		local srcs = SourceLines(e.rec)
-		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear, W, chosen)
+		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear, W, chosen, slot.key)
 		all[#all + 1] = "From:"
 		for _, s in ipairs(srcs) do
 			if s.k then
@@ -1670,7 +1775,7 @@ end
 -- The tab's three lists and what to say when the right one is empty (Window.lua lays them out).
 function ns.RefreshUpgrades(frame, query)
 	Watch()
-	S.worn, S.profs, S.hide, S.tree = nil, nil, nil, nil
+	S.worn, S.profs, S.hide, S.tree, S.hit = nil, nil, nil, nil, nil
 	local kit = ns.WindowKit()
 	local d = D()
 	frame.left.title:SetText("Slots")
@@ -1696,6 +1801,7 @@ function ns.RefreshUpgrades(frame, query)
 		end
 		chosen = up.stats
 	end
+	S.hit = HitState(ctx, W, chosen)
 	local right = {}
 	local good, waiting, total, slot, band = RightRows(up, kit, ctx, query, chosen, right, W)
 	frame.right.title:SetText(("%s, %s"):format(slot.name, band.name:lower()))
