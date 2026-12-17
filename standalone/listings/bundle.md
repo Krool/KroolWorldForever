@@ -53,7 +53,7 @@ Nothing here deletes, sells, loots or picks anything by itself. Least Valuable's
 - Kill Value shows nothing inside instances: the game hides creature data from addons there.
 - Reagent Uses, Sayge's Fortune and Setups list your characters. /kw chars leaves a bank alt out.
 
-**Found a bug, or want something added?** Comment on this page, or open an issue on [GitHub](https://github.com/Krool/KroolWorldForever/issues). For a bug, type /kw errors in game and include what it prints.
+**Found a bug, or want something added?** Comment on this page, or open an issue on [GitHub](https://github.com/Krool/KroolWorldForever/issues). For a bug, type /kw errors in game and include what it prints. To tell the developer what you think, click Send Feedback in the /kw hub (or type /kw feedback) and copy the link it shows.
 
 Open source (GPL-3.0): https://github.com/Krool/KroolWorldForever
 

@@ -140,6 +140,7 @@ Optional companions:
 | `/kw search [words]` | Open the hub with its search box, searching those words |
 | `/kw list` | List the features and whether each is on |
 | `/kw errors` | List the errors the addon caught (`/kw errors clear` empties the list) |
+| `/kw feedback` | Show the feedback link to copy into your browser (the hub's Send Feedback button does the same) |
 | `/kw <feature>` | Open that feature's window, or its settings (`questtrash`, `killvalue`, `setups`, `rares`, `disenchant`, `camp`, `skillup`, `fortune`, `leastvaluable`, `rewardvalue`, `fishing`, `reagents`, `movers`, `transports`, `lootbrowser`) |
 | `/kw <feature> on` / `off` | Turn one feature on or off |
 | `/kw chars` | Your characters, with a Track box each (untracked ones are left out of every character list) |
@@ -481,7 +482,8 @@ On by default: yes. Toggle: `/kwf lootbrowser on|off`. Commands: `/kwloot, /loot
 **Has it been tested in the live game?** Yes: it has run on the live game since launch on
 Nov 4, 2026. Report anything odd as a
 [GitHub issue](https://github.com/Krool/KroolWorldForever/issues) or a comment on the CurseForge page, with what
-`/kw errors` prints.
+`/kw errors` prints. To send an idea or a complaint, use the Send Feedback button in the `/kw` hub (or
+`/kw feedback`): it shows a link to copy into your browser.
 
 **Where do Kill Value's numbers come from?** A vanilla 1.12 loot baseline (cmangos classic-db), blended
 with the drop rates you record yourself as you loot. Forever has rebalanced some loot, so creatures

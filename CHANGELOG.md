@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.53.0
+
+- **Send Feedback from the hub.** A "Send Feedback" button in the `/kw` hub's title bar (or `/kw feedback`)
+  opens a small window with a link to the feedback page. The game cannot open a browser, so the link is
+  selected for you: press Ctrl+C (Cmd+C on a Mac) and paste it into your browser. Escape closes it.
+
 ## 0.52.0
 
 - **Kill Value: enemies show what they are immune to.** Under an enemy's name, "Immune:" lists each school

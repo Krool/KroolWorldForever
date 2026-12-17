@@ -783,6 +783,48 @@ do
 	root.SetGeneral("minimap", false)
 end
 
+-- ---------------------------------------------------------------- feedback window
+
+do
+	check("no feedback window before it is asked for", root.FeedbackFrame(), nil)
+	check("the hub has a Send Feedback button", type(hub.feedback), "table")
+	hub.feedback.scripts.OnClick(hub.feedback)
+	local fb = root.FeedbackFrame()
+	check("the button opens the feedback window", type(fb) == "table" and fb:IsShown(), true)
+	check("Escape closes it (it is a special frame)", tostring(UISpecialFrames[#UISpecialFrames]):find("Feedback", 1, true) ~= nil, true)
+	check("the link preselects this addon", root.FEEDBACK_URL, "https://krool.github.io/feedback.html?for=kw-forever")
+	check("the hint says to copy", fb.hint.text, "Press Ctrl+C to copy")
+	-- a stand-in edit box that records what the handlers do to it
+	local typed = { text = "changed", set = nil, highlighted = 0 }
+	function typed:GetText()
+		return self.text
+	end
+	function typed:SetText(t)
+		self.text = t
+		self.set = t
+	end
+	function typed:HighlightText()
+		self.highlighted = self.highlighted + 1
+	end
+	fb.box.scripts.OnTextChanged(typed)
+	check("typing in the box puts the link back", typed.text, root.FEEDBACK_URL)
+	check("...and keeps it selected", typed.highlighted, 1)
+	local before = typed.highlighted
+	fb.box.scripts.OnTextChanged(typed)
+	check("the link itself is left as it is", typed.set, root.FEEDBACK_URL)
+	check("...still selected", typed.highlighted, before + 1)
+	fb.box.scripts.OnEscapePressed(fb.box)
+	check("Escape in the box closes the window", fb:IsShown(), false)
+	capture(function()
+		SlashCmdList.KROOLWORLDFOREVER("feedback")
+	end)
+	check("/kw feedback opens it again", fb:IsShown(), true)
+	capture(function()
+		SlashCmdList.KROOLWORLDFOREVER("feedback")
+	end)
+	check("/kw feedback again closes it", fb:IsShown(), false)
+end
+
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then
 	error(failures .. " check(s) failed")

@@ -18,6 +18,12 @@ local BOTTOM = 66 -- the two button rows under the cards
 local CARD_TEXT = 246 -- a card's width less its blurb's: the icon on the left, the switch and buttons on the right
 local MIN_H = -TOP + 30 + 2 * (CARD_H + GAP) + BOTTOM -- two cards at least
 local hub -- built on first open
+local feedback -- the copy-link window, built on first open
+
+-- The feedback page; ?for= preselects this addon. WoW addons cannot open a browser or make a request,
+-- so the window holds the link for the player to copy.
+local FEEDBACK_URL = "https://krool.github.io/feedback.html?for=kw-forever"
+root.FEEDBACK_URL = FEEDBACK_URL
 
 -- How many cards fit a screen `screenHeight` UI units tall (768 at the default UI scale), leaving
 -- the hub's own top and bottom (128: two button rows) and a 40 unit margin. At least three.
@@ -302,6 +308,16 @@ local function Build()
 	hub.divider = UI.Divider(hub, W - 84)
 	hub.divider:SetPoint("TOPLEFT", 68, -58)
 
+	-- In the title bar, left of the close button: the footer has no room beside the cards' buttons.
+	hub.feedback = UI.Button(hub, "Send Feedback", 100, function()
+		root.OpenFeedback()
+	end)
+	hub.feedback:SetHeight(20)
+	hub.feedback:SetPoint("TOPRIGHT", -28, -3)
+	UI.Tip(hub.feedback, function()
+		return "Send Feedback", { "Tell the developer what you think. Shows a link to copy into your browser (/kw feedback)." }
+	end)
+
 	hub.version = UI.Text(hub, "GameFontDisableSmall")
 	hub.version:SetPoint("BOTTOMLEFT", 14, 10)
 	local v = Version()
@@ -411,6 +427,68 @@ function root.OpenSearch(text)
 	if hub.search.SetFocus then
 		hub.search:SetFocus()
 	end
+end
+
+-- The copy-link window: the link in a read-only edit box, selected and focused. Text typed into it
+-- is put back, so the link stays whole. Plain frames only: nothing here is protected, so it opens
+-- in combat too.
+local function BuildFeedback()
+	local f = UI.Window(root.ID.prefix .. "Feedback", "Send feedback", 460, 190)
+	f.intro = UI.Text(f, "GameFontHighlight")
+	f.intro:SetPoint("TOPLEFT", 68, -34)
+	f.intro:SetWidth(380)
+	f.intro:SetJustifyH("LEFT")
+	f.intro:SetText("Open this link in your browser to tell the developer what you think:")
+	f.box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+	f.box:SetSize(370, 24)
+	f.box:SetPoint("TOPLEFT", 74, -80)
+	f.box:SetAutoFocus(false)
+	f.box:SetFontObject(ChatFontNormal or GameFontHighlight)
+	f.box:SetText(FEEDBACK_URL)
+	f.box:SetScript("OnTextChanged", function(self)
+		if self:GetText() ~= FEEDBACK_URL then
+			self:SetText(FEEDBACK_URL) -- read-only: put the link back
+		end
+		self:HighlightText()
+	end)
+	f.box:SetScript("OnEscapePressed", function()
+		f:Hide()
+	end)
+	f.box:SetScript("OnEnterPressed", function(self)
+		self:HighlightText()
+	end)
+	f.box:SetScript("OnEditFocusGained", function(self)
+		self:HighlightText()
+	end)
+	f.hint = UI.Text(f, "GameFontDisableSmall")
+	f.hint:SetPoint("TOPLEFT", f.box, "BOTTOMLEFT", -6, -6)
+	f.hint:SetText((IsMacClient and IsMacClient()) and "Press Cmd+C to copy" or "Press Ctrl+C to copy")
+	f.close = UI.Button(f, "Close", 90, function()
+		f:Hide()
+	end)
+	f.close:SetPoint("BOTTOM", 0, 14)
+	-- Hidden by Escape, the Close button, /kw feedback or the X: never leave the keyboard in the box.
+	f:HookScript("OnHide", function()
+		f.box:ClearFocus()
+	end)
+	f:HookScript("OnShow", function()
+		f.box:SetText(FEEDBACK_URL)
+		f.box:SetFocus()
+		f.box:HighlightText()
+	end)
+	return f
+end
+
+-- Opens the feedback window, or closes it when it is open.
+function root.OpenFeedback()
+	if not feedback then
+		feedback = BuildFeedback()
+	end
+	feedback:SetShown(not feedback:IsShown())
+end
+
+function root.FeedbackFrame()
+	return feedback
 end
 
 function root.HubFrame()
