@@ -17,6 +17,8 @@
 //             Reminder's Data.lua says which those are.
 //             The aura can be on the use spell or on a spell it sets off: many of Forever's foods
 //             eat through a trigger aura (Slitherskin Mackerel, Smoked Desert Dumplings).
+//   ARROWS, BULLETS  ammunition (item class 6, subclass 2 and 3) with its required level, and
+//             AMMO_NAMES their English names. Quivers and ammo pouches are read in game (class 11).
 // Items named "Deprecated ..." are left out.
 //
 // Source: wago.tools db2 CSVs for the given build, read from tools/killvalue-data/cache/<build>
@@ -175,8 +177,28 @@ for (const f of found) {
   if (f.drink) drinks.set(f.id, level);
   if (f.food) foods.set(f.id, level);
 }
-if (reagents.length < 20 || drinks.size < 15 || foods.size < 60) {
-  throw new Error(`only ${reagents.length} reagent spells, ${drinks.size} drinks and ${foods.size} foods: wrong tables?`);
+// ------------------------------------------------------------------ ammunition
+
+// Projectiles (item class 6): subclass 2 arrows, 3 bullets, each with its required level. Test and
+// creature-only rows ("Test Arrow", "Monster - Fire Arrow", "Fast Test Ammo") and the deprecated ones
+// (spelled "Depricated" on two) are left out.
+const arrows = new Map();
+const bullets = new Map();
+for (const it of table("Item", ["ID", "ClassID", "SubclassID"])) {
+  if (it.ClassID !== "6") continue;
+  const id = +it.ID;
+  const name = itemName(id);
+  if (!name || /^(Deprecated|Depricated|Monster)\b|\bTest\b/.test(name)) continue;
+  const level = +((sparse.get(id) || {}).RequiredLevel || 0);
+  if (it.SubclassID === "2") arrows.set(id, level);
+  else if (it.SubclassID === "3") bullets.set(id, level);
+}
+
+if (reagents.length < 20 || drinks.size < 15 || foods.size < 60 || arrows.size < 8 || bullets.size < 8) {
+  throw new Error(
+    `only ${reagents.length} reagent spells, ${drinks.size} drinks, ${foods.size} foods, ` +
+      `${arrows.size} arrows and ${bullets.size} bullets: wrong tables?`
+  );
 }
 
 // ------------------------------------------------------------------ write
@@ -215,10 +237,21 @@ out += "\t},\n";
 out += "\tFOODS = {\n";
 out += rows(ids(foods), 8, (id) => `[${id}]=${foods.get(id)},`);
 out += "\t},\n";
+out += "\t-- Ammunition: item = required level. Arrows for bows and crossbows, bullets for guns.\n";
+out += "\tARROWS = {\n";
+out += rows(ids(arrows), 8, (id) => `[${id}]=${arrows.get(id)},`);
+out += "\t},\n";
+out += "\tBULLETS = {\n";
+out += rows(ids(bullets), 8, (id) => `[${id}]=${bullets.get(id)},`);
+out += "\t},\n";
+out += "\t-- Their English names (the fallback while the item is not cached).\n";
+out += "\tAMMO_NAMES = {\n";
+out += rows([...ids(arrows), ...ids(bullets)], 1, (id) => `[${id}] = ${lua(itemName(id))},`);
+out += "\t},\n";
 out += "}\n";
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, out);
 console.log(
   `wrote ${path.relative(process.cwd(), OUT)}: ${reagents.length} reagent spells (${names.size} reagents), ` +
-    `${drinks.size} drinks, ${foods.size} foods`
+    `${drinks.size} drinks, ${foods.size} foods, ${arrows.size} arrows, ${bullets.size} bullets`
 );

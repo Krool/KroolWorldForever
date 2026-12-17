@@ -274,7 +274,7 @@
       "key": "supplies",
       "folder": "KW_SuppliesCheck",
       "title": "KW Supplies Check",
-      "notes": "Warns as you leave town, and at flight masters, when your bags are short of a reagent your spells use (Ankh, Fish Oil, Soul Shards), water, buff food or an item you add. At a vendor that sells one, it says which.",
+      "notes": "Warns as you leave town, and at flight masters, when your bags are short of a reagent your spells use (Ankh, Fish Oil, Soul Shards), arrows or bullets, water, buff food or an item you add. At a vendor that sells one, it says which.",
       "iconTexture": "133439",
       "category": "Interface Enhancements",
       "features": ["Supplies"],

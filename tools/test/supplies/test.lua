@@ -78,6 +78,9 @@ local function Reset()
 	ns.db.sound, ns.db.chat = "chime", false
 	Clock = Clock + 100000
 	ns.ResetSession()
+	wipe(Worn)
+	wipe(BagSlots)
+	ns.db.ammo = true
 	FireEvent("MERCHANT_CLOSED")
 	FireEvent("PLAYER_ENTERING_WORLD")
 end
@@ -455,6 +458,86 @@ ns.db.chars["Old-Alt"] = { need = {}, skip = {}, custom = { [LINEN] = 5 } }
 root.ForgetChar("Old-Alt")
 check("forgetting a character drops its lists", ns.db.chars["Old-Alt"], nil)
 
+-- ---------------------------------------------------------------- ammo (0.56.0)
+
+local BOW, GUN, THROWN, QUIVER, POUCH = 2504, 2508, 2947, 7371, 7372
+local ROUGH, RAZOR, LIGHT_SHOT, HEAVY_SHOT = 2512, 3030, 2516, 2519
+ItemClass[BOW], ItemSub[BOW] = 2, 2
+ItemClass[GUN], ItemSub[GUN] = 2, 3
+ItemClass[THROWN], ItemSub[THROWN] = 2, 16
+ItemClass[QUIVER], ItemSub[QUIVER] = 11, 2
+ItemClass[POUCH], ItemSub[POUCH] = 11, 3
+local function AmmoLine()
+	for _, l in ipairs(ns.Lines(true)) do
+		if l.key == "ammo" then
+			return l
+		end
+	end
+	return nil
+end
+
+check("ammo on by default", db.ammo, true)
+check("data: Rough Arrow is an arrow anyone can fire", D.ARROWS[ROUGH], 1)
+check("data: Heavy Shot is a bullet at 10", D.BULLETS[HEAVY_SHOT], 10)
+check("data: no test arrows", D.ARROWS[2103], nil)
+Reset()
+Player.classFile = "WARRIOR"
+check("no ranged weapon: no ammo line", AmmoLine(), nil)
+Worn[18] = THROWN
+check("a thrown weapon takes no ammo", AmmoLine(), nil)
+Worn[18] = BOW
+local a = AmmoLine()
+check("a warrior's bow: an Arrows line", a and a.label, "Arrows")
+check("...wanting one stack without a quiver", a and a.need, 200)
+check("...short with none", a and ns.IsShort(a), true)
+BagCount[ROUGH] = 150
+check("150 arrows: short of a stack", ns.IsShort(AmmoLine()), true)
+BagCount[ROUGH] = 200
+check("a full stack: stocked", ns.IsShort(AmmoLine()), false)
+BagCount[RAZOR] = 400
+Player.level = 20
+check("arrows above your level do not count", AmmoLine().have, 200)
+Player.level = 55
+check("...and do once you can fire them", AmmoLine().have, 600)
+BagCount[RAZOR] = nil
+BagCount[LIGHT_SHOT] = 1000
+check("bullets do not count for a bow", AmmoLine().have, 200)
+Worn[20], BagSlots[1] = QUIVER, 14
+a = AmmoLine()
+check("a 14-slot quiver: wants it full", a.need, 2800)
+check("...200 of 2800 is short", ns.IsShort(a), true)
+BagCount[ROUGH] = 2601
+check("less than a stack missing: stocked", ns.IsShort(AmmoLine()), false)
+BagCount[ROUGH] = 2600
+check("a whole stack missing: short", ns.IsShort(AmmoLine()), true)
+Worn[21], BagSlots[2] = POUCH, 10
+check("an ammo pouch holds no arrows", AmmoLine().room, 2800)
+Worn[18] = GUN
+a = AmmoLine()
+check("a gun: a Bullets line", a.label, "Bullets")
+check("...the pouch is its room", a.need, 2000)
+check("...counting bullets only", a.have, 1000)
+ns.SetNeed("ammo", 1000)
+check("set to five stacks", ns.Need("ammo"), 1000)
+ns.SetNeed("ammo", 1050)
+check("...rounded to a stack", ns.Need("ammo"), 1000)
+ns.SetNeed("ammo", 50)
+check("...at least one stack", ns.Need("ammo"), 200)
+ns.SetNeed("ammo", 2000)
+check("set to the pouch's own: it follows the pouch again", ns.Mine().need.ammo, nil)
+BagCount[LIGHT_SHOT] = 400
+LeaveTown()
+check("leaving town short of bullets: the card", has(CardText(), "Bullets (400 of 2000)"), true)
+ns.HideCard()
+Merchant = { LIGHT_SHOT, HEAVY_SHOT }
+FireEvent("MERCHANT_SHOW")
+check("vendor: the best shot it sells, in whole stacks", has(CardText(), "Heavy Shot: 8 stacks"), true)
+FireEvent("MERCHANT_CLOSED")
+ns.SetWatched("ammo", false)
+check("Ammo off: the option", db.ammo, false)
+check("...the line stays in the window, off", AmmoLine().off, true)
+check("...and is never short", has(Keys(ns.Short()), "ammo"), false)
+Reset()
 -- ---------------------------------------------------------------- off
 
 Reset()

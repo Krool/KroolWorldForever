@@ -40,11 +40,13 @@ end
 
 local function Step(row, dir)
 	local step = (type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) and 5 or 1
+	step = step * (row.line and row.line.step or 1) -- ammo: a stack at a time
 	ns.SetNeed(row.key, ns.Need(row.key) + dir * step)
 	ns.RefreshWindow()
 end
 
 local WHAT = {
+	ammo = "Arrows or bullets for the bow, crossbow or gun you wear, usable at your level. It wants enough to fill the quivers and ammo pouches you wear (200 a slot), else one stack, and warns once a whole stack is missing.",
 	water = "Any drink you can use at your level counts.",
 	buff = "Any food with a Well Fed buff you can eat at your level counts.",
 	food = "Any food you can eat at your level counts.",
@@ -69,6 +71,9 @@ local function RowTip(row)
 		GameTooltip:AddLine("Used by: " .. table.concat(line.spells, ", "), 0.6, 0.8, 1, true)
 	end
 	GameTooltip:AddLine(("In your bags: %d. Wanted: %d."):format(line.have, line.need), 1, 1, 1, true)
+	if line.kind == "ammo" then
+		GameTooltip:AddLine(line.room and line.room > 0 and ("The quivers and pouches you wear hold %d."):format(line.room) or "No quiver or ammo pouch for it: one stack.", 0.7, 0.7, 0.7, true)
+	end
 	GameTooltip:Show()
 end
 
@@ -125,6 +130,9 @@ local function Row(content, i)
 	row.minus:SetPoint("RIGHT", row.plus, "LEFT", -2, 0)
 	for _, b in ipairs({ row.plus, row.minus }) do
 		UI.Tip(b, function()
+			if row.line and row.line.kind == "ammo" then
+				return "How Many You Want", { "A stack (200) at a time; Shift-click: 5 stacks. Warns once a whole stack is missing." }
+			end
 			return "How Many You Want", { "Warns when your bags hold fewer. Shift-click: 5 at a time." }
 		end)
 	end
@@ -152,11 +160,11 @@ local function Fill(row, line)
 	row.icon:SetDesaturated(line.off)
 	local spells = line.spells and ("  " .. GREY .. table.concat(line.spells, ", ") .. "|r") or ""
 	row.name:SetText((line.off and GREY or "") .. line.label .. (line.off and "|r" or "") .. spells)
-	local short = line.have < line.need
+	local short = ns.IsShort(line)
 	local color = line.off and GREY or (short and RED or GREEN)
 	row.count:SetText(color .. line.have .. " / " .. line.need .. "|r")
-	UI.Enable(row.minus, not line.off and line.need > 1)
-	UI.Enable(row.plus, not line.off and line.need < ns.MAX_NEED)
+	UI.Enable(row.minus, not line.off and line.need > (line.min or 1))
+	UI.Enable(row.plus, not line.off and line.need < (line.max or ns.MAX_NEED))
 	row.remove:SetShown(line.kind == "custom")
 end
 
@@ -224,7 +232,7 @@ function ns.RefreshWindow(force)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", 0, -4 - (i - 1) * ROW_H)
 		row:Show()
-		if not line.off and line.have < line.need then
+		if not line.off and ns.IsShort(line) then
 			short = short + 1
 		end
 	end

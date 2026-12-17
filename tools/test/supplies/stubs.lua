@@ -53,3 +53,27 @@ ShiftDown = false
 function IsShiftKeyDown()
 	return ShiftDown
 end
+
+-- Ammo (0.56.0): what is worn (Worn[slot]: 18 the ranged slot, 20-23 the four bags), each item's
+-- subclass (ItemSub; its class is questtrash's ItemClass) and a worn bag's slots (BagSlots[bag]).
+Worn = {}
+ItemSub = {}
+BagSlots = {}
+function GetInventoryItemID(_, slot)
+	return Worn[slot]
+end
+local baseInstant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id)
+	local a, b, c, d, e, class, sub = baseInstant(id)
+	if a == nil then
+		return nil
+	end
+	return a, b, c, d, e, class, ItemSub[id] or sub
+end
+C_Container.ContainerIDToInventoryID = function(bag)
+	return 19 + bag
+end
+local baseSlots = C_Container.GetContainerNumSlots
+C_Container.GetContainerNumSlots = function(bag)
+	return BagSlots[bag] or baseSlots(bag)
+end

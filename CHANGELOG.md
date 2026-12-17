@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.56.0
+
+- **Supplies Check: arrows and bullets.** With a bow, crossbow or gun in your ranged slot (warriors and rogues
+  too), Supplies Check counts your arrows or bullets usable at your level. It wants enough to fill the quivers
+  and ammo pouches you wear (200 a slot), else one stack, and warns once a whole stack is missing, so a quiver a
+  few shots from full stays quiet. At a vendor the card names its best ammo for your level and how many stacks to
+  buy. In the window, - and + move a stack at a time (Shift: 5 stacks). An Ammo setting turns it off.
+
 ## 0.55.0
 
 - **Loot Browser: a minimap button.** Click it to open or close the Loot Browser, right-click for its settings,

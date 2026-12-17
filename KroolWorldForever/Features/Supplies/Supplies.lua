@@ -1,9 +1,9 @@
 -- Supplies Check: as you walk out of a town (or an inn's rest area), and as a flight map opens, a
 -- small card names what your bags are short of: the reagent a spell you know uses (Ankh for
 -- Reincarnation, Fish Oil for Water Walking, Soul Shards, Symbols, Runes, Candles, Powders,
--- Seeds), water on a class with mana, buff food, plain food (off by default), and any item you
--- add yourself. At a vendor that sells one of them, the card says which. Advice only: it never
--- buys, uses or moves anything.
+-- Seeds), arrows or bullets for a bow or gun, water on a class with mana, buff food, plain food
+-- (off by default), and any item you add yourself. At a vendor that sells one of them, the card
+-- says which. Advice only: it never buys, uses or moves anything.
 --
 -- Each thing it checks is a "line": a key, the items that count for it, how many you have and how
 -- many you want (1 unless you raise it). A line is short when you have fewer than you want.
@@ -31,9 +31,22 @@ ns.SHOWN = 4 -- entries on the card; the rest are "and N more" (its tooltip list
 
 -- Classes whose power is mana: water is checked for these.
 local MANA = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = true, PRIEST = true, SHAMAN = true, WARLOCK = true }
--- What a line shows when nothing for it is in the bags: Refreshing Spring Water, Tough Hunk of Bread.
+-- What a line shows when nothing for it is in the bags: Refreshing Spring Water, Tough Hunk of Bread,
+-- Rough Arrow, Light Shot.
 local WATER_ITEM, FOOD_ITEM = 159, 4540
+local ARROW_ITEM, BULLET_ITEM = 2512, 2516
 local BUFF_ICON = 136000 -- Spell_Misc_Food (Food Reminder's)
+
+-- Ammunition (0.56.0; owner: "arrows?", "know what kind of bow/gun you are using", "if you have a quiver
+-- or bandolier equipped", "a reasonable check for warriors / rogues too"). Any character whose ranged
+-- slot holds a bow, crossbow or gun: arrows or bullets usable at its level. It wants a full quiver or
+-- ammo pouch of that kind (its slots times a stack), else one stack, and warns once a whole stack is
+-- missing. Every arrow and bullet stacks to 200 (ItemSparse.Stackable, build 1.60.1.71427).
+ns.AMMO_STACK = 200
+ns.AMMO_MAX = 40 * ns.AMMO_STACK
+local RANGED_SLOT = 18
+local FIRES = { [2] = "arrow", [18] = "arrow", [3] = "bullet" } -- weapon (class 2) subclass: bow, crossbow, gun
+local HOLDS = { [2] = "arrow", [3] = "bullet" } -- container (class 11) subclass: quiver, ammo pouch
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) == true
@@ -108,7 +121,55 @@ function ns.ItemName(id, fallback)
 	if name and name ~= "" then
 		return name
 	end
-	return fallback or (ns.Data.NAMES[id]) or ("item " .. tostring(id))
+	return fallback or ns.Data.NAMES[id] or ns.Data.AMMO_NAMES[id] or ("item " .. tostring(id))
+end
+
+-- An item's class and subclass (GetItemInfoInstant: no cache needed), or nil.
+local function ClassOf(id)
+	if type(id) ~= "number" or not (C_Item and C_Item.GetItemInfoInstant) then
+		return nil
+	end
+	local ok, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, id)
+	if not ok then
+		return nil
+	end
+	return Plain(class, "number"), Plain(sub, "number")
+end
+
+-- What the ranged slot fires: "arrow" (a bow or crossbow), "bullet" (a gun), or nil.
+function ns.AmmoKind()
+	local id = Plain(Call(GetInventoryItemID, "player", RANGED_SLOT), "number")
+	local class, sub = ClassOf(id)
+	return class == 2 and FIRES[sub] or nil
+end
+
+-- How many rounds the quivers or ammo pouches you wear for this kind hold: their slots times a stack.
+function ns.AmmoRoom(kind)
+	local C = C_Container
+	if not kind or type(C) ~= "table" then
+		return 0
+	end
+	local room = 0
+	for bag = 1, type(NUM_BAG_SLOTS) == "number" and NUM_BAG_SLOTS or 4 do
+		local inv = Plain(Call(C.ContainerIDToInventoryID, bag), "number")
+		local class, sub = ClassOf(inv and Plain(Call(GetInventoryItemID, "player", inv), "number"))
+		if class == 11 and HOLDS[sub] == kind then
+			room = room + (Plain(Call(C.GetContainerNumSlots, bag), "number") or 0) * ns.AMMO_STACK
+		end
+	end
+	return room
+end
+
+local function AmmoClamp(n)
+	local stack = ns.AMMO_STACK
+	n = math.floor((tonumber(n) or stack) / stack + 0.5) * stack
+	return math.max(stack, math.min(ns.AMMO_MAX, n))
+end
+
+-- The rounds this character wants: what it set, else a full quiver or pouch, else one stack.
+local function AmmoAuto(kind)
+	local room = ns.AmmoRoom(kind or ns.AmmoKind())
+	return room > 0 and AmmoClamp(room) or ns.AMMO_STACK
 end
 
 local function ItemIcon(id)
@@ -148,6 +209,10 @@ end
 
 function ns.Need(key)
 	local mine = ns.Mine()
+	if key == "ammo" then
+		local set = tonumber(mine.need.ammo)
+		return set and AmmoClamp(set) or AmmoAuto()
+	end
 	local id = key:match("^c:(%d+)$")
 	if id then
 		return Clamp(mine.custom[tonumber(id)])
@@ -157,6 +222,11 @@ end
 
 function ns.SetNeed(key, n)
 	local mine = ns.Mine()
+	if key == "ammo" then
+		n = AmmoClamp(n)
+		mine.need.ammo = n ~= AmmoAuto() and n or nil -- the automatic amount follows the quiver you wear
+		return n
+	end
 	local id = key:match("^c:(%d+)$")
 	n = Clamp(n)
 	if id then
@@ -169,7 +239,7 @@ end
 
 -- A line on or off. Water, buff food and food are the options of those names; a reagent or an
 -- added item is this character's own.
-local OPTION_OF = { water = "water", buff = "buffFood", food = "food" }
+local OPTION_OF = { ammo = "ammo", water = "water", buff = "buffFood", food = "food" }
 function ns.SetWatched(key, on)
 	if OPTION_OF[key] then
 		root.SetOption(ns, OPTION_OF[key], on and true or false)
@@ -284,6 +354,24 @@ function ns.Lines(all)
 			Add(line, not db.reagents or mine.skip[line.key])
 		end
 	end
+	local ammo = ns.AmmoKind()
+	if ammo then
+		local items = ammo == "arrow" and ns.Data.ARROWS or ns.Data.BULLETS
+		local have, best = Sum(items, level)
+		Add({
+			key = "ammo",
+			kind = "ammo",
+			label = ammo == "arrow" and "Arrows" or "Bullets",
+			item = best,
+			icon = ItemIcon(best or (ammo == "arrow" and ARROW_ITEM or BULLET_ITEM)),
+			have = have,
+			items = items,
+			step = ns.AMMO_STACK, -- the window's - and + (Shift: 5 stacks)
+			min = ns.AMMO_STACK,
+			max = ns.AMMO_MAX,
+			room = ns.AmmoRoom(ammo),
+		}, not db.ammo)
+	end
 	if class and MANA[class] then
 		local have, best = Sum(ns.Data.DRINKS, level)
 		Add({ key = "water", kind = "water", label = "Water", item = best, icon = ItemIcon(best or WATER_ITEM), have = have }, not db.water)
@@ -309,15 +397,29 @@ function ns.Lines(all)
 	return out
 end
 
+-- Whether a line wants more: fewer than wanted. Ammo wanted past one stack is short only once a whole
+-- stack is missing, so a quiver a few shots from full does not warn.
+function ns.IsShort(line)
+	if line.kind == "ammo" and line.need > ns.AMMO_STACK then
+		return line.have <= line.need - ns.AMMO_STACK
+	end
+	return line.have < line.need
+end
+
 -- The lines that are on and short.
 function ns.Short(lines)
 	local out = {}
 	for _, line in ipairs(lines or ns.Lines()) do
-		if not line.off and line.have < line.need then
+		if not line.off and ns.IsShort(line) then
 			out[#out + 1] = line
 		end
 	end
 	return out
+end
+
+-- Whole stacks to buy for a short ammo line: what still fits, at least one.
+function ns.AmmoStacks(line)
+	return math.max(1, math.floor((line.need - line.have) / ns.AMMO_STACK))
 end
 
 -- "Ankh", or "Water (3 of 20)" when you want more than one.
@@ -676,6 +778,10 @@ function ns.CheckVendor()
 		if id then
 			local name = ns.ItemName(id)
 			local text = (line.kind == "reagent" or line.kind == "custom") and ns.Entry(line) or (name .. " " .. GREY .. "(" .. ns.Entry(line) .. ")|r")
+			if line.kind == "ammo" then
+				local stacks = ns.AmmoStacks(line)
+				text = ("%s: %d %s %s(%s)|r"):format(name, stacks, stacks == 1 and "stack" or "stacks", GREY, ns.Entry(line))
+			end
 			found[#found + 1] = { icon = ItemIcon(id) or line.icon, text = text }
 			new = new or not visit[line.key]
 			visit[line.key] = true
@@ -738,11 +844,11 @@ end
 
 ns.title = "Supplies Check"
 ns.description = "As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names "
-	.. "what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), water "
-	.. "on a class with mana, buff food, and any item you add. At a vendor that sells one of them, it says which. "
+	.. "what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows "
+	.. "or bullets for your bow or gun, water on a class with mana, buff food, and any item you add. At a vendor that sells one of them, it says which. "
 	.. "It never buys or uses anything for you."
 ns.icon = ns.ICON
-ns.blurb = "Warns before you leave town without reagents, water or food"
+ns.blurb = "Warns before you leave town without reagents, ammo, water or food"
 ns.options = {
 	{
 		key = "leaving",
@@ -771,6 +877,14 @@ ns.options = {
 		label = "Class Reagents",
 		tooltip = "Checks the reagents of the spells you know: Ankh for Reincarnation, Fish Oil for Water Walking, "
 			.. "Soul Shards, Symbols, Runes, Candles, Powders and Seeds.",
+		default = true,
+	},
+	{
+		key = "ammo",
+		type = "toggle",
+		label = "Ammo",
+		tooltip = "With a bow, crossbow or gun in your ranged slot, checks its arrows or bullets at your level: enough to "
+			.. "fill the quivers and ammo pouches you wear (200 a slot), else one stack. It warns once a whole stack is missing.",
 		default = true,
 	},
 	{
@@ -891,7 +1005,7 @@ end
 local function List()
 	ns:Print(ns.HubStatus())
 	for _, line in ipairs(ns.Lines(true)) do
-		local color = line.off and GREY or (line.have < line.need and RED or GREEN)
+		local color = line.off and GREY or (ns.IsShort(line) and RED or GREEN)
 		local spells = line.spells and (" " .. GREY .. table.concat(line.spells, ", ") .. "|r") or ""
 		print("  " .. root.UI.InlineIcon(line.icon, 14) .. " " .. color .. line.label .. " " .. line.have .. "/" .. line.need .. "|r" .. (line.off and (GREY .. " (off)|r") or "") .. spells)
 	end
@@ -977,6 +1091,9 @@ ns:RegisterEvent("TAXIMAP_OPENED", OnFlightMap)
 ns:RegisterEvent("MERCHANT_SHOW", OnVendorOpen)
 ns:RegisterEvent("MERCHANT_UPDATE", OnVendorUpdate)
 ns:RegisterEvent("MERCHANT_CLOSED", OnVendorClosed)
+ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function()
+	ns.RefreshWindow() -- a bow for a gun, or a quiver put on: the ammo line changes
+end)
 ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
 	ns.RefreshWindow()
 end)

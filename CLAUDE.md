@@ -273,7 +273,7 @@ before writing addon code.
   Dungeon Entrances' doors, from Forever's Map and LFGDungeons tables (same build check and cache;
   docs/features/entrances.md); `tools/flights-data/gen-data.js <build>` Flight Times' flight path
   lengths, from TaxiPath, TaxiPathNode and TaxiNodes (same build check and cache; docs/features/flights.md);
-  `tools/supplies-data/gen-data.js <build>` Supplies Check's class reagents, drinks and foods (same
+  `tools/supplies-data/gen-data.js <build>` Supplies Check's class reagents, drinks, foods and ammunition (same
   build check and cache; docs/features/supplies.md);
   `tools/lootbrowser-data/gen-data.js <build>` Loot Browser's
   instances, bosses, rares, trash, zone drops and chances (Dungeon Entrances' list plus classic-db,
