@@ -77,3 +77,37 @@ local baseSlots = C_Container.GetContainerNumSlots
 C_Container.GetContainerNumSlots = function(bag)
 	return BagSlots[bag] or baseSlots(bag)
 end
+
+-- Pet food, bandages and repairs (0.57.0): whether a pet is out (PetOut), its diet as the client names it
+-- (PetDiet) and its name; each worn slot's durability (Durability[slot] = { current, max }); whether the
+-- open vendor repairs (VendorRepairs). First Aid's and Poisons' ranks are questtrash's SkillRanks.
+PetOut, PetDiet, PetName = false, {}, "Fang"
+function UnitExists(unit)
+	if unit == "pet" then
+		return PetOut
+	end
+	return nil
+end
+function UnitName(unit)
+	if unit == "pet" and PetOut then
+		return PetName
+	end
+	return nil
+end
+C_PetInfo = {
+	GetPetFoodTypes = function()
+		return PetOut and PetDiet or {}
+	end,
+}
+Durability = {}
+function GetInventoryItemDurability(slot)
+	local d = Durability[slot]
+	if d then
+		return d[1], d[2]
+	end
+	return nil
+end
+VendorRepairs = false
+function CanMerchantRepair()
+	return VendorRepairs
+end

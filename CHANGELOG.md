@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.57.0
+
+- **Supplies Check: poisons, pet food, bandages and repairs.** Four new checks, each a setting, on at first, and
+  each shown only where it applies. A rogue who has learned Poisons is asked for poisons usable at their level.
+  A hunter is asked for food their pet eats, by the pet's own diet (read while it is out and kept for when it is
+  not); a vendor's card names its best meat, fish or other food for that diet. Anyone who knows First Aid is
+  asked for bandages their First Aid can use, not the battleground ones. And it warns when a piece of gear you
+  wear is worn below 50% (Repair Below: 25%, 50% or 75%), and a vendor that repairs says so. Poisons and pet
+  food want 10 at first and bandages 5; - and + change that per character. As before, a spell's reagent is
+  asked for only once you know the spell: a shaman without Reincarnation is never asked for an Ankh.
+
 ## 0.56.0
 
 - **Supplies Check: arrows and bullets.** With a bow, crossbow or gun in your ranged slot (warriors and rogues

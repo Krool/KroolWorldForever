@@ -30,6 +30,22 @@ What it checks, per character (`Lines()` in `Supplies.lua`):
 s.IsShort), so a nearly full quiver stays quiet. The window's - and + move a stack (Shift: 5); a
   set amount is kept, and setting it back to the quiver's own lets it follow the quiver again. A vendor
   card names its best ammo for your level and how many whole stacks fit.
+- **Poisons, pet food, bandages, repairs** (0.57.0; owner: "let it be customizable with the sensible things
+  included", "activate only at relevant levels so a shaman without reincarnate doesn't get notified"). Each
+  is an option, on at first, and shows only where it applies:
+  - Poisons: a rogue whose Poisons skill (C_SkillInfo, lines 40 and 2988) has a rank. Counts the data's
+    POISONS (made by the Poisons line, rogue-only; not Blinding Powder) at your level. Wants 10.
+  - Pet food: a hunter who has had a pet. While one is out, C_PetInfo.GetPetFoodTypes names its diet
+    (ItemPetFood's English names: Meat, Fish, Cheese, Bread, Fungus, Fruit) and UnitName("pet") its name,
+    kept as chars[key].pet for when it is not out (on UNIT_PET and every check). A client naming none of
+    them in English counts every kind. Counts PET_FOODS of those types usable at your level. Wants 10.
+    Not checked: whether a pet refuses food far below its level (classic's rule); not seen in game yet.
+  - Bandages: First Aid learned (lines 2942, Forever's, and 129). Counts BANDAGES your rank can use (the
+    battleground ones, whose spell needs an area, are left out). Wants 5.
+  - Repairs: the most worn piece you wear (GetInventoryItemDurability, slots 1-19) against Repair Below
+    (25, 50 or 75%; 50 at first). A vendor where CanMerchantRepair answers true says "Repair here".
+  - Reagents were already gated: a reagent's line needs a spell of it known (IsSpellKnown), so a shaman
+    without Reincarnation is never asked for an Ankh. Ammo needs a bow, crossbow or gun worn.
 - **Water** on a class with mana (druid, hunter, mage, paladin, priest, shaman, warlock): any drink
   usable at your level.
 - **Buff food**: Food Reminder's list (the standalone embeds Food Reminder for it).
@@ -61,7 +77,8 @@ Item, ItemSparse, ItemEffect, ItemXItemEffect and SpellEffect for drinks (aura 8
 aura 227, which sets off the eating spell), so the generator follows one trigger. It reads
 killvalue-data's cache, and reagents-data's for the skill and reagent tables. run.js fails until its
 build matches the allowlist's. Build 1.60.1.71427: 45 reagent spells (23 reagents), 61 drinks,
-252 foods, 9 arrows and 15 bullets (item class 6; test, creature and deprecated rows left out); every one of Food Reminder's 125 buff foods is a food or a drink here.
+252 foods, 9 arrows and 15 bullets (item class 6; test, creature and deprecated rows left out), 383 pet foods,
+12 bandages and 25 poisons; every one of Food Reminder's 125 buff foods is a food or a drink here.
 
 ## Commands
 
@@ -75,4 +92,5 @@ the window with.
 - The window: Ankh, Shiny Fish Scales and Fish Oil found as Reincarnation's, Water Breathing's and
   Water Walking's reagents (so `IsSpellKnown` answers for them), water wanted at 10, buff food at 5.
 - The flight-map card: "Flying out short on: Ankh, Fish Oil".
-- Not seen yet: the leaving-town card, the quiet hearth, and a vendor card; the ammo line (0.56.0).
+- Not seen yet: the leaving-town card, the quiet hearth, and a vendor card; the ammo line (0.56.0); pet food,
+  poisons, bandages and repairs (0.57.0).

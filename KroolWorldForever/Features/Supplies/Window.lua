@@ -46,6 +46,9 @@ local function Step(row, dir)
 end
 
 local WHAT = {
+	poisons = "Any of your poisons you can use at your level counts.",
+	bandage = "Any bandage your First Aid can use counts (not the battleground ones).",
+	repair = "The gear you wear, by its most worn piece. A vendor that repairs says so.",
 	ammo = "Arrows or bullets for the bow, crossbow or gun you wear, usable at your level. It wants enough to fill the quivers and ammo pouches you wear (200 a slot), else one stack, and warns once a whole stack is missing.",
 	water = "Any drink you can use at your level counts.",
 	buff = "Any food with a Well Fed buff you can eat at your level counts.",
@@ -62,7 +65,7 @@ local function RowTip(row)
 		pcall(GameTooltip.SetItemByID, GameTooltip, line.item)
 	else
 		GameTooltip:SetText(line.label, 1, 0.82, 0)
-		GameTooltip:AddLine(WHAT[line.kind] or "", 1, 1, 1, true)
+		GameTooltip:AddLine(line.what or WHAT[line.kind] or "", 1, 1, 1, true)
 		if line.item then
 			GameTooltip:AddLine("Best in your bags: " .. ns.ItemName(line.item), 0.7, 0.7, 0.7, true)
 		end
@@ -70,7 +73,11 @@ local function RowTip(row)
 	if line.spells then
 		GameTooltip:AddLine("Used by: " .. table.concat(line.spells, ", "), 0.6, 0.8, 1, true)
 	end
-	GameTooltip:AddLine(("In your bags: %d. Wanted: %d."):format(line.have, line.need), 1, 1, 1, true)
+	if line.kind == "repair" then
+		GameTooltip:AddLine(("Your most worn piece is at %d%%. It warns below %d%%: Repair Below, in the settings."):format(line.have, line.need), 1, 1, 1, true)
+	else
+		GameTooltip:AddLine(("In your bags: %d. Wanted: %d."):format(line.have, line.need), 1, 1, 1, true)
+	end
 	if line.kind == "ammo" then
 		GameTooltip:AddLine(line.room and line.room > 0 and ("The quivers and pouches you wear hold %d."):format(line.room) or "No quiver or ammo pouch for it: one stack.", 0.7, 0.7, 0.7, true)
 	end
@@ -162,7 +169,7 @@ local function Fill(row, line)
 	row.name:SetText((line.off and GREY or "") .. line.label .. (line.off and "|r" or "") .. spells)
 	local short = ns.IsShort(line)
 	local color = line.off and GREY or (short and RED or GREEN)
-	row.count:SetText(color .. line.have .. " / " .. line.need .. "|r")
+	row.count:SetText(color .. ns.CountText(line, " / ") .. "|r")
 	UI.Enable(row.minus, not line.off and line.need > (line.min or 1))
 	UI.Enable(row.plus, not line.off and line.need < (line.max or ns.MAX_NEED))
 	row.remove:SetShown(line.kind == "custom")

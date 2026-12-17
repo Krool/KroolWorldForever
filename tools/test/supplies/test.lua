@@ -80,7 +80,11 @@ local function Reset()
 	ns.ResetSession()
 	wipe(Worn)
 	wipe(BagSlots)
-	ns.db.ammo = true
+	wipe(Durability)
+	wipe(SkillRanks)
+	PetOut, PetDiet, VendorRepairs = false, {}, false
+	ns.db.ammo, ns.db.poisons, ns.db.petFood, ns.db.bandages, ns.db.repair = true, true, true, true, true
+	ns.db.repairAt = "50"
 	FireEvent("MERCHANT_CLOSED")
 	FireEvent("PLAYER_ENTERING_WORLD")
 end
@@ -537,6 +541,123 @@ ns.SetWatched("ammo", false)
 check("Ammo off: the option", db.ammo, false)
 check("...the line stays in the window, off", AmmoLine().off, true)
 check("...and is never short", has(Keys(ns.Short()), "ammo"), false)
+Reset()
+-- ---------------------------------------------------------------- poisons, pet food, bandages, repairs (0.57.0)
+
+local INSTANT, INSTANT_II, JERKY, HAUNCH, LINEN_BANDAGE, MAGEWEAVE_BANDAGE = 6947, 6949, 117, 2287, 1251, 8544
+local function LineOf(key)
+	for _, l in ipairs(ns.Lines(true)) do
+		if l.key == key then
+			return l
+		end
+	end
+	return nil
+end
+
+check("new checks on by default", db.poisons and db.petFood and db.bandages and db.repair, true)
+check("Repair Below: 50% by default", db.repairAt, "50")
+check("data: Instant Poison at 20", D.POISONS[INSTANT], 20)
+check("data: Blinding Powder is not a poison", D.POISONS[5530], nil)
+check("data: Silk Bandage needs 100 First Aid", D.BANDAGES[6450], 100)
+check("data: Dense Runecloth Bandage is a bandage", D.BANDAGES[232433], 300)
+check("data: battleground bandages left out", D.BANDAGES[19068], nil)
+check("data: Tough Jerky is meat", D.PET_FOODS[1][JERKY], 1)
+check("data: Slitherskin Mackerel is fish", D.PET_FOODS[2][MACKEREL] ~= nil, true)
+
+-- Poisons: a rogue who learned them.
+Reset()
+Player.classFile = "ROGUE"
+check("a rogue without Poisons: no poisons line", LineOf("poisons"), nil)
+SkillRanks[40] = 1
+check("Poisons learned: the line", LineOf("poisons") ~= nil, true)
+check("...wanting 10 at first", LineOf("poisons").need, 10)
+BagCount[INSTANT] = 10
+check("10 Instant Poison: stocked", ns.IsShort(LineOf("poisons")), false)
+BagCount[INSTANT], BagCount[INSTANT_II] = nil, 10
+Player.level = 25
+check("poisons above your level do not count", LineOf("poisons").have, 0)
+ns.SetNeed("poisons", 4)
+check("wanting fewer is kept", ns.Need("poisons"), 4)
+ns.SetNeed("poisons", 10)
+check("back to 10: the default again", ns.Mine().need.poisons, nil)
+Player.classFile = "SHAMAN"
+check("not a rogue: no poisons line", LineOf("poisons"), nil)
+
+-- Pet food: a hunter's pet, its diet read while it is out.
+Reset()
+Player.classFile = "HUNTER"
+check("a hunter who never had a pet: no pet food line", LineOf("petfood"), nil)
+PetOut, PetDiet = true, { "Meat" }
+FireEvent("UNIT_PET", "player")
+local pf = LineOf("petfood")
+check("a pet out: the line", pf ~= nil, true)
+check("...named for the pet", pf and pf.spells and pf.spells[1], "Fang")
+check("...its diet in the help", pf and has(pf.what, "(Meat)"), true)
+check("...wanting 10", pf and pf.need, 10)
+BagCount[MACKEREL] = 20
+check("fish does not count for a meat eater", LineOf("petfood").have, 0)
+BagCount[JERKY] = 12
+check("meat does", LineOf("petfood").have, 12)
+PetOut = false
+check("pet dismissed: the last one's diet is kept", LineOf("petfood") and LineOf("petfood").have, 12)
+PetOut, PetDiet = true, { "Viande" }
+check("a diet named in another language: any pet food counts", LineOf("petfood").have, 32)
+PetOut, PetDiet = true, { "Meat" }
+FireEvent("UNIT_PET", "player")
+PetOut = false
+wipe(BagCount)
+FoodNames[HAUNCH] = "Haunch of Meat"
+Merchant = { JERKY, HAUNCH }
+FireEvent("MERCHANT_SHOW")
+check("a vendor with meat: the best for your level", has(CardText(), "Haunch of Meat"), true)
+FireEvent("MERCHANT_CLOSED")
+Player.classFile = "SHAMAN"
+check("not a hunter: no pet food line", LineOf("petfood"), nil)
+
+-- Bandages: once First Aid is learned, by its rank.
+Reset()
+check("no First Aid: no bandage line", LineOf("bandage"), nil)
+SkillRanks[2942] = 110
+check("First Aid learned: the line", LineOf("bandage") ~= nil, true)
+check("...wanting 5", LineOf("bandage").need, 5)
+BagCount[LINEN_BANDAGE], BagCount[MAGEWEAVE_BANDAGE] = 3, 10
+check("bandages beyond your First Aid do not count", LineOf("bandage").have, 3)
+check("...3 of 5 is short", ns.IsShort(LineOf("bandage")), true)
+SkillRanks[2942], SkillRanks[129] = nil, 160
+check("classic's First Aid line counts too", LineOf("bandage").have, 13)
+
+-- Repairs: the most worn piece against Repair Below.
+Reset()
+check("nothing worn that wears: no repairs line", LineOf("repair"), nil)
+Durability[1], Durability[5] = { 30, 60 }, { 90, 100 }
+check("the most worn piece", LineOf("repair").have, 50)
+check("at 50%: not below 50%", ns.IsShort(LineOf("repair")), false)
+Durability[1] = { 20, 60 }
+check("33%: short", ns.IsShort(LineOf("repair")), true)
+check("its entry", ns.Entry(LineOf("repair")), "Repairs (gear at 33%)")
+check("its count", ns.CountText(LineOf("repair"), " / "), "33%")
+root.SetOption(ns, "repairAt", "25")
+check("Repair Below 25%: 33% is fine", ns.IsShort(LineOf("repair")), false)
+root.SetOption(ns, "repairAt", "50")
+Stock()
+LeaveTown()
+check("leaving town worn: the card says so", has(CardText(), "Repairs (gear at 33%)"), true)
+ns.HideCard()
+VendorRepairs = true
+Merchant = { LINEN }
+FireEvent("MERCHANT_SHOW")
+check("a vendor that repairs: its own title", has(CardText(), "This vendor repairs:"), true)
+check("...and how worn", has(CardText(), "Repair here"), true)
+FireEvent("MERCHANT_CLOSED")
+VendorRepairs = false
+ns.HideCard()
+Merchant = { LINEN }
+FireEvent("MERCHANT_SHOW")
+check("a vendor that does not repair: no card for it", Shown() and has(CardText(), "Repair here"), false)
+FireEvent("MERCHANT_CLOSED")
+ns.SetWatched("repair", false)
+check("Repairs off: the option", db.repair, false)
+check("...never short", has(Keys(ns.Short()), "repair"), false)
 Reset()
 -- ---------------------------------------------------------------- off
 

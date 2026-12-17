@@ -19,6 +19,9 @@
 //             eat through a trigger aura (Slitherskin Mackerel, Smoked Desert Dumplings).
 //   ARROWS, BULLETS  ammunition (item class 6, subclass 2 and 3) with its required level, and
 //             AMMO_NAMES their English names. Quivers and ammo pouches are read in game (class 11).
+//   PET_FOODS food by ItemPetFood type (Item.ItemPetFoodID 1-6), with required level.
+//   BANDAGES  First Aid's bandages (class 0 subclass 7) by the rank they need, not the battleground ones.
+//   POISONS   a rogue's poisons (made by the Poisons skill line, rogue-only), by required level.
 // Items named "Deprecated ..." are left out.
 //
 // Source: wago.tools db2 CSVs for the given build, read from tools/killvalue-data/cache/<build>
@@ -84,7 +87,7 @@ function table(name, need) {
 }
 
 const spellName = new Map(table("SpellName", ["ID", "Name_lang"]).map((r) => [+r.ID, r.Name_lang]));
-const sparse = new Map(table("ItemSparse", ["ID", "Display_lang", "RequiredLevel"]).map((r) => [+r.ID, r]));
+const sparse = new Map(table("ItemSparse", ["ID", "Display_lang", "RequiredLevel", "RequiredSkill", "RequiredSkillRank", "AllowableClass"]).map((r) => [+r.ID, r]));
 const itemName = (id) => (sparse.get(id) || {}).Display_lang || "";
 
 // ------------------------------------------------------------------ class reagents
@@ -129,7 +132,7 @@ for (const g of reagents) for (const item of g.ranks.values()) names.set(item, i
 
 const itemEffect = new Map(table("ItemEffect", ["ID", "SpellID", "TriggerType"]).map((r) => [+r.ID, r]));
 const effects = new Map();
-for (const r of table("SpellEffect", ["SpellID", "Effect", "EffectAura", "EffectMiscValue_0", "EffectTriggerSpell"])) {
+for (const r of table("SpellEffect", ["SpellID", "Effect", "EffectAura", "EffectMiscValue_0", "EffectTriggerSpell", "EffectItemType"])) {
   const s = +r.SpellID;
   if (!effects.has(s)) effects.set(s, []);
   effects.get(s).push(r);
@@ -194,10 +197,65 @@ for (const it of table("Item", ["ID", "ClassID", "SubclassID"])) {
   else if (it.SubclassID === "3") bullets.set(id, level);
 }
 
-if (reagents.length < 20 || drinks.size < 15 || foods.size < 60 || arrows.size < 8 || bullets.size < 8) {
+// ------------------------------------------------------------------ pet food, bandages, poisons
+
+const dropped = (name) => !name || /^(Deprecated|Depricated|Monster)\b|\bTest\b/.test(name);
+const allItems = table("Item", ["ID", "ClassID", "SubclassID", "ItemPetFoodID"]);
+const levelOf = (id) => +((sparse.get(id) || {}).RequiredLevel || 0);
+
+// Pet food by ItemPetFood type: 1 Meat, 2 Fish, 3 Cheese, 4 Bread, 5 Fungus, 6 Fruit (cooked and raw alike;
+// type 7 is only junk: Chunk of Flesh, Rabbit's Foot).
+const petFoods = new Map([1, 2, 3, 4, 5, 6].map((t) => [t, new Map()]));
+for (const it of allItems) {
+  const t = +it.ItemPetFoodID;
+  const id = +it.ID;
+  if (petFoods.has(t) && !dropped(itemName(id))) petFoods.get(t).set(id, levelOf(id));
+}
+
+// Bandages: item class 0 subclass 7 (or 8 and named so) needing First Aid (skill 2942 in Forever, 129 in classic), by the rank
+// they need. The battleground ones (Warsong Gulch, Arathi Basin, Alterac, Darkspear Islands) heal only in
+// their own zone (their spell's RequiredAreasID) and are left out.
+const areaOf = new Map(
+  table("SpellCastingRequirements", ["SpellID", "RequiredAreasID"]).map((r) => [+r.SpellID, +r.RequiredAreasID])
+);
+const bandages = new Map();
+for (const it of allItems) {
+  const id = +it.ID;
+  // Forever's Dense Runecloth Bandage (232433) is filed under subclass 8, other.
+  if (it.ClassID !== "0" || !(it.SubclassID === "7" || (it.SubclassID === "8" && / Bandage$/.test(itemName(id))))) continue;
+  const s = sparse.get(id) || {};
+  if (dropped(itemName(id)) || !["2942", "129"].includes(s.RequiredSkill)) continue;
+  if ((useSpells.get(id) || []).some((spell) => (areaOf.get(spell) || 0) > 0)) continue;
+  bandages.set(id, +s.RequiredSkillRank || 0);
+}
+
+// Rogue poisons: what the Poisons skill line's spells make (SpellEffect 24, create item) that only a rogue
+// can use (AllowableClass 8), by required level. Blinding Powder is Blind's reagent, not a poison.
+const poisonSpells = new Set(
+  table("SkillLineAbility", ["SkillLine", "Spell"])
+    .filter((r) => r.SkillLine === "40")
+    .map((r) => +r.Spell)
+);
+const poisons = new Map();
+for (const spell of poisonSpells) {
+  for (const e of effects.get(spell) || []) {
+    const id = +e.EffectItemType;
+    if (+e.Effect !== 24 || id <= 0 || dropped(itemName(id))) continue;
+    if (+((sparse.get(id) || {}).AllowableClass || 0) !== 8) continue;
+    poisons.set(id, levelOf(id));
+  }
+}
+const reagentCount = names.size;
+for (const id of [...bandages.keys(), ...poisons.keys()]) names.set(id, itemName(id));
+
+const petCount = [...petFoods.values()].reduce((n, m) => n + m.size, 0);
+if (
+  reagents.length < 20 || drinks.size < 15 || foods.size < 60 || arrows.size < 8 || bullets.size < 8 ||
+  petCount < 200 || bandages.size < 8 || poisons.size < 15
+) {
   throw new Error(
-    `only ${reagents.length} reagent spells, ${drinks.size} drinks, ${foods.size} foods, ` +
-      `${arrows.size} arrows and ${bullets.size} bullets: wrong tables?`
+    `only ${reagents.length} reagent spells, ${drinks.size} drinks, ${foods.size} foods, ${arrows.size} arrows, ` +
+      `${bullets.size} bullets, ${petCount} pet foods, ${bandages.size} bandages and ${poisons.size} poisons: wrong tables?`
   );
 }
 
@@ -226,7 +284,7 @@ for (const g of reagents) {
   out += `\t\t{ ${lua(g.name)}, "${g.cls}", { ${pairs.map(([s, i]) => s + ", " + i).join(", ")} } },\n`;
 }
 out += "\t},\n";
-out += "\t-- Each reagent's English name (the fallback while the item is not cached).\n";
+out += "\t-- The English names of the reagents, bandages and poisons (the fallback while an item is not cached).\n";
 out += "\tNAMES = {\n";
 out += rows(ids(names), 1, (id) => `[${id}] = ${lua(names.get(id))},`);
 out += "\t},\n";
@@ -244,7 +302,22 @@ out += "\t},\n";
 out += "\tBULLETS = {\n";
 out += rows(ids(bullets), 8, (id) => `[${id}]=${bullets.get(id)},`);
 out += "\t},\n";
-out += "\t-- Their English names (the fallback while the item is not cached).\n";
+out += "\t-- Pet food by type (1 Meat, 2 Fish, 3 Cheese, 4 Bread, 5 Fungus, 6 Fruit): item = required level.\n";
+out += "\tPET_FOODS = {\n";
+for (const [t, m] of petFoods) {
+  out += `\t\t[${t}] = {\n`;
+  out += rows(ids(m), 8, (id) => `[${id}]=${m.get(id)},`).replace(/^\t\t/gm, "\t\t\t");
+  out += "\t\t},\n";
+}
+out += "\t},\n";
+out += "\t-- Bandages: item = the First Aid rank it needs. Poisons (a rogue's): item = required level.\n";
+out += "\tBANDAGES = {\n";
+out += rows(ids(bandages), 8, (id) => `[${id}]=${bandages.get(id)},`);
+out += "\t},\n";
+out += "\tPOISONS = {\n";
+out += rows(ids(poisons), 8, (id) => `[${id}]=${poisons.get(id)},`);
+out += "\t},\n";
+out += "\t-- The ammunition's English names (the fallback while the item is not cached).\n";
 out += "\tAMMO_NAMES = {\n";
 out += rows([...ids(arrows), ...ids(bullets)], 1, (id) => `[${id}] = ${lua(itemName(id))},`);
 out += "\t},\n";
@@ -252,6 +325,7 @@ out += "}\n";
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, out);
 console.log(
-  `wrote ${path.relative(process.cwd(), OUT)}: ${reagents.length} reagent spells (${names.size} reagents), ` +
-    `${drinks.size} drinks, ${foods.size} foods, ${arrows.size} arrows, ${bullets.size} bullets`
+  `wrote ${path.relative(process.cwd(), OUT)}: ${reagents.length} reagent spells (${reagentCount} reagents), ` +
+    `${drinks.size} drinks, ${foods.size} foods, ${arrows.size} arrows, ${bullets.size} bullets, ` +
+    `${petCount} pet foods, ${bandages.size} bandages, ${poisons.size} poisons`
 );
