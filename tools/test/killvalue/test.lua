@@ -1806,6 +1806,142 @@ do
 	check("a failing report does not raise", ok, true)
 end
 
+-- ---------------------------------------------------------------- immunities (0.52.0)
+
+do
+	fresh()
+	local Class = "SHAMAN"
+	UnitClass = function(unit)
+		if unit == "player" then
+			return "Class", Class, 7
+		end
+	end
+	local IMM = ns.IMMUNE
+	-- The real data: classic-db's creature masks, open-world creatures only.
+	check("immune: Whirlwind Stormwalker is immune to Nature and Bleed", IMM[11577], "nB")
+	check("immune: Lucifron (spawned only in Molten Core) is left out", IMM[12118], nil)
+	check("immune: a creature with none is left out", IMM[299], nil)
+	local unknown = 0
+	for _, codes in pairs(IMM) do
+		for code in codes:gmatch(".") do
+			if not FKV.IMMUNITY[code] then
+				unknown = unknown + 1
+			end
+		end
+	end
+	check("immune: every letter in the data has a name", unknown, 0)
+	local option
+	for _, o in ipairs(ns.options) do
+		if o.key == "immune" then
+			option = o
+		end
+	end
+	check("immune: an option, Ones My Class Uses at first", option and option.default, "mine")
+	check("...with three choices", option and #option.choices, 3)
+
+	local function Line(left)
+		for i, l in ipairs(left) do
+			if tostring(l):find("Immune:", 1, true) then
+				return l, i
+			end
+		end
+		return nil
+	end
+	-- No spell icons from the game: the names alone.
+	C_Spell = nil
+	Class = "PRIEST"
+	IMM[9000301] = "C"
+	Units.mouseover = { guid = G(9000301), canAttack = true }
+	local l = Line(Hover(G(9000301)))
+	check("immune: no icon from the game, the name alone", l, "|cffff8040Immune:|r Charm")
+
+	C_Spell = {
+		GetSpellTexture = function(id)
+			return 1000000 + id
+		end,
+	}
+	IMM[9000300] = "nfTFB" -- Nature, Fire, stun, fear, bleed
+	local g = G(9000300)
+	Units.mouseover = { guid = g, canAttack = true }
+	Class = "SHAMAN"
+	local left = Hover(g)
+	l = Line(left)
+	check("immune: a shaman sees Nature, with Lightning Bolt's icon", l and l:find("|T1000403:0|t |cff4dff4dNature|r", 1, true) ~= nil, true)
+	check("...and Fire, with Fireball's", l and l:find("|T1000133:0|t |cffff8000Fire|r", 1, true) ~= nil, true)
+	check("...not stun, fear or bleed: a shaman has none", l and (l:find("Stun") or l:find("Fear") or l:find("Bleed")) or nil, nil)
+	check("...one line, with no kill value data", #left, 1)
+	Class = "WARRIOR"
+	l = Line(Hover(g))
+	check("immune: a warrior sees stun, fear and bleed", l and l:find("Stun") and l:find("Fear") and l:find("Bleed") and true, true)
+	check("...not the schools", l and (l:find("Nature") or l:find("Fire")) or nil, nil)
+	Class = "MAGE"
+	l = Line(Hover(g))
+	check("immune: a mage sees Fire and stun (Impact)", l and l:find("Fire") and l:find("Stun") and not l:find("Nature") and true, true)
+	Class = "PALADIN"
+	l = Line(Hover(g))
+	check("immune: a paladin sees stun alone (Hammer of Justice)", l and l:find("Stun") and not l:find("Fear") and not l:find("Nature") and true, true)
+	IMM[9000303] = "nB"
+	Units.mouseover = { guid = G(9000303), canAttack = true }
+	check("immune: nothing a paladin uses, no line", Line(Hover(G(9000303))), nil)
+	Units.mouseover = { guid = g, canAttack = true }
+	FKV.cfg.immune = "all"
+	l = Line(Hover(g))
+	local order = l and { (l:find("Nature")), (l:find("Fire")), (l:find("Stun")), (l:find("Fear")), (l:find("Bleed")) } or {}
+	check("immune: All lists every one", #order, 5)
+	check("...schools first, in the data's order", order[1] < order[2] and order[2] < order[3] and order[3] < order[4] and order[4] < order[5], true)
+	FKV.cfg.immune = "off"
+	check("immune: Off, no line", Line(Hover(g)), nil)
+	FKV.cfg.immune = "mine"
+	Class = "SHAMAN"
+
+	-- With the kill value line: below it. The kill value line off: the immunities stay.
+	ns.Data.mob[9000300] = "100:200|||5:0:100"
+	FKV.ClearCaches()
+	left = Hover(g)
+	local _, at = Line(left)
+	check("immune: under the kill value lines", left[1] == "Kill value" and at == #left and at > 1, true)
+	FKV.cfg.creatures = false
+	left = Hover(g)
+	check("immune: Show On Creatures off keeps the immunities", #left == 1 and Line(left) ~= nil, true)
+	FKV.cfg.creatures = true
+	ns.Data.mob[9000300] = nil
+	FKV.ClearCaches()
+
+	-- Only on enemies you can attack, alive, not a player's.
+	Units.mouseover = { guid = g, canAttack = false, friend = true }
+	check("immune: not on a friendly creature", Line(Hover(g)), nil)
+	FKV.cfg.friendly = true
+	check("...not even with Show On Friendly Creatures", Line(Hover(g)), nil)
+	FKV.cfg.friendly = false
+	Units.mouseover = { guid = g, canAttack = false, dead = true }
+	check("immune: not on a corpse", Line(Hover(g)), nil)
+	Units.mouseover = { guid = g, canAttack = true, controlled = true }
+	check("immune: not on a player's pet or summon", Line(Hover(g)), nil)
+	Units.mouseover = { guid = g, canAttack = Secret() }
+	check("immune: a secret answer, no line", Line(Hover(g)), nil)
+	Units.mouseover = { guid = G(9000302), canAttack = true }
+	check("immune: a creature the data lacks, no line", Line(Hover(G(9000302))), nil)
+	Units.mouseover = { guid = g, canAttack = true }
+	InInstance = true
+	check("immune: in an instance, no line (the creature's id is secret there)", Line(Hover(g)), nil)
+	InInstance = false
+	check("immune: the secret GUID, no line", Line(Hover(SecretGuid)), nil)
+	UnitClass = function()
+		return "Class", Secret(), 7
+	end
+	check("immune: the class secret, no line", Line(Hover(g)), nil)
+	UnitClass = function()
+		error("no class")
+	end
+	check("immune: the class unreadable, no line and no error", Line(Hover(g)), nil)
+	FKV.cfg.immune = "all"
+	check("...though All still lists them", Line(Hover(g)) ~= nil, true)
+	FKV.cfg.immune = "mine"
+
+	IMM[9000300], IMM[9000301], IMM[9000303] = nil, nil, nil
+	UnitClass, C_Spell = nil, nil
+end
+
 -- ---------------------------------------------------------------- bundle switch and settings
 
 do

@@ -14,7 +14,7 @@ bottom-right corner (right-click the corner for the normal size).
 | Feature | What you get | Needs |
 |---|---|---|
 | **Quest Trash** | A keep or delete verdict on quest item tooltips, with the quests behind it and what each still asks of you. `/fqt` opens a window that sorts your bags (and bank) into Can Delete, No Quest Needs It, Keep and Still Checking. A line in chat after a turn-in names what you no longer need. | QuestieDB |
-| **Kill Value** | Expected gold per kill on creature tooltips: coins plus each drop's chance times its price, plus the skinning if you can skin it. Learns real drop rates from what you loot. Herbs, mining veins and fishing pools show their value too. The search box (`/fkv search`) finds which creatures drop an item, best chance first, a creature's loot, and a zone's bosses and rares, from classic drop data. | Nothing (Auctionator optional; QuestieDB names creatures and zones in the search) |
+| **Kill Value** | Expected gold per kill on creature tooltips: coins plus each drop's chance times its price, plus the skinning if you can skin it. Learns real drop rates from what you loot. Enemies show what they are immune to (Nature, stun, bleed ...), with icons, for the spells your class has. Herbs, mining veins and fishing pools show their value too. The search box (`/fkv search`) finds which creatures drop an item, best chance first, a creature's loot, and a zone's bosses and rares, from classic drop data. | Nothing (Auctionator optional; QuestieDB names creatures and zones in the search) |
 | **Setups** | Save a character's action bars, keybindings, macros, Edit Mode layout, interface settings, chat text size, addon list and this addon's settings, then apply them to another character. A window shows which setup goes onto which character, and a check, warning or X per part afterwards. New characters can start from a saved setup. | Nothing |
 | **Rare Alert** | A sound, a screen message and a chat line when a rare enemy is near, with what it is worth and its best drops, plus a marker button and a key that target it and mark it (a skull by default). One alert per spawn. The button goes once the rare has your marker or dies; right-click hides it, shift-right-click ignores that rare (the Stormwind canal crocolisk is ignored out of the box). Rares are noticed through enemy nameplates, which Forever starts with off: the hub's Plates On button turns them on. | Nothing |
 | **Disenchant Value** | On weapon and armor tooltips (green and up): what the item disenchants into, and what that is worth at auction. Hold Shift for each material's chance and price. If Auctionator shows a Disenchant line of its own, this one steps aside. | Auctionator (for prices) |
@@ -218,7 +218,7 @@ On by default: yes. Toggle: `/kwf questtrash on|off`. Commands: `/fqt, /questtra
 
 ### Kill Value
 
-Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. Herbs, mining veins and fishing pools show what they yield the same way. The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen).
+Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. Herbs, mining veins and fishing pools show what they yield the same way. Enemies also show what they are immune to (Nature, stun, bleed ...), with icons, for the spells your class has. The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen).
 
 On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue`.
 
@@ -233,6 +233,7 @@ On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue
 | Show On Herbs, Veins And Pools | On | Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
 | Show On Creatures | On | Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein and pool lines and the drop search without a line on every creature. |
 | Minimum Value (Silver) | 0 (0 to 200) | Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line. |
+| Show Immunities | Ones My Class Uses (one of Ones My Class Uses, All, Off) | Adds what an enemy is immune to under its name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Ones My Class Uses leaves out what your class has no spell for. From Classic's creature data, so Forever may differ. In dungeons and raids the game hides which creature it is, so no line shows there. |
 | Login Message | On | Prints one line at login. |
 | Contributor Lines | 3 (0 to 10) | Top drops listed under the total (0 = none). |
 | Auction House Cut % | 5 (0 to 100) | Taken off Auctionator prices. |

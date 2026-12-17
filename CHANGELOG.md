@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.52.0
+
+- **Kill Value: enemies show what they are immune to.** Under an enemy's name, "Immune:" lists each school
+  (Nature, Fire, Frost ...) and effect (stun, fear, root, slow, bleed ...) it shrugs off, each with the icon
+  of a spell it stops. At first only the ones your class has a spell for: a shaman sees that a Whirlwind
+  Stormwalker is immune to Nature. Setting: Show Immunities (Ones My Class Uses, All, Off). From Classic's
+  creature data, so Forever may differ, and only in the open world: inside dungeons the game hides which
+  creature it is.
+
 ## 0.51.0
 
 - **Gear tooltips show the Upgrades points of the swap.** Hover a piece of gear you could wear, in your

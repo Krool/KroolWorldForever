@@ -68,6 +68,7 @@ FKV.DEFAULTS = {
 	minvalue = 0, -- silver: a creature line is left out when the kill's total is below this (0 = always show)
 	learn = true, -- record loot from corpses you open
 	hello = true, -- login message
+	immune = "mine", -- immunities on enemy tooltips: "mine" (what the class uses), "all" or "off"
 }
 -- (the tooltip line's on/off is the bundle's per-feature Enabled switch)
 
