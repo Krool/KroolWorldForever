@@ -1,7 +1,9 @@
-# Supplies Check (feature `supplies`, held)
+# Supplies Check (feature `supplies`)
 
 Owner's request, 2026-12-17: "i want to know when i have no ankhs or fish oil on shaman or water or
-food buff food before i leave town basically". Held until the owner sees the cards in game (below).
+food buff food before i leave town basically". Built held,
+then released the same day in 0.54.0 (bundle and KW Supplies Check) once the owner had seen the
+window and the flight-map card in game and asked for it to be published.
 
 ## What it does
 
@@ -51,13 +53,16 @@ killvalue-data's cache, and reagents-data's for the skill and reagent tables. ru
 build matches the allowlist's. Build 1.60.1.71427: 45 reagent spells (23 reagents), 61 drinks,
 252 foods; every one of Food Reminder's 125 buff foods is a food or a drink here.
 
-## To see in game before lifting the hold
+## Commands
 
-- Walking out of Orgrimmar or an inn with no Ankh shows "Leaving town short on:" once, and not again
-  for 10 minutes unless something new runs out.
-- Hearthing out of town shows nothing (the loading screen guard).
-- A reagent vendor (Ankh, Fish Oil) shows "This vendor sells what you are short on:".
-- `IsSpellKnown` answers true for Reincarnation (20608) on a shaman who trained it.
+`/kwsupplies` (and `/kw supplies` in the bundle) opens the window; `list` (or `status`) says the
+check in chat; `add <item> [count]`, `remove <item>`, `test`, `options`. Any other word prints
+the help. A bare `/kwsupplies` printed the list until 0.54.0: the standalone has no `/kw` to open
+the window with.
 
-Lifting it: remove `held` in `standalone/addons.json`, add the listing, logo, README and
-`listings/bundle.md` lines, create the CurseForge project, then release.
+## Seen in game (2026-12-17, the owner's shaman)
+
+- The window: Ankh, Shiny Fish Scales and Fish Oil found as Reincarnation's, Water Breathing's and
+  Water Walking's reagents (so `IsSpellKnown` answers for them), water wanted at 10, buff food at 5.
+- The flight-map card: "Flying out short on: Ankh, Fish Oil".
+- Not seen yet: the leaving-town card, the quiet hearth, and a vendor card.

@@ -211,10 +211,8 @@ before writing addon code.
   owner sees it learn on and off from a Transmogrifier's dialog; docs/features/transmog.md), Flight
   Times (2026-12-12, until a timed flight shows how far the estimate ran and the grey undiscovered
   flight points show and sit right; the line under the cost is seen on Forever's flight map, the old
-  TaxiFrame; docs/features/flights.md) and Supplies Check (2026-12-17, until the owner sees its
-  leaving-town and vendor cards; docs/features/supplies.md). Market Movers, Boats
-  And Zeppelins, Dungeon Entrances, Loot Browser and Map Icons were, until 0.21.0, 0.22.0, 0.40.0,
-  0.43.0 and 0.45.0.
+  TaxiFrame; docs/features/flights.md). Market Movers, Boats And Zeppelins, Dungeon Entrances, Loot
+  Browser, Map Icons and Supplies Check were, until 0.21.0, 0.22.0, 0.40.0, 0.43.0, 0.45.0 and 0.54.0.
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
     bundle zip, `build.js --release` skips the standalone, `publish.ps1` never uploads it, and
     `settings-doc.js` keeps it out of the README.

@@ -873,7 +873,9 @@ local function Help()
 	local c = ns.slash[1]
 	ns:Print(
 		c
-			.. " - what is checked and what you are short on; "
+			.. " opens the window; "
+			.. c
+			.. " list says in chat what is checked and what you are short on; "
 			.. c
 			.. " add <item> [count] watches an item (shift-click it into the line); "
 			.. c
@@ -881,8 +883,18 @@ local function Help()
 			.. c
 			.. " test; "
 			.. c
-			.. " options. The window: /kw supplies."
+			.. " options."
 	)
+end
+
+-- In chat: the hub line, then every line with what you have and want.
+local function List()
+	ns:Print(ns.HubStatus())
+	for _, line in ipairs(ns.Lines(true)) do
+		local color = line.off and GREY or (line.have < line.need and RED or GREEN)
+		local spells = line.spells and (" " .. GREY .. table.concat(line.spells, ", ") .. "|r") or ""
+		print("  " .. root.UI.InlineIcon(line.icon, 14) .. " " .. color .. line.label .. " " .. line.have .. "/" .. line.need .. "|r" .. (line.off and (GREY .. " (off)|r") or "") .. spells)
+	end
 end
 
 function ns.OnSlash(msg)
@@ -916,26 +928,12 @@ function ns.OnSlash(msg)
 		else
 			ns:Print("that item is not on your list.")
 		end
+	elseif word == "list" or word == "status" then
+		List()
+	elseif word == "" and ns.OnOpen then
+		ns.OnOpen()
 	else
-		ns:Print(ns.HubStatus())
-		for _, line in ipairs(ns.Lines(true)) do
-			local color = line.off and GREY or (line.have < line.need and RED or GREEN)
-			local spells = line.spells and (" " .. GREY .. table.concat(line.spells, ", ") .. "|r") or ""
-			print(
-				"  "
-					.. root.UI.InlineIcon(line.icon, 14)
-					.. " "
-					.. color
-					.. line.label
-					.. " "
-					.. line.have
-					.. "/"
-					.. line.need
-					.. "|r"
-					.. (line.off and (GREY .. " (off)|r") or "")
-					.. spells
-			)
-		end
+		Help()
 	end
 end
 

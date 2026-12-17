@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.54.0
+
+- **Supplies Check: warns before you leave town short of reagents, water or food.** A new feature, and its
+  own addon, KW Supplies Check. As you walk out of a town or an inn's rest area, and as a flight map opens, a
+  small card names what your bags are short of: the reagents of the spells you know (Ankh for Reincarnation,
+  Fish Oil for Water Walking, Soul Shards, Symbols, Candles, Runes, Arcane Powder, Light Feathers, a druid's
+  seeds, a rogue's powders and more, from the game's own data), water on a class with mana, buff food, plain
+  food (off at first) and any item you add. At a vendor that sells one of them, the card names it, or the best
+  drink or food the vendor has for your level. It stays quiet when you hearth or port out, while you fly and
+  while you are dead, and the same warning waits 10 minutes unless something new runs short. `/kwsupplies`
+  (or `/kw supplies`) opens a window: how many of each you carry and how many you want (- and +, Shift for 5),
+  a tick to stop checking one, and a box to drop an item on to watch it. `/kwsupplies list` says it in chat.
+  Bags only, not the bank. It never buys or uses anything.
+
 ## 0.53.0
 
 - **Send Feedback from the hub.** A "Send Feedback" button in the `/kw` hub's title bar (or `/kw feedback`)

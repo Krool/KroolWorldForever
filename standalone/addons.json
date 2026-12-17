@@ -281,8 +281,7 @@
       "embedded": ["FoodReminder"],
       "optionalDeps": [],
       "relations": [],
-      "curseId": "",
-      "held": true
+      "curseId": "1882784"
     }
   ]
 }

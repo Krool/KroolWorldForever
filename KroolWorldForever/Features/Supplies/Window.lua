@@ -1,4 +1,4 @@
--- Supplies Check window (/kw supplies, the hub): everything it checks on this character, how many
+-- Supplies Check window (/kwsupplies, /kw supplies, the hub): everything it checks on this character, how many
 -- your bags hold and how many you want. Tick a line off to stop checking it; - and + set how many
 -- you want (Shift: 5 at a time); drop an item on the box below to watch it too. Advice only.
 -- Built on first open, never at file scope.
