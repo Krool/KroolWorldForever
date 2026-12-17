@@ -25,7 +25,9 @@ before writing addon code.
   gear name no standing, yet the vendors ask classic's (Don Julio's Band needs Exalted, seen in game
   2026-12-17; Loot Browser listed 43 such items under Any Standing until 0.52.1). ATT's vendor nodes
   omit it too. A generator keeps classic-db's requirement (standing, rank, skill) unless the game shows
-  otherwise.
+  otherwise. The server's hotfix for Don Julio's Band (`Cache\ADB\enUS\DBCache.bin`) names none either:
+  the red "Requires Stormpike Guard - Exalted" is the vendor's own check, shown only at the vendor and
+  only while unmet (an Honored player sees no line on the Honored cloak), so a missing line proves nothing.
 - **Realms are hidden** since 71037: other authors report `GetRealmName`/`GetNormalizedRealmName`
   answer "" or nil and `GetRealmID` 0 (CraftWise #382, 2026-11-21; not checked here), and the WTF
   realm folder is a number. Forever names are first and last (`Stone-God`); `root.CharKey()` gives
