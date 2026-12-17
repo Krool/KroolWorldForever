@@ -424,6 +424,24 @@ On by default: yes. Toggle: `/kwf food on|off`. Commands: `/kwfood, /foodreminde
 | Only With Buff Food In Bags | Off | Reminds only when your bags hold buff food you can eat at your level. |
 | Also Say It In Chat | Off | Prints the reminder in chat as well as on the card. |
 
+### Supplies Check
+
+As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), water on a class with mana, buff food, and any item you add. At a vendor that sells one of them, it says which. It never buys or uses anything for you.
+
+On by default: yes. Toggle: `/kwf supplies on|off`. Commands: `/kwsupplies, /suppliescheck`.
+
+| Setting | Default | What it does |
+|---|---|---|
+| When You Leave Town | On | Warns as you walk out of a town or an inn's rest area (where rested experience starts and stops). |
+| At Flight Masters | On | Warns as a flight map opens, before you fly out. |
+| At Vendors | On | When a vendor you talk to sells something you are short on, the card says which. |
+| Class Reagents | On | Checks the reagents of the spells you know: Ankh for Reincarnation, Fish Oil for Water Walking, Soul Shards, Symbols, Runes, Candles, Powders and Seeds. |
+| Water | On | Checks for a drink you can use at your level, on a class with mana. |
+| Buff Food | On | Checks for food that gives a Well Fed buff at your level. |
+| Food | Off | Checks for any food you can eat at your level. |
+| Sound | Soft Chime (one of Soft Chime, Page Turn, None) | What plays as the card shows. |
+| Also Say It In Chat | Off | Prints the warning in chat as well as on the card. |
+
 ### Dungeon Entrances
 
 Puts a pin on the world map at the door of every dungeon and raid. Hover a pin for its name, its levels and the zone it is in. Forever's own map shows no entrances; the doors come from the game's own data. Dungeons and raids each have their own switches for zone maps and continent maps, an icon size and an opacity. Forever's nine new dungeons have no door in the game's data: their pins are placed from the OpenMap addon's map data. With the OpenMap addon's map showing, these pins step aside: OpenMap draws its own.
