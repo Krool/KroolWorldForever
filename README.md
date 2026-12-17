@@ -205,7 +205,7 @@ Settings for every feature at once, account-wide: on the top page of Options > A
 | Window Sounds | On | The open, close and click sounds of this addon's windows. Alerts keep their own sound settings. |
 | Window Scale | 100 (70 to 150) | The size of this addon's windows, in percent. |
 | Lock Windows | Off | Windows stay where they are: dragging them does nothing. |
-| Minimap Button | Off | A button on the minimap edge: click to open, right-click for the settings, drag to move it. It needs LibDBIcon, which Questie, BugSack and many other addons bring; without one there is no button. |
+| Minimap Button | Off | A button on the minimap's edge: click to open, right-click for the settings, drag it around the edge to move it. It follows square minimaps too. With LibDBIcon loaded (Questie, BugSack and many other addons bring it), minimap addons and button bars can gather it like any other. |
 
 ### Quest Trash
 
@@ -492,6 +492,7 @@ On by default: yes. Toggle: `/kwf lootbrowser on|off`. Commands: `/kwloot, /loot
 | Show Where Items Drop On Tooltips | On | Every item's tooltip (your bags, chat links, the auction house) lists the bosses, trash and zones that drop it with their chances, and for gear its quests, vendors and other sources. Three lines; hold Shift for more. |
 | Show Upgrade Points On Tooltips | On | Gear you could wear shows, on its tooltip, how many points it would add or lose against what you wear in its slot, scored as the Upgrades tab scores (its spec weights or stats, and the hit cap). Hold Shift for each stat's part. |
 | Show World Drops On Bosses | Off | A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way. |
+| Minimap Button | On | A Loot Browser button on the minimap's edge: click to open the Loot Browser, right-click for these settings, drag it around the edge to move it. It follows square minimaps too. With LibDBIcon loaded (Questie, BugSack and many other addons bring it), minimap addons and button bars can gather it like any other. |
 <!-- settings:end -->
 
 ## FAQ
