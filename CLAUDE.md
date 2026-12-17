@@ -21,6 +21,11 @@ before writing addon code.
   `Creature-0-6834-0-2-299-5CD49D4332` = Diseased Young Wolf). The bundle loaded with zero Lua
   errors there, and `_Forever.toc` is picked up. Since build 71037 (2026-11-20) the server, zone
   and spawn fields are scrambled; the NPC id still reads right (Kill Value's log, 2026-12-01).
+- **An empty requirement in Forever's item data is not "none".** ItemSparse rows for Alterac Valley's
+  gear name no standing, yet the vendors ask classic's (Don Julio's Band needs Exalted, seen in game
+  2026-12-17; Loot Browser listed 43 such items under Any Standing until 0.52.1). ATT's vendor nodes
+  omit it too. A generator keeps classic-db's requirement (standing, rank, skill) unless the game shows
+  otherwise.
 - **Realms are hidden** since 71037: other authors report `GetRealmName`/`GetNormalizedRealmName`
   answer "" or nil and `GetRealmID` 0 (CraftWise #382, 2026-11-21; not checked here), and the WTF
   realm folder is a number. Forever names are first and last (`Stone-God`); `root.CharKey()` gives
