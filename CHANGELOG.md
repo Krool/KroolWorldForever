@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.52.1
+
+- **Loot Browser: Alterac Valley gear shows the reputation it needs again.** The PvP tab listed 43 Alterac
+  Valley rewards under Any Standing, because Forever's item data names no standing for them, but the supply
+  officers still ask Classic's: Don Julio's Band needs Exalted, the Stormpike and Frostwolf cloaks, belts
+  and necks need Honored. They are back under Honored, Revered and Exalted. The same mistake had left five
+  Mantles of the Dawn (Revered with Argent Dawn) off the Factions tab. The war mounts and battle standards
+  now say Classic's rank requirement has not been checked in Forever, instead of saying there is none.
+
 ## 0.52.0
 
 - **Kill Value: enemies show what they are immune to.** Under an enemy's name, "Immune:" lists each school

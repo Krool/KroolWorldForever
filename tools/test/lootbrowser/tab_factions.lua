@@ -171,9 +171,10 @@ do
 		and Tip(22684):find("No seller or source known yet.", 1, true) == nil, true)
 	check("factions: Hydraxian Waterlords, holding only the frost bracers patterns, is closed", Group("Hydraxian Waterlords").closed, true)
 
-	-- Left out: the client's leftovers (the Season of Discovery copies of the Brood ring), and items the client asks no standing for.
+	-- Left out: the client's leftovers (the Season of Discovery copies of the Brood ring). An item whose client row names
+	-- no standing keeps classic's (0.52.1: the vendors still ask it).
 	check("factions: Brood of Nozdormu has its 15 rings, not the client's copies", #ns.CatalogItems(Find("Brood of Nozdormu", "Neutral")) == 3 and d.items[234016] == nil, true)
-	check("factions: Flame Mantle of the Dawn is left out (the client asks no standing)", d.items[18169], nil)
+	check("factions: Flame Mantle of the Dawn needs Revered (classic's standing; the client row names none)", Entry(Find("Argent Dawn", "Revered"), 18169) ~= nil, true)
 
 	-- Text: a quest name's own ! is not doubled; a drop with many sources says so; a different price seen in Forever.
 	check("factions: Avast Ye, Admiral! keeps one mark", Tip(12185):find("Quest reward: Avast Ye, Admiral!", 1, true) ~= nil and Tip(12185):find("!.", 1, true) == nil, true)

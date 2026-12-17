@@ -220,7 +220,18 @@ function main(build) {
       if (!derived.get(id).some((x) => x.name === f.name)) derived.get(id).push({ name: f.name, rank, bg: f.bg });
     }
   }
-  let anyStanding = 0, classicNote = 0;
+  // A shared reward whose standing comes from classic-db alone (Don Julio's Band, The Unstoppable Force, the tomes)
+  // names one battleground faction, as classic-db's item row holds one: the other side's vendor there asks the same
+  // standing of its own faction. The tooltip then says "the faction of the battleground that sells it".
+  for (const [id, r] of rep) {
+    if (!g.classicOnly.has(id)) continue;
+    for (const x of [...r.list]) for (const v of seller(id).list) {
+      const f = vendorFaction.get(v.npc);
+      const sameBg = f && BATTLEGROUNDS.some((b) => b.name === f.bg && (b.a === x.name || b.h === x.name));
+      if (sameBg && f.name !== x.name && !r.list.some((y) => y.name === f.name)) r.list.push({ name: f.name, rank: x.rank });
+    }
+  }
+  let anyStanding = 0;
   groups.push({ head: "Battlegrounds" });
   for (const bg of BATTLEGROUNDS) {
     const sideOf = { [bg.a]: "a", [bg.h]: "h" };
@@ -257,11 +268,7 @@ function main(build) {
         if (rank >= 0) {
           const names = new Set([...(rep.has(id) ? rep.get(id).list : derived.get(id) || [])].map((x) => x.name));
           first = names.size === 1 ? `Needs ${G.RANKS[rank]} with ${[...names][0]}.` : `Needs ${G.RANKS[rank]} with the faction of the battleground that sells it.`;
-        } else {
-          anyStanding++;
-          const was = g.dropped.get(id);
-          if (was) { first += `\nForever's item data asks none; classic needed ${G.RANKS[was.rank]} with ${was.name}.`; classicNote++; }
-        }
+        } else anyStanding++;
         const r = info(id, first);
         put(id, r.col, side + (r.closed ? "x" : ""), r.tip);
       }
@@ -329,9 +336,11 @@ function main(build) {
           lines.push(`Needs rank ${rk}, ${rankNames[rk][side === "a" ? 0 : 1]}.`);
         } else {
           const x = cl.extra.get(id);
+          // An empty client row is no proof the vendor asks nothing: the Alterac Valley gear's rows name no standing,
+          // yet the vendors ask classic's (0.52.1). So the rank stays, marked unchecked.
           if (x && x.honor) {
             const rk = x.honor - 4;
-            lines.push(`Forever's item data asks no rank; classic needed rank ${rk}, ${rankNames[rk][side === "a" ? 0 : 1]}.`);
+            lines.push(`Classic needed rank ${rk}, ${rankNames[rk][side === "a" ? 0 : 1]}. Forever's item data names no rank; not yet checked in game.`);
           }
         }
         const r = info(id, lines.join("\n"));
@@ -412,7 +421,7 @@ function main(build) {
   console.log(`wrote ${out} (${(fs.statSync(out).size / 1024).toFixed(1)} KB)`);
   console.log(`${groups.filter((x) => x.name).length} groups, ${nLists} lists, ${nEntries} entries, ${ids.length} items; Premier ${premier.filter((p) => !p.mirror).length} (${premier.filter((p) => p.cost && !p.mirror).length} with a cost, ${bothSides.size} sold to both sides, ${addedPremier.length} added from ForeverDB: ${addedPremier.join("; ")}), set lines ${setLines} (${setDropped} ATT set comments on pieces the client puts in no set)`);
   if (unplaced.length) console.log("Premier pieces ForeverDB saw but not placed:", unplaced.join("; "));
-  console.log(`battleground items with no standing: ${anyStanding} (${classicNote} with classic-db's standing noted); quartermasters' goods ${nQm}; client items with a rank requirement ${rankItems} (none listed)`);
+  console.log(`battleground items with no standing: ${anyStanding}; standing from classic-db alone: ${[...g.classicOnly.keys()].filter((id) => G.PVP_FACTIONS.has(g.classicOnly.get(id).name)).length}; quartermasters' goods ${nQm}; client items with a rank requirement ${rankItems} (none listed)`);
   console.log("item sources:", JSON.stringify(counts), "conflicts between sources:", g.conflicts.length);
   console.log("sellers without a zone:", noZone.size, [...noZone].slice(0, 10).join("; "));
 }

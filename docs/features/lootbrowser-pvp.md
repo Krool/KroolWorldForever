@@ -36,9 +36,11 @@ by `tools/lootbrowser-data/gen-pvp.js <build>`, which reuses the readers exporte
     side of its node. An item several battlegrounds' vendors sell shows in each, and its tooltip then says
     "Needs Honored with the faction of the battleground that sells it."
   - Alterac Valley's gear: the client's rows name no faction and no standing, and ATT's vendor nodes none,
-    so it is under Any Standing (the Factions tab's rule: a client row with neither means none). Its
-    tooltip keeps classic's: `Forever's item data asks none; classic needed Exalted with Stormpike Guard.`
-    (43 items). The shared rewards (The Unstoppable Force, the tomes...) are both sides', unflagged.
+    but the supply officers ask classic's (Don Julio's Band needs Exalted, seen in game 2026-12-17; 0.43.0 to
+    0.52.0 listed the 43 items under Any Standing). classic-db's standing applies. A shared reward (The
+    Unstoppable Force, Don Julio's Band, the tomes...) names Stormpike Guard in classic-db's one field; the
+    Frostwolf supply officers sell it too, so it takes Frostwolf Clan at the same standing: both sides',
+    unflagged, "Needs Exalted with the faction of the battleground that sells it."
 - **Sellers and prices**: as the Factions tab (ATT nodes and sym lists, ForeverDB's seen vendors,
   classic-db; `Classic vendor:` when only classic data names one; `Seen sold for X in Forever.` when
   ForeverDB saw a Forever vendor charge another price than the client's, 25 items, mostly Darkspear
@@ -56,7 +58,9 @@ by `tools/lootbrowser-data/gen-pvp.js <build>`, which reuses the readers exporte
   Premier Chain Headguard, Horde Hunter.
 - **Quartermasters' goods**: the vendor's ATT stock (explicit and sym). A client `RequiredPVPRank` would
   show as `Needs rank N, Title.`; none of these has one, so where classic-db had one the tooltip says
-  `Forever's item data asks no rank; classic needed rank 11, Commander.` (war mounts).
+  `Classic needed rank 11, Commander. Forever's item data names no rank; not yet checked in game.` (the
+  war mounts and battle standards, 10 items). An empty row proved wrong for Alterac Valley's standings, so
+  it is not read as "no rank"; check one in game before dropping the classic rank.
 
 ## Counts (build 1.60.1.71309)
 

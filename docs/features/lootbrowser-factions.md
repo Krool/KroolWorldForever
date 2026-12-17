@@ -47,12 +47,16 @@ Contract and window: `docs/features/lootbrowser.md` ("Tabs"), `Catalog.lua`. Dat
   {Friendly}, {Honored}, {Revered}, {Exalted} })` tiers (rank = 3 + the tier's position), ForeverDB's `r`
   fact. Ranks are 0 to 7, Friendly 4, Honored 5, Revered 6, Exalted 7. An item that ATT lists under both
   centaur clans or both trade factions sits under both.
-  - A client row with no faction and no standing means Forever's item asks none: classic-db's standing and
-    ATT's tiers on a classic item do not apply (`dropped`: 51 items, 8 outside the battleground factions;
-    five Mantles of the Dawn left the tab). ATT's own `minReputation` on a vendor or quest, its tiers on
+  - A client row with no faction and no standing does NOT mean the vendor asks none: classic-db's standing
+    still applies (`classicOnly`: 51 items, 8 outside the battleground factions, the five Mantles of the Dawn
+    among them). 0.43.0 to 0.52.0 read the empty row as none and listed them under Any Standing, until the
+    owner found Don Julio's Band needs Exalted with Stormpike Guard in game (2026-12-17, fixed in 0.52.1).
+    ATT's coarse tiers on such a classic item are still skipped (classic-db's standing is finer; none is
+    lost: every skipped item has one). ATT's own `minReputation` on a vendor or quest, its tiers on
     Forever's own items (the trade factions' recipes: the vendor asks the standing, the item does not) and
-    ForeverDB's facts still apply, so Furbolg Medicine Pouch and Totem (Gorn One Eye) and the Chromatic
-    Mantle of the Dawn (an Exalted quest) stay.
+    ForeverDB's facts apply, so Furbolg Medicine Pouch and Totem (Gorn One Eye) and the Chromatic Mantle of
+    the Dawn (an Exalted quest) stay. ATT's vendor nodes are no proof of "none" either: its Alterac Valley
+    supply officers carry no standing.
   - A vendor's standing makes an item a reputation item only when every vendor ATT lists for it asks one
     (18 left out: the Timbermaw innkeeper wants Honored, but its water is sold by dozens who do not). A
     classic-only seller does not count.

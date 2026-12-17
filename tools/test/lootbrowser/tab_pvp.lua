@@ -121,16 +121,22 @@ do
 		and Tip(272699):find("NPC 32333", 1, true) == nil, true)
 	check("pvp: the Alliance armor gear is sold in Stormwind and Alterac Mountains", Tip(273374):find("Captain Dirgehammer <Armor Quartermaster>, Stormwind City; Blazik Fireclaw <Armor Quartermaster>, Alterac Mountains", 1, true) ~= nil, true)
 
-	-- Alterac Valley: Forever's item data and ATT ask no standing for its gear, which both sides' supply officers sell.
-	local any = Find("Alterac Valley", "Any Standing")
-	check("pvp: The Unstoppable Force needs no standing and is for both sides", Entry(any, 19323) and Entry(any, 19323).col .. "/" .. tostring(Entry(any, 19323).faction), "156g/nil")
-	check("pvp: its tip gives classic's standing", Tip(19323):find("classic needed Exalted with Stormpike Guard.", 1, true) ~= nil, true)
+	-- Alterac Valley: Forever's item rows and ATT name no standing for its gear, but the supply officers ask classic's
+	-- (the owner, 2026-12-17: Don Julio's Band needs Exalted). A shared reward is both sides', each its own faction.
+	local avEx, avHon = Find("Alterac Valley", "Exalted"), Find("Alterac Valley", "Honored")
+	check("pvp: The Unstoppable Force needs Exalted and is for both sides", avEx and Entry(avEx, 19323) and Entry(avEx, 19323).col .. "/" .. tostring(Entry(avEx, 19323).faction), "156g/nil")
+	check("pvp: Don Julio's Band needs Exalted", avEx and Entry(avEx, 19325) ~= nil, true)
+	check("pvp: a shared reward's tip names the battleground's faction", Tip(19325):find("Needs Exalted with the faction of the battleground that sells it.", 1, true) ~= nil, true)
+	check("pvp: Stormpike Soldier's Cloak needs Honored, Alliance", avHon and Entry(avHon, 19084) and Entry(avHon, 19084).faction, "Alliance")
+	check("pvp: its tip names Stormpike Guard", Tip(19084):find("Needs Honored with Stormpike Guard.", 1, true) ~= nil, true)
+	check("pvp: no tip says Forever asks no standing", Tip(19084):find("asks none", 1, true) == nil and Tip(19323):find("asks none", 1, true) == nil, true)
+	check("pvp: Alterac Valley's Any Standing keeps only the consumables", #ns.CatalogItems(Find("Alterac Valley", "Any Standing")), 3)
 	check("pvp: the Silverwing and Warsong tabards are one side's each", Entry(Find("Warsong Gulch", "Any Standing"), 19506) and Entry(Find("Warsong Gulch", "Any Standing"), 19506).faction, "Alliance")
 
 	-- The honor quartermasters: what they sell besides Premier gear. The classic rank gear (never implemented, per ATT) is gone.
 	local karter = Find("Alliance Quartermasters", "Lieutenant Karter")
 	check("pvp: Black War Steed Bridle is 100g from Lieutenant Karter, Alliance", karter and Entry(karter, 18241) and Entry(karter, 18241).col .. "/" .. tostring(Entry(karter, 18241).faction), "100g/Alliance")
-	check("pvp: its tip says the client asks no rank and what classic did", Tip(18241):find("Forever's item data asks no rank; classic needed rank 11, Commander.", 1, true) ~= nil, true)
+	check("pvp: its tip gives classic's rank, unchecked in Forever", Tip(18241):find("Classic needed rank 11, Commander. Forever's item data names no rank; not yet checked in game.", 1, true) ~= nil, true)
 	local biggins = Find("Alliance Quartermasters", "Master Sergeant Biggins")
 	check("pvp: Greater Insignia of the Alliance costs 5250 honor and gold", biggins and Entry(biggins, 274445) and Entry(biggins, 274445).col, "5250+")
 	check("pvp: the Horde's mounts come from Raider Bork", Entry(Find("Horde Quartermasters", "Raider Bork"), 18245) and Entry(Find("Horde Quartermasters", "Raider Bork"), 18245).faction, "Horde")

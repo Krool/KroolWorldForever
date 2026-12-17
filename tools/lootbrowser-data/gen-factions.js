@@ -2,9 +2,9 @@
 //   node tools/lootbrowser-data/gen-factions.js 1.60.1.71309
 // Items a reputation unlocks, by faction and standing, with who sells each and what it costs.
 // See docs/features/lootbrowser-factions.md. Reads only local files (nothing is downloaded or run):
-//   Forever's ItemSparse (MinFactionID, MinReputation, BuyPrice, AllowableRace) is the authority for
-//   what the client has (a row with no faction and no standing means none, whatever classic-db says);
-//   classic-db's item_template (requiredreputationfaction/rank) covers items the client table lacks;
+//   Forever's ItemSparse (MinFactionID, MinReputation, BuyPrice, AllowableRace) is the authority where it
+//   names a standing; classic-db's item_template (requiredreputationfaction/rank) covers items the client
+//   table lacks and rows that name none (the vendor still asks classic's: Alterac Valley's gear, 0.52.1);
 //   AllTheThings' Forever db (MIT) gives Forever's own items, token costs, vendor places and the
 //   content it has not opened (its commented-out raid and event files); ForeverDB (GPL-3.0 with an
 //   attribution term) names factions and standings it has seen and the vendors, prices and stacks
@@ -535,19 +535,22 @@ function gather(build) {
     return FACTION_IDS[fid];
   };
   for (const [id, e] of items) if (e.sparse && +e.sparse[iF]) offer(id, named(+e.sparse[iF], "ItemSparse " + id), +e.sparse[iR], "client");
-  // A client row with no faction and no standing means Forever's item asks none: classic-db's item_template
-  // standing, and ATT's coarse bubbleDownClassicRep tiers on a classic item, do not apply to it. ATT's own
-  // minReputation on a vendor (a city's mounts), its tiers on Forever's own items (the trade factions' recipes:
-  // the vendor asks the standing, the item does not) and ForeverDB's facts still do.
-  // dropped: item -> the classic standing left out.
+  // classic-db's item_template standing applies even where Forever's client row names none. Those rows (Alterac
+  // Valley's gear, the Mantles of the Dawn, the Furbolg Medicine Pouch) carry no faction and no standing, yet
+  // Forever's vendor still asks classic's: Don Julio's Band needs Exalted with Stormpike Guard (the owner, in game,
+  // 2026-12-17). 0.43.0 to 0.52.0 read the empty row as "none" and listed 51 such items under Any Standing.
+  // ATT's coarse bubbleDownClassicRep tiers on a classic item with an empty row are still skipped: classic-db's
+  // own standing is the finer one. ATT's minReputation on a vendor (a city's mounts), its tiers on Forever's own
+  // items (the trade factions' recipes: the vendor asks the standing, the item does not) and ForeverDB's facts apply.
+  // classicOnly: item -> the classic standing the client row does not name (counted in the log).
   const clientNone = (id) => {
     const e = items.get(id);
     return !!(e && e.sparse && !+e.sparse[iF] && !+e.sparse[iR]);
   };
-  const dropped = new Map();
+  const classicOnly = new Map();
   for (const [id, r] of cl.rep) {
-    if (clientNone(id)) dropped.set(id, { name: named(r.faction, "classic-db " + id), rank: r.rank });
-    else offer(id, named(r.faction, "classic-db " + id), r.rank, "classic");
+    if (clientNone(id)) classicOnly.set(id, { name: named(r.faction, "classic-db " + id), rank: r.rank });
+    offer(id, named(r.faction, "classic-db " + id), r.rank, "classic");
   }
   // A vendor's standing (ATT's minReputation or tier on the vendor) makes an item a reputation item only when
   // every vendor ATT lists for it asks a standing: Timbermaw's innkeeper wants Honored, but its water is sold by
@@ -583,7 +586,7 @@ function gather(build) {
     const x = rep.get(id);
     if (x && x.src !== "foreverdb" && !x.list.some((y) => y.name === r.name)) throw new Error(`item ${id}: ${x.src} says ${x.list[0].name}, ForeverDB says ${r.name}`);
   }
-  return { P, items, cl, att, fdb, rep, conflicts, dropped, notGated, iF, iR, iB, iS };
+  return { P, items, cl, att, fdb, rep, conflicts, classicOnly, notGated, iF, iR, iB, iS };
 }
 
 // Who sells an item and for what. seller(id) -> {
@@ -1009,7 +1012,7 @@ function main(build) {
   for (const id of FROZEN_RUNE_PATTERNS) if (!used.has(id)) throw new Error(`FROZEN_RUNE_PATTERNS: ${id} is not on the tab`);
   console.log(`${nFactions} factions, ${nLists} standings, ${nEntries} entries, ${ids.length} items; closed: ${groups.filter((x) => x.closed).length} factions, ${nClosedLists} standings, ${nClosedEntries} entries`);
   console.log(`skipped: pvp factions ${skipped.pvp}, signposts ${skipped.other}, test items ${skipped.test}, client leftovers ${skipped.leftover}`);
-  console.log(`vendor standings left out (other vendors sell the item without one): ${g.notGated}; client names no standing (classic-db's left out): ${g.dropped.size} items, ${[...g.dropped.keys()].filter((id) => !PVP_FACTIONS.has(g.dropped.get(id).name)).length} outside the battleground factions`);
+  console.log(`vendor standings left out (other vendors sell the item without one): ${g.notGated}; standing from classic-db alone (the client row names none): ${g.classicOnly.size} items, ${[...g.classicOnly.keys()].filter((id) => !PVP_FACTIONS.has(g.classicOnly.get(id).name)).length} outside the battleground factions`);
   const bySrc = {};
   for (const id of ids) bySrc[rep.get(id).src] = (bySrc[rep.get(id).src] || 0) + 1;
   console.log("standing sources:", JSON.stringify(bySrc));
