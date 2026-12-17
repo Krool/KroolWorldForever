@@ -86,6 +86,16 @@ if (sources["Features/FoodReminder/Data.lua"] !== undefined) {
   }
   console.log(`data ok: Food Reminder buffs match build ${apiBuild}`);
 }
+// And Supplies Check's reagents, drinks and foods: a new build can add any of them.
+if (sources["Features/Supplies/Data.lua"] !== undefined) {
+  const suppliesBuild = (sources["Features/Supplies/Data.lua"].match(/build = "([^"]+)"/) || [])[1];
+  if (suppliesBuild !== apiBuild) {
+    console.log(`DATA STALE: Features/Supplies/Data.lua is build ${suppliesBuild}, the API allowlist is ${apiBuild}.`);
+    console.log("  Regenerate it: node tools/supplies-data/gen-data.js <build>.");
+    process.exit(1);
+  }
+  console.log(`data ok: Supplies Check reagents match build ${apiBuild}`);
+}
 // And Dungeon Entrances' doors: a new build can open a dungeon or give a new one its door.
 if (sources["Features/Entrances/Data.lua"] !== undefined) {
   const entrancesBuild = (sources["Features/Entrances/Data.lua"].match(/build = "([^"]+)"/) || [])[1];

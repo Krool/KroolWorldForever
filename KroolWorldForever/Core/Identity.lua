@@ -57,6 +57,7 @@ root.ID = {
 		"KW_LootBrowser",
 		"KW_TransmogLight",
 		"KW_FlightTimes",
+		"KW_SuppliesCheck",
 	},
 	standalone = false,
 	embedded = {},

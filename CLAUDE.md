@@ -43,7 +43,7 @@ before writing addon code.
   `.build.info`), Interface still 16001.** The allowlist is built from wow-ui-source `forever` at
   71427 (it tracks `wowf` since Nov 2); the build history is in docs/02. Builds drop every few
   days: rebuilding the allowlist makes `run.js` fail until Skill-Up's, Reagent Uses', Boats And
-  Zeppelins', Food Reminder's, Dungeon Entrances' and Loot Browser's `Data.lua` (and its `Tab*.lua`), Skill-Up's `Trainers.lua`, Quest Trash's `Locks.lua`, Map Icons' `Zones.lua` and Flight Times' `Data.lua`
+  Zeppelins', Food Reminder's, Dungeon Entrances' and Loot Browser's `Data.lua` (and its `Tab*.lua`), Skill-Up's `Trainers.lua`, Quest Trash's `Locks.lua`, Map Icons' `Zones.lua`, Flight Times' and Supplies Check's `Data.lua`
   are regenerated for the same build (commands in each generator's header);
   `tools/test/reagents/test.lua` pins the build too, and `tools/test/skillup/test.lua` pins the
   recipe count. Still no `WOW_PROJECT_FOREVER`.
@@ -208,10 +208,11 @@ before writing addon code.
   (`dist\<Folder>-x.y.z.zip`, attached too); versions are lockstep.
 - **Held features ship to nobody.** An `addons.json` entry with `"held": true` is on the owner's
   game only, through the dev junction to this tree. Held now: Transmog Light (2026-12-11, until the
-  owner sees it learn on and off from a Transmogrifier's dialog; docs/features/transmog.md) and Flight
+  owner sees it learn on and off from a Transmogrifier's dialog; docs/features/transmog.md), Flight
   Times (2026-12-12, until a timed flight shows how far the estimate ran and the grey undiscovered
   flight points show and sit right; the line under the cost is seen on Forever's flight map, the old
-  TaxiFrame; docs/features/flights.md). Market Movers, Boats
+  TaxiFrame; docs/features/flights.md) and Supplies Check (2026-12-17, until the owner sees its
+  leaving-town and vendor cards; docs/features/supplies.md). Market Movers, Boats
   And Zeppelins, Dungeon Entrances, Loot Browser and Map Icons were, until 0.21.0, 0.22.0, 0.40.0,
   0.43.0 and 0.45.0.
   - **What the hold does:** `build.ps1` drops held feature folders and their TOC lines from the
@@ -272,6 +273,8 @@ before writing addon code.
   Dungeon Entrances' doors, from Forever's Map and LFGDungeons tables (same build check and cache;
   docs/features/entrances.md); `tools/flights-data/gen-data.js <build>` Flight Times' flight path
   lengths, from TaxiPath, TaxiPathNode and TaxiNodes (same build check and cache; docs/features/flights.md);
+  `tools/supplies-data/gen-data.js <build>` Supplies Check's class reagents, drinks and foods (same
+  build check and cache; docs/features/supplies.md);
   `tools/lootbrowser-data/gen-data.js <build>` Loot Browser's
   instances, bosses, rares, trash, zone drops and chances (Dungeon Entrances' list plus classic-db,
   joined with ForeverDB, EG Link and ATT downloaded by hand into its `cache/`; regenerate after

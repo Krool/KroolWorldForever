@@ -1,0 +1,984 @@
+-- Supplies Check: as you walk out of a town (or an inn's rest area), and as a flight map opens, a
+-- small card names what your bags are short of: the reagent a spell you know uses (Ankh for
+-- Reincarnation, Fish Oil for Water Walking, Soul Shards, Symbols, Runes, Candles, Powders,
+-- Seeds), water on a class with mana, buff food, plain food (off by default), and any item you
+-- add yourself. At a vendor that sells one of them, the card says which. Advice only: it never
+-- buys, uses or moves anything.
+--
+-- Each thing it checks is a "line": a key, the items that count for it, how many you have and how
+-- many you want (1 unless you raise it). A line is short when you have fewer than you want.
+-- Reagents: Data.lua (tools/supplies-data/gen-data.js), grouped by spell; a spell counts once you
+-- know any of its ranks, and any reagent of a rank you know counts (a Maple Seed still casts
+-- Rebirth rank 1). The line names the reagent of your highest rank, and spells that share a
+-- reagent share a line (Soul Shard). Buff foods are Food Reminder's list (the standalone embeds it).
+--
+-- "Leaving town" is the rest state turning off (PLAYER_UPDATE_RESTING), the way the game ends rested
+-- XP at a town's or inn's edge; not while on a flight, and not across a loading screen (a hearth or a
+-- portal out of town has already left). The same warning does not repeat within
+-- QUIET seconds unless something new is short. Per character: what you want of each line, the
+-- lines you turned off, and the items you added.
+
+local _, root = ...
+local ns = root.Feature("supplies")
+
+local GREY, GREEN, RED = "|cff9d9d9d", "|cff33ff99", "|cffff5555"
+ns.ICON = 133439 -- the Ankh's icon (Item.IconFileDataID of 17030, build 1.60.1.71427)
+ns.QUIET = 600 -- seconds before the same warning can show again
+ns.MAX_NEED = 200
+ns.FADE_IN_AFTER = 0.3
+ns.HOLD = 10 -- seconds the card stays before it fades
+ns.SHOWN = 4 -- entries on the card; the rest are "and N more" (its tooltip lists all)
+
+-- Classes whose power is mana: water is checked for these.
+local MANA = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = true, PRIEST = true, SHAMAN = true, WARLOCK = true }
+-- What a line shows when nothing for it is in the bags: Refreshing Spring Water, Tough Hunk of Bread.
+local WATER_ITEM, FOOD_ITEM = 159, 4540
+local BUFF_ICON = 136000 -- Spell_Misc_Food (Food Reminder's)
+
+local function Secret(v)
+	return issecretvalue ~= nil and issecretvalue(v) == true
+end
+
+local function Plain(v, kind)
+	if Secret(v) or type(v) ~= kind then
+		return nil
+	end
+	return v
+end
+
+local function Call(fn, ...)
+	if type(fn) ~= "function" then
+		return nil
+	end
+	local ok, a = pcall(fn, ...)
+	if not ok then
+		return nil
+	end
+	return a
+end
+
+local function Now()
+	return Plain(Call(time), "number")
+end
+
+local function Level()
+	local level = Plain(Call(UnitLevel, "player"), "number")
+	return level and level > 0 and level or 1
+end
+
+local function Class()
+	if type(UnitClass) ~= "function" then
+		return nil
+	end
+	local ok, _, file = pcall(UnitClass, "player")
+	return ok and Plain(file, "string") or nil
+end
+
+local function Flag(fn, ...)
+	return Plain(Call(fn, ...), "boolean") == true
+end
+
+local function Dead()
+	return Flag(UnitIsDeadOrGhost, "player")
+end
+
+local function OnTaxi()
+	return Flag(UnitOnTaxi, "player")
+end
+
+-- true or false; nil when the client will not say.
+local function Resting()
+	return Plain(Call(IsResting), "boolean")
+end
+
+-- How many are in the bags (not the bank).
+local function Count(id)
+	local fn = C_Item and C_Item.GetItemCount
+	local n = Plain(Call(fn, id), "number")
+	return n and n > 0 and n or 0
+end
+
+local function Knows(spell)
+	local fn = C_SpellBook and C_SpellBook.IsSpellKnown
+	return Plain(Call(fn, spell), "boolean") == true
+end
+
+function ns.ItemName(id, fallback)
+	local name = C_Item and Plain(Call(C_Item.GetItemNameByID, id), "string")
+	if name and name ~= "" then
+		return name
+	end
+	return fallback or (ns.Data.NAMES[id]) or ("item " .. tostring(id))
+end
+
+local function ItemIcon(id)
+	local fn = C_Item and C_Item.GetItemIconByID
+	local v = Call(fn, id)
+	return Plain(v, "number") or Plain(v, "string")
+end
+
+-- -------------------------------------------------------------------- per character
+
+local session = {} -- for a character the roster cannot name yet
+
+-- This character's choices: { need = { [key] = n }, skip = { [key] = true }, custom = { [item] = n } }.
+function ns.Mine()
+	if type(ns.db.chars) ~= "table" then
+		ns.db.chars = {}
+	end
+	local key = root.CharKey()
+	local t = key and ns.db.chars[key]
+	if key and type(t) ~= "table" then
+		t = {}
+		ns.db.chars[key] = t
+	end
+	t = t or session
+	for _, k in ipairs({ "need", "skip", "custom" }) do
+		if type(t[k]) ~= "table" then
+			t[k] = {}
+		end
+	end
+	return t
+end
+
+local function Clamp(n)
+	n = math.floor(tonumber(n) or 1)
+	return math.max(1, math.min(ns.MAX_NEED, n))
+end
+
+function ns.Need(key)
+	local mine = ns.Mine()
+	local id = key:match("^c:(%d+)$")
+	if id then
+		return Clamp(mine.custom[tonumber(id)])
+	end
+	return Clamp(mine.need[key])
+end
+
+function ns.SetNeed(key, n)
+	local mine = ns.Mine()
+	local id = key:match("^c:(%d+)$")
+	n = Clamp(n)
+	if id then
+		mine.custom[tonumber(id)] = n
+	else
+		mine.need[key] = n > 1 and n or nil
+	end
+	return n
+end
+
+-- A line on or off. Water, buff food and food are the options of those names; a reagent or an
+-- added item is this character's own.
+local OPTION_OF = { water = "water", buff = "buffFood", food = "food" }
+function ns.SetWatched(key, on)
+	if OPTION_OF[key] then
+		root.SetOption(ns, OPTION_OF[key], on and true or false)
+	else
+		ns.Mine().skip[key] = (not on) or nil
+	end
+end
+
+function ns.AddItem(id, need)
+	id = tonumber(id)
+	if not id or id <= 0 then
+		return false
+	end
+	ns.Mine().custom[id] = Clamp(need)
+	return true
+end
+
+function ns.RemoveItem(id)
+	id = tonumber(id)
+	local mine = ns.Mine()
+	if not id or mine.custom[id] == nil then
+		return false
+	end
+	mine.custom[id] = nil
+	mine.skip["c:" .. id] = nil
+	return true
+end
+
+-- -------------------------------------------------------------------- lines
+
+-- Buff foods by required level, from Food Reminder's data; {} without it.
+local function BuffFoods()
+	local F = root.features and root.features.food
+	local list = type(F) == "table" and type(F.Data) == "table" and F.Data.FOODS
+	local out = {}
+	if type(list) == "table" then
+		for id, info in pairs(list) do
+			out[id] = type(info) == "table" and tonumber(info[1]) or 0
+		end
+	end
+	return out
+end
+
+-- Of items { [id] = required level }: how many usable ones are in the bags, and the best of them
+-- (highest level, then lowest id).
+local function Sum(items, level)
+	local total, best, bestLevel = 0, nil, -1
+	for id, need in pairs(items) do
+		need = tonumber(need) or 0
+		if need <= level then
+			local n = Count(id)
+			if n > 0 then
+				total = total + n
+				if need > bestLevel or (need == bestLevel and id < best) then
+					best, bestLevel = id, need
+				end
+			end
+		end
+	end
+	return total, best
+end
+
+-- The reagent lines for this class, in Data order. Each: { key, kind, item, items = {[id]=0}, spells }.
+local function ReagentLines(class)
+	local lines, byItem = {}, {}
+	for _, entry in ipairs(ns.Data.REAGENTS) do
+		if entry[2] == class then
+			local ranks, wanted, items = entry[3], nil, {}
+			for i = 1, #ranks, 2 do
+				if Knows(ranks[i]) then
+					wanted = ranks[i + 1]
+					items[wanted] = 0
+				end
+			end
+			if wanted then
+				local line = byItem[wanted]
+				if not line then
+					line = { key = "i:" .. wanted, kind = "reagent", item = wanted, items = {}, spells = {} }
+					byItem[wanted] = line
+					lines[#lines + 1] = line
+				end
+				for id in pairs(items) do
+					line.items[id] = 0
+				end
+				line.spells[#line.spells + 1] = entry[1]
+			end
+		end
+	end
+	return lines
+end
+
+-- Every line for this character: reagents, water, buff food, food, then added items. `all`: the
+-- lines turned off too (the window lists them unticked). Each line: { key, kind, label, item,
+-- icon, have, need, off, spells }.
+function ns.Lines(all)
+	local db, mine = ns.db, ns.Mine()
+	local level, class = Level(), Class()
+	local out = {}
+	local function Add(line, off)
+		if off and not all then
+			return
+		end
+		line.off = off and true or false
+		line.need = ns.Need(line.key)
+		out[#out + 1] = line
+	end
+	for _, line in ipairs(ReagentLines(class)) do
+		if mine.custom[line.item] == nil then -- an added item of the same id is the line instead
+			line.label = ns.ItemName(line.item)
+			line.icon = ItemIcon(line.item) or ns.ICON
+			line.have = Sum(line.items, level)
+			Add(line, not db.reagents or mine.skip[line.key])
+		end
+	end
+	if class and MANA[class] then
+		local have, best = Sum(ns.Data.DRINKS, level)
+		Add({ key = "water", kind = "water", label = "Water", item = best, icon = ItemIcon(best or WATER_ITEM), have = have }, not db.water)
+	end
+	local buffs = BuffFoods()
+	if next(buffs) then
+		local have, best = Sum(buffs, level)
+		Add({ key = "buff", kind = "buff", label = "Buff Food", item = best, icon = best and ItemIcon(best) or BUFF_ICON, have = have, items = buffs }, not db.buffFood)
+	end
+	local foodHave, foodBest = Sum(ns.Data.FOODS, level)
+	Add({ key = "food", kind = "food", label = "Food", item = foodBest, icon = ItemIcon(foodBest or FOOD_ITEM), have = foodHave }, not db.food)
+	local added = {}
+	for id in pairs(mine.custom) do
+		added[#added + 1] = { id = id, name = ns.ItemName(id) }
+	end
+	table.sort(added, function(a, b)
+		return a.name < b.name
+	end)
+	for _, a in ipairs(added) do
+		local key = "c:" .. a.id
+		Add({ key = key, kind = "custom", label = a.name, item = a.id, icon = ItemIcon(a.id) or ns.ICON, have = Count(a.id), items = { [a.id] = 0 } }, mine.skip[key])
+	end
+	return out
+end
+
+-- The lines that are on and short.
+function ns.Short(lines)
+	local out = {}
+	for _, line in ipairs(lines or ns.Lines()) do
+		if not line.off and line.have < line.need then
+			out[#out + 1] = line
+		end
+	end
+	return out
+end
+
+-- "Ankh", or "Water (3 of 20)" when you want more than one.
+function ns.Entry(line)
+	if line.need > 1 then
+		return ("%s (%d of %d)"):format(line.label, line.have, line.need)
+	end
+	return line.label
+end
+
+-- -------------------------------------------------------------------- the card
+
+local card
+
+local function SavePosition(f)
+	local point, _, _, x, y = f:GetPoint(1)
+	if type(point) == "string" and type(x) == "number" and type(y) == "number" then
+		ns.db.pos = { point, math.floor(x + 0.5), math.floor(y + 0.5) }
+	end
+end
+
+local function Place(f)
+	f:ClearAllPoints()
+	local p = ns.db.pos
+	if type(p) == "table" and type(p[1]) == "string" then
+		f:SetPoint(p[1], UIParent, p[1], tonumber(p[2]) or 0, tonumber(p[3]) or 0)
+	else
+		f:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 320)
+	end
+end
+
+local function Group(f)
+	if type(f.CreateAnimationGroup) ~= "function" then
+		return nil
+	end
+	local ok, ag = pcall(f.CreateAnimationGroup, f)
+	if ok and type(ag) == "table" and type(ag.CreateAnimation) == "function" then
+		return ag
+	end
+	return nil
+end
+
+local function Fade(ag, from, to, duration, order)
+	local ok, a = pcall(ag.CreateAnimation, ag, "Alpha")
+	if ok and type(a) == "table" then
+		a:SetFromAlpha(from)
+		a:SetToAlpha(to)
+		a:SetDuration(duration)
+		a:SetOrder(order)
+		return a
+	end
+	return nil
+end
+
+-- Rises into view, holds, fades; a shorter fade after the mouse leaves it.
+local function BuildAnimations(f)
+	local life = Group(f)
+	if life then
+		Fade(life, 0, 0, ns.FADE_IN_AFTER, 1)
+		local fadeIn = Fade(life, 0, 1, 0.4, 2)
+		if fadeIn then
+			fadeIn:SetSmoothing("OUT")
+		end
+		local ok, rise = pcall(life.CreateAnimation, life, "Translation")
+		if ok and type(rise) == "table" then
+			rise:SetOffset(0, 10)
+			rise:SetDuration(0.4)
+			rise:SetOrder(2)
+			rise:SetSmoothing("OUT")
+		end
+		Fade(life, 1, 1, ns.HOLD, 3)
+		Fade(life, 1, 0, 1.2, 4)
+		life:SetScript("OnFinished", function()
+			f:Hide()
+		end)
+	end
+	local linger = Group(f)
+	if linger then
+		Fade(linger, 1, 1, 3, 1)
+		Fade(linger, 1, 0, 1, 2)
+		linger:SetScript("OnFinished", function()
+			f:Hide()
+		end)
+	end
+	f.life, f.linger = life, linger
+end
+
+local function Stop(ag)
+	if ag then
+		pcall(ag.Stop, ag)
+	end
+end
+
+local function Card()
+	if card then
+		return card
+	end
+	local UI = root.UI
+	local f = CreateFrame("Button", nil, UIParent)
+	f:SetSize(320, 56)
+	f:SetFrameStrata("HIGH")
+	f:SetClampedToScreen(true)
+	Place(f)
+	f.bg = f:CreateTexture(nil, "BACKGROUND")
+	f.bg:SetAllPoints()
+	f.bg:SetColorTexture(0.05, 0.05, 0.07, 0.9)
+	f.edge = f:CreateTexture(nil, "BORDER")
+	f.edge:SetPoint("TOPLEFT")
+	f.edge:SetPoint("TOPRIGHT")
+	f.edge:SetHeight(2)
+	f.edge:SetColorTexture(1, 0.6, 0.25, 0.9)
+	f.glow = f:CreateTexture(nil, "BORDER")
+	f.glow:SetSize(70, 70)
+	f.glow:SetAtlas(UI.ATLAS.glow)
+	f.glow:SetBlendMode("ADD")
+	f.glow:SetVertexColor(1, 0.55, 0.25)
+	f.icon = f:CreateTexture(nil, "ARTWORK")
+	f.icon:SetSize(36, 36)
+	f.icon:SetPoint("LEFT", 12, 0)
+	f.glow:SetPoint("CENTER", f.icon, "CENTER")
+	f.pulse = UI.Pulse(f.glow, 0.1, 0.55, 1.4)
+	f.title = UI.Text(f, "GameFontNormal")
+	f.title:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -2)
+	f.line = UI.Text(f, "GameFontHighlightSmall")
+	f.line:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 10, 3)
+	f.line:SetWordWrap(false)
+	BuildAnimations(f)
+	f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	f:SetScript("OnClick", function(_, button)
+		root.Answer(ns, "card", function()
+			ns.HideCard()
+			if button == "RightButton" and ns.OnOpen then
+				ns.OnOpen()
+			end
+		end)
+	end)
+	f:SetMovable(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function(self)
+		if IsShiftKeyDown() then
+			self:StartMoving()
+		end
+	end)
+	f:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		root.Try(ns, "card", SavePosition, self)
+	end)
+	f:SetScript("OnEnter", function(self)
+		Stop(self.life)
+		Stop(self.linger)
+		if GameTooltip then
+			GameTooltip:SetOwner(self, "ANCHOR_TOP")
+			GameTooltip:SetText(self.title:GetText() or ns.title, 1, 0.82, 0)
+			for _, text in ipairs(self.all or {}) do
+				GameTooltip:AddLine(text, 1, 1, 1, true)
+			end
+			GameTooltip:AddLine("Click: hide it.  Right-click: what it checks.  Shift-drag: move it.", 0.7, 0.7, 0.7, true)
+			GameTooltip:Show()
+		end
+	end)
+	f:SetScript("OnLeave", function(self)
+		if GameTooltip then
+			GameTooltip:Hide()
+		end
+		if self:IsShown() and self.linger then
+			pcall(self.linger.Play, self.linger)
+		end
+	end)
+	f:HookScript("OnShow", function(self)
+		pcall(self.pulse.Start)
+	end)
+	f:HookScript("OnHide", function(self)
+		pcall(self.pulse.Stop)
+	end)
+	f:Hide()
+	card = f
+	return f
+end
+
+-- The card's one line: up to SHOWN entries with their icons, then "and N more".
+function ns.CardLine(entries)
+	local UI, parts = root.UI, {}
+	for i = 1, math.min(#entries, ns.SHOWN) do
+		local e = entries[i]
+		parts[#parts + 1] = UI.InlineIcon(e.icon, 14) .. " " .. e.text
+	end
+	local line = table.concat(parts, "   ")
+	if #entries > ns.SHOWN then
+		line = line .. "   " .. GREY .. "and " .. (#entries - ns.SHOWN) .. " more|r"
+	end
+	return line
+end
+
+local SOUND = { chime = "chime", page = "page" }
+
+-- Shows the card: a title and entries { icon, text }.
+function ns.ShowCard(title, entries)
+	local f = Card()
+	f.title:SetText(title)
+	f.line:SetText(ns.CardLine(entries))
+	f.all = {}
+	for _, e in ipairs(entries) do
+		f.all[#f.all + 1] = root.UI.InlineIcon(e.icon, 0) .. " " .. e.text
+	end
+	root.UI.SetIcon(f.icon, entries[1] and entries[1].icon or ns.ICON)
+	local w = f.line.GetStringWidth and f.line:GetStringWidth()
+	if type(w) == "number" and w > 0 then
+		f:SetWidth(math.min(math.max(w + 70, 260), 560))
+	end
+	Stop(f.linger)
+	f:Show()
+	if f.life then
+		pcall(f.life.Restart, f.life)
+	end
+	if SOUND[ns.db.sound] then
+		root.UI.Sound(SOUND[ns.db.sound])
+	end
+	if ns.db.chat then
+		local words = {}
+		for _, e in ipairs(entries) do
+			words[#words + 1] = e.text
+		end
+		ns:Print(title .. " " .. table.concat(words, ", "))
+	end
+	return f
+end
+
+function ns.HideCard()
+	if card then
+		Stop(card.life)
+		Stop(card.linger)
+		card:Hide()
+	end
+end
+
+function ns.CardFrame()
+	return card
+end
+
+-- -------------------------------------------------------------------- warnings
+
+ns.TITLES = {
+	leave = "Leaving town short on:",
+	fly = "Flying out short on:",
+	vendor = "This vendor sells what you are short on:",
+	test = "Supplies Check: you are short on",
+}
+
+local last = { at = nil, keys = {} } -- this session's last warning
+
+local function Entries(lines)
+	local out = {}
+	for _, line in ipairs(lines) do
+		out[#out + 1] = { icon = line.icon, text = ns.Entry(line) }
+	end
+	return out
+end
+
+-- Whether these short lines may warn now: always after QUIET, else only for something new.
+local function Fresh(short, now)
+	if not last.at or not now or now - last.at >= ns.QUIET then
+		return true
+	end
+	for _, line in ipairs(short) do
+		if not last.keys[line.key] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Forgets the last warning, as a reload does (tests).
+function ns.ResetSession()
+	last = { at = nil, keys = {} }
+end
+
+-- Warns for "leave" or "fly" when something is short. Returns true, or false and why not.
+function ns.Warn(reason)
+	if not ns.enabled then
+		return false, "off"
+	end
+	if Dead() then
+		return false, "dead"
+	end
+	local short = ns.Short()
+	if #short == 0 then
+		return false, "stocked"
+	end
+	local now = Now()
+	if not Fresh(short, now) then
+		return false, "wait"
+	end
+	last.at, last.keys = now, {}
+	for _, line in ipairs(short) do
+		last.keys[line.key] = true
+	end
+	ns.ShowCard(ns.TITLES[reason] or ns.TITLES.leave, Entries(short))
+	return true
+end
+
+-- -------------------------------------------------------------------- vendors
+
+local visit = nil -- while a vendor is open: { [line key] = true } for what its card named
+
+-- The vendor's items: { [id] = true }, or nil while the list is empty (not loaded yet).
+function ns.VendorItems()
+	local n = Plain(Call(GetMerchantNumItems), "number")
+	if not n or n <= 0 then
+		return nil
+	end
+	local out = {}
+	for i = 1, n do
+		local id = Plain(Call(GetMerchantItemID, i), "number")
+		if id then
+			out[id] = true
+		end
+	end
+	return next(out) and out or nil
+end
+
+-- What this vendor sells for a line: the item id, or nil. The line's own item first, then the
+-- highest-level item that counts for it.
+local function Fix(line, sells, level)
+	if line.item and sells[line.item] and (line.kind == "reagent" or line.kind == "custom") then
+		return line.item
+	end
+	local items = line.items
+	if line.kind == "water" then
+		items = ns.Data.DRINKS
+	elseif line.kind == "food" then
+		items = ns.Data.FOODS
+	end
+	local best, bestLevel
+	for id in pairs(sells) do
+		local need = items and items[id]
+		if need and need <= level and (not best or need > bestLevel or (need == bestLevel and id < best)) then
+			best, bestLevel = id, need
+		end
+	end
+	return best
+end
+
+-- At an open vendor: a card for each short line it can fix that its card has not named yet this
+-- visit. Returns true when it showed one.
+function ns.CheckVendor()
+	if not ns.enabled or not ns.db.vendors or not visit then
+		return false
+	end
+	local sells = ns.VendorItems()
+	if not sells then
+		return false -- not loaded yet: MERCHANT_UPDATE asks again
+	end
+	local level, found, new = Level(), {}, false
+	for _, line in ipairs(ns.Short()) do
+		local id = Fix(line, sells, level)
+		if id then
+			local name = ns.ItemName(id)
+			local text = (line.kind == "reagent" or line.kind == "custom") and ns.Entry(line) or (name .. " " .. GREY .. "(" .. ns.Entry(line) .. ")|r")
+			found[#found + 1] = { icon = ItemIcon(id) or line.icon, text = text }
+			new = new or not visit[line.key]
+			visit[line.key] = true
+		end
+	end
+	if not new then
+		return false
+	end
+	ns.ShowCard(ns.TITLES.vendor, found)
+	return true
+end
+
+-- -------------------------------------------------------------------- events
+
+local resting -- the rest state last seen: true, false or nil (not known)
+local loading = false -- between PLAYER_LEAVING_WORLD and PLAYER_ENTERING_WORLD
+
+local function OnWorld()
+	loading = false
+	resting = Resting()
+	visit = nil
+end
+
+local function OnLeavingWorld()
+	loading = true
+end
+
+local function OnRestChanged()
+	local now = Resting()
+	if resting == true and now == false and ns.db.leaving and not loading and not OnTaxi() then
+		ns.Warn("leave")
+	end
+	if now ~= nil then
+		resting = now
+	end
+end
+
+local function OnFlightMap()
+	if ns.db.flying then
+		ns.Warn("fly")
+	end
+end
+
+local function OnVendorOpen()
+	visit = {}
+	ns.CheckVendor()
+end
+
+local function OnVendorUpdate()
+	if visit then
+		ns.CheckVendor()
+	end
+end
+
+local function OnVendorClosed()
+	visit = nil
+end
+
+-- -------------------------------------------------------------------- the feature
+
+ns.title = "Supplies Check"
+ns.description = "As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names "
+	.. "what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), water "
+	.. "on a class with mana, buff food, and any item you add. At a vendor that sells one of them, it says which. "
+	.. "It never buys or uses anything for you."
+ns.icon = ns.ICON
+ns.blurb = "Warns before you leave town without reagents, water or food"
+ns.options = {
+	{
+		key = "leaving",
+		type = "toggle",
+		label = "When You Leave Town",
+		tooltip = "Warns as you walk out of a town or an inn's rest area (where rested experience starts and stops).",
+		default = true,
+	},
+	{
+		key = "flying",
+		type = "toggle",
+		label = "At Flight Masters",
+		tooltip = "Warns as a flight map opens, before you fly out.",
+		default = true,
+	},
+	{
+		key = "vendors",
+		type = "toggle",
+		label = "At Vendors",
+		tooltip = "When a vendor you talk to sells something you are short on, the card says which.",
+		default = true,
+	},
+	{
+		key = "reagents",
+		type = "toggle",
+		label = "Class Reagents",
+		tooltip = "Checks the reagents of the spells you know: Ankh for Reincarnation, Fish Oil for Water Walking, "
+			.. "Soul Shards, Symbols, Runes, Candles, Powders and Seeds.",
+		default = true,
+	},
+	{
+		key = "water",
+		type = "toggle",
+		label = "Water",
+		tooltip = "Checks for a drink you can use at your level, on a class with mana.",
+		default = true,
+	},
+	{
+		key = "buffFood",
+		type = "toggle",
+		label = "Buff Food",
+		tooltip = "Checks for food that gives a Well Fed buff at your level.",
+		default = true,
+	},
+	{
+		key = "food",
+		type = "toggle",
+		label = "Food",
+		tooltip = "Checks for any food you can eat at your level.",
+		default = false,
+	},
+	{
+		key = "sound",
+		type = "choice",
+		label = "Sound",
+		tooltip = "What plays as the card shows.",
+		default = "chime",
+		choices = {
+			{ value = "chime", label = "Soft Chime" },
+			{ value = "page", label = "Page Turn" },
+			{ value = "none", label = "None" },
+		},
+	},
+	{
+		key = "chat",
+		type = "toggle",
+		label = "Also Say It In Chat",
+		tooltip = "Prints the warning in chat as well as on the card.",
+		default = false,
+	},
+}
+ns.slash = { "/kwsupplies", "/suppliescheck" }
+ns.actions = {
+	{
+		label = "Show A Test Warning",
+		tooltip = "Shows the card now with what you are short on. Shift-drag it to move it.",
+		fn = function()
+			ns.Test()
+		end,
+	},
+}
+
+function ns.Test()
+	local short = ns.Short()
+	if #short > 0 then
+		ns.ShowCard(ns.TITLES.test, Entries(short))
+		return
+	end
+	local entries = Entries(ns.Lines())
+	for _, e in ipairs(entries) do
+		e.text = GREEN .. e.text .. "|r"
+	end
+	ns.ShowCard("Supplies Check: nothing is short", entries)
+end
+
+local function Names(lines, most)
+	local out = {}
+	for i = 1, math.min(#lines, most) do
+		out[#out + 1] = ns.Entry(lines[i])
+	end
+	local s = table.concat(out, ", ")
+	if #lines > most then
+		s = s .. " and " .. (#lines - most) .. " more"
+	end
+	return s
+end
+
+function ns.HubStatus()
+	local lines = ns.Lines()
+	local short = ns.Short(lines)
+	if #short > 0 then
+		return RED .. "Short on:|r " .. Names(short, 3)
+	end
+	if #lines == 0 then
+		return GREY .. "Nothing to check on this character|r"
+	end
+	return GREEN .. "Stocked|r " .. GREY .. "(" .. #lines .. (#lines == 1 and " thing" or " things") .. " checked)|r"
+end
+
+-- An item id from a link, "item:123" or a bare number in text.
+function ns.ParseItem(text)
+	text = tostring(text or "")
+	local id = text:match("item:(%d+)") or text:match("^%s*(%d+)")
+	return tonumber(id)
+end
+
+local function Help()
+	local c = ns.slash[1]
+	ns:Print(
+		c
+			.. " - what is checked and what you are short on; "
+			.. c
+			.. " add <item> [count] watches an item (shift-click it into the line); "
+			.. c
+			.. " remove <item>; "
+			.. c
+			.. " test; "
+			.. c
+			.. " options. The window: /kw supplies."
+	)
+end
+
+function ns.OnSlash(msg)
+	msg = strtrim(msg or "")
+	local word, rest = msg:match("^(%S*)%s*(.-)$")
+	word = (word or ""):lower()
+	if word == "options" or word == "config" then
+		root.OpenSettings(ns)
+	elseif word == "test" then
+		ns.Test()
+	elseif word == "help" then
+		Help()
+	elseif word == "add" then
+		local id = ns.ParseItem(rest)
+		local after = rest:gsub("|c.-|r", ""):gsub("|H.-|h.-|h", "")
+		local n = tonumber(after:match("(%d+)%s*$"))
+		if rest:match("^%s*%d+%s*$") then
+			n = nil -- a bare id, no count
+		end
+		if ns.AddItem(id, n) then
+			ns:Print("watching " .. ns.ItemName(id) .. (n and n > 1 and (": wants " .. ns.Need("c:" .. id)) or "") .. ".")
+			ns.RefreshWindow()
+		else
+			ns:Print("add what? " .. ns.slash[1] .. " add <shift-click an item> [count]")
+		end
+	elseif word == "remove" then
+		local id = ns.ParseItem(rest)
+		if ns.RemoveItem(id) then
+			ns:Print("no longer watching " .. ns.ItemName(id) .. ".")
+			ns.RefreshWindow()
+		else
+			ns:Print("that item is not on your list.")
+		end
+	else
+		ns:Print(ns.HubStatus())
+		for _, line in ipairs(ns.Lines(true)) do
+			local color = line.off and GREY or (line.have < line.need and RED or GREEN)
+			local spells = line.spells and (" " .. GREY .. table.concat(line.spells, ", ") .. "|r") or ""
+			print(
+				"  "
+					.. root.UI.InlineIcon(line.icon, 14)
+					.. " "
+					.. color
+					.. line.label
+					.. " "
+					.. line.have
+					.. "/"
+					.. line.need
+					.. "|r"
+					.. (line.off and (GREY .. " (off)|r") or "")
+					.. spells
+			)
+		end
+	end
+end
+
+function ns.OnLoad()
+	if not ns.forgetHooked then
+		ns.forgetHooked = true
+		root.OnForgetChar(function(key)
+			if type(ns.db.chars) == "table" then
+				ns.db.chars[key] = nil
+			end
+		end)
+	end
+end
+
+function ns.OnEnable()
+	loading = false
+	resting = Resting()
+	visit = nil
+end
+
+function ns.OnDisable()
+	visit = nil
+	ns.HideCard()
+	if ns.CloseWindow then
+		ns.CloseWindow()
+	end
+end
+
+function ns.OnOptionChanged()
+	ns.RefreshWindow()
+end
+
+-- RefreshWindow is Window.lua's; a no-op until it loads.
+ns.RefreshWindow = ns.RefreshWindow or function() end
+
+-- The core dispatcher runs these under root.Try, only while the feature is on.
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", OnWorld)
+ns:RegisterEvent("PLAYER_LEAVING_WORLD", OnLeavingWorld)
+ns:RegisterEvent("PLAYER_UPDATE_RESTING", OnRestChanged)
+ns:RegisterEvent("TAXIMAP_OPENED", OnFlightMap)
+ns:RegisterEvent("MERCHANT_SHOW", OnVendorOpen)
+ns:RegisterEvent("MERCHANT_UPDATE", OnVendorUpdate)
+ns:RegisterEvent("MERCHANT_CLOSED", OnVendorClosed)
+ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
+	ns.RefreshWindow()
+end)

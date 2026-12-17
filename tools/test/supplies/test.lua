@@ -1,0 +1,468 @@
+-- Supplies Check behavior checks. Runs after stubs.lua and the whole bundle.
+
+local failures, count = 0, 0
+local realPrint = print
+local function check(label, got, want)
+	count = count + 1
+	if got ~= want then
+		failures = failures + 1
+		realPrint("FAIL: " .. label .. " (got " .. tostring(got) .. ", want " .. tostring(want) .. ")")
+	else
+		realPrint("ok:   " .. label)
+	end
+end
+local function capture(fn)
+	local out = {}
+	print = function(...)
+		local t = {}
+		for i = 1, select("#", ...) do
+			t[#t + 1] = tostring((select(i, ...)))
+		end
+		out[#out + 1] = table.concat(t, " ")
+	end
+	local ok, err = pcall(fn)
+	print = realPrint
+	if not ok then
+		error(err)
+	end
+	return table.concat(out, "\n")
+end
+local function has(text, needle)
+	return tostring(text):find(needle, 1, true) ~= nil
+end
+
+local root = __ns
+local ns = root.features.supplies
+local D = ns.Data
+
+local ANKH, FISH_OIL, SCALES, SOUL_SHARD = 17030, 17058, 17057, 6265
+local REINCARNATION, WATER_WALKING = 20608, 546
+local SPRING_WATER, MORNING_DEW, BREAD, MACKEREL, DUMPLINGS = 159, 8766, 4540, 787, 20452
+local LINEN = 2589
+
+local function Shown()
+	local f = ns.CardFrame()
+	return f ~= nil and f:IsShown() == true
+end
+local function CardText()
+	local f = ns.CardFrame()
+	return (f and f.title:GetText() or "") .. " | " .. (f and f.line:GetText() or "")
+end
+local function Keys(lines)
+	local out = {}
+	for _, l in ipairs(lines) do
+		out[#out + 1] = l.key
+	end
+	return table.concat(out, ",")
+end
+-- Walks out of town: the rest state goes from on to off.
+local function LeaveTown()
+	RestingNow = true
+	FireEvent("PLAYER_UPDATE_RESTING")
+	RestingNow = false
+	FireEvent("PLAYER_UPDATE_RESTING")
+end
+local function Reset()
+	ns.HideCard()
+	wipe(BagCount)
+	wipe(Known)
+	wipe(Merchant)
+	wipe(Sounds)
+	Player.classFile, Player.level = "SHAMAN", 55
+	Known[REINCARNATION], Known[WATER_WALKING] = true, true
+	RestingNow, OnTaxiNow, DeadOrGhost, InCombat, ShiftDown = true, false, false, false, false
+	Cursor = nil
+	ns.db.chars = {}
+	ns.db.leaving, ns.db.flying, ns.db.vendors, ns.db.reagents = true, true, true, true
+	ns.db.water, ns.db.buffFood, ns.db.food = true, true, false
+	ns.db.sound, ns.db.chat = "chime", false
+	Clock = Clock + 100000
+	ns.ResetSession()
+	FireEvent("MERCHANT_CLOSED")
+	FireEvent("PLAYER_ENTERING_WORLD")
+end
+-- Everything a level 55 shaman is asked for, in the bags.
+local function Stock()
+	BagCount[ANKH], BagCount[FISH_OIL], BagCount[MORNING_DEW], BagCount[DUMPLINGS] = 1, 1, 5, 2
+end
+
+-- ---------------------------------------------------------------- lifecycle and data
+
+FireEvent("ADDON_LOADED", "KroolWorldForever")
+local db = KroolWorldForeverDB.features.supplies
+check("feature slice created", type(db), "table")
+check("on by default", db.enabled, true)
+check("leaving town on by default", db.leaving, true)
+check("flight masters on by default", db.flying, true)
+check("vendors on by default", db.vendors, true)
+check("reagents, water and buff food on by default", db.reagents and db.water and db.buffFood, true)
+check("plain food off by default", db.food, false)
+check("soft chime by default", db.sound, "chime")
+capture(function()
+	FireEvent("PLAYER_LOGIN")
+end)
+check("enabled after login", ns.enabled, true)
+
+local byName = {}
+for _, e in ipairs(D.REAGENTS) do
+	byName[e[1] .. "/" .. e[2]] = e[3]
+end
+check("data: Reincarnation takes an Ankh", byName["Reincarnation/SHAMAN"] and byName["Reincarnation/SHAMAN"][2], ANKH)
+check("data: Water Walking takes Fish Oil", byName["Water Walking/SHAMAN"] and byName["Water Walking/SHAMAN"][2], FISH_OIL)
+check("data: Rebirth has five ranks, five seeds", byName["Rebirth/DRUID"] and #byName["Rebirth/DRUID"], 10)
+check("data: Soul Fire takes a Soul Shard", byName["Soul Fire/WARLOCK"] and byName["Soul Fire/WARLOCK"][2], SOUL_SHARD)
+check("data: no Engraving spells (they use nothing)", byName["Engrave Gloves - Lava Burst/SHAMAN"], nil)
+check("data: reagent names", D.NAMES[ANKH], "Ankh")
+check("data: Refreshing Spring Water is a drink at 1", D.DRINKS[SPRING_WATER], 1)
+check("data: Morning Glory Dew is a drink at 45", D.DRINKS[MORNING_DEW], 45)
+check("data: Tough Hunk of Bread is food", D.FOODS[BREAD], 1)
+check("data: Forever's trigger-aura foods are food (Slitherskin Mackerel)", D.FOODS[MACKEREL], 1)
+check("data: Scroll of Arcane Recovery is no drink", D.DRINKS[211953], nil)
+check("data: no Deprecated items", D.DRINKS[2071], nil)
+check("hub: an icon", ns.icon, 133439)
+check("hub: a blurb", type(ns.blurb), "string")
+
+-- ---------------------------------------------------------------- the lines
+
+Reset()
+local lines = ns.Lines()
+check("shaman 55: Ankh, Fish Oil, water, buff food", Keys(lines), "i:17030,i:17058,water,buff")
+check("a spell not known is not checked (Water Breathing)", has(Keys(lines), "i:" .. SCALES), false)
+check("the line names its spell", lines[1].spells[1], "Reincarnation")
+check("all short with empty bags", #ns.Short(lines), 4)
+Stock()
+check("stocked: nothing short", #ns.Short(), 0)
+BagCount[MORNING_DEW], BagCount[SPRING_WATER] = 0, 3
+check("a level 1 drink counts at 55", #ns.Short(), 0)
+BagCount[SPRING_WATER] = 0
+check("no drink: water short", Keys(ns.Short()), "water")
+Player.level = 40
+BagCount[MORNING_DEW] = 5
+check("a level 45 drink does not count at 40 (nor level 45 buff food)", Keys(ns.Short()), "water,buff")
+
+Reset()
+Player.classFile = "WARRIOR"
+check("warrior: no water line, buff food only", Keys(ns.Lines()), "buff")
+ns.db.food = true
+check("plain food on: a food line", Keys(ns.Lines()), "buff,food")
+BagCount[BREAD] = 4
+check("bread is food, not buff food", Keys(ns.Short()), "buff")
+
+Reset()
+Player.classFile = "DRUID"
+wipe(Known)
+Known[20484], Known[20739] = true, true -- Rebirth ranks 1 and 2
+lines = ns.Lines()
+check("druid: Rebirth names the seed of its highest rank (Stranglethorn Seed)", lines[1].key, "i:17035")
+BagCount[17034] = 1 -- a Maple Seed still casts rank 1
+check("druid: a lower rank's seed counts", ns.Short(lines)[1] and ns.Short()[1].key ~= "i:17035", true)
+
+Reset()
+Player.classFile = "WARLOCK"
+wipe(Known)
+Known[6353], Known[697], Known[5699] = true, true, true
+lines = ns.Lines()
+check("warlock: spells sharing a reagent share a line", lines[1].key, "i:6265")
+check("warlock: the line names each spell", #lines[1].spells, 3)
+
+-- ---------------------------------------------------------------- how many you want
+
+Reset()
+Stock()
+ns.SetNeed("water", 20)
+check("wanting 20 water with 5: short", Keys(ns.Short()), "water")
+local water
+for _, l in ipairs(ns.Lines()) do
+	if l.key == "water" then
+		water = l
+	end
+end
+check("the entry says how many", ns.Entry(water), "Water (5 of 20)")
+check("wanting 1 says just the name", ns.Entry({ label = "Ankh", have = 0, need = 1 }), "Ankh")
+check("wanting is kept per character", ns.db.chars["Stone-God"].need.water, 20)
+check("never under 1", ns.SetNeed("water", 0), 1)
+check("never over the cap", ns.SetNeed("water", 999), ns.MAX_NEED)
+ns.SetNeed("water", 1)
+check("back to 1: not stored", ns.db.chars["Stone-God"].need.water, nil)
+
+-- ---------------------------------------------------------------- lines off
+
+Reset()
+ns.SetWatched("i:" .. FISH_OIL, false)
+check("a reagent line off: not short", has(Keys(ns.Short()), "17058"), false)
+check("a reagent line off: still listed for the window", has(Keys(ns.Lines(true)), "17058"), true)
+ns.SetWatched("i:" .. FISH_OIL, true)
+check("back on", has(Keys(ns.Short()), "17058"), true)
+ns.SetWatched("water", false)
+check("water off is the option", db.water, false)
+check("water off: not short", has(Keys(ns.Short()), "water"), false)
+ns.SetWatched("water", true)
+root.SetOption(ns, "reagents", false)
+check("Class Reagents off: no reagent lines", Keys(ns.Short()), "water,buff")
+root.SetOption(ns, "reagents", true)
+
+-- ---------------------------------------------------------------- your own items
+
+Reset()
+Stock()
+check("add an item", ns.AddItem(LINEN, 10), true)
+check("an added item is a line", Keys(ns.Short()), "c:" .. LINEN)
+BagCount[LINEN] = 10
+check("enough of it: stocked", #ns.Short(), 0)
+check("added items are per character", ns.db.chars["Stone-God"].custom[LINEN], 10)
+ns.AddItem(ANKH, 3)
+check("an added reagent replaces its reagent line", Keys(ns.Lines()), "i:17058,water,buff,c:" .. ANKH .. ",c:" .. LINEN)
+check("remove it", ns.RemoveItem(ANKH), true)
+check("removed: the reagent line is back", Keys(ns.Lines()), "i:17030,i:17058,water,buff,c:" .. LINEN)
+check("removing what is not there", ns.RemoveItem(12345), false)
+check("parse a link", ns.ParseItem("|cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|r"), LINEN)
+check("parse a bare id", ns.ParseItem(" 2589 "), LINEN)
+
+Reset()
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_SUPPLIES("add |cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|r 20")
+end)
+check("/kwsupplies add <link> 20", ns.Mine().custom[LINEN], 20)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_SUPPLIES("add 2592")
+end)
+check("/kwsupplies add <id>: wants 1", ns.Mine().custom[2592], 1)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_SUPPLIES("remove 2592")
+end)
+check("/kwsupplies remove <id>", ns.Mine().custom[2592], nil)
+local out = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_SUPPLIES("")
+end)
+check("/kwsupplies: the status", has(out, "Short on:"), true)
+check("/kwsupplies: each line", has(out, "Fish Oil"), true)
+
+-- ---------------------------------------------------------------- leaving town
+
+Reset()
+LeaveTown()
+check("leaving town short: the card", Shown(), true)
+check("leaving town: its title", has(CardText(), "Leaving town short on:"), true)
+check("leaving town: names the Ankh", has(CardText(), "Ankh"), true)
+check("leaving town: names the Fish Oil", has(CardText(), "Fish Oil"), true)
+check("leaving town: names water", has(CardText(), "Water"), true)
+check("leaving town: a chime", Sounds[1], 18019)
+
+ns.HideCard()
+LeaveTown()
+check("again within the wait, nothing new: quiet", Shown(), false)
+ns.AddItem(LINEN, 1)
+LeaveTown()
+check("again within the wait, something new: the card", Shown(), true)
+ns.HideCard()
+Clock = Clock + ns.QUIET
+LeaveTown()
+check("after the wait: the card again", Shown(), true)
+
+Reset()
+Stock()
+LeaveTown()
+check("stocked: no card", Shown(), false)
+
+Reset()
+RestingNow = false
+FireEvent("PLAYER_ENTERING_WORLD")
+FireEvent("PLAYER_UPDATE_RESTING")
+check("logged in out of town: nothing", Shown(), false)
+
+Reset()
+RestingNow = true
+FireEvent("PLAYER_UPDATE_RESTING")
+OnTaxiNow = true
+RestingNow = false
+FireEvent("PLAYER_UPDATE_RESTING")
+check("flying out of town: no leaving card", Shown(), false)
+
+Reset()
+FireEvent("PLAYER_LEAVING_WORLD")
+RestingNow = false
+FireEvent("PLAYER_UPDATE_RESTING")
+check("a hearth or portal out of town: no leaving card", Shown(), false)
+FireEvent("PLAYER_ENTERING_WORLD")
+RestingNow = true
+FireEvent("PLAYER_UPDATE_RESTING")
+LeaveTown()
+check("after the loading screen, walking out warns again", Shown(), true)
+
+Reset()
+DeadOrGhost = true
+LeaveTown()
+check("dead or a ghost: quiet", Shown(), false)
+
+Reset()
+ns.db.leaving = false
+LeaveTown()
+check("When You Leave Town off: quiet", Shown(), false)
+
+Reset()
+RestingNow = nil -- the client will not say
+FireEvent("PLAYER_UPDATE_RESTING")
+check("rest state unknown: nothing, no error", Shown(), false)
+
+-- ---------------------------------------------------------------- flight masters
+
+Reset()
+FireEvent("TAXIMAP_OPENED")
+check("flight map: the card", Shown(), true)
+check("flight map: its title", has(CardText(), "Flying out short on:"), true)
+Reset()
+ns.db.flying = false
+FireEvent("TAXIMAP_OPENED")
+check("At Flight Masters off: quiet", Shown(), false)
+
+-- ---------------------------------------------------------------- vendors
+
+Reset()
+Stock()
+BagCount[FISH_OIL] = 0
+Merchant = { SPRING_WATER, ANKH, FISH_OIL }
+FireEvent("MERCHANT_SHOW")
+check("a vendor that sells what you lack: the card", Shown(), true)
+check("vendor: its title", has(CardText(), "This vendor sells"), true)
+check("vendor: names the Fish Oil", has(CardText(), "Fish Oil"), true)
+check("vendor: not the Ankh you have", has(CardText(), "Ankh"), false)
+ns.HideCard()
+FireEvent("MERCHANT_UPDATE")
+check("vendor: once a visit", Shown(), false)
+FireEvent("MERCHANT_CLOSED")
+
+Reset()
+BagCount[ANKH], BagCount[FISH_OIL], BagCount[DUMPLINGS] = 1, 1, 1
+FoodNames[MORNING_DEW] = "Morning Glory Dew"
+Merchant = { SPRING_WATER, MORNING_DEW, BREAD }
+FireEvent("MERCHANT_SHOW")
+check("vendor water: the best drink it sells for your level", has(CardText(), "Morning Glory Dew"), true)
+check("vendor water: says it is for water", has(CardText(), "(Water)"), true)
+FireEvent("MERCHANT_CLOSED")
+
+Reset()
+Stock()
+Merchant = { SPRING_WATER, ANKH }
+FireEvent("MERCHANT_SHOW")
+check("stocked at a vendor: no card", Shown(), false)
+FireEvent("MERCHANT_CLOSED")
+
+Reset()
+Merchant = {}
+FireEvent("MERCHANT_SHOW")
+check("vendor list not loaded: nothing yet", Shown(), false)
+Merchant = { ANKH }
+FireEvent("MERCHANT_UPDATE")
+check("vendor list loads: the card", Shown(), true)
+FireEvent("MERCHANT_CLOSED")
+ns.HideCard()
+FireEvent("MERCHANT_UPDATE")
+check("vendor closed: updates do nothing", Shown(), false)
+
+Reset()
+ns.db.vendors = false
+Merchant = { ANKH }
+FireEvent("MERCHANT_SHOW")
+check("At Vendors off: quiet", Shown(), false)
+FireEvent("MERCHANT_CLOSED")
+
+-- ---------------------------------------------------------------- the card
+
+Reset()
+ns.db.chat = true
+out = capture(function()
+	LeaveTown()
+end)
+check("chat on: printed", has(out, "Leaving town short on: Ankh"), true)
+ns.db.chat = false
+local card = ns.CardFrame()
+card.scripts.OnEnter(card)
+check("hover: the card stops fading", card.life.playing, false)
+check("hover: the tooltip lists each", has(table.concat(GameTooltip.lines or {}, "\n"), "Leaving town"), true)
+card.scripts.OnLeave(card)
+check("mouse leaves: it lingers", card.linger.playing, true)
+FinishAnimations()
+check("mouse leaves: gone after", Shown(), false)
+local many = {}
+for i = 1, 6 do
+	many[i] = { icon = 1, text = "thing " .. i }
+end
+check("more than four: the rest counted", has(ns.CardLine(many), "and 2 more"), true)
+ns.ShowCard("t", many)
+card.scripts.OnClick(card, "LeftButton")
+check("click hides it", Shown(), false)
+ns.ShowCard("t", many)
+card.scripts.OnClick(card, "RightButton")
+check("right-click opens the window", ns.WindowFrame() ~= nil and ns.WindowFrame():IsShown(), true)
+ns.CloseWindow()
+
+-- ---------------------------------------------------------------- the window
+
+Reset()
+ns.OnOpen()
+local win = ns.WindowFrame()
+check("window opens", win:IsShown(), true)
+check("window: a row per line", win.rows[4] ~= nil and win.rows[4]:IsShown(), true)
+check("window: the Ankh row", win.rows[1].key, "i:17030")
+check("window: count shows short in red", has(win.rows[1].count:GetText(), "ff5555"), true)
+check("window: banner", has(win.banner:GetText(), "Short on 4 things"), true)
+win.rows[3].plus.scripts.OnClick(win.rows[3].plus)
+check("window: + wants one more", ns.Need("water"), 2)
+ShiftDown = true
+win.rows[3].plus.scripts.OnClick(win.rows[3].plus)
+ShiftDown = false
+check("window: shift + wants five more", ns.Need("water"), 7)
+win.rows[3].minus.scripts.OnClick(win.rows[3].minus)
+check("window: - wants one fewer", ns.Need("water"), 6)
+win.rows[2].check.scripts.OnClick(win.rows[2].check)
+check("window: untick turns the line off", ns.Mine().skip["i:17058"], true)
+Cursor = LINEN
+win.drop.scripts.OnReceiveDrag(win.drop)
+check("window: drop an item to watch it", ns.Mine().custom[LINEN], 1)
+check("window: the item goes back", Cursor == nil and Cleared > 0, true)
+local last = 0
+for i, r in ipairs(win.rows) do
+	if r:IsShown() then
+		last = i
+	end
+end
+check("window: the dropped item has a row", win.rows[last].key, "c:" .. LINEN)
+win.rows[last].remove.scripts.OnClick(win.rows[last].remove)
+check("window: remove stops watching it", ns.Mine().custom[LINEN], nil)
+ns.OnOpen()
+check("window toggles closed", win:IsShown(), false)
+
+-- ---------------------------------------------------------------- hub, forgetting
+
+Reset()
+check("status: short on", has(ns.HubStatus(), "Short on:"), true)
+Stock()
+check("status: stocked", has(ns.HubStatus(), "Stocked"), true)
+KroolWorldForeverDB.chars["Old-Alt"] = { level = 12 }
+ns.db.chars["Old-Alt"] = { need = {}, skip = {}, custom = { [LINEN] = 5 } }
+root.ForgetChar("Old-Alt")
+check("forgetting a character drops its lists", ns.db.chars["Old-Alt"], nil)
+
+-- ---------------------------------------------------------------- off
+
+Reset()
+LeaveTown()
+check("on: the card", Shown(), true)
+capture(function()
+	SlashCmdList.KROOLWORLDFOREVER("supplies off")
+end)
+check("/kw supplies off", ns.enabled, false)
+check("off: the card goes", Shown(), false)
+Clock = Clock + 100000
+ns.ResetSession()
+LeaveTown()
+check("off: no card leaving town", Shown(), false)
+Merchant = { ANKH }
+FireEvent("MERCHANT_SHOW")
+check("off: no card at a vendor", Shown(), false)
+check("off: no sound", #Sounds, 1)
+
+realPrint(("%d checks, %d failed"):format(count, failures))
+if failures > 0 then
+	error(failures .. " supplies checks failed")
+end

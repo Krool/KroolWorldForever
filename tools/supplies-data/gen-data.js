@@ -1,0 +1,224 @@
+// Supplies Check data generator (Krool World Forever, feature "supplies").
+//
+// Bakes Features/Supplies/Data.lua from Forever's own tables:
+//   REAGENTS  every class spell that uses up an item (SpellReagents joined with SkillLineAbility's
+//             class skill lines, CategoryID 7), grouped by spell name: its ranks in spell id order
+//             (rank order for every such spell in this build) and the reagent each rank takes.
+//             Rebirth's ranks take five different seeds; Prayer of Fortitude's two, two candles.
+//             Engraving's "0 x Blue Dye" rows use nothing and are left out, as are spells no class
+//             learns (the Snowball companions).
+//   NAMES     the English name of each reagent (the client's own name wins in game).
+//   DRINKS    every drink: an item whose use spell applies aura 85 (power regen) for mana, with its
+//             required level. Food and drink are item class 0, subclass 5, and subclass 8 ("other")
+//             for a few with their own spell (Bottled Alterac Spring Water, Blessed Sunfruit Juice).
+//             Scroll of Arcane Recovery is subclass 8 with the same aura and is not a drink: no item
+//             named "Scroll of ..." counts.
+//   FOODS     every food the same way, aura 84 (health regen). Buff foods are in it too; Food
+//             Reminder's Data.lua says which those are.
+//             The aura can be on the use spell or on a spell it sets off: many of Forever's foods
+//             eat through a trigger aura (Slitherskin Mackerel, Smoked Desert Dumplings).
+// Items named "Deprecated ..." are left out.
+//
+// Source: wago.tools db2 CSVs for the given build, read from tools/killvalue-data/cache/<build>
+// (git-ignored, shared with the other generators), or tools/reagents-data/cache/<build> for the
+// skill and reagent tables Reagent Uses already fetched. A table in neither is downloaded.
+//
+// Usage:  node tools\supplies-data\gen-data.js <build>      e.g. 1.60.1.71427
+// run.js fails until the build here matches the API allowlist's, like the other generated data.
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const build = process.argv[2];
+if (!/^\d+\.\d+\.\d+\.\d+$/.test(build || "")) {
+  console.error("usage: node gen-data.js <build>   (e.g. 1.60.1.71427)");
+  process.exit(1);
+}
+const OUT = path.join(__dirname, "..", "..", "KroolWorldForever", "Features", "Supplies", "Data.lua");
+const dir = path.join(__dirname, "..", "killvalue-data", "cache", build);
+const reagentsDir = path.join(__dirname, "..", "reagents-data", "cache", build);
+fs.mkdirSync(dir, { recursive: true });
+
+function splitRow(l) {
+  const out = [];
+  let cur = "";
+  let q = false;
+  for (let i = 0; i < l.length; i++) {
+    const c = l[i];
+    if (q) {
+      if (c === '"' && l[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") {
+      out.push(cur);
+      cur = "";
+    } else cur += c;
+  }
+  out.push(cur);
+  return out;
+}
+function table(name, need) {
+  let file = path.join(dir, name + ".csv");
+  const other = path.join(reagentsDir, name + ".csv");
+  if (!fs.existsSync(file) && fs.existsSync(other)) file = other;
+  if (!fs.existsSync(file)) {
+    const url = `https://wago.tools/db2/${name}/csv?build=${build}`;
+    console.log("downloading " + url);
+    execFileSync("curl", ["-sfL", "-o", file, url], { stdio: "inherit" });
+  }
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+  const head = splitRow(lines.shift());
+  for (const n of need) if (!head.includes(n)) throw new Error(`${name}.csv has no ${n} column (wrong build?)`);
+  return lines.map((l) => {
+    const f = splitRow(l);
+    const o = {};
+    head.forEach((h, i) => (o[h] = f[i]));
+    return o;
+  });
+}
+
+const spellName = new Map(table("SpellName", ["ID", "Name_lang"]).map((r) => [+r.ID, r.Name_lang]));
+const sparse = new Map(table("ItemSparse", ["ID", "Display_lang", "RequiredLevel"]).map((r) => [+r.ID, r]));
+const itemName = (id) => (sparse.get(id) || {}).Display_lang || "";
+
+// ------------------------------------------------------------------ class reagents
+
+const CLASS = { 1: "WARRIOR", 2: "PALADIN", 4: "HUNTER", 8: "ROGUE", 16: "PRIEST", 64: "SHAMAN", 128: "MAGE", 256: "WARLOCK", 1024: "DRUID" };
+const classLines = new Set(
+  table("SkillLine", ["ID", "CategoryID"])
+    .filter((r) => r.CategoryID === "7")
+    .map((r) => +r.ID)
+);
+const reagentsOf = new Map(); // spell -> [[item, count], ...]
+for (const r of table("SpellReagents", ["SpellID", "Reagent_0", "ReagentCount_0"])) {
+  const list = [];
+  for (let k = 0; k < 8; k++) {
+    const item = +r["Reagent_" + k];
+    const n = +r["ReagentCount_" + k];
+    if (item > 0 && n > 0) list.push([item, n]);
+  }
+  if (list.length) reagentsOf.set(+r.SpellID, list);
+}
+const groups = new Map(); // "CLASS\tname" -> { name, cls, ranks: Map(spell -> item) }
+for (const r of table("SkillLineAbility", ["SkillLine", "Spell", "ClassMask"])) {
+  if (!classLines.has(+r.SkillLine)) continue;
+  const spell = +r.Spell;
+  const reagents = reagentsOf.get(spell);
+  const name = spellName.get(spell);
+  if (!reagents || !name) continue;
+  const mask = +r.ClassMask;
+  for (const [bit, cls] of Object.entries(CLASS)) {
+    if (!(mask & +bit)) continue;
+    const key = cls + "\t" + name;
+    if (!groups.has(key)) groups.set(key, { name, cls, ranks: new Map() });
+    // One reagent per spell in this build; the first is the one a warning names.
+    groups.get(key).ranks.set(spell, reagents[0][0]);
+  }
+}
+const reagents = [...groups.values()].sort((a, b) => (a.cls + a.name).localeCompare(b.cls + b.name));
+const names = new Map();
+for (const g of reagents) for (const item of g.ranks.values()) names.set(item, itemName(item));
+
+// ------------------------------------------------------------------ food and drink
+
+const itemEffect = new Map(table("ItemEffect", ["ID", "SpellID", "TriggerType"]).map((r) => [+r.ID, r]));
+const effects = new Map();
+for (const r of table("SpellEffect", ["SpellID", "Effect", "EffectAura", "EffectMiscValue_0", "EffectTriggerSpell"])) {
+  const s = +r.SpellID;
+  if (!effects.has(s)) effects.set(s, []);
+  effects.get(s).push(r);
+}
+const useSpells = new Map(); // item -> [spell] (TriggerType 0: on use)
+for (const x of table("ItemXItemEffect", ["ItemID", "ItemEffectID"])) {
+  const e = itemEffect.get(+x.ItemEffectID);
+  if (!e || +e.TriggerType !== 0 || +e.SpellID <= 0) continue;
+  const id = +x.ItemID;
+  if (!useSpells.has(id)) useSpells.set(id, []);
+  useSpells.get(id).push(+e.SpellID);
+}
+const APPLY_AURA = 6;
+const HEALTH_REGEN = 84;
+const POWER_REGEN = 85;
+const MANA = 0;
+const applies = (spell, aura, mana) =>
+  (effects.get(spell) || []).some(
+    (e) => +e.Effect === APPLY_AURA && +e.EffectAura === aura && (!mana || +e.EffectMiscValue_0 === MANA)
+  );
+// The use spell itself, or a spell it sets off (Forever's buff foods eat through a trigger aura:
+// Slitherskin Mackerel's use spell is aura 227, whose spell is the eating one).
+const has = (spell, aura, mana) =>
+  applies(spell, aura, mana) ||
+  (effects.get(spell) || []).some((e) => +e.EffectTriggerSpell > 0 && applies(+e.EffectTriggerSpell, aura, mana));
+const edible = table("Item", ["ID", "ClassID", "SubclassID"]).filter(
+  (r) => r.ClassID === "0" && (r.SubclassID === "5" || r.SubclassID === "8")
+);
+const found = []; // { id, sub, drink, food }
+for (const it of edible) {
+  const id = +it.ID;
+  const name = itemName(id);
+  if (!name || /^Deprecated/.test(name)) continue;
+  for (const s of useSpells.get(id) || []) {
+    const drink = has(s, POWER_REGEN, true);
+    const food = has(s, HEALTH_REGEN, false);
+    if (drink || food) found.push({ id, sub: it.SubclassID, drink, food });
+  }
+}
+const drinks = new Map();
+const foods = new Map();
+for (const f of found) {
+  if (f.sub === "8" && /^Scroll of /.test(itemName(f.id))) continue;
+  const level = +((sparse.get(f.id) || {}).RequiredLevel || 0);
+  if (f.drink) drinks.set(f.id, level);
+  if (f.food) foods.set(f.id, level);
+}
+if (reagents.length < 20 || drinks.size < 15 || foods.size < 60) {
+  throw new Error(`only ${reagents.length} reagent spells, ${drinks.size} drinks and ${foods.size} foods: wrong tables?`);
+}
+
+// ------------------------------------------------------------------ write
+
+const lua = (s) => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+const ids = (m) => [...m.keys()].sort((a, b) => a - b);
+function rows(list, per, fmt) {
+  let out = "";
+  for (let i = 0; i < list.length; i += per) out += "\t\t" + list.slice(i, i + per).map(fmt).join(" ") + "\n";
+  return out;
+}
+
+let out = "";
+out += "-- Generated by tools/supplies-data/gen-data.js from Forever's tables (wago.tools, build " + build + ").\n";
+out += "-- Do not edit; rerun the generator when a new build drops.\n\n";
+out += "local _, root = ...\n";
+out += 'local ns = root.Feature("supplies")\n\n';
+out += "ns.Data = {\n";
+out += '\tbuild = "' + build + '",\n';
+out += "\t-- Class spells that use up an item: { spell name, class, { spell, reagent, spell, reagent, ... } },\n";
+out += "\t-- the ranks in order.\n";
+out += "\tREAGENTS = {\n";
+for (const g of reagents) {
+  const pairs = [...g.ranks.entries()].sort((a, b) => a[0] - b[0]);
+  out += `\t\t{ ${lua(g.name)}, "${g.cls}", { ${pairs.map(([s, i]) => s + ", " + i).join(", ")} } },\n`;
+}
+out += "\t},\n";
+out += "\t-- Each reagent's English name (the fallback while the item is not cached).\n";
+out += "\tNAMES = {\n";
+out += rows(ids(names), 1, (id) => `[${id}] = ${lua(names.get(id))},`);
+out += "\t},\n";
+out += "\t-- Drinks (mana) and foods (health): item = required level.\n";
+out += "\tDRINKS = {\n";
+out += rows(ids(drinks), 8, (id) => `[${id}]=${drinks.get(id)},`);
+out += "\t},\n";
+out += "\tFOODS = {\n";
+out += rows(ids(foods), 8, (id) => `[${id}]=${foods.get(id)},`);
+out += "\t},\n";
+out += "}\n";
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, out);
+console.log(
+  `wrote ${path.relative(process.cwd(), OUT)}: ${reagents.length} reagent spells (${names.size} reagents), ` +
+    `${drinks.size} drinks, ${foods.size} foods`
+);

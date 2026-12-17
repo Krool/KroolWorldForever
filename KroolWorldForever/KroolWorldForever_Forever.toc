@@ -80,6 +80,9 @@ Features\Transports\Transports.lua
 
 Features\FoodReminder\Data.lua
 Features\FoodReminder\FoodReminder.lua
+Features\Supplies\Data.lua
+Features\Supplies\Supplies.lua
+Features\Supplies\Window.lua
 
 Features\Entrances\Data.lua
 Features\Entrances\Entrances.lua
