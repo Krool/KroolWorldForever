@@ -5,6 +5,15 @@
 - **Send Feedback from the hub.** A "Send Feedback" button in the `/kw` hub's title bar (or `/kw feedback`)
   opens a small window with a link to the feedback page. The game cannot open a browser, so the link is
   selected for you: press Ctrl+C (Cmd+C on a Mac) and paste it into your browser. Escape closes it.
+- **Loot Browser: Upgrades counts a weapon's "Chance on hit:".** A proc is scored by what it gives on average
+  over a fight: its damage a second (Princess Theradras' Scepter's 168 once a minute is 2.8), its haste or extra
+  attacks as more swings, and a buff's stats times how long it is up (Arcanite Champion's +120 Strength averages
+  47). Damage counts at three quarters of a point of weapon damage per second, since weapon hits gain crits and
+  talents a proc's spell mostly does not. A proc counts only on a weapon you swing: not for a caster's or
+  healer's weights, and with your own stats only when Weapon Damage Per Second is ticked. The weapon you wear
+  counts its proc too. Hold Shift on an item for its "Chance On Hit" line. Stuns, slows and lowered armor still
+  count nothing. The amounts are Forever's own; how often a proc fires is Classic's where it set one, else once a
+  minute.
 
 ## 0.52.1
 

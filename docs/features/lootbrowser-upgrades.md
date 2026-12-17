@@ -162,6 +162,42 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
   presets at a pinned commit (b493565, 2026-12-13; WoWSims changes daily). Credit: the tab's footer, NOTICE
   and README.
 
+## Chance on hit (0.53.0)
+
+Owner, 2026-12-17, after The Unstoppable Force showed +266 over Princess Theradras' Scepter and neither weapon's
+"Chance on hit:" counted: "we should try to account for proc on hit effects a little right? im not sure how best to
+do it but it seems worth doing".
+
+- **What a proc gives, on average over a fight** (`tools/lootbrowser-data/procstats.js`, written by gen-upgrades.js as
+  `proc[id] = "dps=2.8,ppm=1"`): damage a second (direct damage, life drain, damage over time, and a spell the proc
+  triggers, times the procs a minute, over 60); melee haste in percent (a haste buff times its uptime; an extra attack
+  as the share of swings it adds, procs a minute x the weapon's speed / 60); and a buff's stats on the wielder times
+  its uptime, `1 - e^(-rate x duration / 60)` (a proc refreshes the buff).
+- **Amounts are Forever's own** (ItemEffect TriggerType 2, ItemXItemEffect, SpellEffect, SpellMisc, SpellDuration):
+  Forever changed many. Princess Theradras' Scepter wounds for 168 (Classic's 160, and the tooltip in game says 168),
+  the Fiery War Axe's Fireball averages 262 (Classic's 176), Hammer of the Northern Wind's Frostbolt 50 (Classic's 25).
+- **The rate is not in the client's tables.** classic-db's `item_template.spellppmRate` where it has one (52 of
+  Classic's 235 chance-on-hit spells; 50 of Forever's 455 proc spells match one), else 1 a minute. cmangos falls back
+  to 1.8% x the weapon's speed a main-hand hit (1.08 a minute) when an item has none. Forever's own rates are unknown.
+- **The score** (`ProcScore`, Upgrades.lua): a proc counts only for a weapon you swing, that is, when the spec weighs the
+  hand's weapon damage (`dps`, `dpsOff`, `dpsRanged` above 0: not a caster's or healer's, not a Beast Mastery hunter's
+  melee) or when Weapon Damage Per Second is ticked. Then:
+  - damage a second at 3/4 of a point of main-hand weapon DPS (`PROC_SHARE`; ranged: the ranged weapon's). Weapon
+    damage gains crits, talents and extra swings that a proc's spell mostly does not. Not the off hand's lower worth:
+    a proc does not lose the off hand's half damage.
+  - haste and extra attacks: that share more swings of the weapon, its DPS plus your attack power / 14
+    (`UnitAttackPower`, ranged for the ranged slot), at the hand's worth.
+  - a buff's average stats at the weights of those stats (crit percent as rating, 14 a percent).
+  What you wear counts the same way, so a worn Scepter's 2.8 damage a second is part of what a new weapon must beat.
+- **The tooltip** (the tab's and Shift on an item): "Chance On Hit: 2.8 damage a second, 1 proc a minute (you have
+  none), +30", or grey "not counted, Elemental does not fight with this hand" / "not counted without Weapon Damage Per
+  Second".
+- **Counts at 71427:** 448 items have a chance on hit, 342 give something above (181 of them are Upgrades candidates).
+  Left out, scoring nothing: stuns, slows, fears, silences, disarms; the target's armor (Annihilator, Bonereaver's
+  Edge), resistances or spell damage taken lowered; heals, mana and rage; summons; hit (its cap is the player's);
+  "Equip: chance on hit" auras (Hand of Justice: an equip spell, not a chance-on-hit one).
+- Not checked in game: the rates, and that `UnitAttackPower` answers outside combat.
+
 ## Where the stats come from (read at run time, not shipped)
 
 1. `C_Item.GetItemStats(link, table)` on the item's link (`C_Item.GetItemInfo(id)` gives it once the client
@@ -173,7 +209,8 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
    2026-12-12 a line counts only when it is one of Forever's own stat wordings, matched whole from the
    start (its `TOOLTIP_ITEM_STAT_*` formats: "+N Attack Power.", "Increases damage done by magical spells
    and effects by up to N.", "Restores N Mana per 5 sec.", crit, hit, defense, dodge, parry, block chance, and
-   the older spell wordings of crit, hit and spell power). Every other line scores nothing: procs, one
+   the older spell wordings of crit, hit and spell power). Every other line scores nothing: procs (a weapon's
+   "Chance on hit:" counts from the data since 0.53.0: Chance on hit, above), one
    spell's bonus ("of your Holy Shock"), a pet's or an enemy's stat, "against", "when", "while", "in
    ... areas", expertise, "damage every time you block", "Spell Damage received". A percent becomes rating
    (crit 14, hit 10, dodge 12, parry 15, block 5 per 1%; block was 10 before 0.50.3, but Forever gives 5: 14 of the 15 Classic block items checked came out at 5 a percent). "Increases healing done by up to X and damage

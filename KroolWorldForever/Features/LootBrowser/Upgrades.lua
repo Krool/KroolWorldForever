@@ -11,7 +11,8 @@
 -- tooltip for what the stat table leaves out. Forever's on-equip spells (attack power, spell damage, healing,
 -- mana per 5 and the like) are in the data itself (TabUpgrades.lua's `equip`, from its ItemEffect and
 -- SpellEffect tables), so they score in any client language; only an item the data does not cover is read from
--- its English "Equip:" lines. Advice only: nothing is equipped, bought or used from here.
+-- its English "Equip:" lines. A weapon's "Chance on hit:" is in the data too (`proc`: what it gives on average,
+-- ProcScore). Advice only: nothing is equipped, bought or used from here.
 -- docs/features/lootbrowser-upgrades.md.
 
 local _, root = ...
@@ -537,16 +538,50 @@ local function EquipData(id, have, hunter)
 	return into
 end
 
+-- A weapon's "Chance on hit:" (2026-12-17; owner: "we should try to account for proc on hit effects a little
+-- right?"): the data's proc[id] = "dps=2.8,haste=3.07,str=47.2,ppm=1" (procstats.js) is what it gives on average
+-- over a fight: damage a second, melee haste in percent (extra attacks too), and a buff's stats times its uptime.
+-- It goes into the item's stats under "p_" keys (p_dps, p_haste, p_str, p_crit ...), apart from the item's own, so
+-- the per-stat lines stay the item's own; ProcScore weighs it. Only from the data: tooltips are not read for it.
+local PROC_KEYS = { "str", "agi", "sta", "int", "spi", "ap", "sd", "heal", "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow", "crit" }
+local function ProcData(id, hunter)
+	local d = D()
+	local s = d and type(d.proc) == "table" and id and d.proc[id]
+	if type(s) ~= "string" then
+		return nil
+	end
+	local into = {}
+	for k, v in s:gmatch("(%a+)=([%d%.]+)") do
+		v = tonumber(v)
+		if not v or v <= 0 then
+			-- nothing
+		elseif k == "rap" then
+			if hunter then
+				into.p_ap = (into.p_ap or 0) + v
+			end
+		elseif k == "critp" then
+			into.p_crit = v * PER_PCT.crit
+		elseif k == "ppm" or k == "dps" or k == "haste" or STAT_BY_KEY[k] or SCHOOL_BY_KEY[k] then
+			into["p_" .. k] = (into["p_" .. k] or 0) + v
+		end
+	end
+	return into.p_ppm and into or nil
+end
+
 -- Everything the game says an item gives: the stat table plus the equip effects. The data first (no language
 -- in it); an item it does not cover is read from its tooltip's "Equip:" lines. tip: returns the tooltip data.
 local function Collect(link, tip)
 	local stats = RawStats(link)
-	local more = EquipData(ItemId(link), stats, PlayerClass() == "HUNTER")
+	local hunter = PlayerClass() == "HUNTER"
+	local more = EquipData(ItemId(link), stats, hunter)
 	if more == nil then
 		local ok, data = pcall(tip)
 		more = ok and TooltipStats(data, stats) or {}
 	end
 	for k, v in pairs(more) do
+		stats[k] = v
+	end
+	for k, v in pairs(ProcData(ItemId(link), hunter) or {}) do
 		stats[k] = v
 	end
 	return stats
@@ -1104,6 +1139,8 @@ end
 -- and dpsRanged in the ranged slot (slotKey: the slot the item goes in).
 -- One school's damage: spec weights with schools (sdFire = ...) weigh each, as WoWSims does; otherwise Spell
 -- Damage counts the largest of your spells' schools (SchoolPart). room: the hit that counts (HitRoom), nil for all.
+-- A weapon's chance on hit adds its part (ProcScore).
+local ProcScore
 local function Score(stats, chosen, slotKey, room)
 	local t = 0
 	local weighed = false
@@ -1132,7 +1169,81 @@ local function Score(stats, chosen, slotKey, room)
 	if not weighed and chosen.sd then
 		t = t + (type(chosen.sd) == "number" and chosen.sd or STAT_BY_KEY.sd.w) * SchoolPart(stats)
 	end
-	return t
+	return t + ProcScore(stats, chosen, slotKey)
+end
+
+-- Your attack power (ranged for the ranged slot), read once per refresh (S.ap); 0 when the game cannot say.
+local function AttackPower(ranged)
+	S.ap = S.ap or {}
+	local k = ranged and "ranged" or "melee"
+	if S.ap[k] == nil then
+		local f = ranged and UnitRangedAttackPower or UnitAttackPower
+		local v = 0
+		if type(f) == "function" then
+			local ok, base, pos, neg = pcall(f, "player")
+			if ok and not Secret(base) and not Secret(pos) and not Secret(neg) then
+				v = math.max(0, (tonumber(base) or 0) + (tonumber(pos) or 0) + (tonumber(neg) or 0))
+			end
+		end
+		S.ap[k] = v
+	end
+	return S.ap[k]
+end
+
+-- Spec weights (numbers) or ticked stats (true)?
+local function Weighed(chosen)
+	local _, v = next(chosen)
+	return type(v) == "number"
+end
+
+-- The weight of weapon damage in the slot's hand, when a proc there counts: the spec's dps, dpsOff or dpsRanged
+-- (none for a caster or healer, 0 for a hunter's melee), or Weapon Damage Per Second ticked. nil: it does not.
+local function ProcHand(chosen, slotKey)
+	local w
+	if Weighed(chosen) then
+		if slotKey == "off" then
+			w = chosen.dpsOff
+		elseif slotKey == "ranged" then
+			w = chosen.dpsRanged
+		else
+			w = chosen.dps
+		end
+	elseif chosen.dps then
+		w = STAT_BY_KEY.dps.w
+	end
+	return type(w) == "number" and w > 0 and w or nil
+end
+
+-- A proc's damage a second, next to a point of the weapon's own DPS: weapon damage gains crits, talents and the
+-- like that a proc's spell mostly does not (2026-12-17).
+local PROC_SHARE = 0.75
+
+-- What an item's chance on hit adds to its score (ProcData's p_ keys), for a weapon you swing (ProcHand):
+-- damage a second at PROC_SHARE of a point of main-hand weapon DPS (ranged: the ranged weapon's; it is not the
+-- off hand's lower worth, since a proc does not lose the off hand's half damage); haste and extra attacks as that
+-- share more swings of the weapon (its DPS plus your attack power / 14) at its hand's worth; a buff's average stats
+-- at the weights of the stats themselves.
+ProcScore = function(stats, chosen, slotKey)
+	if not (stats and stats.p_ppm) then
+		return 0
+	end
+	local hand = ProcHand(chosen, slotKey)
+	if not hand then
+		return 0
+	end
+	local main = hand
+	if Weighed(chosen) and slotKey ~= "ranged" then
+		main = tonumber(chosen.dps) or hand
+	end
+	local t = PROC_SHARE * main * (stats.p_dps or 0)
+	if (stats.p_haste or 0) > 0 then
+		t = t + stats.p_haste / 100 * ((stats.dps or 0) + AttackPower(slotKey == "ranged") / 14) * hand
+	end
+	local buff = {}
+	for _, k in ipairs(PROC_KEYS) do
+		buff[k] = stats["p_" .. k]
+	end
+	return t + Score(buff, chosen, slotKey, nil)
 end
 
 -- Does one school's damage count in these weights or stats?
@@ -1166,15 +1277,16 @@ local function WornName(w)
 	return name ~= "" and name or "what you wear"
 end
 
--- What a candidate must beat: { score, stats, name, room }. The lower of a pair of slots (rings, trinkets); a
--- two-hander takes the main and off hand together. room: the hit a candidate for the slot can use (HitRoom).
+-- What a candidate must beat: { score, stats, name, room, proc }. The lower of a pair of slots (rings, trinkets); a
+-- two-hander takes the main and off hand together. room: the hit a candidate for the slot can use (HitRoom). proc:
+-- the part of the score its chance on hit gives (ProcScore, each hand at its own).
 local function Base(slot, inv, chosen)
 	if slot.key == "main" and inv == TWO_HAND then
 		local m, o = Worn(16), Worn(17)
 		local mHit = m and m.stats.hit or 0
 		if not o then
 			local room = HitRoom(mHit)
-			return { score = m and Score(m.stats, chosen, "main", room) or 0, stats = m and m.stats, name = m and WornName(m), room = room }
+			return { score = m and Score(m.stats, chosen, "main", room) or 0, stats = m and m.stats, name = m and WornName(m), room = room, proc = m and ProcScore(m.stats, chosen, "main") or 0 }
 		end
 		local stats = {}
 		for _, w in ipairs({ m or { stats = {} }, o }) do
@@ -1186,7 +1298,8 @@ local function Base(slot, inv, chosen)
 		local room = HitRoom(mHit + (o.stats.hit or 0))
 		local left = room and math.max(0, room - math.min(mHit, room))
 		local score = (m and Score(m.stats, chosen, "main", room) or 0) + Score(o.stats, chosen, "off", left)
-		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room }
+		local proc = (m and ProcScore(m.stats, chosen, "main") or 0) + ProcScore(o.stats, chosen, "off")
+		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room, proc = proc }
 	end
 	local best
 	for _, e in ipairs(slot.equip) do
@@ -1194,7 +1307,7 @@ local function Base(slot, inv, chosen)
 		local room = HitRoom(w and w.stats.hit)
 		local sc = w and Score(w.stats, chosen, slot.key, room) or 0
 		if not best or sc < best.score then
-			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room }
+			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room, proc = w and ProcScore(w.stats, chosen, slot.key) or 0 }
 		end
 	end
 	return best
@@ -1542,6 +1655,31 @@ local function MidRows(up, kit, L, source, shares, ctx, W, chosen)
 	return rows
 end
 
+-- A chance on hit in words (ProcData's keys): "2.8 damage a second, 1 proc a minute"; nil for none.
+local function ProcText(stats)
+	if not (stats and stats.p_ppm) then
+		return nil
+	end
+	local parts = {}
+	if (stats.p_dps or 0) > 0 then
+		parts[#parts + 1] = Fmt(stats.p_dps) .. " damage a second"
+	end
+	if (stats.p_haste or 0) > 0 then
+		parts[#parts + 1] = Fmt(stats.p_haste) .. "% more swings"
+	end
+	for _, k in ipairs(PROC_KEYS) do
+		local v = stats["p_" .. k]
+		if v and v > 0 then
+			local name = (STAT_BY_KEY[k] and STAT_BY_KEY[k].name) or (SCHOOL_BY_KEY[k] and (SCHOOL_BY_KEY[k].name .. " Spell Damage")) or k
+			parts[#parts + 1] = ("%s %s"):format(Fmt(v), name)
+		end
+	end
+	if #parts == 0 then
+		return nil
+	end
+	return ("%s, %s proc%s a minute"):format(table.concat(parts, ", "), Fmt(stats.p_ppm), stats.p_ppm == 1 and "" or "s")
+end
+
 -- The per-stat lines of an item's tooltip: what it gives for each stat you chose, and what you have there.
 -- One stat's part of a score (a STATS key but Spell Damage, which counts by school): how a gain splits by stat.
 local function StatScore(key, stats, chosen, slotKey, room)
@@ -1583,6 +1721,22 @@ local function StatLines(lines, stats, base, W, chosen, slotKey)
 			else
 				lines[#lines + 1] = { ("%s: not counted, your spells are not %s"):format(text, sc.name), 0.5, 0.5, 0.5 }
 			end
+		end
+	end
+	-- A chance on hit, as an average over a fight, and its part of the gain (ProcScore).
+	local mine, theirs = ProcText(stats), ProcText(base.stats)
+	if mine or theirs then
+		local text = ("Chance On Hit: %s (you have %s)"):format(mine or "none", theirs or "none")
+		if ProcHand(chosen, slotKey) then
+			local part = ProcScore(stats, chosen, slotKey) - (base.proc or 0)
+			if math.abs(part) >= 0.05 then
+				text = text .. (", %s%s"):format(part >= 0 and "+" or "", Fmt(part))
+			end
+			lines[#lines + 1] = { text, 0.8, 0.8, 0.8 }
+		elseif W then
+			lines[#lines + 1] = { ("%s: not counted, %s does not fight with this hand"):format(text, W.spec.name), 0.5, 0.5, 0.5 }
+		else
+			lines[#lines + 1] = { ("%s: not counted without Weapon Damage Per Second"):format(text), 0.5, 0.5, 0.5 }
 		end
 	end
 	return lines
@@ -1786,7 +1940,7 @@ end
 -- Returns up, ctx, W, chosen and the guess's shares and source. keep: write the gear guess into the saved choices,
 -- as the tab does; an item tooltip only reads it. light: Context's.
 local function Prepare(keep, light)
-	S.worn, S.profs, S.hide, S.tree, S.hit = nil, nil, nil, nil, nil
+	S.worn, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil
 	local up = Up()
 	local ctx = Context(PlayerLevel(), light)
 	local W = Weights(up, ctx)
@@ -1952,7 +2106,7 @@ function ns.RefreshUpgrades(frame, query)
 	frame.left.title:SetText("Slots")
 	frame.mid.title:SetText("Levels And Stats")
 	if not d then
-		S.worn, S.profs, S.hide, S.tree, S.hit = nil, nil, nil, nil, nil
+		S.worn, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil
 		frame.right.title:SetText("")
 		return {}, {}, {}, "No upgrade data in this build."
 	end

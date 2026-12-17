@@ -102,12 +102,26 @@ do
 		return true
 	end)(), true)
 	check("a warrior wears plate from 40 and a mage only cloth", d.prof.WARRIOR.a:find("4:40", 1, true) ~= nil and d.prof.MAGE.a == "1:1", true)
+	-- Chance on hit (procstats.js): Forever's own amounts, Classic's rate or 1 a minute.
+	check("chance on hit: hundreds of weapons", (function()
+		local k = 0
+		for _, v in pairs(d.proc or {}) do
+			k = k + (tostring(v):match("ppm=[%d%.]+$") and 1 or 0)
+		end
+		return k > 300
+	end)(), true)
+	check("...Princess Theradras' Scepter wounds for Forever's 168 (Classic's 160) once a minute", d.proc[17766], "dps=2.8,ppm=1")
+	check("...The Unstoppable Force only stuns: nothing", d.proc[19323], nil)
+	check("...Arcanite Champion's 120 Strength for 30 sec, averaged", d.proc[12790], "str=47.22,ppm=1")
+	check("...the Flurry Axe's extra attack at Classic's 1.8 a minute", d.proc[871], "haste=4.5,ppm=1.8")
+	check("...the Empyrean Demolisher's 20% haste for 10 sec", d.proc[17112], "haste=3.07,ppm=1")
 
 	-- ------------------------------------------------------------ stand-ins for the client
 	-- Our own items replace the data (the real tables go back at the end), before the tab first indexes it.
-	local realItems, realInfo, realSrc, realEquip = d.items, d.info, d.src, d.equip
+	local realItems, realInfo, realSrc, realEquip, realProc = d.items, d.info, d.src, d.equip, d.proc
 	d.items, d.info, d.src = {}, {}, {}
 	d.equip = {} -- the on-equip spell stats (gen-upgrades.js): filled below for the items that have them
+	d.proc = {} -- and the chance on hit
 	local function add(id, name, info, src)
 		d.items[id] = name
 		d.src[#d.src + 1] = src
@@ -998,6 +1012,58 @@ do
 		ns.db.upTip = false
 		check("Show Upgrade Points On Tooltips off: no line", (swap(900001)), nil)
 		ns.db.upTip = true
+		-- Chance on hit (2026-12-17; owner: "we should try to account for proc on hit effects a little right?"): the data's
+		-- proc[id] is what it gives on average over a fight, and it counts for a weapon you swing.
+		ItemCache[900210] = { equip = "INVTYPE_WEAPON", class = 2, sub = 7 } -- one-handed swords
+		ItemCache[900211] = { equip = "INVTYPE_WEAPON", class = 2, sub = 7 }
+		ItemCache[900213] = { equip = "INVTYPE_WEAPON", class = 2, sub = 7 }
+		ItemCache[900212] = { equip = "INVTYPE_2HWEAPON", class = 2, sub = 1 } -- a two-handed axe
+		Stats[900210] = { ITEM_MOD_STRENGTH_SHORT = 5, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }
+		Stats[900211] = { ITEM_MOD_STRENGTH_SHORT = 5, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 } -- the same sword, no proc
+		Stats[900213] = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 }
+		Stats[900212] = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20 }
+		Loaded[900210], Loaded[900211], Loaded[900212], Loaded[900213] = true, true, true, true
+		d.proc[900210] = "dps=2,ppm=1"
+		d.proc[900213] = "str=40,critp=1,ppm=1"
+		d.proc[900212] = "haste=5,ppm=1.8"
+		Worn = { [1] = 900100 }
+		ns.db.up.stats = { str = true, dps = true }
+		check("chance on hit: 2 damage a second at 3/4 of a point of weapon DPS (5 + 50 + 0.75 x 2 x 5 = +63)", (swap(900210)), "Upgrades: +63 points, main hand")
+		check("...the same sword without it (+55)", (swap(900211)), "Upgrades: +55 points, main hand")
+		do
+			local _, _, i, all = swap(900210, true)
+			check("...Shift: what it does and its part", table.concat(all, "\n", i + 1):find("Chance On Hit: 2 damage a second, 1 proc a minute (you have none), +7.5", 1, true) ~= nil, true)
+		end
+		check("a buff's average stats count as those stats (50 + 40 Strength = +90; crit is not picked)", (swap(900213)), "Upgrades: +90 points, main hand")
+		function UnitAttackPower()
+			return 120, 20, 0
+		end
+		check("haste: 5% more swings of its 20 DPS and 140 attack power / 14 (100 + 0.05 x 30 x 5 = +108)", (swap(900212)), "Upgrades: +108 points")
+		UnitAttackPower = nil
+		Worn[16] = 900210
+		check("the proc you wear counts too: the plain sword loses 7.5 in the main hand, so the off hand", (swap(900211)), "Upgrades: +55 points, off hand")
+		Worn[16] = nil
+		ns.db.up.stats = { str = true }
+		check("not counted without Weapon Damage Per Second (+5)", (swap(900210)), "Upgrades: +5 points, main hand")
+		do
+			local _, _, i, all = swap(900210, true)
+			check("...and the line says so", table.concat(all, "\n", i + 1):find("Chance On Hit: 2 damage a second, 1 proc a minute (you have none): not counted without Weapon Damage Per Second", 1, true) ~= nil, true)
+		end
+		-- Fury: the proc at 3/4 of main-hand weapon DPS (12.59), in either hand.
+		ns.db.up.weights = "fury"
+		check("Fury: 11 + 125.9 + 0.75 x 2 x 12.59 = +156", (swap(900210)), "Upgrades: +156 points, main hand")
+		Worn[16] = 900211
+		check("...in the off hand not cut to the off hand's 2.66 (11 + 26.6 + 18.9 = +56; the main hand gains only the proc)", (swap(900210)), "Upgrades: +56 points, off hand")
+		Worn[16] = nil
+		-- A caster does not swing it.
+		Class[1], Class[2], Class[3] = "Mage", "MAGE", 8
+		ns.db.up.weights = "fire"
+		do
+			local _, _, i, all = swap(900210, true)
+			check("a caster's weights: not counted", table.concat(all, "\n", (i or 0) + 1):find("not counted, Fire does not fight with this hand", 1, true) ~= nil, true)
+		end
+		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+		ns.db.up.weights = nil
 		Worn = {}
 	end
 
@@ -1024,7 +1090,7 @@ do
 	local a, b, c, e = ns.RefreshUpgrades(f, nil)
 	check("without data the tab says so", e, "No upgrade data in this build.")
 	ns.TabData.upgrades = saved
-	d.items, d.info, d.src, d.equip = realItems, realInfo, realSrc, realEquip
+	d.items, d.info, d.src, d.equip, d.proc = realItems, realInfo, realSrc, realEquip, realProc
 
 	-- ------------------------------------------------------------ off
 	capture(function()

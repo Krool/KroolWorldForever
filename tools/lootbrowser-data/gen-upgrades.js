@@ -7,6 +7,8 @@
 // It also writes `equip`: the stats Forever's items give through their on-equip spells (ItemEffect, ItemXItemEffect,
 // SpellEffect; equipstats.js), for every item that has one, candidate or not (Upgrades reads them first, so the
 // stats do not depend on the client's language). compare-equipstats.js checks them against the English parser.
+// And `proc`: what each weapon's "Chance on hit:" gives on average over a fight (procstats.js: Forever's ItemEffect,
+// SpellEffect, SpellMisc and SpellDuration; the rate from classic-db's item_template, else 1 a minute).
 //
 // Run it after the other Loot Browser generators: it reads Data.lua and the Tab*.lua files they write.
 //
@@ -42,6 +44,7 @@ const path = require("path");
 const { load } = require("../killvalue-data/classicdb");
 const C = require("./common");
 const EQUIP = require("./equipstats");
+const PROC = require("./procstats");
 
 const build = process.argv[2];
 C.checkBuild(build, "gen-upgrades.js");
@@ -888,6 +891,9 @@ out.push("--     its InventoryType, class * 100 + subclass, the class bitmask wh
 out.push("--     (b binds on pickup), then up to 4 src indices joined by \",\".");
 out.push("--   equip[id] = \"key=value,...\": stats an item gives through its on-equip spells (Forever's ItemEffect and SpellEffect tables): ap, rap (ranged attack");
 out.push("--     power, a hunter's), sd, heal, school damage sdArcane..sdShadow, mp5, def, and percents critp, hitp, rhitp (ranged hit, a hunter's), dodgep, parryp, blockp.");
+out.push("--   proc[id] = \"key=value,...\": what a weapon's \"Chance on hit:\" gives on average over a fight (procstats.js): dps (damage a second), haste");
+out.push("--     (melee haste in percent, extra attacks too), a buff's str, agi, sta, int, spi, ap, rap, sd, heal, sdArcane..sdShadow, critp times its uptime,");
+out.push("--     and ppm, the procs a minute used (classic-db's rate, else 1). Forever's ItemEffect, SpellEffect, SpellMisc and SpellDuration tables.");
 out.push("--   prof[CLASS] = { a = \"armor subclass:level,...\", w = \"weapon subclass:level,...\", dw = level it can dual wield (0 never) }.");
 out.push("-- }");
 out.push("");
@@ -927,6 +933,16 @@ for (const id of [...equip.stats.keys()].sort((a, b) => a - b)) {
   if (parts.length) L.push(`\t\t[${id}] = "${parts.join(",")}",`);
 }
 L.push("\t},");
+L.push("\tproc = {");
+const proc = PROC.load(build, { columns, rows });
+const PKEYS = ["dps", "haste", "str", "agi", "sta", "int", "spi", "ap", "rap", "sd", "heal", "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow", "critp"];
+for (const id of [...proc.procs.keys()].sort((a, b) => a - b)) {
+  const p = proc.procs.get(id);
+  const parts = PKEYS.filter((k) => p[k] >= 0.005).map((k) => `${k}=${+p[k].toFixed(2)}`);
+  if (parts.length) L.push(`\t\t[${id}] = "${parts.join(",")},ppm=${+p.ppm.toFixed(3)}",`);
+}
+L.push("\t},");
+console.log("chance on hit:", proc.counts.items, "items,", proc.counts.valued, "with a value; rates", proc.counts.classicRate, "from classic-db,", proc.counts.defaultRate, "at 1 a minute");
 L.push("\tinfo = {");
 for (const id of ids2) {
   const r = record.get(id);
