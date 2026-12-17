@@ -4,10 +4,7 @@
 -- bundle shows them on its top settings page; a standalone at the end of its one page, under
 -- "General" (Settings.lua).
 --
--- Launchers: a LibDataBroker launcher whenever another addon has loaded LibDataBroker-1.1 (Titan
--- Panel, ElvUI's data texts and the like list it), and a minimap button through LibDBIcon-1.0 when
--- one is loaded (Questie, BugSack and many other addons carry it). Neither library ships here: both
--- are looked up with LibStub at login and skipped when missing.
+-- The launchers (the broker launcher and the minimap buttons) are Core/Launchers.lua's.
 
 local _, root = ...
 
@@ -63,8 +60,9 @@ root.GENERAL = {
 		key = "minimap",
 		type = "toggle",
 		label = "Minimap Button",
-		tooltip = "A button on the minimap edge: click to open, right-click for the settings, drag to move it. It needs "
-			.. "LibDBIcon, which Questie, BugSack and many other addons bring; without one there is no button.",
+		tooltip = "A button on the minimap's edge: click to open, right-click for the settings, drag it around the edge to "
+			.. "move it. It follows square minimaps too. With LibDBIcon loaded (Questie, BugSack and many other addons "
+			.. "bring it), minimap addons and button bars can gather it like any other.",
 		default = false,
 	},
 }
@@ -150,7 +148,7 @@ function root.OnGeneralChanged(key, value)
 	if key == "scale" or key == "lock" then
 		root.UI.ApplyWindowSettings()
 	elseif key == "minimap" then
-		root.UpdateMinimapButton(true)
+		root.UpdateLaunchers(true)
 	end
 end
 
@@ -164,111 +162,4 @@ function root.SetGeneral(key, value)
 		root.general[key] = value
 	end
 	root.OnGeneralChanged(key, value)
-end
-
--- -------------------------------------------------------------------- launchers
-
-local function Lib(name)
-	local LS = _G.LibStub
-	if LS == nil then
-		return nil
-	end
-	local ok, lib = pcall(LS, name, true)
-	return ok and type(lib) == "table" and lib or nil
-end
-
--- The launcher's icon: the bundle's bag, or a standalone's own feature icon.
-local function LauncherIcon()
-	if root.ID.standalone then
-		for _, key in ipairs(root.CardOrder()) do
-			local F = root.features[key]
-			if F.icon then
-				return F.icon
-			end
-		end
-	end
-	return root.UI.ADDON_ICON
-end
-
-local broker -- our LibDataBroker data object, once made
-
-local function Click(_, button)
-	if button == "RightButton" then
-		root.Answer(nil, "settings", root.OpenSettings)
-	else
-		root.Answer(nil, "hub", root.OpenHub)
-	end
-end
-
-local function TooltipShow(tip)
-	if type(tip) ~= "table" or type(tip.AddLine) ~= "function" then
-		return
-	end
-	tip:AddLine(root.ID.title)
-	tip:AddLine("Click to open. Right-click for the settings.", 1, 1, 1)
-end
-
--- The LibDataBroker launcher (when the library is loaded), made once at login.
-function root.MakeLauncher()
-	if broker then
-		return broker
-	end
-	local ldb = Lib("LibDataBroker-1.1")
-	if not ldb or type(ldb.NewDataObject) ~= "function" then
-		return nil
-	end
-	local name = root.ID.addon -- each copy its own: the bundle and every standalone differ
-	broker = ldb:GetDataObjectByName(name)
-		or ldb:NewDataObject(name, {
-			type = "launcher",
-			label = root.ID.title,
-			icon = LauncherIcon(),
-			OnClick = Click,
-			OnTooltipShow = TooltipShow,
-		})
-	return broker
-end
-
-local warned
-
--- Shows or hides the minimap button to match the setting. answering: say so in chat when the
--- setting is on but no LibDBIcon is loaded (only when the player just turned it on).
-function root.UpdateMinimapButton(answering)
-	local on = root.General("minimap") == true
-	local icon = Lib("LibDBIcon-1.0")
-	local obj = root.MakeLauncher()
-	if not (icon and obj) then
-		if on and answering and not warned then
-			warned = true
-			root.Print("the minimap button needs LibDBIcon, which comes with Questie, BugSack and many other addons. None is loaded.")
-		end
-		return false
-	end
-	local g = root.general
-	if type(g) ~= "table" then
-		return false
-	end
-	if type(g.minimapIcon) ~= "table" then
-		g.minimapIcon = {} -- LibDBIcon keeps the button's place here (minimapPos)
-	end
-	g.minimapIcon.hide = not on
-	local name = root.ID.addon
-	if not (icon.IsRegistered and icon:IsRegistered(name)) then
-		if not on then
-			return true -- never shown, nothing to hide
-		end
-		icon:Register(name, obj, g.minimapIcon)
-	end
-	if on then
-		icon:Show(name)
-	else
-		icon:Hide(name)
-	end
-	return true
-end
-
--- At login, after the features: the launcher and, if wanted, the button.
-function root.StartLaunchers()
-	root.MakeLauncher()
-	root.UpdateMinimapButton(false)
 end

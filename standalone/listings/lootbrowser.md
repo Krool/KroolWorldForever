@@ -31,8 +31,9 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 - Every item tooltip, in your bags, chat links and the auction house, says where the item drops: the bosses, trash and zones, with the chance, and for gear its quests, vendors and other sources. Hold Shift for more than three. It also says whose wishlist the item is on. A setting turns the drop lines off.
 - Gear you could wear says on its tooltip how many points it would add or lose against what you wear in its slot, scored the way Upgrades scores (your stats or your spec's weights, and the hit cap). Hold Shift for each stat's part. A setting turns it off.
 - The search box finds an item, a boss or a dungeon by name; on the other tabs, their lists and items. `/kwloot <name>` opens that dungeon, raid or boss.
+- A minimap button opens and closes it, and a right-click opens its settings. Drag it around the edge to move it; it follows a square minimap too. When another addon has loaded LibDBIcon (Questie, BugSack and many more), minimap addons and button bars can gather it. Titan Panel and other LibDataBroker displays list it as well. A setting hides it.
 - The first time, it opens on the dungeon you are in, or one for your level; after that, where you left it. Drag the corner to resize it: the window keeps its size and place, and each tab keeps its scroll. The Opacity slider at the bottom lets the world show through it.
-- Options: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, show upgrade points on tooltips, and show world drops on bosses.
+- Options: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, show upgrade points on tooltips, show world drops on bosses, and the minimap button.
 - It only shows: it never equips, buys or uses anything.
 
 Settings: Esc > Options > AddOns > KW Loot Browser.

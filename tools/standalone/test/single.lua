@@ -80,6 +80,23 @@ for variable in pairs(RegisteredSettings) do
 	check("setting " .. variable .. " belongs to this addon", variable:sub(1, #ID.prefix + 1), ID.prefix .. "_")
 end
 
+-- One minimap button per copy: a feature with its own launcher (Loot Browser) takes the addon's name
+-- and the General page has no second Minimap Button; any other copy keeps the hub's.
+local generalMinimap = RegisteredSettings[ID.prefix .. "_general_minimap"]
+if type(F.launcher) == "table" then
+	check("its own launcher is the addon's", root.OwnLauncher(), F)
+	check("no General Minimap Button beside its own", generalMinimap, nil)
+	local _, spec = root._LauncherButton(KEY)
+	check("the launcher is named for the addon", spec and spec.name, ID.addon)
+	check("...and its button frame carries the prefix", spec and spec.frame, ID.prefix .. "MinimapButton")
+	check("no hub launcher beside it", select(2, root._LauncherButton("hub")), nil)
+else
+	check("no feature launcher: the hub's", root.OwnLauncher(), nil)
+	check("General has the Minimap Button", type(generalMinimap), "table")
+	local _, spec = root._LauncherButton("hub")
+	check("the hub's launcher is named for the addon", spec and spec.name, ID.addon)
+end
+
 -- The key binding header is the addon's own title, and every "where to bind" text names it.
 if KEY == "fishing" or KEY == "rares" then
 	local where = "Key Bindings > AddOns > " .. ID.title

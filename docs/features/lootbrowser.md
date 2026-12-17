@@ -80,6 +80,21 @@ slot and stats you want. could guess based on the stats they are wearing."
   twelve with Shift. The wishlist lines show even with Show Where Items Drop On Tooltips off.
   `GearSources` reads one item's record, never the Upgrades index, so hovering bags costs little.
 
+## Minimap button (owner, 2026-12-17: "a minimap radial button for the loot window", "handling peoples ui who dont have the minimap like that")
+
+- 0.55.0. Option Minimap Button (`minimap`, on by default). `ns.launcher` hands it to `Core/Launchers.lua`:
+  a click runs `ns.ToggleWindow` (open, or close when open), a right-click opens the settings, a drag moves
+  it around the rim. It is gone while Loot Browser is off.
+- Its place is `ns.db.minimapIcon.minimapPos` (degrees, 200 at first; the hub's sits at LibDBIcon's 225).
+- With LibDBIcon loaded (Questie, BugSack and others carry it) it is LibDBIcon's button, named
+  `KroolWorldForever_lootbrowser`, so minimap addons and button bars can gather it. Without, the addon's own
+  (`KroolWorldForeverMinimapButtonlootbrowser`, a child of `Minimap` that button collectors find), drawn
+  with LibDBIcon's Forever textures and placed by `root.MinimapShape` (circle or square sides).
+- A UI without a minimap: the LibDataBroker launcher (Titan Panel, ElvUI data texts), `/kwloot`, the hub.
+- KW Loot Browser: this is the addon's one launcher, named `KW_LootBrowser`; its General settings have no
+  Minimap Button.
+- Not seen in game yet: the own button's look and drag, and the LibDBIcon one beside Questie's.
+
 ## Data (`tools/lootbrowser-data/gen-data.js <build>`)
 
 The generator reads text only (`luatext.js` parses ATT's Lua as data, nothing is executed) and throws

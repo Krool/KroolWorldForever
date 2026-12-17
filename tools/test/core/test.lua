@@ -775,12 +775,133 @@ do
 	obj.OnClick(nil, "LeftButton")
 	check("clicking the launcher opens the hub", opened, 1)
 	root.OpenHub = realOpen
+
+	-- Loot Browser's own launcher (0.55.0): on by default, at its own place, opening its window.
+	local LB = root.features.lootbrowser
+	local lbName = "KroolWorldForever_lootbrowser"
+	local lbObj = objects[lbName]
+	check("Loot Browser has its own broker launcher", type(lbObj), "table")
+	check("...labeled with its title", lbObj and lbObj.label, "Loot Browser")
+	check("...with its icon", lbObj and lbObj.icon, LB.icon)
+	check("its minimap button is on by default", LB.db.minimap, true)
+	check("...registered with LibDBIcon", type(registered[lbName]), "table")
+	check("...and shown", shown[lbName], true)
+	check("...at its own place, clear of the hub's", LB.db.minimapIcon.minimapPos, 200)
+	local lbOpened, lbRealOpen = 0, LB.OnOpen
+	LB.OnOpen = function()
+		lbOpened = lbOpened + 1
+	end
+	local settingsFor, realSettings = nil, root.OpenSettings
+	root.OpenSettings = function(F)
+		settingsFor = F
+	end
+	lbObj.OnClick(nil, "LeftButton")
+	check("clicking it opens the Loot Browser", lbOpened, 1)
+	lbObj.OnClick(nil, "RightButton")
+	check("right-clicking it opens Loot Browser's settings", settingsFor, LB)
+	settingsFor = nil
+	obj.OnClick(nil, "RightButton")
+	check("the hub's right-click opens the top settings", settingsFor, nil)
+	root.SetOption(LB, "minimap", false)
+	check("Minimap Button off: hidden", shown[lbName], false)
+	check("...and saved so", LB.db.minimapIcon.hide, true)
+	root.SetOption(LB, "minimap", true)
+	check("on again: shown", shown[lbName], true)
+	root.SetEnabled(LB, false)
+	check("Loot Browser turned off: its button goes too", shown[lbName], false)
+	lbObj.OnClick(nil, "LeftButton")
+	check("...and a click on its launcher opens its settings instead", settingsFor, LB)
+	root.SetEnabled(LB, true)
+	check("turned on again: back", shown[lbName], true)
+	check("the hub's button stays as it was (off)", shown.KroolWorldForever, false)
+
+	-- Where a button sits on the rim: a circle, or a square minimap's sides.
+	local x, y = root.MinimapButtonOffset(225, 75, 75)
+	check("round, 225 degrees: lower left on the circle", ("%.1f,%.1f"):format(x, y), "-53.0,-53.0")
+	GetMinimapShape = function()
+		return "SQUARE"
+	end
+	x, y = root.MinimapButtonOffset(225, 75, 75)
+	check("square: in the corner", ("%.1f,%.1f"):format(x, y), "-75.0,-75.0")
+	x, y = root.MinimapButtonOffset(200, 75, 75)
+	check("square, 200 degrees: on the left side", ("%.1f,%.1f"):format(x, y), "-75.0,-27.3")
+	GetMinimapShape = function()
+		return "CORNER-TOPRIGHT"
+	end
+	x, y = root.MinimapButtonOffset(45, 75, 75)
+	check("only the upper right round: on the circle there", ("%.1f,%.1f"):format(x, y), "53.0,53.0")
+	x, y = root.MinimapButtonOffset(225, 75, 75)
+	check("...and square below left", ("%.1f,%.1f"):format(x, y), "-75.0,-75.0")
+	GetMinimapShape = function()
+		return "SHAPE-NOBODY-KNOWS"
+	end
+	x, y = root.MinimapButtonOffset(225, 75, 75)
+	check("an unknown shape reads as round", ("%.1f,%.1f"):format(x, y), "-53.0,-53.0")
+	GetMinimapShape = nil
+
+	-- Without LibDBIcon: the addon's own button, on the minimap.
 	LibStub = nil
 	out = capture(function()
 		root.SetGeneral("minimap", true)
 	end)
-	check("without LibDBIcon, turning it on says what it needs", has(out, "LibDBIcon"), true)
+	check("no minimap frame: no button, and it says so", has(out, "no minimap"), true)
 	root.SetGeneral("minimap", false)
+	Minimap = CreateFrame("Frame", "Minimap")
+	function Minimap:GetWidth()
+		return 140
+	end
+	function Minimap:GetHeight()
+		return 140
+	end
+	function Minimap:GetCenter()
+		return 500, 400
+	end
+	function Minimap:GetEffectiveScale()
+		return 2
+	end
+	root.SetOption(LB, "minimap", false)
+	root.SetOption(LB, "minimap", true)
+	local b = root._LauncherButton("lootbrowser")
+	check("its own button is made", type(b), "table")
+	check("...named for this copy", b and b:GetName(), "KroolWorldForeverMinimapButtonlootbrowser")
+	check("...shown", b and b:IsShown(), true)
+	root.SetGeneral("minimap", true)
+	local hb = root._LauncherButton("hub")
+	check("the hub's own button too", hb and hb:GetName(), "KroolWorldForeverMinimapButton")
+	check("...a different frame", hb ~= b, true)
+	opened = 0
+	root.OpenHub = function()
+		opened = opened + 1
+	end
+	hb.scripts.OnClick(hb, "LeftButton")
+	check("clicking the own hub button opens the hub", opened, 1)
+	root.OpenHub = realOpen
+	lbOpened = 0
+	b.scripts.OnClick(b, "LeftButton")
+	check("clicking the own Loot Browser button opens it", lbOpened, 1)
+	-- Dragging: the cursor straight above the minimap's center puts the button at 90 degrees.
+	GetCursorPosition = function()
+		return 1000, 1000 -- (500, 500) at scale 2: 100 above the center
+	end
+	b.scripts.OnDragStart(b)
+	check("a drag follows the cursor", type(b.scripts.OnUpdate), "function")
+	b.scripts.OnUpdate(b)
+	check("...and keeps the angle", LB.db.minimapIcon.minimapPos, 90)
+	b.scripts.OnDragStop(b)
+	check("the drag ends", b.scripts.OnUpdate, nil)
+	b.scripts.OnDragStart(b)
+	b.scripts.OnHide(b)
+	check("hidden mid-drag: it stops following the cursor", b.scripts.OnUpdate, nil)
+	root.SetOption(LB, "minimap", false)
+	check("Minimap Button off: the own button hides", b:IsShown(), false)
+	root.SetOption(LB, "minimap", true)
+	check("on again: shown", b:IsShown(), true)
+	root.SetGeneral("minimap", false)
+	check("the hub's own button hides with its switch", hb:IsShown(), false)
+	root.OpenSettings = realSettings
+	LB.OnOpen = lbRealOpen
+	GetCursorPosition = nil
+	Minimap = nil
 end
 
 -- ---------------------------------------------------------------- feedback window

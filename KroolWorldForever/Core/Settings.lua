@@ -144,8 +144,10 @@ local function FillGeneral(category)
 	end
 	local G = { key = "general", db = g }
 	root.generalSettings = {}
+	-- A standalone whose feature has its own minimap button (Launchers.lua) has no second one.
+	local skip = root.OwnLauncher and root.OwnLauncher() and "minimap"
 	for _, opt in ipairs(root.GENERAL) do
-		local setting = AddOption(category, G, opt)
+		local setting = opt.key ~= skip and AddOption(category, G, opt) or nil
 		root.generalSettings[opt.key] = setting
 		if setting then
 			OnChange(setting, function(value)

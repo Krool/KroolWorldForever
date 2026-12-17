@@ -1275,6 +1275,14 @@ do
 		SlashCmdList.KROOLWORLDFOREVER("lootbrowser on")
 	end)
 	check("/kw lootbrowser on", ns.enabled, true)
+
+	-- The minimap button's click opens the window, and closes it when it is open (0.55.0).
+	ns.CloseWindow()
+	ns.launcher.open()
+	check("the minimap button opens the window", f:IsShown(), true)
+	ns.launcher.open()
+	check("...and closes it again", f:IsShown(), false)
+	check("Minimap Button is an option, on at first", ns.db.minimap, true)
 end
 
 -- ---------------------------------------------------------------- each tab's own checks (tab_<key>.lua)

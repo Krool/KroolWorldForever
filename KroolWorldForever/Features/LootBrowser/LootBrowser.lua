@@ -71,6 +71,21 @@ ns.options = {
 		tooltip = "A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way.",
 		default = false,
 	},
+	{
+		key = "minimap",
+		type = "toggle",
+		label = "Minimap Button",
+		tooltip = "A Loot Browser button on the minimap's edge: click to open the Loot Browser, right-click for these settings, drag it around the edge to move it. It follows square minimaps too. With LibDBIcon loaded (Questie, BugSack and many other addons bring it), minimap addons and button bars can gather it like any other.",
+		default = true,
+	},
+}
+-- Its own minimap button and broker launcher (Core/Launchers.lua), at 200 degrees: clear of the hub's.
+ns.launcher = {
+	option = "minimap",
+	pos = 200,
+	open = function()
+		ns.ToggleWindow() -- (Window.lua)
+	end,
 }
 
 -- Item quality colors (Blizzard's ITEM_QUALITY_COLORS), so a name is colored before the item loads.
@@ -1008,7 +1023,11 @@ function ns.HubStatus()
 	return DIM .. ("%d dungeons and raids"):format(#D().instances) .. "|r"
 end
 
-function ns.OnOptionChanged()
+function ns.OnOptionChanged(key)
+	if key == "minimap" then
+		root.UpdateLaunchers(true)
+		return
+	end
 	if ns.WishChanged then
 		ns.WishChanged() -- Show Both Factions' Items changes what the wishlist's chances come from
 	end

@@ -105,8 +105,10 @@ before writing addon code.
   unless they answer the player: slash handlers, `UI.Safe` clicks and the compartment run under
   `root.Answer`. A raw `print` that can run unprompted (an event, a timer) goes through `root.Say`;
   error notices always print. `UI.Window`/`UI.Polish` windows take Window Scale and Lock Windows
-  (`UI.Track`); `/kw reset` and Reset Windows clear `<db>.positions`/`sizes`. Launchers: LibDataBroker
-  and LibDBIcon only through `LibStub` at login, never embedded.
+  (`UI.Track`); `/kw reset` and Reset Windows clear `<db>.positions`/`sizes`. Launchers
+  (`Core/Launchers.lua`, 0.55.0): the hub's and any feature's that sets `ns.launcher` (Loot Browser; a
+  standalone keeps one, its feature's). LibDataBroker and LibDBIcon only through `LibStub` at login, never
+  embedded; without LibDBIcon the addon draws its own button on the minimap's rim, none without a `Minimap`.
 - **Advice only.** Features never delete, sell, loot or click for the player. Any action needs the
   owner's explicit OK. The one approved exception (2026-10-21) is **Setups**: it changes bars,
   bindings, macros, layouts, CVars and the addon list, only out of combat, with an undo snapshot

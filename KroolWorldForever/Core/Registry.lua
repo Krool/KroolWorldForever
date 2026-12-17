@@ -358,4 +358,7 @@ function root.SetEnabled(F, on)
 	if root.RefreshHub then
 		pcall(root.RefreshHub) -- an open hub shows the new state
 	end
+	if root.UpdateLaunchers then
+		root.UpdateLaunchers(false) -- a feature's own minimap button goes and comes with it (after login only)
+	end
 end

@@ -1280,3 +1280,12 @@ end
 function ns.WindowFrame()
 	return frame
 end
+
+-- The minimap button's click: opens the window, or closes it when it is open.
+function ns.ToggleWindow()
+	if frame and frame:IsShown() then
+		frame:Hide()
+	else
+		ns.OnOpen()
+	end
+end

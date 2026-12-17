@@ -161,37 +161,10 @@ local function ReleaseAll()
 	end
 end
 
--- The minimap's shape, by quarter (0.50.0). Blizzard's is round; a minimap addon that squares it
--- (ElvUI, SexyMap and others) defines the global GetMinimapShape, by the convention HereBeDragons-Pins
--- and LibDBIcon read. Each shape lists its quarters as { upper left, lower left, upper right,
--- lower right }: true where that quarter is round.
-local SHAPES = {
-	["ROUND"] = { true, true, true, true },
-	["SQUARE"] = { false, false, false, false },
-	["CORNER-TOPLEFT"] = { true, false, false, false },
-	["CORNER-TOPRIGHT"] = { false, false, true, false },
-	["CORNER-BOTTOMLEFT"] = { false, true, false, false },
-	["CORNER-BOTTOMRIGHT"] = { false, false, false, true },
-	["SIDE-LEFT"] = { true, true, false, false },
-	["SIDE-RIGHT"] = { false, false, true, true },
-	["SIDE-TOP"] = { true, false, true, false },
-	["SIDE-BOTTOM"] = { false, true, false, true },
-	["TRICORNER-TOPLEFT"] = { true, true, true, false },
-	["TRICORNER-TOPRIGHT"] = { true, false, true, true },
-	["TRICORNER-BOTTOMLEFT"] = { true, true, false, true },
-	["TRICORNER-BOTTOMRIGHT"] = { false, true, true, true },
-}
-
--- The quarters of the minimap's shape now (SHAPES); round when no addon says otherwise.
+-- The minimap's shape, by quarter (0.50.0): Core's (Launchers.lua, shared with the minimap buttons
+-- since 0.55.0), { upper left, lower left, upper right, lower right }, true where that quarter is round.
 function ns.MinimapShape()
-	local fn = _G.GetMinimapShape
-	if type(fn) == "function" then
-		local ok, shape = pcall(fn)
-		if ok and type(shape) == "string" and not Secret(shape) and SHAPES[shape] then
-			return SHAPES[shape]
-		end
-	end
-	return SHAPES.ROUND
+	return root.MinimapShape()
 end
 
 -- Whether the quarter an offset falls in is round (right and up positive).

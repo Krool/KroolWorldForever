@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.55.0
+
+- **Loot Browser: a minimap button.** Click it to open or close the Loot Browser, right-click for its settings,
+  and drag it around the minimap's edge to move it. It is on at first; Minimap Button in Loot Browser's settings
+  hides it. It follows a square minimap too. Where another addon has loaded LibDBIcon (Questie, BugSack and
+  many more bring it), it is LibDBIcon's button, so minimap addons and button bars gather and hide it like
+  their others. Titan Panel, ElvUI's data texts and other LibDataBroker displays list it as well, a way in for
+  a UI without a minimap.
+- **The hub's Minimap Button no longer needs LibDBIcon.** Without it, turning on General > Minimap Button puts
+  the addon's own button on the minimap, made and moved the same way.
+
 ## 0.54.0
 
 - **Supplies Check: warns before you leave town short of reagents, water or food.** A new feature, and its
