@@ -111,3 +111,77 @@ VendorRepairs = false
 function CanMerchantRepair()
 	return VendorRepairs
 end
+
+-- 0.58.0: the pet's level (PetLevel; nil reads as unknown), each worn slot's link (WornLink[slot]), what
+-- Shift-click linked (Linked), and the tooltip's owner and two-sided lines.
+PetLevel = nil
+local playerLevel = UnitLevel
+function UnitLevel(unit)
+	if unit == "pet" then
+		return PetOut and PetLevel or nil
+	end
+	return playerLevel(unit)
+end
+WornLink = {}
+function GetInventoryItemLink(unit, slot)
+	return WornLink[slot]
+end
+Linked = nil
+function HandleModifiedItemClick(link)
+	Linked = link
+	return true
+end
+function GameTooltip:AddDoubleLine(l, r)
+	table.insert(self.lines, tostring(l) .. " = " .. tostring(r))
+end
+function GameTooltip:GetOwner()
+	return self.owner
+end
+
+-- The review's cases (0.58.0): ids the client has no item for (NotAnItem[id]: no item info and an
+-- empty tooltip), the tooltip's line count, abandoning the pet, and hooksecurefunc in both forms.
+NotAnItem = {}
+local itemInstant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id)
+	if NotAnItem[id] then
+		return nil
+	end
+	local a, b, c, d, e, class, sub = itemInstant(id)
+	if a == nil then
+		return id, "type", "subtype", "", 0, 15, 0 -- the client knows every real item
+	end
+	return a, b, c, d, e, class, sub
+end
+local setItem = GameTooltip.SetItemByID
+function GameTooltip:SetItemByID(id)
+	if NotAnItem[id] then
+		self.lines, self.item = {}, id -- nothing to show: no post-call runs
+		return
+	end
+	return setItem(self, id)
+end
+function GameTooltip:NumLines()
+	return #self.lines
+end
+Abandoned = 0
+C_PetInfo.PetAbandon = function()
+	Abandoned = Abandoned + 1
+	PetOut = false
+end
+function hooksecurefunc(a, b, c)
+	if type(a) == "table" then
+		local old = a[b]
+		a[b] = function(...)
+			local r = { old(...) }
+			c(...)
+			return (table.unpack or unpack)(r)
+		end
+	else
+		local old = _G[a]
+		_G[a] = function(...)
+			local r = { old(...) }
+			b(...)
+			return (table.unpack or unpack)(r)
+		end
+	end
+end

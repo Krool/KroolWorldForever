@@ -26,8 +26,9 @@ What it checks, per character (`Lines()` in `Supplies.lua`):
   take none. Counts the data's ARROWS or BULLETS usable at your level. Wants the quivers (class 11 sub 2)
   or ammo pouches (sub 3) of that kind worn in bags 1-4 full: their slots times 200, every arrow's and
   bullet's stack (ItemSparse, 71427). Without one, one stack. Short only once a whole stack is missing
-  (
-s.IsShort), so a nearly full quiver stays quiet. The window's - and + move a stack (Shift: 5); a
+  (`ns.IsShort`), so a nearly full quiver stays quiet; when it wants just one stack, once half of it is
+  missing (0.58.0: before, a bow with no quiver warned after a single shot, 199 of 200; the edge-case
+  review found it). The window's - and + move a stack (Shift: 5); a
   set amount is kept, and setting it back to the quiver's own lets it follow the quiver again. A vendor
   card names its best ammo for your level and how many whole stacks fit.
 - **Poisons, pet food, bandages, repairs** (0.57.0; owner: "let it be customizable with the sensible things
@@ -39,11 +40,21 @@ s.IsShort), so a nearly full quiver stays quiet. The window's - and + move a sta
     (ItemPetFood's English names: Meat, Fish, Cheese, Bread, Fungus, Fruit) and UnitName("pet") its name,
     kept as chars[key].pet for when it is not out (on UNIT_PET and every check). A client naming none of
     them in English counts every kind. Counts PET_FOODS of those types usable at your level. Wants 10.
-    Not checked: whether a pet refuses food far below its level (classic's rule); not seen in game yet.
+    A pet refuses food whose item level is 15 or more below its own (cmangos-classic
+    Pet::GetCurrentFoodBenefitLevel, read line by line: full benefit to 5 below, less to 14 below, 0 from
+    15, "food too low level"; that Feed Pet's SPELL_FAILED_FOOD_LOWLEVEL check passes it the item's
+    ItemLevel, not RequiredLevel, comes from a summary of Spell.cpp, not a line-by-line read). 0.58.0 leaves that
+    food out of the count and the vendor's pick (PET_FOOD_ILVL from ItemSparse) and names it in the
+    tooltip; the pet's level is read while it is out and kept (a dismissed pet does not level), else
+    the player's. The rule is classic's; not seen in Forever yet. Hunters only: a warlock's demon is
+    not saved (0.58.0). Abandoning the pet forgets it, so the line goes: a hooksecurefunc on
+    C_PetInfo.PetAbandon and the global PetAbandon, whichever the client has (which one Forever's abandon
+    popup calls is not checked; not seen in game). Saved pet fields of the wrong type are dropped.
   - Bandages: First Aid learned (lines 2942, Forever's, and 129). Counts BANDAGES your rank can use (the
     battleground ones, whose spell needs an area, are left out). Wants 5.
   - Repairs: the most worn piece you wear (GetInventoryItemDurability, slots 1-19) against Repair Below
-    (25, 50 or 75%; 50 at first). A vendor where CanMerchantRepair answers true says "Repair here".
+    (25, 50 or 75%; 50 at first). A vendor where CanMerchantRepair answers true says "Repair here" (0.58.0: also one that sells nothing).
+    Percent is floor(cur * 100 / most): cur / most * 100 read 29 of 100 as 28 (0.58.0).
   - Reagents were already gated: a reagent's line needs a spell of it known (IsSpellKnown), so a shaman
     without Reincarnation is never asked for an Ankh. Ammo needs a bow, crossbow or gun worn.
 - **Water** on a class with mana (druid, hunter, mage, paladin, priest, shaman, warlock): any drink
@@ -52,10 +63,21 @@ s.IsShort), so a nearly full quiver stays quiet. The window's - and + move a sta
 - **Food** (off by default): any food usable at your level.
 - **Your own items**: drop one on the window's box, or `/kwsupplies add <shift-click> [count]`.
 
-Each line wants 1 unless you raise it in the window (- and +, Shift for 5). Tick a line off there to
-stop checking it. Wanted counts, lines off and added items are per character
-(`db.chars[CharKey]`), dropped by `/kw forget`. Water, Buff Food, Food and Class Reagents are also
-options, so Setups copies them.
+Each line wants 1 unless you raise it in the window (- and +, Shift for 5). Wanted counts, the window's
+ticks and added items are per character (`db.chars[CharKey]`), dropped by `/kw forget`. Since 0.58.0
+the window's tick is the character's own for every line: `skip[key]` true is off here, false on here
+(even with its setting off: plain food on a warrior only), nil follows the setting (Water, Ammo,
+Class Reagents for every reagent, and so on; an added item is on). A tick that matches the setting is
+stored as nil, so a later change of the setting reaches it. Before 0.58.0 the tick of an
+options-backed line changed the setting for every character while its tooltip said "on this
+character". The settings are options, so Setups copies them; the ticks are not.
+
+Window details (0.58.0, matching Loot Browser and Market Movers): a row's tooltip lists what in the
+bags counts (most first), the pieces worn (worst first, for repairs) and a pet's diet and level rule.
+A reagent or added item shows the item's own tooltip with those lines added through the item
+post-call (`TooltipDataProcessor`), so the game redrawing it (the item arriving, a modifier key) keeps
+them. Shift-click a row links its best item in the bags, or the most worn piece. The repairs row's
+- and + step Repair Below (25, 50, 75%; a setting, every character), and its count reads "33% / 50%".
 
 ## When it warns
 
@@ -93,4 +115,5 @@ the window with.
   Water Walking's reagents (so `IsSpellKnown` answers for them), water wanted at 10, buff food at 5.
 - The flight-map card: "Flying out short on: Ankh, Fish Oil".
 - Not seen yet: the leaving-town card, the quiet hearth, and a vendor card; the ammo line (0.56.0); pet food,
-  poisons, bandages and repairs (0.57.0).
+  poisons, bandages and repairs (0.57.0); the pet's level rule in Forever, a row tooltip's lines through a
+  redraw, Shift-click links and the worn pieces' links (0.58.0).

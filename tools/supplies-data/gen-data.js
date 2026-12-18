@@ -19,7 +19,9 @@
 //             eat through a trigger aura (Slitherskin Mackerel, Smoked Desert Dumplings).
 //   ARROWS, BULLETS  ammunition (item class 6, subclass 2 and 3) with its required level, and
 //             AMMO_NAMES their English names. Quivers and ammo pouches are read in game (class 11).
-//   PET_FOODS food by ItemPetFood type (Item.ItemPetFoodID 1-6), with required level.
+//   PET_FOODS food by ItemPetFood type (Item.ItemPetFoodID 1-6), with required level, and PET_FOOD_ILVL
+//             each one's item level: a pet refuses food whose item level is 15 or more below its own
+//             level (classic's rule, cmangos-classic Pet::GetCurrentFoodBenefitLevel).
 //   BANDAGES  First Aid's bandages (class 0 subclass 7) by the rank they need, not the battleground ones.
 //   POISONS   a rogue's poisons (made by the Poisons skill line, rogue-only), by required level.
 // Items named "Deprecated ..." are left out.
@@ -87,7 +89,7 @@ function table(name, need) {
 }
 
 const spellName = new Map(table("SpellName", ["ID", "Name_lang"]).map((r) => [+r.ID, r.Name_lang]));
-const sparse = new Map(table("ItemSparse", ["ID", "Display_lang", "RequiredLevel", "RequiredSkill", "RequiredSkillRank", "AllowableClass"]).map((r) => [+r.ID, r]));
+const sparse = new Map(table("ItemSparse", ["ID", "Display_lang", "RequiredLevel", "RequiredSkill", "RequiredSkillRank", "AllowableClass", "ItemLevel"]).map((r) => [+r.ID, r]));
 const itemName = (id) => (sparse.get(id) || {}).Display_lang || "";
 
 // ------------------------------------------------------------------ class reagents
@@ -309,6 +311,11 @@ for (const [t, m] of petFoods) {
   out += rows(ids(m), 8, (id) => `[${id}]=${m.get(id)},`).replace(/^\t\t/gm, "\t\t\t");
   out += "\t\t},\n";
 }
+out += "\t},\n";
+out += "\t-- Each pet food's item level: a pet refuses food 15 or more levels below its own.\n";
+out += "\tPET_FOOD_ILVL = {\n";
+const petIds = [...petFoods.values()].flatMap((m) => [...m.keys()]).sort((a, b) => a - b);
+out += rows(petIds, 8, (id) => `[${id}]=${+((sparse.get(id) || {}).ItemLevel || 0)},`);
 out += "\t},\n";
 out += "\t-- Bandages: item = the First Aid rank it needs. Poisons (a rogue's): item = required level.\n";
 out += "\tBANDAGES = {\n";

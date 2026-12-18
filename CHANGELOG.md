@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.58.0
+
+- **Supplies Check: pet food follows the pet's level.** A pet refuses food 15 or more levels below its
+  own, so that food no longer counts, and a vendor's card no longer suggests it. The pet food tooltip
+  names what in your bags is too low. Only hunters' pets are kept: a warlock's demon is not.
+- **Supplies Check: the window's tick is per character for every line.** Untick Water, Ammo, Repairs or
+  any other line to stop it on one character only; tick Food on a warrior without turning it on
+  for your mage. A line you have not changed follows its setting. Before, unticking those lines
+  changed the setting for every character.
+- **Supplies Check: the window's rows say more.** Hover a row to see what in your bags counts toward
+  it, most first, or your worn pieces, most worn first. Shift-click a row to link its item in chat,
+  as in the other windows. The Repairs row reads "33% / 50%", and its - and + change Repair Below.
+  A reagent's tooltip keeps its lines when the game redraws it.
+- **Supplies Check fixes.** Ammo wanted by the stack (no quiver) warns once half of it is gone, not
+  after one shot. A vendor that repairs but sells nothing says so. Abandoning your pet takes its pet
+  food line away. `/kwsupplies add` refuses a number that is no item. Durability no longer reads 1%
+  low (29 of 100 is 29%). The window's banner says when it warns as your settings have it.
 ## 0.57.0
 
 - **Supplies Check: poisons, pet food, bandages and repairs.** Four new checks, each a setting, on at first, and

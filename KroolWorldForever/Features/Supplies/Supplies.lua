@@ -53,7 +53,9 @@ local HOLDS = { [2] = "arrow", [3] = "bullet" } -- container (class 11) subclass
 -- who has had a pet, poisons on a rogue who learned Poisons, bandages once First Aid is learned, repairs
 -- while something worn wears down. A pet's diet comes from C_PetInfo.GetPetFoodTypes while it is out,
 -- kept per character for when it is not; the names are ItemPetFood's, and a client in another language
--- that names none of them counts every kind.
+-- that names none of them counts every kind. A pet refuses food whose item level is 15 or more below its
+-- own level (classic's rule: cmangos-classic Pet::GetCurrentFoodBenefitLevel), so that food does not count;
+-- the pet's level is read while it is out (a dismissed pet does not level).
 local DIET = { Meat = 1, Fish = 2, Cheese = 3, Bread = 4, Fungus = 5, Fruit = 6 }
 local FIRST_AID = { 2942, 129 } -- First Aid's skill lines: Forever's, then classic's
 local POISON_SKILL = { 40, 2988 }
@@ -61,6 +63,9 @@ local POISON_SKILL = { 40, 2988 }
 local MEAT_ITEM, POISON_ITEM, BANDAGE_ITEM, HAMMER_ITEM = 117, 6947, 1251, 5956
 -- What a line wants before you change it: 1, except these.
 local DEFAULT_NEED = { petfood = 10, poisons = 10, bandage = 5 }
+ns.PET_FOOD_BELOW = 14 -- a pet eats food at most this many levels below its own
+-- Repair Below's choices, the steps of the repairs line's - and +.
+ns.REPAIR_STEPS = { 25, 50, 75 }
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) == true
@@ -194,23 +199,56 @@ local function SkillRank(ids)
 	return best
 end
 
--- The lowest durability of the gear you wear, in percent; nil when nothing worn wears down.
-function ns.Durability()
+-- The gear you wear that wears down: { { slot, pct }, ... }, most worn first.
+function ns.WornPieces()
+	local out = {}
 	if type(GetInventoryItemDurability) ~= "function" then
-		return nil
+		return out
 	end
-	local low
 	for slot = 1, 19 do
 		local ok, cur, most = pcall(GetInventoryItemDurability, slot)
 		cur, most = ok and Plain(cur, "number"), ok and Plain(most, "number")
 		if cur and most and most > 0 then
-			local pct = math.floor(cur / most * 100)
-			if not low or pct < low then
-				low = pct
-			end
+			out[#out + 1] = { slot = slot, pct = math.floor(cur * 100 / most) } -- 29 of 100 is 29%, not 28%
 		end
 	end
-	return low
+	table.sort(out, function(a, b)
+		if a.pct ~= b.pct then
+			return a.pct < b.pct
+		end
+		return a.slot < b.slot
+	end)
+	return out
+end
+
+-- The lowest durability of the gear you wear, in percent; nil when nothing worn wears down.
+function ns.Durability()
+	local worst = ns.WornPieces()[1]
+	return worst and worst.pct or nil
+end
+
+-- Repair Below, as a number (one of REPAIR_STEPS).
+function ns.RepairAt()
+	local at = tonumber(ns.db.repairAt)
+	for _, v in ipairs(ns.REPAIR_STEPS) do
+		if v == at then
+			return at
+		end
+	end
+	return 50
+end
+
+-- Repair Below a step up or down (the repairs line's + and -). It is a setting: every character.
+function ns.StepRepairAt(dir)
+	local steps, at = ns.REPAIR_STEPS, ns.RepairAt()
+	for i, v in ipairs(steps) do
+		if v == at then
+			local to = steps[math.max(1, math.min(#steps, i + dir))]
+			root.SetOption(ns, "repairAt", tostring(to))
+			return to
+		end
+	end
+	return at
 end
 
 local function MerchantRepairs()
@@ -292,8 +330,9 @@ function ns.SetNeed(key, n)
 	return n
 end
 
--- A line on or off. Water, buff food and food are the options of those names; a reagent or an
--- added item is this character's own.
+-- A line on or off on this character. The window's tick is this character's own; a line it has not
+-- set follows its setting (Water for water, Class Reagents for every reagent; an added item is on).
+-- mine.skip[key]: true off here, false on here, nil the setting's.
 local OPTION_OF = {
 	ammo = "ammo",
 	poisons = "poisons",
@@ -304,11 +343,29 @@ local OPTION_OF = {
 	bandage = "bandages",
 	repair = "repair",
 }
+-- The setting a line follows: "water", "reagents"; nil for an added item.
+function ns.OptionOf(key)
+	return OPTION_OF[key] or (type(key) == "string" and key:match("^i:") and "reagents") or nil
+end
+
+-- Whether a line is off on this character: its own tick, else its setting.
+function ns.IsOff(key, mine)
+	local own = (mine or ns.Mine()).skip[key]
+	if type(own) == "boolean" then
+		return own
+	end
+	local option = ns.OptionOf(key)
+	return option ~= nil and ns.db[option] ~= true
+end
+
 function ns.SetWatched(key, on)
-	if OPTION_OF[key] then
-		root.SetOption(ns, OPTION_OF[key], on and true or false)
+	on = on and true or false
+	local option = ns.OptionOf(key)
+	local default = option == nil or ns.db[option] == true
+	if on == default then
+		ns.Mine().skip[key] = nil -- the same as the setting: follow it
 	else
-		ns.Mine().skip[key] = (not on) or nil
+		ns.Mine().skip[key] = not on
 	end
 end
 
@@ -316,6 +373,9 @@ end
 -- character has had none.
 function ns.Pet(mine)
 	mine = mine or ns.Mine()
+	if Class() ~= "HUNTER" then
+		return nil -- a warlock's demon or a mage's elemental eats nothing
+	end
 	if Flag(UnitExists, "pet") and C_PetInfo then
 		local types = Call(C_PetInfo.GetPetFoodTypes)
 		if type(types) == "table" and #types > 0 then
@@ -329,10 +389,46 @@ function ns.Pet(mine)
 			if #diet == 0 then
 				diet = { 1, 2, 3, 4, 5, 6 } -- names in another language: any pet food counts
 			end
-			mine.pet = { diet = diet, names = table.concat(names, ", "), name = Plain(Call(UnitName, "pet"), "string") }
+			local level = Plain(Call(UnitLevel, "pet"), "number")
+			mine.pet = {
+				diet = diet,
+				names = table.concat(names, ", "),
+				name = Plain(Call(UnitName, "pet"), "string"),
+				level = level and level > 0 and level or nil,
+			}
 		end
 	end
-	return type(mine.pet) == "table" and type(mine.pet.diet) == "table" and mine.pet or nil
+	local pet = mine.pet
+	if type(pet) ~= "table" or type(pet.diet) ~= "table" then
+		return nil
+	end
+	for _, k in ipairs({ "name", "names" }) do
+		if type(pet[k]) ~= "string" then
+			pet[k] = nil
+		end
+	end
+	if type(pet.level) ~= "number" then
+		pet.level = nil
+	end
+	return pet
+end
+
+-- The pet was abandoned: forget its diet, so its line goes (hooked on the game's abandon call).
+function ns.ForgetPet()
+	if ns.enabled then
+		ns.Mine().pet = nil
+		ns.RefreshWindow()
+	end
+end
+
+-- Whether the client knows this id as an item (GetItemInfoInstant needs no cache). true when it cannot say.
+function ns.IsItem(id)
+	local fn = C_Item and C_Item.GetItemInfoInstant
+	if type(fn) ~= "function" then
+		return true
+	end
+	local ok, got = pcall(fn, id)
+	return not ok or got ~= nil
 end
 
 function ns.AddItem(id, need)
@@ -418,19 +514,22 @@ local function ReagentLines(class)
 	return lines
 end
 
--- Every line for this character: reagents, water, buff food, food, then added items. `all`: the
--- lines turned off too (the window lists them unticked). Each line: { key, kind, label, item,
--- icon, have, need, off, spells }.
+-- Every line for this character: reagents, ammo, poisons, pet food, water, buff food, food, bandages,
+-- repairs, then added items. `all`: the lines turned off too (the window lists them unticked). Each
+-- line: { key, kind, label, item (the best one in the bags), icon, have, need, off, spells, items (what
+-- counts: { [id] = level or rank it needs }), upto (the level or First Aid rank those are held to) }.
 function ns.Lines(all)
-	local db, mine = ns.db, ns.Mine()
+	local mine = ns.Mine()
 	local level, class = Level(), Class()
 	local out = {}
-	local function Add(line, off)
+	local function Add(line)
+		local off = ns.IsOff(line.key, mine)
 		if off and not all then
 			return
 		end
-		line.off = off and true or false
+		line.off = off
 		line.need = line.need or ns.Need(line.key)
+		line.upto = line.upto or level
 		out[#out + 1] = line
 	end
 	for _, line in ipairs(ReagentLines(class)) do
@@ -438,7 +537,7 @@ function ns.Lines(all)
 			line.label = ns.ItemName(line.item)
 			line.icon = ItemIcon(line.item) or ns.ICON
 			line.have = Sum(line.items, level)
-			Add(line, not db.reagents or mine.skip[line.key])
+			Add(line)
 		end
 	end
 	local ammo = ns.AmmoKind()
@@ -457,7 +556,7 @@ function ns.Lines(all)
 			min = ns.AMMO_STACK,
 			max = ns.AMMO_MAX,
 			room = ns.AmmoRoom(ammo),
-		}, not db.ammo)
+		})
 	end
 	if class == "ROGUE" and SkillRank(POISON_SKILL) > 0 then
 		local have, best = Sum(ns.Data.POISONS, level)
@@ -469,18 +568,24 @@ function ns.Lines(all)
 			icon = ItemIcon(best or POISON_ITEM),
 			have = have,
 			items = ns.Data.POISONS,
-		}, not db.poisons)
+		})
 	end
 	local pet = class == "HUNTER" and ns.Pet(mine) or nil
 	if pet then
-		local items = {}
+		local petLevel = math.min(tonumber(pet.level) or level, level)
+		local lowest = petLevel - ns.PET_FOOD_BELOW -- the lowest item level it still eats
+		local ilvl = ns.Data.PET_FOOD_ILVL or {}
+		local items, refused = {}, {}
 		for _, t in ipairs(pet.diet) do
 			for id, need in pairs(ns.Data.PET_FOODS[t] or {}) do
-				items[id] = need
+				if (ilvl[id] or lowest) >= lowest then
+					items[id] = need
+				else
+					refused[id] = need
+				end
 			end
 		end
 		local have, best = Sum(items, level)
-		local diet = type(pet.names) == "string" and pet.names ~= "" and (" (" .. pet.names .. ")") or ""
 		Add({
 			key = "petfood",
 			kind = "petfood",
@@ -490,20 +595,22 @@ function ns.Lines(all)
 			have = have,
 			items = items,
 			spells = pet.name and { pet.name } or nil,
-			what = "Food your pet eats" .. diet .. ", usable at your level.",
-		}, not db.petFood)
+			pet = { name = pet.name, names = pet.names, level = petLevel, lowest = math.max(1, lowest) },
+			refused = (Sum(refused, level)), -- in the bags, too low for it
+			tooLow = refused,
+		})
 	end
 	if class and MANA[class] then
 		local have, best = Sum(ns.Data.DRINKS, level)
-		Add({ key = "water", kind = "water", label = "Water", item = best, icon = ItemIcon(best or WATER_ITEM), have = have }, not db.water)
+		Add({ key = "water", kind = "water", label = "Water", item = best, icon = ItemIcon(best or WATER_ITEM), have = have, items = ns.Data.DRINKS })
 	end
 	local buffs = BuffFoods()
 	if next(buffs) then
 		local have, best = Sum(buffs, level)
-		Add({ key = "buff", kind = "buff", label = "Buff Food", item = best, icon = best and ItemIcon(best) or BUFF_ICON, have = have, items = buffs }, not db.buffFood)
+		Add({ key = "buff", kind = "buff", label = "Buff Food", item = best, icon = best and ItemIcon(best) or BUFF_ICON, have = have, items = buffs })
 	end
 	local foodHave, foodBest = Sum(ns.Data.FOODS, level)
-	Add({ key = "food", kind = "food", label = "Food", item = foodBest, icon = ItemIcon(foodBest or FOOD_ITEM), have = foodHave }, not db.food)
+	Add({ key = "food", kind = "food", label = "Food", item = foodBest, icon = ItemIcon(foodBest or FOOD_ITEM), have = foodHave, items = ns.Data.FOODS })
 	local aid = SkillRank(FIRST_AID)
 	if aid > 0 then
 		local have, best = Sum(ns.Data.BANDAGES, aid)
@@ -515,22 +622,23 @@ function ns.Lines(all)
 			icon = ItemIcon(best or BANDAGE_ITEM),
 			have = have,
 			items = ns.Data.BANDAGES,
-			cap = aid, -- a bandage counts by the First Aid it needs, not by level
-		}, not db.bandages)
+			upto = aid, -- a bandage counts by the First Aid it needs, not by level
+		})
 	end
-	local worn = ns.Durability()
-	if worn then
-		local at = tonumber(db.repairAt) or 50
+	local pieces = ns.WornPieces()
+	if pieces[1] then
+		local at = ns.RepairAt()
 		Add({
 			key = "repair",
 			kind = "repair",
 			label = "Repairs",
 			icon = ItemIcon(HAMMER_ITEM) or ns.ICON,
-			have = worn,
+			have = pieces[1].pct,
 			need = at,
-			min = at,
-			max = at,
-		}, not db.repair)
+			pieces = pieces,
+			min = ns.REPAIR_STEPS[1],
+			max = ns.REPAIR_STEPS[#ns.REPAIR_STEPS],
+		})
 	end
 	local added = {}
 	for id in pairs(mine.custom) do
@@ -540,17 +648,35 @@ function ns.Lines(all)
 		return a.name < b.name
 	end)
 	for _, a in ipairs(added) do
-		local key = "c:" .. a.id
-		Add({ key = key, kind = "custom", label = a.name, item = a.id, icon = ItemIcon(a.id) or ns.ICON, have = Count(a.id), items = { [a.id] = 0 } }, mine.skip[key])
+		Add({ key = "c:" .. a.id, kind = "custom", label = a.name, item = a.id, icon = ItemIcon(a.id) or ns.ICON, have = Count(a.id), items = { [a.id] = 0 } })
 	end
 	return out
 end
 
--- Whether a line wants more: fewer than wanted. Ammo wanted past one stack is short only once a whole
--- stack is missing, so a quiver a few shots from full does not warn.
+-- What counts for a line in your bags, most first: { { id, n }, ... }.
+function ns.InBags(line)
+	local out = {}
+	for id, need in pairs(line.items or {}) do
+		if (tonumber(need) or 0) <= (line.upto or Level()) then
+			local n = Count(id)
+			if n > 0 then
+				out[#out + 1] = { id = id, n = n }
+			end
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.n ~= b.n then
+			return a.n > b.n
+		end
+		return a.id < b.id
+	end)
+	return out
+end
+-- Whether a line wants more: fewer than wanted. Ammo is short only once a whole stack is missing (half
+-- of it when it wants just one stack), so a quiver a few shots from full does not warn.
 function ns.IsShort(line)
-	if line.kind == "ammo" and line.need > ns.AMMO_STACK then
-		return line.have <= line.need - ns.AMMO_STACK
+	if line.kind == "ammo" then
+		return line.have <= line.need - math.min(ns.AMMO_STACK, line.need / 2)
 	end
 	return line.have < line.need
 end
@@ -571,10 +697,11 @@ function ns.AmmoStacks(line)
 	return math.max(1, math.floor((line.need - line.have) / ns.AMMO_STACK))
 end
 
--- What the window and the chat list show for a line's count: "3 / 20", or "32%" for repairs.
+-- What the window and the chat list show for a line's count: "3 / 20"; "32% / 50%" for repairs (your
+-- most worn piece, Repair Below).
 function ns.CountText(line, sep)
 	if line.kind == "repair" then
-		return line.have .. "%"
+		return line.have .. "%" .. sep .. line.need .. "%"
 	end
 	return line.have .. sep .. line.need
 end
@@ -908,15 +1035,10 @@ local function Fix(line, sells, level)
 		return line.item
 	end
 	local items = line.items
-	if line.kind == "water" then
-		items = ns.Data.DRINKS
-	elseif line.kind == "food" then
-		items = ns.Data.FOODS
-	end
 	local best, bestLevel
 	for id in pairs(sells) do
 		local need = items and items[id]
-		if need and need <= (line.cap or level) and (not best or need > bestLevel or (need == bestLevel and id < best)) then
+		if need and need <= (line.upto or level) and (not best or need > bestLevel or (need == bestLevel and id < best)) then
 			best, bestLevel = id, need
 		end
 	end
@@ -931,7 +1053,10 @@ function ns.CheckVendor()
 	end
 	local sells = ns.VendorItems()
 	if not sells then
-		return false -- not loaded yet: MERCHANT_UPDATE asks again
+		if not MerchantRepairs() then
+			return false -- not loaded yet: MERCHANT_UPDATE asks again
+		end
+		sells = {} -- it repairs: say so now, whether or not it sells anything
 	end
 	local level, found, new, repairOnly = Level(), {}, false, true
 	for _, line in ipairs(ns.Short()) do
@@ -1014,7 +1139,8 @@ ns.description = "As you walk out of a town or an inn's rest area, and as a flig
 	.. "what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows "
 	.. "or bullets for your bow or gun, poisons, pet food, bandages, water on a class with mana, buff food, gear that needs "
 	.. "repairs, and any item you add. Each shows only where it applies. At a vendor that sells one of them, it says which. "
-	.. "It never buys or uses anything for you."
+	.. "These settings are for every character; untick a line in the window to stop it on one. It never buys or uses "
+	.. "anything for you."
 ns.icon = ns.ICON
 ns.blurb = "Warns before you leave town without reagents, ammo, food or repairs"
 ns.options = {
@@ -1052,7 +1178,8 @@ ns.options = {
 		type = "toggle",
 		label = "Ammo",
 		tooltip = "With a bow, crossbow or gun in your ranged slot, checks its arrows or bullets at your level: enough to "
-			.. "fill the quivers and ammo pouches you wear (200 a slot), else one stack. It warns once a whole stack is missing.",
+			.. "fill the quivers and ammo pouches you wear (200 a slot), else one stack. It warns once a whole stack is missing "
+			.. "(half of it when it wants one stack).",
 		default = true,
 	},
 	{
@@ -1238,7 +1365,9 @@ function ns.OnSlash(msg)
 		if rest:match("^%s*%d+%s*$") then
 			n = nil -- a bare id, no count
 		end
-		if ns.AddItem(id, n) then
+		if id and not ns.IsItem(id) then
+			ns:Print(("there is no item %d. Shift-click the item into the line: %s add <item> [count]"):format(id, ns.slash[1]))
+		elseif ns.AddItem(id, n) then
 			ns:Print("watching " .. ns.ItemName(id) .. (n and n > 1 and (": wants " .. ns.Need("c:" .. id)) or "") .. ".")
 			ns.RefreshWindow()
 		else
@@ -1262,6 +1391,16 @@ function ns.OnSlash(msg)
 end
 
 function ns.OnLoad()
+	if not ns.abandonHooked and type(hooksecurefunc) == "function" then
+		ns.abandonHooked = true
+		-- The abandon popup calls one of these; hooks cannot be removed, so ForgetPet checks ns.enabled.
+		if C_PetInfo and type(C_PetInfo.PetAbandon) == "function" then
+			pcall(hooksecurefunc, C_PetInfo, "PetAbandon", ns.ForgetPet)
+		end
+		if type(PetAbandon) == "function" then
+			pcall(hooksecurefunc, "PetAbandon", ns.ForgetPet)
+		end
+	end
 	if not ns.forgetHooked then
 		ns.forgetHooked = true
 		root.OnForgetChar(function(key)

@@ -82,7 +82,9 @@ local function Reset()
 	wipe(BagSlots)
 	wipe(Durability)
 	wipe(SkillRanks)
-	PetOut, PetDiet, VendorRepairs = false, {}, false
+	PetOut, PetDiet, VendorRepairs, PetLevel, Linked = false, {}, false, nil, nil
+	wipe(NotAnItem)
+	wipe(WornLink)
 	ns.db.ammo, ns.db.poisons, ns.db.petFood, ns.db.bandages, ns.db.repair = true, true, true, true, true
 	ns.db.repairAt = "50"
 	FireEvent("MERCHANT_CLOSED")
@@ -201,12 +203,29 @@ check("a reagent line off: still listed for the window", has(Keys(ns.Lines(true)
 ns.SetWatched("i:" .. FISH_OIL, true)
 check("back on", has(Keys(ns.Short()), "17058"), true)
 ns.SetWatched("water", false)
-check("water off is the option", db.water, false)
+check("water unticked: off on this character", ns.Mine().skip.water, true)
+check("...the setting stays on", db.water, true)
 check("water off: not short", has(Keys(ns.Short()), "water"), false)
+root.SetOption(ns, "water", false)
+root.SetOption(ns, "water", true)
+check("...and stays off here when the setting changes", has(Keys(ns.Short()), "water"), false)
 ns.SetWatched("water", true)
+check("ticked again: it follows the setting", ns.Mine().skip.water, nil)
 root.SetOption(ns, "reagents", false)
 check("Class Reagents off: no reagent lines", Keys(ns.Short()), "water,buff")
+ns.SetWatched("i:" .. FISH_OIL, true)
+check("a reagent ticked here while Class Reagents is off: on here", has(Keys(ns.Short()), "17058"), true)
+ns.SetWatched("i:" .. FISH_OIL, false)
+check("...unticked again: the setting's", ns.Mine().skip["i:" .. FISH_OIL], nil)
 root.SetOption(ns, "reagents", true)
+check("Food off in the settings: no food line", has(Keys(ns.Short()), "food"), false)
+ns.SetWatched("food", true)
+check("Food ticked here: on for this character", ns.Mine().skip.food, false)
+check("...short of food", has(Keys(ns.Short()), "food"), true)
+ns.db.chars["Other-Alt"] = { need = {}, skip = {}, custom = {} }
+check("...another character keeps the setting", ns.IsOff("food", ns.db.chars["Other-Alt"]), true)
+ns.SetWatched("food", false)
+check("...unticked: the setting's again", ns.Mine().skip.food, nil)
 
 -- ---------------------------------------------------------------- your own items
 
@@ -495,7 +514,11 @@ check("a warrior's bow: an Arrows line", a and a.label, "Arrows")
 check("...wanting one stack without a quiver", a and a.need, 200)
 check("...short with none", a and ns.IsShort(a), true)
 BagCount[ROUGH] = 150
-check("150 arrows: short of a stack", ns.IsShort(AmmoLine()), true)
+check("150 arrows: one stack wanted, half of it still there", ns.IsShort(AmmoLine()), false)
+BagCount[ROUGH] = 101
+check("101: not yet", ns.IsShort(AmmoLine()), false)
+BagCount[ROUGH] = 100
+check("half a stack gone: short", ns.IsShort(AmmoLine()), true)
 BagCount[ROUGH] = 200
 check("a full stack: stocked", ns.IsShort(AmmoLine()), false)
 BagCount[RAZOR] = 400
@@ -538,7 +561,7 @@ FireEvent("MERCHANT_SHOW")
 check("vendor: the best shot it sells, in whole stacks", has(CardText(), "Heavy Shot: 8 stacks"), true)
 FireEvent("MERCHANT_CLOSED")
 ns.SetWatched("ammo", false)
-check("Ammo off: the option", db.ammo, false)
+check("Ammo unticked: off on this character", ns.Mine().skip.ammo, true)
 check("...the line stays in the window, off", AmmoLine().off, true)
 check("...and is never short", has(Keys(ns.Short()), "ammo"), false)
 Reset()
@@ -585,21 +608,24 @@ check("not a rogue: no poisons line", LineOf("poisons"), nil)
 
 -- Pet food: a hunter's pet, its diet read while it is out.
 Reset()
-Player.classFile = "HUNTER"
+Player.classFile, Player.level = "HUNTER", 18
 check("a hunter who never had a pet: no pet food line", LineOf("petfood"), nil)
-PetOut, PetDiet = true, { "Meat" }
+PetOut, PetDiet, PetLevel = true, { "Meat" }, 18
 FireEvent("UNIT_PET", "player")
 local pf = LineOf("petfood")
 check("a pet out: the line", pf ~= nil, true)
 check("...named for the pet", pf and pf.spells and pf.spells[1], "Fang")
-check("...its diet in the help", pf and has(pf.what, "(Meat)"), true)
+check("...its diet", pf and pf.pet.names, "Meat")
+check("...its level", pf and pf.pet.level, 18)
 check("...wanting 10", pf and pf.need, 10)
+check("data: Tough Jerky's item level", D.PET_FOOD_ILVL[JERKY], 5)
 BagCount[MACKEREL] = 20
 check("fish does not count for a meat eater", LineOf("petfood").have, 0)
 BagCount[JERKY] = 12
 check("meat does", LineOf("petfood").have, 12)
 PetOut = false
 check("pet dismissed: the last one's diet is kept", LineOf("petfood") and LineOf("petfood").have, 12)
+FoodNames[HAUNCH] = "Haunch of Meat"
 PetOut, PetDiet = true, { "Viande" }
 check("a diet named in another language: any pet food counts", LineOf("petfood").have, 32)
 PetOut, PetDiet = true, { "Meat" }
@@ -611,8 +637,39 @@ Merchant = { JERKY, HAUNCH }
 FireEvent("MERCHANT_SHOW")
 check("a vendor with meat: the best for your level", has(CardText(), "Haunch of Meat"), true)
 FireEvent("MERCHANT_CLOSED")
+-- A pet refuses food 15 or more levels below its own.
+BagCount[JERKY], BagCount[HAUNCH] = 12, 4
+Player.level, PetOut, PetLevel = 25, true, 25
+FireEvent("UNIT_PET", "player")
+pf = LineOf("petfood")
+check("a level 25 pet: Tough Jerky (item level 5) does not count", pf.have, 4)
+check("...the jerky is named as too low", pf.refused, 12)
+PetOut = false
+Player.level = 30
+check("dismissed, it keeps the level it had", LineOf("petfood").pet.level, 25)
+Merchant = { JERKY, HAUNCH }
+FireEvent("MERCHANT_SHOW")
+check("a vendor: only food the pet still eats", has(CardText(), "Haunch of Meat") and not has(CardText(), "Jerky"), true)
+FireEvent("MERCHANT_CLOSED")
+ns.OnOpen()
+local petRow
+for _, r in ipairs(ns.WindowFrame().rows) do
+	if r:IsShown() and r.key == "petfood" then
+		petRow = r
+	end
+end
+petRow.scripts.OnEnter(petRow)
+local tip = table.concat(GameTooltip.lines, " | ")
+check("the pet food tooltip: its diet and level rule", has(tip, "Fang eats Meat.") and has(tip, "15 or more levels below"), true)
+check("...what in the bags is too low", has(tip, "Too low for Fang now, not counted: 12"), true)
+ns.CloseWindow()
 Player.classFile = "SHAMAN"
 check("not a hunter: no pet food line", LineOf("petfood"), nil)
+Reset()
+Player.classFile = "WARLOCK"
+PetOut, PetDiet = true, { "Meat" }
+FireEvent("UNIT_PET", "player")
+check("a warlock's demon: nothing saved", ns.Mine().pet, nil)
 
 -- Bandages: once First Aid is learned, by its rank.
 Reset()
@@ -635,7 +692,15 @@ check("at 50%: not below 50%", ns.IsShort(LineOf("repair")), false)
 Durability[1] = { 20, 60 }
 check("33%: short", ns.IsShort(LineOf("repair")), true)
 check("its entry", ns.Entry(LineOf("repair")), "Repairs (gear at 33%)")
-check("its count", ns.CountText(LineOf("repair"), " / "), "33%")
+check("its count: the piece and Repair Below", ns.CountText(LineOf("repair"), " / "), "33% / 50%")
+check("the pieces, most worn first", LineOf("repair").pieces[1].slot .. "," .. LineOf("repair").pieces[2].slot, "1,5")
+check("Repair Below a step up", ns.StepRepairAt(1), 75)
+check("...as the setting", db.repairAt, "75")
+check("...not past 75%", ns.StepRepairAt(1), 75)
+ns.StepRepairAt(-1)
+check("...and down", ns.StepRepairAt(-1), 25)
+check("...not under 25%", ns.StepRepairAt(-1), 25)
+root.SetOption(ns, "repairAt", "50")
 root.SetOption(ns, "repairAt", "25")
 check("Repair Below 25%: 33% is fine", ns.IsShort(LineOf("repair")), false)
 root.SetOption(ns, "repairAt", "50")
@@ -655,9 +720,122 @@ Merchant = { LINEN }
 FireEvent("MERCHANT_SHOW")
 check("a vendor that does not repair: no card for it", Shown() and has(CardText(), "Repair here"), false)
 FireEvent("MERCHANT_CLOSED")
+WornLink[1] = "|cff1eff00|Hitem:1:|h[Worn Helm]|h|r"
+ns.OnOpen()
+local repairRow
+for _, r in ipairs(ns.WindowFrame().rows) do
+	if r:IsShown() and r.key == "repair" then
+		repairRow = r
+	end
+end
+check("the window's repairs row", repairRow ~= nil and has(repairRow.count:GetText(), "33% / 50%"), true)
+repairRow.plus.scripts.OnClick(repairRow.plus)
+check("its + raises Repair Below", db.repairAt, "75")
+repairRow.minus.scripts.OnClick(repairRow.minus)
+check("its - lowers it", db.repairAt, "50")
+repairRow.scripts.OnEnter(repairRow)
+tip = table.concat(GameTooltip.lines, " | ")
+check("its tooltip lists the pieces, worn first", has(tip, "[Worn Helm]|h|r = 33%"), true)
+ShiftDown = true
+repairRow.scripts.OnClick(repairRow)
+ShiftDown = false
+check("Shift-click links the most worn piece", Linked, WornLink[1])
+ns.CloseWindow()
 ns.SetWatched("repair", false)
-check("Repairs off: the option", db.repair, false)
+check("Repairs unticked: off on this character", ns.Mine().skip.repair, true)
 check("...never short", has(Keys(ns.Short()), "repair"), false)
+Reset()
+
+-- The review's cases (0.58.0).
+Durability[1] = { 29, 100 }
+check("29 of 100 reads 29%", ns.Durability(), 29)
+wipe(Durability)
+Durability[1] = { 10, 100 }
+VendorRepairs = true
+Merchant = {}
+FireEvent("MERCHANT_SHOW")
+check("a vendor that repairs and sells nothing: it says so", has(CardText(), "Repair here"), true)
+FireEvent("MERCHANT_CLOSED")
+ns.HideCard()
+VendorRepairs = false
+FireEvent("MERCHANT_SHOW")
+check("a vendor that sells nothing and does not repair: no card", Shown(), false)
+FireEvent("MERCHANT_CLOSED")
+wipe(Durability)
+Player.classFile = "HUNTER"
+ns.Mine().pet = { diet = { 1 }, name = true, names = {}, level = "x" }
+check("saved pet data of the wrong types: the line still builds", LineOf("petfood") ~= nil and LineOf("petfood").pet.name, nil)
+ns.OnOpen()
+check("...and the window fills", ns.WindowFrame().rows[1]:IsShown(), true)
+ns.CloseWindow()
+PetOut, PetDiet = true, { "Meat" }
+FireEvent("UNIT_PET", "player")
+C_PetInfo.PetAbandon()
+check("abandoning the pet: the game's call ran", Abandoned, 1)
+check("...and its pet food line goes", LineOf("petfood"), nil)
+Player.classFile = "SHAMAN"
+ns.Mine().skip.water = 1
+check("a tick saved as something else: the setting's", ns.IsOff("water"), false)
+ns.Mine().skip.water = nil
+NotAnItem[20] = true
+local said = capture(function()
+	SlashCmdList.KROOLWORLDFOREVER_SUPPLIES("add 20")
+end)
+check("/kwsupplies add <an id that is no item>: refused", ns.Mine().custom[20] == nil and has(said, "there is no item 20"), true)
+ns.AddItem(20, 2)
+ns.OnOpen()
+local ghost
+for _, r in ipairs(ns.WindowFrame().rows) do
+	if r:IsShown() and r.key == "c:20" then
+		ghost = r
+	end
+end
+ghost.scripts.OnEnter(ghost)
+check("a watched id the client has nothing for: a plain tooltip, not an empty one", has(table.concat(GameTooltip.lines, " | "), "Wanted: 2. In your bags: 0."), true)
+ns.db.leaving = false
+ns.RefreshWindow()
+check("the banner: leaving town off, flight masters on", has(ns.WindowFrame().banner:GetText(), "Warns at flight masters."), true)
+ns.db.leaving, ns.db.flying, ns.db.vendors = false, false, false
+ns.RefreshWindow()
+check("...all three off", has(ns.WindowFrame().banner:GetText(), "warnings are off"), true)
+ns.CloseWindow()
+Reset()
+
+-- The window's tooltips and Shift-click (0.58.0).
+Stock()
+BagCount[SPRING_WATER] = 9
+check("in your bags: what counts, most first", (function()
+	local t = {}
+	for _, e in ipairs(ns.InBags(LineOf("water"))) do
+		t[#t + 1] = e.id .. "x" .. e.n
+	end
+	return table.concat(t, ",")
+end)(), SPRING_WATER .. "x9," .. MORNING_DEW .. "x5")
+ns.OnOpen()
+local win2 = ns.WindowFrame()
+check("the Ankh row first", win2.rows[1].key, "i:" .. ANKH)
+win2.rows[1].scripts.OnEnter(win2.rows[1])
+check("a reagent row: the item, then its lines", has(table.concat(GameTooltip.lines, " | "), "Wanted: 1. In your bags: 1."), true)
+GameTooltip:SetItemByID(ANKH) -- the game redraws it (the item arrived, a modifier key)
+check("...which a redraw keeps", has(table.concat(GameTooltip.lines, " | "), "Used by: Reincarnation"), true)
+local waterRow
+for _, r in ipairs(win2.rows) do
+	if r:IsShown() and r.key == "water" then
+		waterRow = r
+	end
+end
+waterRow.scripts.OnEnter(waterRow)
+check("a water row lists what counts", has(table.concat(GameTooltip.lines, " | "), " = 9"), true)
+ItemClass[ANKH] = 0
+ShiftDown = true
+win2.rows[1].scripts.OnClick(win2.rows[1])
+ShiftDown = false
+check("Shift-click a row: links it", Linked, "link")
+Linked = nil
+win2.rows[1].scripts.OnClick(win2.rows[1])
+check("...a plain click links nothing", Linked, nil)
+ItemClass[ANKH] = nil
+ns.CloseWindow()
 Reset()
 -- ---------------------------------------------------------------- off
 
