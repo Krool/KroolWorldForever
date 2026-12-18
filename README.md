@@ -426,7 +426,7 @@ On by default: yes. Toggle: `/kwf food on|off`. Commands: `/kwfood, /foodreminde
 
 ### Supplies Check
 
-As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows or bullets for your bow or gun, poisons, pet food, bandages, water on a class with mana, buff food, gear that needs repairs, and any item you add. Each shows only where it applies. At a vendor that sells one of them, it says which. It never buys or uses anything for you.
+As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows or bullets for your bow or gun, poisons, pet food, bandages, water on a class with mana, buff food, gear that needs repairs, and any item you add. Each shows only where it applies. At a vendor that sells one of them, it says which. These settings are for every character; untick a line in the window to stop it on one. It never buys or uses anything for you.
 
 On by default: yes. Toggle: `/kwf supplies on|off`. Commands: `/kwsupplies, /suppliescheck`.
 
@@ -436,7 +436,7 @@ On by default: yes. Toggle: `/kwf supplies on|off`. Commands: `/kwsupplies, /sup
 | At Flight Masters | On | Warns as a flight map opens, before you fly out. |
 | At Vendors | On | When a vendor you talk to sells something you are short on, the card says which. |
 | Class Reagents | On | Checks the reagents of the spells you know: Ankh for Reincarnation, Fish Oil for Water Walking, Soul Shards, Symbols, Runes, Candles, Powders and Seeds. |
-| Ammo | On | With a bow, crossbow or gun in your ranged slot, checks its arrows or bullets at your level: enough to fill the quivers and ammo pouches you wear (200 a slot), else one stack. It warns once a whole stack is missing. |
+| Ammo | On | With a bow, crossbow or gun in your ranged slot, checks its arrows or bullets at your level: enough to fill the quivers and ammo pouches you wear (200 a slot), else one stack. It warns once a whole stack is missing (half of it when it wants one stack). |
 | Poisons | On | On a rogue who has learned Poisons, checks for poisons you can use at your level. Wants 10 at first. |
 | Pet Food | On | On a hunter with a pet, checks for food your pet eats (its diet, read while the pet is out) that you can use at your level. Wants 10 at first. |
 | Water | On | Checks for a drink you can use at your level, on a class with mana. |
