@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.58.1
+
+- **Reagent Uses: Forever's new trainer recipes are re-sourced.** Their learn levels now come from
+  ForeverDB and AllTheThings, the addon's allowed sources. Four changed: the Discolored Healing Potions are
+  learned at 85, 135, 175 and 230 (they read 55, 110, 155 and 215).
+- **Search ignores case in every language.** On a German, French, Spanish, Italian, Portuguese or Russian
+  client, capitals such as Ä, É, Ñ and Д now match their small letters in the hub's search, Kill Value's
+  drop search, Reagent Uses and Map Icons.
+- **Setups: Undo is safer.** Undo after two applies in one session puts your keybindings back in the
+  set they came from. An Undo that could not finish one part (Edit Mode open) keeps that part, so
+  Undo can try it again. A refused apply or undo says why on its toast.
+- **Clicks that did nothing now say so.** Shift-click links a row's item in Quest Trash's window. A
+  Shift-click on an item the game has not loaded (Quest Trash, Market Movers, the hub's search) asks
+  for it and says to click again. Market Movers' row click says why it could not search. Bags Full's
+  card says what happened (Deleted, Never marked again, or why not) beside the chat line. Open in a
+  feature's settings says to tick Enabled first when the feature is off.
+- **Fixes.** Bags Full's Use button follows the card after Window Scale or Reset Windows. One-Button
+  Fishing turned off with a loot window open no longer keeps the key on interact afterwards. Market
+  Movers counts a scan between midnight and one o'clock under summer time for its own day. Map Icons:
+  a townsfolk pin's right-click no longer tries to open the map in combat, and minimap pins are kept
+  rather than redrawn each time the list refreshes. Loot Browser's upgrade lines wait for an item the
+  game has not loaded, and its tooltip cache is capped. Food Reminder's card clicks like a button.
+  Supplies Check's remove button lights up on hover.
+
 ## 0.58.0
 
 - **Supplies Check: pet food follows the pet's level.** A pet refuses food 15 or more levels below its
@@ -17,6 +41,7 @@
   after one shot. A vendor that repairs but sells nothing says so. Abandoning your pet takes its pet
   food line away. `/kwsupplies add` refuses a number that is no item. Durability no longer reads 1%
   low (29 of 100 is 29%). The window's banner says when it warns as your settings have it.
+
 ## 0.57.0
 
 - **Supplies Check: poisons, pet food, bandages and repairs.** Four new checks, each a setting, on at first, and
