@@ -165,6 +165,30 @@ Scan({
 	[SILK] = { 1000, 200 },
 	[JUNK] = { 800, 20 },
 })
+do -- Daylight saving (0.58.1): a clock an hour ahead from April to October, like US Pacific (UTC-8, UTC-7).
+	local realTime, realDate = time, date
+	local function Offset(utc)
+		local _, m = CivilFromDays(utc // 86400)
+		return (m >= 4 and m <= 10) and -7 or -8
+	end
+	time = function(t)
+		if type(t) == "table" then
+			local guess = At(t.year, t.month, t.day, t.hour or 12, t.min or 0) + (t.sec or 0)
+			return guess - Offset(guess) * 3600
+		end
+		return Now
+	end
+	date = function(fmt, t)
+		t = t or Now
+		return realDate(fmt, t + Offset(t) * 3600)
+	end
+	ns.ResetDays()
+	local late = time({ year = 2026, month = 7, day = 1, hour = 0, min = 30 })
+	check("summer time: a scan at 00:30 counts for its own day", ns.Day(late), ns.Day(time({ year = 2026, month = 7, day = 1, hour = 12 })))
+	check("...the day after June 30", ns.Day(late) - ns.Day(time({ year = 2026, month = 6, day = 30, hour = 12 })), 1)
+	time, date = realTime, realDate
+	ns.ResetDays()
+end
 local day1 = ns.Day()
 check("a full scan is recorded", type(House().days[day1]), "table")
 check("copper recorded", House().days[day1][COPPER].n, 1)
@@ -488,6 +512,7 @@ check("the shift-click did not search", #Searches, 1)
 ns.ahOpen = false
 rows[1].scripts.OnClick(rows[1])
 check("no search while the house is closed", #Searches, 1)
+check("...and the window says why (0.58.1)", root.UI.ToastOf(win) and root.UI.ToastOf(win).text.text, "Open the auction house to search")
 ns.ahOpen = true
 SlashCmdList.KROOLWORLDFOREVER_MOVERS("bargains")
 check("/kwm bargains opens that tab", win.tab, "deals")

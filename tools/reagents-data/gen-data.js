@@ -13,7 +13,8 @@
 //   levels, and whether a recipe item is sold, dropped, fished or a quest reward. Vanilla data, so it
 //   only fills gaps; Forever's own numbers win wherever both exist.
 // - forever-sources.json: where Forever's new trainer recipes are learned and at what skill, read by
-//   hand from Wowhead's Forever pages (neither source above holds it).
+//   hand from ForeverDB's Recipes.lua and AllTheThings' skill export in Loot Browser's cache (neither
+//   source above holds it; its "about" says which file gives what).
 "use strict";
 const fs = require("fs");
 const path = require("path");

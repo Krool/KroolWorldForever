@@ -487,7 +487,6 @@ local function Recheck()
 		Finish(current.guid, "marked")
 	end
 end
-ns.Recheck = Recheck -- test seam
 
 -- -------------------------------------------------------------------- alerts
 
@@ -508,7 +507,6 @@ local function PlayAlertSound(choice)
 	end
 	pcall(PlaySound, (type(SOUNDKIT) == "table" and SOUNDKIT[s[1]]) or s[2])
 end
-ns.PlayAlertSound = PlayAlertSound -- test seam
 
 -- Worth at least the minimum (silver)? A rare Kill Value has no number for (off, unknown, still
 -- learning) is never held back.
@@ -649,7 +647,7 @@ ns.options = {
 		key = "button",
 		type = "toggle",
 		label = "Show The Mark Button",
-		tooltip = "A marker button near the top of the screen while a rare is near. Click it to target the rare and mark it. It goes once the rare has your marker or dies, or a minute after you last saw it. Right-click hides it; shift-right-click ignores that rare; shift-drag moves it. The key in Key Bindings > AddOns > Krool World works either way.",
+		tooltip = "A marker button near the top of the screen while a rare is near. Click it to target the rare and mark it. It goes once the rare has your marker or dies, or a minute after you last saw it. Right-click hides it; shift-right-click ignores that rare; shift-drag moves it. The key in " .. WHERE_TO_BIND .. " works either way.",
 		default = true,
 	},
 	{

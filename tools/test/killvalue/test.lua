@@ -2330,16 +2330,13 @@ do
 		return Find(ns.Search({ "wool" }), "i:2592") ~= nil
 	end)(), true)
 
-	-- the cost of the first search, and that the second is cheap
+	-- the first search builds the index; the second keeps it (counted, not timed: a timing can flake, 0.58.1)
 	ns.SearchReset()
-	local t0 = os.clock()
+	local b0 = ns.SearchBuilds()
 	ns.Search({ "zz" })
-	local firstCost = os.clock() - t0
-	t0 = os.clock()
+	check("the first search builds the index", ns.SearchBuilds() - b0, 1)
 	ns.Search({ "zz" })
-	local secondCost = os.clock() - t0
-	check("a second search is cheaper than the first (index kept)", secondCost < firstCost, true)
-	realPrint(("      first search %.3fs, second %.3fs (fengari)"):format(firstCost, secondCost))
+	check("a second search keeps it (index kept)", ns.SearchBuilds() - b0, 1)
 
 	-- /fkv search, the hub, and Kill Value off
 	fresh()

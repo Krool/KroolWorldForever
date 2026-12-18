@@ -992,6 +992,7 @@ check("Never Mark calls ns.Ignore with the item", ignored, SCALE)
 check("Never Mark: the item is on the ignore list", db.ignore[SCALE] ~= nil, true)
 check("Never Mark: next candidate shown", st.list[1].slot, 3)
 check("Never Mark: card still up", Card(), true)
+check("Never Mark: the card says so (0.58.1)", (function() local t = __ns.UI.ToastOf(ui.card) return t and t.shown and t.text.text end)(), "Never marked again")
 db.ignore[SCALE] = nil
 
 -- A slot frees up: the card goes.
@@ -1086,6 +1087,13 @@ ui.use.rect = { 1000, 500, 52, 22 }
 ScrollCard(3)
 check("use: laid over the card's Use", Placed(), "BOTTOMLEFT BOTTOMLEFT 1000,500 52x22")
 check("use: placed against UIParent, never the card", Over().anchor[2] == UIParent, true)
+-- Window Scale (or Reset Windows) moves the card with no drag: the button follows it (0.58.1).
+ui.use.rect = { 900, 450, 47, 20 }
+root.UI.ApplyWindowSettings()
+check("use: Window Scale moves it with the card", Placed(), "BOTTOMLEFT BOTTOMLEFT 900,450 47x20")
+ui.use.rect = { 1000, 500, 52, 22 }
+root.UI.ResetWindows()
+check("use: and so does Reset Windows", Placed(), "BOTTOMLEFT BOTTOMLEFT 1000,500 52x22")
 check("use: shown, Use enabled", tostring(Over():IsVisible()) .. " " .. tostring(ui.use:IsEnabled()), "true true")
 check("use: points at the slot, on the player", tostring(Over().attrs.type1) .. " " .. tostring(Over().attrs.item1) .. " " .. tostring(Over().attrs.unit1), "item 0 2 player")
 check("use: a visibility driver hides it in combat", StateDrivers[Over()], "[combat] hide")
@@ -1280,6 +1288,7 @@ check("Yes, Delete: picks the slot up, then deletes it", Calls(), "Pickup 0:2,De
 check("Yes, Delete: the stack is gone", Bag[0][2], nil)
 check("Yes, Delete: exactly that stack", table.concat(Deleted, ","), SCALE .. "x1")
 check("Yes, Delete: says what it deleted", has(said, "deleted"), true)
+check("Yes, Delete: and on the card", (function() local t = __ns.UI.ToastOf(ui.card) return t and t.shown and t.text.text end)(), "Deleted")
 check("Yes, Delete: nothing left on the cursor", Cursor, nil)
 check("Yes, Delete: the button waits for the bags", st.busy, true)
 ns.BagsFullDelete()
@@ -1349,6 +1358,7 @@ end)
 check("cursor busy: nothing picked up or deleted", Calls(), "")
 check("cursor busy: it keeps what it held", Cursor.kind, "spell")
 check("cursor busy: says so", has(said, "put down"), true)
+check("cursor busy: on the card too, not only in chat", (function() local t = __ns.UI.ToastOf(ui.card) return t and t.shown and t.text.text end)(), "Put down what you hold first")
 
 -- The slot is read again at the click: a changed, unmarkable or locked slot is left alone.
 Reset()

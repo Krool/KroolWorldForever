@@ -689,6 +689,9 @@ end
 function ns.OnDisable()
 	reeling = false
 	lastDown = nil
+	-- Off, it hears no LOOT_CLOSED: a loot window open now would leave this set, and the next line that comes in
+	-- with nothing to loot would keep the key on interact (0.58.1).
+	lootOpen = false
 	if not Cleanup() and not retry and C_Timer then
 		retry = true
 		C_Timer.After(2, Retry)

@@ -1265,7 +1265,7 @@ end
 
 local function Words(text)
 	local out = {}
-	for w in tostring(text or ""):lower():gmatch("%S+") do
+	for w in root.Lower(text):gmatch("%S+") do
 		out[#out + 1] = w
 	end
 	return out
@@ -1779,7 +1779,7 @@ local function RightRows(up, kit, ctx, query, chosen, rows, W)
 	Each(slot, lo, hi, ctx, function(rec, wear)
 		local name = ns.Item(rec.id)
 		for _, w in ipairs(words) do
-			if not name:lower():find(w, 1, true) then
+			if not root.Lower(name):find(w, 1, true) then
 				return
 			end
 		end
@@ -2010,6 +2010,9 @@ local function RecOf(id)
 	return { id = id, lv = lv, inv = inv, cls = cls, sub = sub, mask = 0 }
 end
 
+local TIP_KEEP = 2000
+local tipKept = 0
+
 -- The lines for an item's tooltip: { { left, right, r, g, b }, ... } (right may be nil), or nil. link: the
 -- tooltip's own (a random suffix's stats), else the item's; data: the tooltip's data, for "Equip:" lines.
 function ns.SwapLines(id, link, data, shift)
@@ -2019,6 +2022,14 @@ function ns.SwapLines(id, link, data, shift)
 	local rec = RecOf(id)
 	if not rec then
 		return nil
+	end
+	-- An item the game has not loaded scores as empty (its stats and "Equip:" lines come later), and the cache below
+	-- would keep that empty score for the session: no line until it has loaded (the tooltip draws again then).
+	if C_Item.IsItemDataCachedByID then
+		local okC, cached = pcall(C_Item.IsItemDataCachedByID, id)
+		if okC and not Secret(cached) and cached == false then
+			return nil
+		end
 	end
 	local _, ctx, W, chosen = Prepare(false, true)
 	if next(chosen) == nil then
@@ -2034,7 +2045,17 @@ function ns.SwapLines(id, link, data, shift)
 		stats = Collect(link, function()
 			return data
 		end)
+		-- One entry per link hovered: past TIP_KEEP the tooltip entries start over, so a long session stays small.
+		if tipKept >= TIP_KEEP then
+			for k in pairs(S.cache) do
+				if type(k) == "string" and k:sub(1, 1) == "t" then
+					S.cache[k] = nil
+				end
+			end
+			tipKept = 0
+		end
 		S.cache[key] = stats
+		tipKept = tipKept + 1
 	end
 	local best, blocked
 	for _, slot in ipairs(SLOTS) do

@@ -142,7 +142,7 @@ Optional companions:
 | `/kw list` | List the features and whether each is on |
 | `/kw errors` | List the errors the addon caught (`/kw errors clear` empties the list) |
 | `/kw feedback` | Show the feedback link to copy into your browser (the hub's Send Feedback button does the same) |
-| `/kw <feature>` | Open that feature's window, or its settings (`questtrash`, `killvalue`, `setups`, `rares`, `disenchant`, `camp`, `skillup`, `fortune`, `leastvaluable`, `rewardvalue`, `fishing`, `reagents`, `movers`, `transports`, `lootbrowser`) |
+| `/kw <feature>` | Open that feature's window, or its settings (`questtrash`, `killvalue`, `setups`, `rares`, `disenchant`, `camp`, `skillup`, `fortune`, `leastvaluable`, `rewardvalue`, `fishing`, `reagents`, `movers`, `transports`, `food`, `entrances`, `mapicons`, `lootbrowser`, `supplies`) |
 | `/kw <feature> on` / `off` | Turn one feature on or off |
 | `/kw chars` | Your characters, with a Track box each (untracked ones are left out of every character list) |
 | `/kw untrack [name]` / `track [name]` | Leave a character out of the lists, or bring it back (no name: the one you are on) |
@@ -171,6 +171,7 @@ Optional companions:
 | `/kwl ignore` / `ignore <item>` | Never mark the marked item, or any item (shift-click it into the chat line) |
 | `/kwl unignore <item>` / `ignored` | Mark it again (item, id or name); show the ignore list |
 | `/kwfish` | Your fishing key, and whether a pole is equipped for double right-click |
+| `/kwfood` | Your food buff and the best buff food in your bags (`/kwfood test` shows the card) |
 | `/ru` | Reagent Uses' settings (`/ru chars` opens the character list, `/ru search [words]` the recipe search) |
 | `/kwb` | The boats and zeppelins of the zone you are in, or the nearest dock (`/kwb <place>` lists what goes there, `/kwb go [place]` marks the nearest on your map, `/kwb all` lists every dock) |
 | `/kwe` | The dungeons and raids of the zone you are in, or the nearest door (`/kwe <name>` finds one, `/kwe go [name]` marks its door on your map, `/kwe all` lists every one) |
@@ -181,8 +182,8 @@ Optional companions:
 
 The mark key and the fishing key are under **Key Bindings > AddOns > Krool World** (in a KW addon, under its own name). `/kwf` and `/kroolworld` work like
 `/kw`; `/questtrash`, `/killvalue`, `/kwsetups`, `/rarealert`, `/disenchantvalue`, `/campguide`,
-`/skillup`, `/kwsayge`, `/leastvaluable`, `/reagentuses`, `/marketmovers`, `/kwboats`, `/kwentrances`, `/kwmapicons`, `/lootbrowser` and `/suppliescheck` are long forms of `/fqt`, `/fkv`, `/kws`,
-`/kwr`, `/kwd`, `/kwc`, `/kwu`, `/sayge`, `/kwl`, `/ru`, `/kwm`, `/kwb`, `/kwe`, `/kwmap`, `/kwloot` and `/kwsupplies`.
+`/skillup`, `/kwsayge`, `/leastvaluable`, `/reagentuses`, `/marketmovers`, `/kwboats`, `/foodreminder`, `/kwentrances`, `/kwmapicons`, `/lootbrowser` and `/suppliescheck` are long forms of `/fqt`, `/fkv`, `/kws`,
+`/kwr`, `/kwd`, `/kwc`, `/kwu`, `/sayge`, `/kwl`, `/ru`, `/kwm`, `/kwb`, `/kwfood`, `/kwe`, `/kwmap`, `/kwloot` and `/kwsupplies`.
 
 A single KW addon answers its own command (for example `/fqt` in KW Quest Trash), and also takes
 `settings`, `errors`, `chars`, `track`, `untrack` and `forget` after it (`/fqt settings`).
@@ -521,16 +522,18 @@ gets a guess from creatures of its kind until you have skinned it.
 **Why does Quest Trash say "keep" so often?** Every unknown fails toward keep. Tradable items are never
 told "delete", and repeatable or seasonal quest items are always kept.
 
-**Does Setups touch other characters?** Bars, macros, the addon list and per-character settings change
-only on the character you apply to. Keybindings do too by default (a setting switches them to
-account-wide). Some things the game stores for the whole account change for every character:
-account-wide interface settings, Edit Mode's own checkboxes, and this addon's settings.
+**Does Setups touch other characters?** Bars, macros, keybindings, the Edit Mode layout, the addon list
+and per-character settings change only on the character you apply to (keybindings go to its own set).
+What the game keeps for the whole account is left alone: account-wide interface settings and Edit
+Mode's own checkboxes. The one exception is the Krool World Settings part, this addon's own options,
+which are account-wide: it starts unticked.
 
 **Where do Disenchant Value's tables come from?** The vanilla 1.12 disenchant tables (cmangos
 classic-db): exact for classic items, and by quality, weapon or armor and item level for items new
 to Forever. Forever's disenchanting looks the same so far (same dust, essence and shard tiers);
-if you see it differ, please open an issue. Auctionator has a disenchant line too, but on Forever it loads its retail
-tables, so items of classic levels get none. Least Valuable and Quest Reward Value compare after the 5% auction
+if you see it differ, please open an issue. Auctionator 348 and later can show a Disenchant line of its own (one of
+its Tooltips settings); when it does, this addon steps aside unless you turn Hide When Auctionator Shows Its Own
+off. Least Valuable and Quest Reward Value compare after the 5% auction
 cut, and before any tip you give a disenchanter.
 
 **Where do Camp Guide's numbers come from?** The camp objects' own tooltips in the 1.60.1.70790
@@ -586,12 +589,14 @@ cd tools\test; npm install; npm test                                       # all
   loads the whole bundle under fengari.
 - `tools/forever-api/` holds the API allowlist lint. It checks every `C_*` call, event and `Enum`
   against Forever's API docs.
-- `tools/killvalue-data/` holds the Kill Value loot data generator (cmangos classic-db).
-- `tools/skillup-data/`, `tools/reagents-data/`, `tools/transports-data/`, `tools/food-data/`
-  and `tools/entrances-data/` regenerate the Skill-Up Odds, Reagent Uses, Boats And Zeppelins, Food
-  Reminder and Dungeon Entrances data from
-  Forever's client tables. The test runner
-  checks each against the API list's game build.
+- `tools/killvalue-data/` holds the Kill Value generators (cmangos classic-db: loot, gathering nodes,
+  immunities) and Disenchant Value's tables.
+- `tools/skillup-data/`, `tools/reagents-data/`, `tools/transports-data/`, `tools/food-data/`,
+  `tools/entrances-data/`, `tools/questtrash-data/`, `tools/mapicons-data/`, `tools/supplies-data/` and
+  `tools/lootbrowser-data/` regenerate the Skill-Up Odds, Reagent Uses, Boats And Zeppelins, Food
+  Reminder, Dungeon Entrances, Quest Trash, Map Icons, Supplies Check and Loot Browser data from
+  Forever's client tables (Loot Browser also from the sources in NOTICE). The test runner checks each
+  against the API list's game build.
 - `tools/standalone/` builds the KW addons from the bundle.
 - `tools/bugs.js` prints the Lua errors !BugGrabber saved in your Forever install, and the ones the
   addon caught itself (`/kw errors`).

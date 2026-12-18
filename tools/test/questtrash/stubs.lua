@@ -232,6 +232,9 @@ end
 function GameTooltip:SetOwner(owner)
 	self.owner = owner
 end
+function GameTooltip:GetOwner()
+	return self.owner
+end
 function GameTooltip:SetItemByID(id) -- the client builds the item tooltip, then our hook adds the verdict
 	self.lines, self.item = {}, id
 	TooltipCallbacks[Enum.TooltipDataType.Item](self, { id = id })
@@ -240,8 +243,18 @@ function GameTooltip:Show() end
 function GameTooltip:Hide() end
 ItemRefTooltip = { lines = {}, AddLine = GameTooltip.AddLine }
 
+ShiftDown = false
+function IsShiftKeyDown()
+	return ShiftDown
+end
+Linked = {} -- what HandleModifiedItemClick was given
+function HandleModifiedItemClick(link)
+	Linked[#Linked + 1] = link
+	return true
+end
+
 function HoverItem(itemID)
-	GameTooltip.lines = {}
+	GameTooltip.lines, GameTooltip.owner = {}, nil -- (a bag slot's tooltip: not a window row)
 	TooltipCallbacks[Enum.TooltipDataType.Item](GameTooltip, { id = itemID })
 	return GameTooltip.lines
 end

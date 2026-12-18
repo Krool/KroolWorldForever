@@ -190,12 +190,23 @@ local function Annotate(tooltip, itemID)
 	end
 end
 
+-- A row of the Quest Trash window owns the tooltip (Window.lua marks them).
+local function OwnRow(tooltip)
+	local ok, owner = pcall(tooltip.GetOwner, tooltip)
+	return ok and type(owner) == "table" and rawget(owner, "questTrashRow") == true
+end
+
 -- Runs on every item tooltip; any failure must degrade to "no line", never an error popup.
 local function OnItemTooltip(tooltip, data)
 	if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then
 		return
 	end
-	if not (ns.enabled and ns.ready and ns.db.tooltip) or (tooltip == GameTooltip and not root.TipsShown()) then
+	-- The window's own rows always say why (a window's row tooltips are not gated by the tooltip settings).
+	local own = tooltip == GameTooltip and OwnRow(tooltip)
+	if not (ns.enabled and ns.ready) then
+		return
+	end
+	if not own and (not ns.db.tooltip or (tooltip == GameTooltip and not root.TipsShown())) then
 		return
 	end
 	-- Secret first: even a truth test on a secret value errors, and this runs outside TryQuiet.
@@ -207,6 +218,9 @@ local function OnItemTooltip(tooltip, data)
 		return
 	end
 	root.TryQuiet(ns, "tooltip", Annotate, tooltip, itemID)
+	if own then
+		tooltip:AddLine("Shift-click to link", 0.7, 0.7, 0.7)
+	end
 end
 ns.OnItemTooltip = OnItemTooltip -- test seam
 

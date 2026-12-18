@@ -901,10 +901,12 @@ function ns.Apply(setup, which, opts)
 	local report = { ok = false, lines = {}, reload = false, parts = {} }
 	if InCombatLockdown() then
 		report.lines[1] = "Not in combat. Try again when combat ends."
+		report.refused = "combat" -- (the window's toast says why)
 		return report
 	end
 	if GetCursorInfo() then
 		report.lines[1] = "Your cursor is holding something. Drop it and try again."
+		report.refused = "cursor"
 		return report
 	end
 	opts = opts or {}
@@ -931,6 +933,11 @@ function ns.Apply(setup, which, opts)
 			for part, data in pairs(undoParts) do
 				if u.parts[part] == nil then
 					u.parts[part] = data
+					if part == "bindings" then
+						-- The set those keys were in, read now: the first apply may not have had keybindings (0.58.1:
+						-- Undo put back whichever set the first apply found, and lost these keys).
+						u.charBinds = GetCurrentBindingSet() == CHARACTER_BINDINGS
+					end
 				end
 			end
 		else
@@ -1108,8 +1115,20 @@ function ns.Undo()
 		clearEmpty = true,
 		perCharBinds = u.charBinds,
 	})
-	if report.ok then
-		ns.db.undo[ns.CharKey()] = nil -- one level of undo
+	-- One level of undo: what it put back is done with. A part that failed (Edit Mode open, say) or was not tried (the
+	-- whole undo refused: combat, a held item) stays, so Undo can try it again (0.58.1: the whole undo point went
+	-- when any one part worked).
+	local left = {}
+	for k, data in pairs(u.parts) do
+		local outcome = report.parts and report.parts[k]
+		if not outcome or outcome.level == "fail" then
+			left[k] = data
+		end
+	end
+	if next(left) == nil then
+		ns.db.undo[ns.CharKey()] = nil
+	else
+		u.parts = left
 	end
 	return report
 end

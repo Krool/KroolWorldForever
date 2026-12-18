@@ -110,8 +110,11 @@ local function Push(t, k, a, b)
 	list[#list + 1] = b
 end
 
+local builds = 0 -- index and name passes, for the tests (ns.SearchBuilds)
+
 local function BuildIndex()
 	built = true
+	builds = builds + 1
 	direct, viaRef, refUsers, items, creatures = {}, {}, {}, {}, {}
 	local D = ns.Data
 	if not D then
@@ -267,7 +270,7 @@ local function BuildZones()
 					local n = Text(Read(api.GetAreaInfo, area))
 					zoneName[area] = n or false
 					if n then
-						zoneHay[area] = n:lower()
+						zoneHay[area] = root.Lower(n)
 						zones[#zones + 1] = area
 						zoneNpcs[area] = {}
 					end
@@ -291,7 +294,7 @@ local function BuildNames()
 		if not itemHay[item] then
 			local n = NameOf(item)
 			if n then
-				itemName[item], itemHay[item] = n, n:lower()
+				itemName[item], itemHay[item] = n, root.Lower(n)
 			else
 				unnamed = unnamed + 1
 			end
@@ -303,7 +306,7 @@ local function BuildNames()
 				creatureTried[npc] = true
 				local n = Text(Read(lib.Npc.name, npc))
 				if n then
-					creatureName[npc], creatureHay[npc], fromLearned[npc] = n, n:lower(), nil
+					creatureName[npc], creatureHay[npc], fromLearned[npc] = n, root.Lower(n), nil
 				end
 			end
 		end
@@ -315,7 +318,7 @@ local function BuildNames()
 	for npc, rec in pairs(lrnNpc) do
 		local n = Text(rec.name)
 		if n and (creatureName[npc] == nil or fromLearned[npc]) then
-			creatureName[npc], creatureHay[npc], fromLearned[npc] = n, n:lower(), true
+			creatureName[npc], creatureHay[npc], fromLearned[npc] = n, root.Lower(n), true
 		end
 	end
 	newLearned = false
@@ -864,6 +867,10 @@ end
 function ns.SearchWaiting()
 	return waiting
 end
+function ns.SearchBuilds()
+	return builds
+end
+
 function ns.SearchReset()
 	built, namesAt, unnamed = nil, nil, 0
 	itemName, itemHay, creatureName, creatureHay = {}, {}, {}, {}

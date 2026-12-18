@@ -36,6 +36,61 @@ for (const f of files) {
 if (failed) process.exit(1);
 console.log(`syntax ok: ${files.length} files`);
 
+// The one delete (CLAUDE.md, "Advice only"): DeleteCursorItem is called once, by Bags Full's DeleteNow, which
+// only the player's click reaches. Any other use of the name (a call, an alias, a string for _G) fails here.
+{
+  const uses = [];
+  const walk = (node, file, fn) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach((n) => walk(n, file, fn));
+    if (node.type === "FunctionDeclaration" && node.identifier) {
+      const id = node.identifier;
+      fn = id.type === "Identifier" ? id.name : id.identifier ? id.identifier.name : fn;
+    }
+    const named = (node.type === "Identifier" && node.name === "DeleteCursorItem") ||
+      (node.type === "StringLiteral" && /DeleteCursorItem/.test(node.raw));
+    if (named) uses.push({ file, fn, line: node.loc.start.line, call: false });
+    if (node.type === "CallExpression" || node.type === "StringCallExpression" || node.type === "TableCallExpression") {
+      // Call(DeleteCursorItem) and DeleteCursorItem() both count as the call.
+      const base = node.base, argsList = node.arguments || [];
+      const direct = base && base.type === "Identifier" && base.name === "DeleteCursorItem";
+      const passed = Array.isArray(argsList) && argsList.some((x) => x.type === "Identifier" && x.name === "DeleteCursorItem") &&
+        !(base && base.type === "Identifier" && base.name === "type");
+      if (direct || passed) uses.push({ file, fn, line: node.loc.start.line, call: true });
+    }
+    for (const k of Object.keys(node)) if (k !== "loc") walk(node[k], file, fn);
+  };
+  for (const f of files) walk(luaparse.parse(sources[f], { luaVersion: "5.1", locations: true }), f, null);
+  const calls = uses.filter((u) => u.call);
+  const stray = uses.filter((u) => u.file !== "Features/LeastValuable/BagsFull.lua" || u.fn !== "DeleteNow");
+  if (calls.length !== 1 || stray.length > 0) {
+    console.log("DELETE GUARD: DeleteCursorItem must be called exactly once, inside Bags Full's DeleteNow. Found:");
+    for (const u of uses) console.log(`  ${u.file}:${u.line} in ${u.fn || "file scope"}${u.call ? " (call)" : ""}`);
+    process.exit(1);
+  }
+  console.log("delete guard ok: one DeleteCursorItem call, in DeleteNow");
+}
+
+// Loot Browser's tabs: each Features/LootBrowser/Tab<Name>.lua has a lootbrowser/tab_<name>.lua, and test.lua's
+// include list names every one (fengari cannot list a folder, so a new tab's checks could be skipped silently).
+{
+  const lbDir = path.join(addonDir, "Features", "LootBrowser");
+  const testDir = path.join(__dirname, "lootbrowser");
+  if (fs.existsSync(lbDir) && fs.existsSync(testDir)) {
+    const tabs = fs.readdirSync(lbDir).filter((n) => /^Tab.+\.lua$/.test(n)).map((n) => n.slice(3, -4).toLowerCase());
+    const tests = fs.readdirSync(testDir).filter((n) => /^tab_.+\.lua$/.test(n)).map((n) => n.slice(4, -4));
+    const list = (fs.readFileSync(path.join(testDir, "test.lua"), "utf8").match(/for _, key in ipairs\(\{([^}]*)\}\) do\s*__include\("lootbrowser\/tab_"/) || [])[1] || "";
+    const included = [...list.matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+    const missing = tabs.filter((t) => !tests.includes(t)).map((t) => `no lootbrowser/tab_${t}.lua`)
+      .concat(tests.filter((t) => !included.includes(t)).map((t) => `lootbrowser/test.lua does not include tab_${t}.lua`));
+    if (missing.length) {
+      console.log("TAB TESTS: " + missing.join("; "));
+      process.exit(1);
+    }
+    console.log(`tab tests ok: ${tests.length} Loot Browser tabs`);
+  }
+}
+
 // Build-specific data must match the build the API allowlist was made from: when a new client
 // drops and the allowlist is rebuilt, this fails until the data is regenerated too.
 const apiBuild = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "forever-api", "forever-api.json"), "utf8")).version;

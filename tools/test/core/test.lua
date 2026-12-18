@@ -199,6 +199,16 @@ out = capture(function()
 	ok = pcall(SettingsButtons["Open Probe"].onClick)
 end)
 check("the settings page's Open button: the same", ok, true)
+do -- while the feature is off, the button says so rather than nothing (0.58.1)
+	local probe = root.features.probe
+	local was = probe.enabled
+	probe.enabled = false
+	out = capture(function()
+		SettingsButtons["Open Probe"].onClick()
+	end)
+	probe.enabled = was
+	check("Open while off: says to tick Enabled first", has(out, "tick Enabled above"), true)
+end
 
 -- The startup load and the settings registration are caught and logged too.
 local realBuild = root.BuildSettings
@@ -945,6 +955,15 @@ do
 	end)
 	check("/kw feedback again closes it", fb:IsShown(), false)
 end
+
+-- Search folds case in the client's language (root.Lower, 0.58.1).
+check("lower: ASCII", __ns.Lower("Linen Cloth"), "linen cloth")
+check("lower: German", __ns.Lower("ÄPFEL Öl Über"), "äpfel öl über")
+check("lower: French and Spanish", __ns.Lower("ÉPÉE Œil ÑANDÚ"), "épée œil ñandú")
+check("lower: the multiplication sign stays", __ns.Lower("2×"), "2×")
+check("lower: Russian", __ns.Lower("ЛЬНЯНОЙ ЁЖ Яблоко"), "льняной ёж яблоко")
+check("lower: Korean and small letters stay", __ns.Lower("리넨 äö ß"), "리넨 äö ß")
+check("lower: nil", __ns.Lower(nil), "")
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

@@ -56,6 +56,22 @@ local function Why(e)
 	})[v] or v
 end
 
+-- Shift-click a row links its item in chat, as Loot Browser's and Supplies Check's rows do (0.58.1).
+local function RowClick(row)
+	if not (row.itemID and type(IsShiftKeyDown) == "function" and IsShiftKeyDown()) then
+		return
+	end
+	local ok, _, link = pcall(C_Item.GetItemInfo, row.itemID)
+	if ok and type(link) == "string" and type(HandleModifiedItemClick) == "function" then
+		pcall(HandleModifiedItemClick, link)
+	else
+		if C_Item.RequestLoadItemDataByID then
+			pcall(C_Item.RequestLoadItemDataByID, row.itemID)
+		end
+		UI.Toast(frame, "Loading the item: click again", "warn")
+	end
+end
+
 local function Row(content, i)
 	local row = frame.rows[i]
 	if row then
@@ -63,6 +79,8 @@ local function Row(content, i)
 	end
 	row = CreateFrame("Button", nil, content)
 	row:SetSize(W - 50, ROW_H - 2)
+	row.questTrashRow = true -- the item tooltip's post-call knows its own rows by this
+	row:SetScript("OnClick", UI.Safe(RowClick, ns))
 	UI.Hover(row)
 	-- Every other row is a shade darker, so a long list stays easy to follow across.
 	row.stripe = row:CreateTexture(nil, "BACKGROUND")

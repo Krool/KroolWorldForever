@@ -93,6 +93,11 @@ local function FillCategory(category, F, hosted)
 			if F.enabled then
 				SettingsPanel:Hide()
 				root.Try(F, "opening", F.OnOpen)
+			else
+				-- (the hub greys its Open while off; this button cannot be greyed, so it says why)
+				root.Answer(F, "opening", function()
+					F:Print("it is off: tick Enabled above, then Open.")
+				end)
 			end
 		end, F.description, true))
 	end
@@ -108,7 +113,7 @@ local function FillCategory(category, F, hosted)
 			F.settingObjects[opt.key] = setting
 			if setting and F.OnOptionChanged then
 				OnChange(setting, function(value)
-					F.OnOptionChanged(opt.key, value)
+					root.Try(F, "option changed", F.OnOptionChanged, opt.key, value)
 				end)
 			end
 		end

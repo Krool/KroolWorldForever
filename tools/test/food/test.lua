@@ -296,8 +296,10 @@ check("mouse leaves: gone after", Shown(), false)
 KillThenCalm() -- within the wait: nothing
 check("hidden card does not come back within the wait", Shown(), false)
 ns.ShowCard(nil)
+wipe(Sounds)
 card.scripts.OnClick(card)
 check("click hides it", Shown(), false)
+check("...with the click sound", Sounds[#Sounds], 852)
 
 -- ---------------------------------------------------------------- slash, hub, forgetting
 

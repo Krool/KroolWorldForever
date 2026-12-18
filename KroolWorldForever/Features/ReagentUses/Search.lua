@@ -109,7 +109,7 @@ local function Fill(e)
 	end
 	if e.recipe then
 		e.name = ns.RecipeName(e.recipe)
-		e.hay = e.name and e.name:lower()
+		e.hay = e.name and root.Lower(e.name)
 		e.done = e.name ~= nil
 		return e.done
 	end
@@ -122,7 +122,7 @@ local function Fill(e)
 	if not e.name then
 		return false
 	end
-	e.hay = (e.name .. "\n" .. table.concat(spells, "\n")):lower()
+	e.hay = root.Lower(e.name .. "\n" .. table.concat(spells, "\n"))
 	e.done = n ~= nil
 	return true
 end
@@ -200,7 +200,7 @@ function ns.Search(words)
 				end
 			end
 			if all then
-				local lower = e.name:lower()
+				local lower = root.Lower(e.name)
 				local rank = 2
 				if lower:sub(1, #query) == query then
 					rank = 0

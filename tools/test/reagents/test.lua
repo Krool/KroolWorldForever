@@ -76,7 +76,7 @@ Check(type(D) == "table" and D.build == "1.60.1.71427", "Data.lua loads with its
 Check(D.recipes[12722] == nil and D.recipes[12719] == nil, "never-learnable recipes are left out (Goblin Radio, Explosive Arrow)")
 Check(D.uses[3030] == nil, "so Razor Arrow, used only by Explosive Arrow, lists nothing")
 Check(D.recipes[23486] ~= nil, "Dimensional Ripper - Everlook (taught by a quest script) stays")
--- Forever's new trainer recipes, read by hand from Wowhead (forever-sources.json, 0.34.1).
+-- Forever's new trainer recipes, from ForeverDB and ATT by hand (forever-sources.json; 0.34.1, re-sourced 0.58.1).
 Check(D.recipes[1249630] and D.recipes[1249630][5] == "T" and D.recipes[1249630][6] == 40, "Cerulean Dye: a trainer, from Alchemy 40")
 Check(D.recipes[1249637] and D.recipes[1249637][5] == "T" and D.recipes[1249637][6] == 275, "Smelt Azerothium: a trainer, from Mining 275")
 Check(D.recipes[2329] and D.recipes[2329][5] == "T" and D.recipes[2329][6] == 15, "Elixir of Minor Strength: Forever's trainers teach it, from 15")
@@ -574,6 +574,19 @@ do
 	HandleModifiedItemClick = function()
 		linked = linked + 1
 	end
+	-- Not loaded yet: it asks the server and says to click again (0.58.1: the click did nothing).
+	local keepCyl, asked = Items[CYL], nil
+	Items[CYL] = nil
+	local realLoad = C_Item.RequestLoadItemDataByID
+	C_Item.RequestLoadItemDataByID = function(id)
+		asked = id
+	end
+	row.scripts.OnClick(row, "LeftButton")
+	C_Item.RequestLoadItemDataByID = realLoad
+	local toast = root.UI.ToastOf(pane.list)
+	Check(linked == 0 and asked == CYL and pane.page == nil, "shift-click on an item not loaded: no link, the item is asked for")
+	Check(toast and toast.text.text == "Loading the item: click again", "...and the list says to click again")
+	Items[CYL] = keepCyl
 	Items[CYL] = { name = "Inlaid Mithril Cylinder", quality = 1, sell = 100 }
 	row.scripts.OnClick(row, "LeftButton")
 	Keys.SHIFT = false

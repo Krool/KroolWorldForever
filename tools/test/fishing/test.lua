@@ -520,6 +520,25 @@ quiet(function()
 end)
 check("on again", ns.enabled, true)
 check("on again: button casts", Button().attrs.spell1, 7620)
+-- Off while a loot window is open, then on again: the next line with nothing to loot still gives the keys back
+-- (0.58.1: the flag stayed set while off, so the key kept interacting).
+ChannelStart(7620)
+LineIn(7620)
+FireEvent("LOOT_OPENED")
+quiet(function()
+	SlashCmdList.KROOLWORLDFOREVER("fishing off")
+end)
+FireEvent("LOOT_CLOSED") -- (not heard while off)
+quiet(function()
+	SlashCmdList.KROOLWORLDFOREVER("fishing on")
+end)
+Loot = 0
+ChannelStart(7620)
+LineIn(7620)
+Clock = Clock + 1
+RunTimers()
+check("off with loot open, then on: a line with no loot gives the keys back", #Overrides, 0)
+Channel = nil
 
 -- off in combat: deferred, then done by the retry timer
 reset()

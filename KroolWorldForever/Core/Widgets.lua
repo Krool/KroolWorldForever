@@ -583,6 +583,15 @@ function UI.Track(frame)
 	end
 end
 
+-- A window that places something by its own position (Bags Full's secure Use button, which is not its child)
+-- sets frame.OnWindowMoved, and hears when Window Scale or Reset Windows moved it.
+local function Moved(frame)
+	local fn = rawget(frame, "OnWindowMoved")
+	if type(fn) == "function" then
+		pcall(fn, frame)
+	end
+end
+
 -- The scale changed (the lock is read on every drag).
 function UI.ApplyWindowSettings()
 	local s = Scale()
@@ -590,6 +599,7 @@ function UI.ApplyWindowSettings()
 		if frame.SetScale then
 			pcall(frame.SetScale, frame, s)
 		end
+		Moved(frame)
 	end
 end
 
@@ -712,6 +722,7 @@ function UI.ResetWindows()
 		if r and sizes and sizes[r.key] ~= nil then
 			frame:SetSize(r.w, r.h)
 		end
+		Moved(frame)
 	end
 	local sv = _G[root.ID.db]
 	if type(sv) == "table" then

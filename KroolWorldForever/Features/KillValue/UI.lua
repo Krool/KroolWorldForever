@@ -238,7 +238,6 @@ local function NodeName(data)
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 	return strtrim(text)
 end
-ns.NodeName = NodeName -- test seam
 
 -- "Vein value (~3 mines)": a vein or pool opens more than once, and the numbers count them all.
 local function NodeLabel(acc)

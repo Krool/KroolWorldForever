@@ -324,7 +324,7 @@ function root.SetOption(F, key, value)
 	end
 	F.db[key] = value
 	if F.OnOptionChanged then
-		F.OnOptionChanged(key, value)
+		root.Try(F, "option changed", F.OnOptionChanged, key, value)
 	end
 end
 
@@ -361,4 +361,37 @@ function root.SetEnabled(F, on)
 	if root.UpdateLaunchers then
 		root.UpdateLaunchers(false) -- a feature's own minimap button goes and comes with it (after login only)
 	end
+end
+
+-- Lowercase for search, in the client's language too: string.lower changes only A-Z, so on a German, French,
+-- Spanish, Italian, Portuguese or Russian client a capital Ä, É, Ñ or Д never matched its small letter (0.58.1).
+-- Folds Latin-1's capitals (not the multiplication sign), Œ, and Cyrillic's А-Я and Ё; Korean and Chinese have
+-- no case. Everything else is left as it was.
+local function FoldPair(a, b)
+	local x, y = a:byte(), b:byte()
+	if x == 0xC3 then
+		if y >= 0x80 and y <= 0x9E and y ~= 0x97 then
+			return string.char(0xC3, y + 0x20) -- À-Þ to à-þ
+		end
+	elseif x == 0xC5 then
+		if y == 0x92 then
+			return "\197\147" -- Œ to œ
+		end
+	elseif x == 0xD0 then
+		if y >= 0x90 and y <= 0x9F then
+			return string.char(0xD0, y + 0x20) -- А-П to а-п
+		elseif y >= 0xA0 and y <= 0xAF then
+			return string.char(0xD1, y - 0x20) -- Р-Я to р-я
+		elseif y == 0x81 then
+			return "\209\145" -- Ё to ё
+		end
+	end
+	return nil -- (keeps the pair)
+end
+function root.Lower(s)
+	s = tostring(s or ""):lower()
+	if s:find("[\195\197\208]") then
+		s = s:gsub("([\195\197\208])([\128-\191])", FoldPair)
+	end
+	return s
 end

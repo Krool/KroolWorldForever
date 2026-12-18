@@ -15,7 +15,7 @@ local function DaysFromCivil(y, m, d)
 	local doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
 	return era * 146097 + doe - 719468
 end
-local function CivilFromDays(z)
+function CivilFromDays(z) -- (global: the daylight saving check uses it too)
 	z = z + 719468
 	local era = (z >= 0 and z or z - 146096) // 146097
 	local doe = z - era * 146097
@@ -43,6 +43,10 @@ function date(fmt, t)
 	t = t or Now
 	local days = t // 86400
 	local secs = t - days * 86400
+	if fmt == "*t" then
+		local y, m, d = CivilFromDays(days)
+		return { year = y, month = m, day = d, hour = secs // 3600, min = (secs % 3600) // 60, sec = secs % 60 }
+	end
 	if fmt == "%H:%M" then
 		return ("%02d:%02d"):format(secs // 3600, (secs % 3600) // 60)
 	elseif fmt == "%b %d" then

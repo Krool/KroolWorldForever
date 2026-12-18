@@ -286,6 +286,12 @@ local function Toast(text, kind)
 	end
 end
 
+-- Why an apply or undo was refused before it started, for its toast (0.58.1; the report says the rest).
+local REFUSED = { combat = ": in combat", cursor = ": drop what your cursor holds" }
+local function Refused(report)
+	return REFUSED[report.refused] or ""
+end
+
 -- -------------------------------------------------------------------- state
 
 local Refresh -- forward
@@ -354,7 +360,7 @@ local function DoApply()
 				Toast("Applied " .. Title(s), "ok")
 				ns.ReloadIfNeeded(s, report) -- a click: the client allows the reload here
 			else
-				Toast("Nothing applied", "fail")
+				Toast("Nothing applied" .. Refused(report), "fail")
 			end
 			Refresh()
 		end
@@ -376,7 +382,7 @@ local function DoUndo()
 			if report.ok then
 				Toast("Undo finished", "ok")
 			else
-				Toast("Nothing undone", "fail") -- refused: combat, or the cursor is holding something
+				Toast("Nothing undone" .. Refused(report), "fail")
 			end
 		end
 		Refresh()

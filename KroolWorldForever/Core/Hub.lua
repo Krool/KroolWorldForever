@@ -354,7 +354,7 @@ local function Build()
 	end)
 	hub.track:SetPoint("LEFT", hub.chars, "RIGHT", 8, 0)
 	UI.Tip(hub.track, function()
-		return "Tracking", { "Untracked characters are left out of Reagent Uses, Sayge's Fortune and the Setups character list. Nothing is deleted." }
+		return "Tracking", { "Untracked characters are left out of Reagent Uses, Sayge's Fortune, Loot Browser's wishlists and the Setups character list. Nothing is deleted." }
 	end)
 	-- Right of the character buttons, level with them.
 	hub.opacity, hub.opacityText = UI.OpacitySlider(hub)

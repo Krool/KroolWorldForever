@@ -14,7 +14,10 @@ local _, root = ...
 local ns = root.Feature("reagents")
 
 ns.title = "Reagent Uses"
-ns.description = "Hold a key over a crafting material and its tooltip lists every recipe that uses it, grouped by profession and colored by your skill, with who knows each one or where it is learned. The hub's search box (or /ru search) finds any recipe or material: its reagents, who makes each one, and what uses it."
+-- A standalone has no hub, so no hub search box (0.58.1: its description promised one).
+ns.description = "Hold a key over a crafting material and its tooltip lists every recipe that uses it, grouped by profession and colored by your skill, with who knows each one or where it is learned. "
+	.. (root.ID.standalone and "/ru search" or "The hub's search box (or /ru search)")
+	.. " finds any recipe or material: its reagents, who makes each one, and what uses it."
 ns.icon = "Interface\\Icons\\INV_Fabric_Silk_01"
 ns.blurb = "A material's recipes on its tooltip; search any recipe"
 ns.slash = { "/ru", "/reagentuses" }

@@ -619,7 +619,7 @@ local function RefreshDungeons()
 	if query then
 		-- Matches across every instance: the dungeons and bosses in the middle, items on the right.
 		for _, i in ipairs(ns.Instances()) do
-			if i.name:lower():find(query, 1, true) then
+			if root.Lower(i.name):find(query, 1, true) then
 				mid[#mid + 1] = {
 					text = i.name .. DIM .. ", " .. (i.raid and "Raid" or "Dungeon") .. (i.closed and ", not open" or "") .. "|r",
 					right = DIM .. ns.Levels(i) .. "|r",
@@ -1014,7 +1014,7 @@ function ns.RefreshWindow()
 		-- Upgrades.lua builds its rows (and sets the pane titles); the window lays them out like any tab's.
 		local ok, left, m, r, e = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
 		if not ok then
-			left, m, r, e = {}, {}, {}, "Upgrades could not be listed: /kw errors says why."
+			left, m, r, e = {}, {}, {}, "Upgrades could not be listed: " .. root.cmd .. " errors says why."
 		end
 		Fill(frame.left, left or {})
 		mid, right, emptyText = m or {}, r or {}, e or "Nothing listed."
@@ -1109,7 +1109,7 @@ end
 
 local function OnSearchText(box)
 	local ok, text = pcall(box.GetText, box)
-	text = ok and type(text) == "string" and strtrim(text):lower() or ""
+	text = ok and type(text) == "string" and root.Lower(strtrim(text)) or ""
 	local q = #text >= 2 and text or nil
 	if q ~= query then
 		query = q

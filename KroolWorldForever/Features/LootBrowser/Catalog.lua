@@ -330,7 +330,7 @@ function ns.CatalogFind(key, words, max)
 						local k = e.key or e.id
 						if #items < max and not seen[k] then
 							local name = ns.EntryName(e)
-							if name ~= "" and Matches(name:lower(), words) then
+							if name ~= "" and Matches(root.Lower(name), words) then
 								seen[k] = true
 								items[#items + 1] = { gi = gi, li = li, e = e }
 							end

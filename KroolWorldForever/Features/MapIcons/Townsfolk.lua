@@ -22,12 +22,15 @@ ns.FOLK_SLICE = 250 -- QuestieDB ids read per frame of the scan (about 2 ms in t
 ns.FOLK_LEVEL = 2050 -- world map frame level: over the map's own points (2000), under the parts' (2100)
 
 local GREY = "|cffaaaaaa"
-local RED = "|cffff5555"
 
 local Maps = root.Map
 
 local function Secret(v)
 	return issecretvalue ~= nil and issecretvalue(v) and true or false
+end
+
+local function InCombat()
+	return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
 end
 
 local function Num(v)
@@ -1074,7 +1077,10 @@ function ns.TownTip(owner, town)
 			GameTooltip:AddDoubleLine(ns.InlineArt(kind.atlas, 14) .. " " .. kind.label, #names == 1 and names[1] or tostring(#names), 1, 1, 1, 0.67, 0.67, 0.67)
 		end
 	end
-	GameTooltip:AddLine("Click: open its map.", 0.5, 0.8, 1)
+	-- (no hint in combat: the map does not move then)
+	if not InCombat() then
+		GameTooltip:AddLine("Click: open its map.", 0.5, 0.8, 1)
+	end
 	GameTooltip:Show()
 end
 
@@ -1093,6 +1099,11 @@ end
 
 local function Click(pin, button)
 	if button == "RightButton" then
+		-- Never in combat: the map's state set from addon code then taints (Core/Map.lua, ShowMap). The map's own
+		-- right-click still goes up a level.
+		if InCombat() then
+			return
+		end
 		local map = Map()
 		if map and not Maps.OpenMapShowing() and type(map.NavigateToParentMap) == "function" then
 			map:NavigateToParentMap()
@@ -1252,7 +1263,7 @@ local WORDS = {
 
 -- The townsfolk kind a word names, or nil.
 function ns.KindNamed(text)
-	text = (text or ""):lower()
+	text = root.Lower(text)
 	if text == "" then
 		return nil
 	end
@@ -1442,7 +1453,7 @@ function ns.Search(words)
 	local named, seen = 0, {} -- (an NPC of several kinds: once)
 	for _, kind in ipairs(ns.KINDS) do
 		for _, spot in ipairs(not kind.part and ns.ForMyClass(kind) and found[kind.key] or {}) do
-			if named < 20 and not seen[spot.uid] and spot.name and Holds(spot.name:lower(), words) and ns.FolkShows(spot) then
+			if named < 20 and not seen[spot.uid] and spot.name and Holds(root.Lower(spot.name), words) and ns.FolkShows(spot) then
 				seen[spot.uid] = true
 				named = named + 1
 				out[#out + 1] = SpotEntry(spot)

@@ -41,13 +41,23 @@ end
 
 -- -------------------------------------------------------------------- days
 
--- Local days since 2020-01-01, like Auctionator's scan day (local midnight to midnight).
+-- Local days since 2020-01-01, like Auctionator's scan day (local midnight to midnight). By the calendar date: a
+-- count of 86400 seconds from January's midnight runs an hour off while daylight saving is on (0.58.1: a scan
+-- between midnight and one counted for the day before). The noon of the date stays inside its day either way.
 local day0
 function ns.Day(t)
 	if not day0 then
 		day0 = time({ year = 2020, month = 1, day = 1, hour = 0 })
 	end
-	return math.floor(((t or time()) - day0) / 86400)
+	t = t or time()
+	local d = date("*t", t)
+	if type(d) == "table" and d.year then
+		return math.floor((time({ year = d.year, month = d.month, day = d.day, hour = 12 }) - day0) / 86400)
+	end
+	return math.floor((t - day0) / 86400)
+end
+function ns.ResetDays() -- test seam: the clock changed
+	day0 = nil
 end
 
 -- Whether the clock calls exist (they do in the client; some test clients load the bundle without them).

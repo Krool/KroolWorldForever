@@ -10,9 +10,9 @@
 .NOTES
   - Write the "## x.y.z" CHANGELOG.md section first; the script refuses without it.
   - Bump patch for fixes and tweaks, minor for a new feature. Never reuse a version.
-  - Commit the addon changes first. The script refuses while KroolWorldForever\ has uncommitted
-    or untracked files: the zip is built from the tagged commit, and the tests must have run on
-    the same files.
+  - Commit the addon changes first. The script refuses while KroolWorldForever\, standalone\ or
+    tools\standalone\ has uncommitted or untracked files: the zips are built from the tagged commit,
+    and the tests must have run on the same files.
   - Several sessions share this tree. The release commit names its three paths (TOC, CHANGELOG,
     README), so whatever another session has staged stays out of it.
   - A failure before the commit puts the TOC back. A failed push leaves the commit and the tag in

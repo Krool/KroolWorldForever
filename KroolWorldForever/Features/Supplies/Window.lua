@@ -250,6 +250,13 @@ local function Row(content, i)
 	row.remove.tex = row.remove:CreateTexture(nil, "ARTWORK")
 	row.remove.tex:SetAllPoints()
 	row.remove.tex:SetAtlas(UI.ATLAS.fail)
+	-- Hover glow and press, like the kit's UI.IconButton (which takes a file, not an atlas; 0.58.1).
+	local glow = row.remove:CreateTexture(nil, "HIGHLIGHT")
+	glow:SetAllPoints()
+	glow:SetAtlas(UI.ATLAS.fail)
+	glow:SetBlendMode("ADD")
+	glow:SetAlpha(0.5)
+	UI.Press(row.remove, row.remove.tex)
 	row.remove:SetScript(
 		"OnClick",
 		UI.Safe(function()

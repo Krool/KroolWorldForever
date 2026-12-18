@@ -568,6 +568,30 @@ GameTooltip.lines = {}
 rows[1].scripts.OnEnter(rows[1])
 check("hovering a row shows the item tooltip", GameTooltip.item, 5001)
 check("with the verdict from the tooltip hook", has(GameTooltip.lines, "Can be deleted"), true)
+check("and the hint, as Loot Browser's rows", has(GameTooltip.lines, "Shift-click to link"), true)
+do -- the window's rows say why even with the tooltip lines off (they are its own tooltips)
+	local was = __ns.features.questtrash.db.tooltip
+	__ns.features.questtrash.db.tooltip = false
+	GameTooltip.lines = {}
+	rows[1].scripts.OnEnter(rows[1])
+	check("tooltip lines off: a row still says why", has(GameTooltip.lines, "Can be deleted"), true)
+	check("...but a bag slot does not", has(HoverItem(5001), "Can be deleted"), false)
+	__ns.features.questtrash.db.tooltip = was
+end
+check("a bag slot's tooltip has no hint", has(HoverItem(5001), "Shift-click"), false)
+-- Shift-click links the item (0.58.1); a plain click links nothing; an item not loaded yet asks for it.
+Linked = {}
+rows[1].scripts.OnClick(rows[1])
+check("a plain click links nothing", #Linked, 0)
+ShiftDown = true
+rows[1].scripts.OnClick(rows[1])
+check("Shift-click links the row's item", Linked[1], "link")
+NoItemInfo[5001] = true
+rows[1].scripts.OnClick(rows[1])
+NoItemInfo[5001] = nil
+ShiftDown = false
+check("...not loaded yet: nothing linked", #Linked, 1)
+check("...and a toast asks to click again", (__ns.UI.ToastOf(win) or {}).text and __ns.UI.ToastOf(win).text.text, "Loading the item: click again")
 
 FireEvent("BANKFRAME_OPENED")
 check("opening the bank refreshes the window", win.note.text, "Bags and bank.")

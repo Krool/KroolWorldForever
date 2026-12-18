@@ -68,7 +68,7 @@ before writing addon code.
   refresh after each scan from `root.OnAuctionPrices`. World positions, zone names and the game's
   map pin come from `root.Map` (`Core/Map.lua`: Boats And Zeppelins, Skill-Up's trainers).
   The hub's search box takes results from any feature that defines `F.Search`/`F.SearchPage`
-  (contract atop `Core/Search.lua`; Reagent Uses and Kill Value's drop search so far). A resizable window calls
+  (contract atop `Core/Search.lua`; Reagent Uses, Kill Value's drop search, Loot Browser and Map Icons' townsfolk). A resizable window calls
   `UI.Resizable(frame, key, minW, minH, onSize)`, which saves the size in `<db>.sizes`; `UI.Window` keeps
   where it was dragged in `<db>.positions` (a window with its own OnDragStop keeps its own). Every
   window has an Opacity slider in its footer: `UI.OpacitySlider(frame)`, kept in `<db>.opacity` by

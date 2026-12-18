@@ -5,7 +5,7 @@
 -- The vendors come from QuestieDB when it is installed (root.QuestieDB, Core/QuestieDB.lua): its
 -- Item.vendors for each recipe item that teaches the recipe (Reagent Uses' Data.teaches), and Npc
 -- for each vendor's name, spawns and side. QuestieDB's Forever data lists Forever's new patterns too (Pattern: Forceful
--- Medium Armor Kit: the eight vendors Wowhead's Forever page shows, read 2026-12-06).
+-- Medium Armor Kit has eight vendors there, 2026-12-06).
 --
 -- A spawn is a zone (an AreaTable id) and x, y in percent of its map. The client names the zone
 -- (C_Map.GetAreaInfo), and the zone's map is the Zone map of that name under the world map

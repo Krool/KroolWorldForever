@@ -272,7 +272,7 @@ ns.Refresh()
 Cursor = { "item", 5 }
 F.undo:Click()
 AcceptPopup()
-check("a refused undo does not say it finished", __ns.UI.ToastOf(F).text.text, "Nothing undone")
+check("a refused undo does not say it finished, and says why", __ns.UI.ToastOf(F).text.text, "Nothing undone: drop what your cursor holds")
 check("and the undo is still there", ns.db.undo["Alt-Realm"] ~= nil, true)
 Cursor = nil
 r = ns.Undo()
@@ -692,6 +692,23 @@ F:Hide()
 Player = { name = "Started", realm = "Realm", class = "WARRIOR", level = 1, xp = 40 }
 ns.Settle(ns.Identify())
 check("level 1 with xp: default not applied", ns.db.undo["Started-Realm"], nil)
+F:Hide()
+-- In combat at the very first login: nothing applied then; it asks again at the next login (0.58.1).
+Player = { name = "Brawl", realm = "Realm", class = "WARRIOR", level = 1 }
+EditLayouts.activeLayout = 1
+InCombat = true
+wipe(BlockedCalls)
+ns.Settle(ns.Identify())
+InCombat = false
+check("first login in combat: default not applied", ns.db.undo["Brawl-Realm"] == nil and EditLayouts.activeLayout == 1, true)
+check("...no protected call tried", #BlockedCalls, 0)
+check("...it asks again next time", ns.db.chars["Brawl-Realm"].askAgain, true)
+check("...and the character is not onboarded", ns.db.chars["Brawl-Realm"].onboarded, nil)
+F:Hide()
+-- Experience the client keeps secret: never taken for a new character, and no error.
+Player = { name = "Hidden", realm = "Realm", class = "WARRIOR", level = 1, xp = Secret(0) }
+ns.Settle(ns.Identify())
+check("secret experience: default not applied", ns.db.undo["Hidden-Realm"], nil)
 F:Hide()
 -- Logging in again does not apply it a second time.
 EditLayouts.activeLayout = 1
@@ -1131,6 +1148,38 @@ ns.Undo()
 check("undo returns to before the first apply: the bar", Actions[61] and Actions[61][2], 17364)
 check("undo returns to before the first apply: the keys", Bound.F, "JUMP")
 KnownSpells, SpellByName, SpellNameOf = {}, {}, {}
+
+-- The first apply had no keybindings, on the account set; the character moved to its own set before a second apply
+-- added them. Undo puts its own keys back, in its own set (0.58.1: it reloaded the account set and lost them).
+NewSession()
+ns.db.undo[ns.CharKey()] = nil
+BindingSet, SavedBindingSet = 1, nil
+Bound = { W = "MOVEFORWARD" }
+SavedSets = { [1] = { W = "MOVEFORWARD" } }
+ns.Apply({ name = "one", parts = { cvars = {} } }, { cvars = true }, {})
+BindingSet = 2
+Bound = { W = "MOVEFORWARD", G = "JUMP" }
+SavedSets[2] = { W = "MOVEFORWARD", G = "JUMP" }
+ns.Apply({ name = "two", parts = { bindings = { { "JUMP", "SPACE" } } } }, { bindings = true }, {})
+check("the undo point notes the set the added keys were in", ns.db.undo[ns.CharKey()].charBinds, true)
+ns.Undo()
+check("undo: the character's own keys are back", Bound.G, "JUMP")
+check("...in its own set", SavedBindingSet, 2)
+
+-- Undo with Edit Mode open: what it could put back is done; the layout stays for another try (0.58.1: the whole
+-- undo point went).
+NewSession()
+ns.db.undo[ns.CharKey()] = nil
+ns.Apply({ name = "em2", parts = { editmode = { name = "Y", str = "LAYOUT:Y" }, cvars = {} } }, { editmode = true, cvars = true }, {})
+check("an apply with a layout can be undone", ns.db.undo[ns.CharKey()] and ns.db.undo[ns.CharKey()].parts.editmode ~= nil, true)
+EditModeManagerFrame:Show()
+ns.Undo()
+EditModeManagerFrame:Hide()
+local leftover = ns.db.undo[ns.CharKey()]
+check("undo with Edit Mode open: the layout's undo stays", leftover and leftover.parts.editmode ~= nil, true)
+check("...and only it", leftover and leftover.parts.cvars, nil)
+ns.Undo()
+check("undo again with Edit Mode closed: nothing left to undo", ns.db.undo[ns.CharKey()], nil)
 
 -- ... but a new session starts a new undo point.
 NewSession()

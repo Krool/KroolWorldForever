@@ -204,6 +204,9 @@ ContentTuning, UiMap, UiTextureAtlasMember) went into killvalue-data's cache fro
 
 ## Limits and next steps
 
+- Search matches the English names in the generated data, so on a client in another language the
+  instance, boss and item names a player types do not match (0.58.1 folds case in every language, which
+  is not the same thing). Adding the client's own item names to the index at login is the next step.
 - Chances are measured only where ForeverDB's row has 10 or more looted kills; the rest is Classic data,
   which Forever may have changed. The footer says so. A rate over 10-40 kills can still rest on one or
   two drops (a Forever recipe at 4-11% is usually one drop).

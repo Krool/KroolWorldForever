@@ -279,6 +279,19 @@ do
 	end
 	RunTickers()
 	check("...and a sweep keeps it on that pin (a pin keeps its icon)", PinTitled("Deadmines") == dm, true)
+	-- A rebuild (every ns.REBUILD sweeps) asks the parts again and gets new tables for the same icons: the pins
+	-- stay and their art is not set again (0.58.1).
+	local realArt, arts = ns.SetArt, 0
+	ns.SetArt = function(...)
+		arts = arts + 1
+		return realArt(...)
+	end
+	for _ = 1, ns.REBUILD + 1 do
+		RunTickers()
+	end
+	ns.SetArt = realArt
+	check("...a rebuild keeps the pin", PinTitled("Deadmines") == dm, true)
+	check("...and sets no art again", arts, 0)
 end
 
 -- The player walks 100 yards west of the door instead: it is to the right (east).
@@ -873,6 +886,13 @@ Waypoint = nil
 pin.scripts.OnClick(pin, "LeftButton")
 check("a click: the map pin on Stormwind's map", Waypoint and Waypoint.uiMapID, 1453)
 near("at the banker", Waypoint and Waypoint.x, 0.55)
+do -- in combat the map stays: its state set from addon code then taints (as Boats And Zeppelins' pins, 0.58.1)
+	local at = WorldMapFrame:GetMapID()
+	InCombat = true
+	pin.scripts.OnClick(pin, "RightButton")
+	check("a right-click in combat: the map stays", WorldMapFrame:GetMapID(), at)
+	InCombat = false
+end
 pin.scripts.OnClick(pin, "RightButton")
 check("a right-click zooms out, as the map's own", WorldMapFrame:GetMapID(), 1415)
 check("the continent: no townsfolk (off by default)", select(2, FolkShown()), 0)
@@ -901,6 +921,12 @@ if town then
 	check("towns: the tooltip names the zone", GameTooltip.title, "Stormwind City")
 	check("towns: and lists the bankers", has(GameTooltip.left, "Bankers"), true)
 	check("towns: and the flight masters", has(GameTooltip.left, "Flight Masters"), true)
+	check("towns: the click hint", has(GameTooltip.lines, "Click: open its map."), true)
+	InCombat = true
+	GameTooltip:Reset()
+	town.scripts.OnEnter(town)
+	check("towns: no click hint in combat (the map does not move then)", has(GameTooltip.lines, "Click: open its map."), false)
+	InCombat = false
 	town.scripts.OnClick(town, "LeftButton")
 	check("towns: a click opens the town's zone map", WorldMapFrame:GetMapID(), 1453)
 	OpenMap(1415)

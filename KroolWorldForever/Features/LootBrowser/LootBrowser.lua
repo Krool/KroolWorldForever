@@ -713,7 +713,7 @@ end
 
 local function Words(text)
 	local out = {}
-	for w in tostring(text):lower():gmatch("%S+") do
+	for w in root.Lower(text):gmatch("%S+") do
 		out[#out + 1] = w
 	end
 	return out
@@ -753,7 +753,7 @@ end
 -- An instance or boss a /kwloot word names: exact name first, else a substring only one matches.
 -- Returns inst, n (nil n: the instance itself).
 local function Resolve(text)
-	local low = text:lower()
+	local low = root.Lower(text)
 	local exact, part = {}, {}
 	for _, inst in ipairs(ns.Instances()) do
 		local nm = inst.name:lower()
@@ -992,7 +992,7 @@ end
 
 function ns.OnSlash(msg)
 	msg = strtrim(tostring(msg or ""))
-	local word = msg:lower()
+	local word = root.Lower(msg)
 	if msg == "" then
 		ns.OnOpen()
 	elseif word == "help" then

@@ -638,6 +638,10 @@ local function Build()
 		state.moved = true
 		SyncUse()
 	end)
+	-- Window Scale and Reset Windows move the card without a drag: the Use button follows (0.58.1).
+	card.OnWindowMoved = function()
+		SyncUse()
+	end
 end
 
 -- "your Apprentice's Mining Pack": the bag's own name, else what it is.
@@ -953,6 +957,7 @@ function ns.BagsFullNeverMark()
 	Gather(false)
 	state.idx = math.min(state.idx, math.max(#state.list, 1))
 	Render()
+	UI.Toast(ui.card, "Never marked again", "ok")
 end
 
 -- -------------------------------------------------------------------- delete
@@ -962,9 +967,14 @@ function ns.BagsFullAsks(c)
 	return ns.db.bagsfullconfirm ~= false or (type(c.quality) == "number" and c.quality or RARE) >= RARE
 end
 
-local function Refuse(text)
+-- A delete that did not happen: why in chat, and in short on the card the player is looking at (0.58.1: chat
+-- only, so a refused Delete looked like a dead button).
+local function Refuse(text, short)
 	ns:Print(text)
 	Update(true)
+	if ui and ui.card then
+		UI.Toast(ui.card, short or "Not deleted: see chat", "warn")
+	end
 	return false
 end
 
@@ -987,36 +997,39 @@ local function DeleteNow(c)
 	local C = C_Container
 	-- restricted-ok: DeleteNow runs only from the player's click on Delete or Yes, Delete.
 	if not (C and C.PickupContainerItem and C.GetContainerItemInfo) or type(DeleteCursorItem) ~= "function" then
-		return Refuse("this client has no way to delete it for you.")
+		return Refuse("this client has no way to delete it for you.", "This client cannot delete it")
 	end
 	if CursorHolds() ~= nil then
-		return Refuse("put down what your cursor holds first.")
+		return Refuse("put down what your cursor holds first.", "Put down what you hold first")
 	end
 	-- The slot as it is now: still the same stack, and still one that can be marked.
 	local e = ns.SlotValue(c.bag, c.slot)
 	if not e or e.id ~= c.id or e.count ~= c.count then
-		return Refuse("that slot changed. Look again.")
+		return Refuse("that slot changed. Look again.", "That slot changed: look again")
 	end
 	local okI, info = Call(C.GetContainerItemInfo, c.bag, c.slot)
 	if not (okI and type(info) == "table") or Secret(info.isLocked) or info.isLocked == true then
-		return Refuse("that item is locked (in a trade, or being moved).")
+		return Refuse("that item is locked (in a trade, or being moved).", "That item is locked")
 	end
 	if not Call(C.PickupContainerItem, c.bag, c.slot) then
-		return Refuse("could not pick that item up.")
+		return Refuse("could not pick that item up.", "Could not pick it up")
 	end
 	local kind, id = CursorHolds()
 	if kind ~= "item" or id ~= c.id then
 		Call(ClearCursor) -- whatever it is goes back where it was
-		return Refuse("could not pick that item up.")
+		return Refuse("could not pick that item up.", "Could not pick it up")
 	end
 	local okD = Call(DeleteCursorItem) -- restricted-ok: the player's click (see above)
 	if not okD or CursorHolds() ~= nil then
 		Call(ClearCursor)
-		return Refuse("the game did not delete it. It is back in its slot.")
+		return Refuse("the game did not delete it. It is back in its slot.", "Not deleted: it is back in its slot")
 	end
 	state.confirm, state.busy = nil, true -- until the bags report the change
 	ns:Print("deleted " .. ItemText(c) .. " (" .. root.Money(c.value) .. " " .. ns.Detail(c) .. ")")
 	Render()
+	if ui and ui.card then
+		UI.Toast(ui.card, "Deleted", "ok")
+	end
 	return true
 end
 

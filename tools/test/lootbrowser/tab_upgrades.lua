@@ -969,6 +969,18 @@ do
 		local l, r = swap(900001)
 		check("tooltip: an upgrade's points over what you wear (10 + 5 - 7 = +8)", l, "Upgrades: +8 points")
 		check("...scored on the stats you picked", r, "your stats")
+		-- Still loading (0.58.1): its stats read empty then, and that score was kept for the session. Now no line until it
+		-- has loaded (the next check, on the same item, needs its real score).
+		do
+			local real = Stats[900002]
+			Stats[900002] = {}
+			C_Item.IsItemDataCachedByID = function(id)
+				return id ~= 900002
+			end
+			check("an item the game has not loaded yet: no line", (swap(900002)), nil)
+			Stats[900002] = real
+			C_Item.IsItemDataCachedByID = nil
+		end
 		check("...a better one (4 + 20 - 7 = +17)", (swap(900002)), "Upgrades: +17 points")
 		check("...a worse one says what it loses (Intellect is not picked: -7)", (swap(900003)), "Upgrades: -7 points")
 		check("...gear your class wears later says from when (plate at 40: 100 - 7)", (swap(900007)), "Upgrades: +93 points (level 40)")

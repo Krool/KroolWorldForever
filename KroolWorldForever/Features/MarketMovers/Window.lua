@@ -88,14 +88,32 @@ local function Column(row, col, font, justify)
 	return t
 end
 
+-- An item the game has not loaded: ask for it, and say to click again (as Loot Browser's rows do).
+local function NotLoaded(itemID)
+	if itemID and C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, itemID)
+	end
+	UI.Toast(frame, "Loading the item: click again", "warn")
+end
+
+-- A click searches the row's item in Auctionator; when it cannot, the toast says why (0.58.1: it said nothing).
 local function Search(row)
 	local api = Auctionator and Auctionator.API and Auctionator.API.v1
-	if not (ns.ahOpen and type(api) == "table" and type(api.MultiSearchExact) == "function") then
+	if not ns.ahOpen then
+		UI.Toast(frame, "Open the auction house to search", "warn")
+		return
+	end
+	if not (type(api) == "table" and type(api.MultiSearchExact) == "function") then
+		UI.Toast(frame, "This Auctionator cannot search from here", "warn")
 		return
 	end
 	local name = row.itemID and C_Item.GetItemNameByID(row.itemID)
 	if type(name) == "string" and name ~= "" then
-		pcall(api.MultiSearchExact, root.ID.addon, { name })
+		if pcall(api.MultiSearchExact, root.ID.addon, { name }) then
+			UI.Sound("click")
+		end
+	else
+		NotLoaded(row.itemID)
 	end
 end
 
@@ -288,11 +306,13 @@ local function Row(content, i)
 		end
 	end)
 	row:SetScript("OnClick", function(self)
-		root.Try(ns, "row click", function()
+		root.Answer(ns, "row click", function()
 			if IsShiftKeyDown and IsShiftKeyDown() then
 				local ok, _, link = pcall(C_Item.GetItemInfo, self.itemID)
 				if ok and type(link) == "string" and type(HandleModifiedItemClick) == "function" then
 					pcall(HandleModifiedItemClick, link)
+				else
+					NotLoaded(self.itemID)
 				end
 				return
 			end

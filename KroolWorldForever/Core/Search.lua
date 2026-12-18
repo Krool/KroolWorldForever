@@ -36,16 +36,24 @@ end
 local function TextOf(box)
 	local ok, t = pcall(box.GetText, box)
 	if ok and type(t) == "string" then
-		return strtrim(t):lower()
+		return root.Lower(strtrim(t))
 	end
 	return ""
 end
 
--- The item's link into the chat box (shift-click), as the bags do.
-local function Link(item)
+-- The item's link into the chat box (shift-click), as the bags do. Not loaded yet: ask for it and say to click
+-- again on the list (where: the frame for the toast), as Loot Browser's rows do.
+local function Link(item, where)
 	local ok, _, link = pcall(C_Item.GetItemInfo, item)
 	if ok and type(link) == "string" and type(HandleModifiedItemClick) == "function" then
 		pcall(HandleModifiedItemClick, link)
+		return
+	end
+	if C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, item)
+	end
+	if where then
+		UI.Toast(where, "Loading the item: click again", "warn")
 	end
 end
 
@@ -102,7 +110,7 @@ local function NewRow(pane, i)
 			return
 		end
 		if e.item and IsShiftKeyDown and IsShiftKeyDown() then
-			Link(e.item)
+			Link(e.item, pane.list)
 			return
 		end
 		if e.open then

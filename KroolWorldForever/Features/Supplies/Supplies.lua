@@ -1444,7 +1444,7 @@ ns:RegisterEvent("PLAYER_EQUIPMENT_CHANGED", function()
 	ns.RefreshWindow() -- a bow for a gun, or a quiver put on: the ammo line changes
 end)
 ns:RegisterEvent("UNIT_PET", function(_, unit)
-	if unit == "player" then
+	if not Secret(unit) and unit == "player" then
 		ns.Pet() -- a pet called: keep its diet for when it is not out
 		ns.RefreshWindow()
 	end

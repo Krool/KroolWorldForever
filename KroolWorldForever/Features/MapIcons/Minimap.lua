@@ -103,6 +103,11 @@ local function File(it)
 	end
 end
 
+-- What a held pin shows, to find it again after a rebuild.
+local function Key(it)
+	return it.continent .. ":" .. it.x .. ":" .. it.y .. ":" .. tostring(it.atlas) .. ":" .. tostring(it.kind)
+end
+
 -- Asks each part that is on, and the townsfolk, for their icons, filed by continent and square.
 local function Build()
 	items, kinds = {}, {}
@@ -337,13 +342,15 @@ function ns.UpdateMinimap()
 			end
 		end
 	end
-	-- Keep the pins of icons still held; let the others go; give the new ones a free pin.
+	-- Keep the pins of icons still held; let the others go; give the new ones a free pin. An icon is known by its
+	-- place, look and kind, not its table: a rebuild makes new tables for the same icons (0.58.1: every pin was let go
+	-- and its art set again each rebuild).
 	local had, hadEdge = {}, {}
 	for _, h in ipairs(held) do
 		if h.edge then
-			hadEdge[h.item] = h.pin
+			hadEdge[Key(h.item)] = h.pin
 		else
-			had[h.item] = h.pin
+			had[Key(h.item)] = h.pin
 		end
 	end
 	local nowHeld = {}
@@ -367,12 +374,14 @@ function ns.UpdateMinimap()
 		nowHeld[#nowHeld + 1] = { item = it, pin = pin, edge = edge }
 	end
 	for _, it in ipairs(want) do
-		Hold(it, false, had[it])
-		had[it] = nil
+		local key = Key(it)
+		Hold(it, false, had[key])
+		had[key] = nil
 	end
 	for _, it in ipairs(wantEdge) do
-		Hold(it, true, hadEdge[it])
-		hadEdge[it] = nil
+		local key = Key(it)
+		Hold(it, true, hadEdge[key])
+		hadEdge[key] = nil
 	end
 	for _, list in ipairs({ had, hadEdge }) do
 		for _, pin in pairs(list) do
