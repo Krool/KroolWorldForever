@@ -222,7 +222,7 @@ On by default: yes. Toggle: `/kwf questtrash on|off`. Commands: `/fqt, /questtra
 
 ### Kill Value
 
-Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. Herbs, mining veins and fishing pools show what they yield the same way. Enemies also show what they are immune to (Nature, stun, bleed ...), with icons, for the spells your class has. The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen).
+Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. Herbs, mining veins, fishing pools and things you click to pick up, such as Un'Goro's power crystals, show what they yield the same way. Enemies also show what they are immune to (Nature, stun, bleed ...), with icons, for the spells your class has. The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen).
 
 On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue`.
 
@@ -234,8 +234,8 @@ On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue
 | Add My Skinning To The Total | On | When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total. |
 | Show Skinning Value | Off | Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it. |
 | Show On Friendly Creatures | Off | Also adds the line to creatures you cannot attack. |
-| Show On Herbs, Veins And Pools | On | Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
-| Show On Creatures | On | Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein and pool lines and the drop search without a line on every creature. |
+| Show On Herbs, Veins, Pools And Objects | On | Adds the expected value of a herb, mining vein, fishing pool or a thing anyone can click to pick up (Un'Goro's power crystals and dirt piles, supply crates) to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
+| Show On Creatures | On | Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein, pool and object lines and the drop search without a line on every creature. |
 | Minimum Value (Silver) | 0 (0 to 200) | Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line. |
 | Show Immunities | Ones My Class Uses (one of Ones My Class Uses, All, Off) | Adds what an enemy is immune to under its name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Ones My Class Uses leaves out what your class has no spell for. From Classic's creature data, so Forever may differ. In dungeons and raids the game hides which creature it is, so no line shows there. |
 | Login Message | On | Prints one line at login. |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.59.0
+
+- **Kill Value: power crystals and other pickups show their value.** Hover a Blue, Green, Red or
+  Yellow Power Crystal or an Un'Goro Dirt Pile and its tooltip says what it is worth at Auctionator
+  or vendor prices ("Loot value"), with what it gives: about two crystals or 2.5 Un'Goro Soil a pick.
+  So do 20 other things anyone can click to open, such as supply crates, a Shellfish Trap and the
+  holiday objects. Chests that share one name across many zone levels (Solid Chest, Battered Chest)
+  are left out: the tooltip gives only the name, so it cannot tell which one you hover. The option
+  is now Show On Herbs, Veins, Pools And Objects, and `/fkv node blue power crystal` gives the
+  breakdown.
+
 ## 0.58.1
 
 - **Reagent Uses: Forever's new trainer recipes are re-sourced.** Their learn levels now come from
