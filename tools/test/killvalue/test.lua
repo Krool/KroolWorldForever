@@ -98,6 +98,15 @@ do
 -- Incendicite Ore is a quest item on Forever (Item, 71139): its vein yields nothing to price.
 check("a vein whose only ore Forever made a quest item has no line", N.node["Incendicite Mineral Vein"], nil)
 check("nor its templates", N.id[1610], nil)
+-- Loot objects anyone opens (0.59.0): Un'Goro's power crystals and dirt piles. World tooltips carry no
+-- GUID, so a name must mean one yield: names that cover many levels are left out.
+check("node data has loot objects", N.objects > 10, true)
+check("Blue Power Crystal: a loot object, two per pick", N.node["Blue Power Crystal"], "O:0:1|11184:2")
+check("...both its spawn sets", tostring(N.id[164658]) .. "," .. tostring(N.id[164778]), "Blue Power Crystal,Blue Power Crystal")
+check("Un'Goro Dirt Pile: soil", N.node["Un'Goro Dirt Pile"], "O:0:1|11018:2.5")
+check("Solid Chest (one name, many levels) has no line", N.node["Solid Chest"], nil)
+check("a footlocker needs Lockpicking: not a loot object", N.node["Battered Footlocker"], nil)
+check("a quest object that rarely gives anything sellable has no line", N.node["Death Cap"], nil)
 	check("quest-only gatherables left out", N.node["Doom Weed"], nil)
 	check("node items have vendor prices", N.sell[2770] ~= nil, true)
 
@@ -1514,6 +1523,7 @@ do
 	ns.Nodes.node["Test Vein"] = "M:100:3|9100001:3,9100002:0.5"
 	ns.Nodes.node["Test Herb"] = "H:1:1|9100001:2"
 	ns.Nodes.node["Test Pool"] = "F:0:4|9100002:3.2"
+	ns.Nodes.node["Test Crystal"] = "O:0:1|9100002:2"
 	ns.Nodes.node["Bad Row"] = "garbage"
 	ns.Nodes.id[9990001] = "Test Vein"
 
@@ -1577,6 +1587,11 @@ do
 	left = HoverObject("Test Pool")
 	check("pool label counts catches", left[1], "Pool value (~4 catches)")
 	check("pool: no needs line", has(left, "needs"), false)
+	left, right = HoverObject("Test Crystal")
+	check("loot object label", left[1], "Loot value")
+	near("loot object: two at 1000 each", FKV.ComputeNode("Test Crystal").total, 2000)
+	check("loot object: its item named", has(left, "Item9100002"), true)
+	check("loot object: no skill asked", has(left, "needs") or FKV.ComputeNode("Test Crystal").canGather ~= nil, false)
 	left = HoverObject("|cffffffffTest Vein|r ")
 	check("color codes and spaces stripped", left[1], "Vein value (~3 mines)")
 	left = HoverObject("Filon de cobre", "GameObject-0-1-2-3-9990001-0000ABCD")
@@ -1663,7 +1678,7 @@ do
 	out = capture(function()
 		ns.Slash("node mailbox")
 	end)
-	check("/fkv node: unknown name", has(out, "no herb, vein or fishing pool named 'mailbox'"), true)
+	check("/fkv node: unknown name", has(out, "no herb, vein, fishing pool or loot object named 'mailbox'"), true)
 	out = capture(function()
 		ns.Slash("node")
 	end)
@@ -1672,8 +1687,13 @@ do
 		ns.Slash("status")
 	end)
 	check("/fkv status counts the nodes", has(out, "fishing pools"), true)
+	check("...and the loot objects", has(out, "loot objects"), true)
+	out = capture(function()
+		ns.Slash("node test crystal")
+	end)
+	check("/fkv node: a loot object, per loot", has(out, "per loot"), true)
 
-	for _, k in ipairs({ "Test Vein", "Test Herb", "Test Pool", "Bad Row" }) do
+	for _, k in ipairs({ "Test Vein", "Test Herb", "Test Pool", "Test Crystal", "Bad Row" }) do
 		ns.Nodes.node[k] = nil
 	end
 	ns.Nodes.id[9990001] = nil

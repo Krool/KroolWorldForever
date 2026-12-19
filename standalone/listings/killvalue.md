@@ -7,7 +7,7 @@
 
 ## Summary
 
-Expected gold per kill on creature tooltips: coins, each drop's chance times its price, and skinning, learned from your loot. Enemies show their immunities. Herbs, veins and fishing pools too. Search an item for what drops it, or a creature for its loot.
+Expected gold per kill on creature tooltips: coins, each drop's chance times its price, and skinning, learned from your loot. Enemies show their immunities. Herbs, veins, fishing pools and power crystals too. Search an item for what drops it, or a creature for its loot.
 
 ## Description
 
@@ -21,9 +21,10 @@ Hover a creature and its tooltip says what one kill is worth on average.
 - It starts from Vanilla drop tables and learns this game's real drop rates from what you loot. Your loot also corrects shared drops (world greens, recipes, bags) for creatures you have never killed.
 - It learns what you skin too. A creature this game added, such as a Riverglades dragonkin, gets a skinning guess from creatures of its kind until you have skinned it.
 - Herbs, mining veins and fishing pools show what one is worth: everything it yields, every mine of a vein counted, and the Herbalism or Mining it needs when yours is too low. `/fkv node <name>` gives the breakdown.
+- So do things anyone can click to pick up: Un'Goro's power crystals and dirt piles, supply crates, a Shellfish Trap. A name that covers chests of many levels, such as Solid Chest, is left out.
 - `/fkv` gives the full breakdown for your target; `/fkv id <npcId>` for any creature.
 - Enemies show what they are immune to, under their name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Only the ones your class has a spell for, unless you set Show Immunities to All. A Whirlwind Stormwalker, for one, is immune to Nature. From Classic's creature data, so Forever may differ.
-- Show On Creatures turns the creature line off and keeps the herb, vein and pool values and the search. Minimum Value (Silver) leaves out creatures worth less.
+- Show On Creatures turns the creature line off and keeps the herb, vein, pool and object values and the search. Minimum Value (Silver) leaves out creatures worth less.
 - Inside instances the game hides creature tooltip data from addons, so it shows nothing there.
 
 **Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, vendor prices. [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) (optional) for creature names and zones in the search; without it, the search finds items only.

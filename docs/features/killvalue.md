@@ -43,6 +43,27 @@ Hover a herb, a mining vein or a fishing pool: its world tooltip gets `Herb valu
 * **Baseline only.** Nothing is learned from node loot, and a node Forever added (none known) has
   no line. Prices, old-price marks and caches work as for creatures.
 
+## Loot objects (0.59.0)
+
+Owner, 2026-12-18: "hovering the power crystals in ungoro should show auction price and other things
+like that should too". A chest-type object in the open world (Eastern Kingdoms, Kalimdor) that anyone
+can open gets `Loot value` the same way: kind `O` in `Nodes.lua`, no skill, no needs line.
+
+* **Anyone opens it.** Its lock has only Open-type slots with no skill (LockType 5 Open, 6 Treasure,
+  10 Quick Open, 12, 13 Open Kneeling, 17 Slow Open), or no lock. Footlockers (Lockpicking),
+  Gahz'ridian (its detector) and key locks are not loot objects.
+* **One name, one yield.** World tooltips carry no GUID (the probe below: 590 matches by name, 0 with a
+  GUID, owner's saved data 2026-12-18), so lookup is by name only. A name whose templates yield
+  different loot (Solid Chest, Battered Chest, Food Crate: many zone levels under one name) is left out
+  rather than averaged. A herb's, vein's or pool's name stays that node.
+* **Sellable items only.** Kill Value's own rule at run time (0.49.4): a Quest-class item counts unless
+  it is bound. Un'Goro's power crystals and soil are Quest-class and unbound in Forever's ItemSparse, so
+  they count; Ritual Candle (bind on pickup, no vendor price) does not. An object that gives something
+  sellable less than 1 time in 20 (Death Cap, Iron Coral: quest objects) is left out.
+* 25 at 71427: the four power crystals (two per pick), Un'Goro Dirt Pile (2.5 soil), supply crates and
+  chests with one template, Shellfish Trap, the holiday objects. Herbs, veins and pools still use the
+  older quest rule (any Quest-class item), so Incendicite and Indurium veins stay without a line.
+
 ## Immunities (0.52.0)
 
 Owner, 2026-12-16: "possible to show immunities on enemies in their tooltip? like with icons maybe?"

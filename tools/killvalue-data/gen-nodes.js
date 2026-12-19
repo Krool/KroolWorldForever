@@ -1,7 +1,7 @@
 // Kill Value node data generator (Krool World Forever, feature "killvalue").
 //
-// Bakes Features/KillValue/Nodes.lua: the expected yield of every herb, mining vein and fishing
-// pool, keyed by the name its world tooltip shows. Loot comes from the cmangos classic-db vanilla
+// Bakes Features/KillValue/Nodes.lua: the expected yield of every herb, mining vein, fishing pool and
+// loot object (Un'Goro's power crystals and dirt piles, 0.59.0), keyed by the name its world tooltip shows. Loot comes from the cmangos classic-db vanilla
 // world database (the same "Era baseline" as Data.lua); the skill a node needs comes from
 // Forever's own Lock table for the given build (wago.tools db2 CSV, cached in
 // tools/killvalue-data/cache/<build>, git-ignored).
@@ -18,6 +18,11 @@
 //  * Several templates share one name (Copper Vein has five). They are averaged, weighted by
 //    their spawns in the world database; a name with no spawns averages its templates evenly.
 //  * Nodes whose loot is only quest items are dropped (quest gatherables such as Doom Weed).
+//  * Loot objects (kind O): a chest-type object in the open world (Eastern Kingdoms or Kalimdor) that
+//    anyone can open, its lock only Open-type slots with no skill (or no lock at all): no Lockpicking,
+//    no key. World tooltips carry no GUID (the 0.50.0 probe: 590 matches by name, 0 with a GUID), so a
+//    name must mean one yield: a name whose templates yield different loot (Solid Chest, Battered
+//    Chest: one name, many zone levels) is left out. A name a herb, vein or pool has stays that node.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -83,6 +88,43 @@ function foreverQuestItems() {
 const foreverQuest = foreverQuestItems();
 console.log("Forever quest items (" + build + "):", foreverQuest.size);
 
+// ---- Forever's ItemSparse: binding and vendor price, for loot objects (0.59.0) ------------------
+// Kill Value prices an unbound Quest-class item like any other (0.49.4: the Map Fragments sell at
+// auction; Un'Goro's power crystals and soil are Quest-class and unbound too), so a loot object keeps
+// such items. A bind-on-pickup item with no vendor price can never be sold, so it is dropped.
+function csvFields(line) {
+  const out = [];
+  let cur = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') { if (quoted && line[i + 1] === '"') { cur += '"'; i++; } else quoted = !quoted; }
+    else if (ch === "," && !quoted) { out.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+function foreverSparse() {
+  const file = path.join(__dirname, "cache", build, "ItemSparse.csv");
+  if (!fs.existsSync(file)) {
+    const url = `https://wago.tools/db2/ItemSparse/csv?build=${build}`;
+    console.log("downloading " + url);
+    execFileSync("curl", ["-sfL", "-A", "Mozilla/5.0", "-o", file, url], { stdio: "inherit" });
+  }
+  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
+  const head = csvFields(lines.shift());
+  const iId = head.indexOf("ID"), iB = head.indexOf("Bonding"), iS = head.indexOf("SellPrice");
+  if (iId < 0 || iB < 0 || iS < 0) throw new Error("ItemSparse.csv: unexpected header (wrong build?)");
+  const out = new Map();
+  for (const line of lines) {
+    const f = csvFields(line);
+    out.set(+f[iId], { bond: +f[iB], sell: +f[iS] });
+  }
+  return out;
+}
+const sparse = foreverSparse();
+console.log("Forever ItemSparse rows (" + build + "):", sparse.size);
+
 const LOCK_KIND = { 2: "H", 3: "M" }; // LockType: 2 Herbalism, 3 Mining
 function lockKind(lockId) {
   for (const s of locks.get(lockId) || []) {
@@ -90,6 +132,15 @@ function lockKind(lockId) {
   }
   return null;
 }
+// LockTypes anyone opens with no skill: 5 Open, 6 Treasure, 10 Quick Open, 12 Open Tinkering, 13 Open
+// Kneeling, 17 Slow Open. A lock with any other slot (1 Lockpicking, 15 Gahz'ridian, a key) is not open.
+const OPEN_TYPES = new Set([5, 6, 10, 12, 13, 17]);
+function openLock(lockId) {
+  if (lockId === 0) return true;
+  const slots = (locks.get(lockId) || []).filter((s) => s.type !== 0);
+  return slots.length > 0 && slots.every((s) => s.type === 2 && OPEN_TYPES.has(s.index) && s.skill === 0);
+}
+const WORLD_MAPS = new Set([0, 1]); // Eastern Kingdoms, Kalimdor
 
 // ---- world database ---------------------------------------------------------
 const { columns, rows, loadLoot } = load();
@@ -136,8 +187,12 @@ function expand(entries, depth) {
 }
 
 const spawns = new Map();
+const worldSpawns = new Map(); // spawns in the open world only, for loot objects
 const gc = columns("gameobject");
-for (const r of rows("gameobject")) spawns.set(+r[gc.id], (spawns.get(+r[gc.id]) || 0) + 1);
+for (const r of rows("gameobject")) {
+  spawns.set(+r[gc.id], (spawns.get(+r[gc.id]) || 0) + 1);
+  if (WORLD_MAPS.has(+r[gc.map])) worldSpawns.set(+r[gc.id], (worldSpawns.get(+r[gc.id]) || 0) + 1);
+}
 
 const iti = columns("item_template");
 const itemRows = new Map();
@@ -146,6 +201,19 @@ const isQuest = (id) => {
   const r = itemRows.get(id);
   return !r || +r[iti.class] === 12 || +r[iti.bonding] === 4 || foreverQuest.has(id);
 };
+// A loot object's item counts when it can be sold or traded: Kill Value's own rule at run time (a
+// Quest-class item is a quest item only when bound), read from Forever's tables.
+const objectKeeps = (id) => {
+  const r = itemRows.get(id), sp = sparse.get(id);
+  if (!r || +r[iti.bonding] === 4) return false;
+  if (sp) {
+    if (foreverQuest.has(id) && sp.bond !== 0) return false;
+    if (sp.bond === 1 && sp.sell === 0) return false;
+    return true;
+  }
+  return +r[iti.class] !== 12;
+};
+const keeps = (kind) => (kind === "O" ? objectKeeps : (id) => !isQuest(id));
 
 const avgOpens = (min, max) => {
   if (max < min) max = min;
@@ -159,6 +227,7 @@ const BAD_TEMPLATES = new Set([180184]);
 
 const gi = columns("gameobject_template");
 const byName = new Map(); // name -> { kind, skill, templates: [{entry, weight, opens, items}] }
+const objects = new Map(); // loot objects by name, joined below
 let skipped = 0;
 for (const r of rows("gameobject_template")) {
   if (BAD_TEMPLATES.has(+r[gi.entry])) continue;
@@ -167,21 +236,49 @@ for (const r of rows("gameobject_template")) {
   let kind, skill, lootId, opens;
   if (type === 3) {
     const k = lockKind(d(0));
-    if (!k) continue;
-    kind = k.kind; skill = k.skill; lootId = d(1); opens = avgOpens(d(4), d(5));
+    if (k) {
+      kind = k.kind; skill = k.skill;
+    } else if (openLock(d(0)) && worldSpawns.get(+r[gi.entry])) {
+      kind = "O"; skill = 0;
+    } else continue;
+    lootId = d(1); opens = avgOpens(d(4), d(5));
   } else if (type === 25) {
     kind = "F"; skill = 0; lootId = d(1); opens = avgOpens(d(2), d(3));
   } else continue;
   const loot = goLoot.get(lootId);
   if (!loot) continue;
   const items = expand(loot, 0);
-  if (![...items.keys()].some((id) => !isQuest(id))) { skipped++; continue; }
+  if (![...items.keys()].some(keeps(kind))) { skipped++; continue; }
   const name = r[gi.name];
+  if (kind === "O") {
+    if (!objects.has(name)) objects.set(name, []);
+    objects.get(name).push({ entry: +r[gi.entry], spawns: worldSpawns.get(+r[gi.entry]), opens, items });
+    continue;
+  }
   if (!byName.has(name)) byName.set(name, { kind, skill, templates: [] });
   const n = byName.get(name);
   if (n.kind !== kind) throw new Error(name + ": templates of two kinds (" + n.kind + ", " + kind + ")");
   n.skill = Math.max(n.skill, skill);
   n.templates.push({ entry: +r[gi.entry], spawns: spawns.get(+r[gi.entry]) || 0, opens, items });
+}
+
+// Loot objects: one yield per name, and never a herb's, vein's or pool's name.
+const sameYield = (a, b) => {
+  const ka = [...a.items].filter(([id]) => objectKeeps(id)), kb = [...b.items].filter(([id]) => objectKeeps(id));
+  if (ka.length !== kb.length) return false;
+  return ka.every(([id, q]) => Math.abs(q * a.opens - (b.items.get(id) || 0) * b.opens) <= 1e-6 * Math.max(1, q));
+};
+// A quest object that only now and then gives something sellable (Death Cap, Iron Coral) would read
+// about 0c: one needs a sellable item at least 1 time in 20.
+const MIN_OBJECT_QTY = 0.05;
+let mixed = 0, rare = 0;
+for (const [name, templates] of objects) {
+  if (byName.has(name)) continue;
+  if (!templates.every((t) => sameYield(t, templates[0]))) { mixed++; continue; }
+  const t0 = templates[0];
+  const sellable = [...t0.items].filter(([id]) => objectKeeps(id)).reduce((sum, [, q]) => sum + q * t0.opens, 0);
+  if (sellable < MIN_OBJECT_QTY) { rare++; continue; }
+  byName.set(name, { kind: "O", skill: 0, templates });
 }
 
 // ---- assemble ----------------------------------------------------------------
@@ -192,7 +289,7 @@ function fmt(n) {
 const MIN_Q = 1e-6;
 const nodeLines = [], idLines = [];
 const usedItems = new Set();
-const counts = { H: 0, M: 0, F: 0 };
+const counts = { H: 0, M: 0, F: 0, O: 0 };
 const lua = (s) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 for (const [name, n] of [...byName].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
   const total = n.templates.reduce((s, t) => s + t.spawns, 0);
@@ -207,7 +304,7 @@ for (const [name, n] of [...byName].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
   }
   const parts = [];
   for (const [id, q] of [...qty].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
-    if (q >= MIN_Q && !isQuest(id)) { parts.push(id + ":" + fmt(q)); usedItems.add(id); }
+    if (q >= MIN_Q && keeps(n.kind)(id)) { parts.push(id + ":" + fmt(q)); usedItems.add(id); }
   }
   counts[n.kind]++;
   nodeLines.push("[" + lua(name) + "]=\"" + n.kind + ":" + n.skill + ":" + fmt(opens) + "|" + parts.join(",") + "\",");
@@ -225,12 +322,14 @@ for (const id of [...usedItems].sort((a, b) => a - b)) {
 const header = [
   "-- Kill Value node baseline: GENERATED by tools/killvalue-data/gen-nodes.js - do not edit by hand.",
   "-- Loot: " + SOURCE_NAME + ". Skills: Forever's Lock table, build " + build + " (wago.tools).",
-  "-- Nodes.node[name] = \"kind:skill:opens|item:expQty,...\"  kind H herb, M vein, F fishing pool;",
+  "-- Nodes.node[name] = \"kind:skill:opens|item:expQty,...\"  kind H herb, M vein, F fishing pool,",
+  "--   O loot object (anyone opens it: power crystals, dirt piles);",
   "--   skill = Herbalism or Mining needed (0 = none); opens = average loots per node (veins 2 to 4,",
   "--   pools by their catches); expQty = expected quantity per node, all opens counted.",
   "-- Nodes.id[gameobjectEntry] = name, for a GameObject GUID's 6th field.",
   "-- Nodes.sell / Nodes.meta: vendor price and quality * 16 + bonding for every node item.",
-  "-- " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " + usedItems.size + " items.",
+  "-- " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " + counts.O + " loot objects, " +
+    usedItems.size + " items.",
   "",
   "local _, root = ...",
   "local ns = root.Feature(\"killvalue\")",
@@ -242,7 +341,8 @@ const out = header.join("\n") +
   "local sell = {\n" + sellLines.join("\n") + "\n}\n" +
   "local meta = {\n" + metaLines.join("\n") + "\n}\n" +
   "ns.Nodes = { node = node, id = id, sell = sell, meta = meta, build = \"" + build + "\", herbs = " + counts.H +
-  ", veins = " + counts.M + ", pools = " + counts.F + " }\n";
+  ", veins = " + counts.M + ", pools = " + counts.F + ", objects = " + counts.O + " }\n";
 fs.writeFileSync(OUT, out);
-console.log("wrote " + OUT + ": " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " +
-  usedItems.size + " items (" + skipped + " quest-only templates skipped), " + (out.length / 1024).toFixed(1) + " KB");
+console.log("wrote " + OUT + ": " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " + counts.O +
+  " loot objects, " + usedItems.size + " items (" + skipped + " quest-only templates skipped, " + mixed +
+  " object names with more than one yield and " + rare + " that rarely give a sellable item left out), " + (out.length / 1024).toFixed(1) + " KB");

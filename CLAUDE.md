@@ -254,7 +254,7 @@ before writing addon code.
   one folder each; `Bindings.xml` (Rare Alert's and One-Button Fishing's keys, loads by itself, not in the TOC).
 - `tools/test/` test runner + suites; `tools/forever-api/` lint; `tools/killvalue-data/` the cmangos
   classic-db generators (`classicdb.js` reader; `gen-data.js` Kill Value loot, `gen-nodes.js <build>`
-  Kill Value's herbs, veins and fishing pools with Forever's Lock skills, `gen-disenchant.js`
+  Kill Value's herbs, veins, fishing pools and loot objects (power crystals) with Forever's Lock skills, `gen-disenchant.js`
   Disenchant Value tables, `gen-immune.js` Kill Value's `Immune.lua`, creature immunities); `tools/skillup-data/gen-skillup.js` Skill-Up Odds recipe thresholds from
   wago.tools `SkillLineAbility` (regenerate when a build changes recipes);
   `tools/skillup-data/gen-trainers.js <build>` Skill-Up's `Trainers.lua`, who teaches each rank and

@@ -21,7 +21,8 @@
 -- (db.skins) and blended in the same way as loot. It joins the total when the player knows the
 -- profession with enough skill; a gathering loot window is never learned as corpse loot.
 --
--- Nodes (herbs, mining veins, fishing pools; Nodes.lua, generated) are valued the same way:
+-- Nodes (herbs, mining veins, fishing pools, and loot objects anyone opens such as Un'Goro's power
+-- crystals, 0.59.0; Nodes.lua, generated) are valued the same way:
 -- expected quantity per node (every mine of a vein counted) times the item's price. Baseline
 -- only: nothing is learned from node loot.
 --
@@ -63,7 +64,7 @@ FKV.DEFAULTS = {
 	gather = true, -- add the gathering value to the total when the player can gather the creature
 	skin = false, -- also show the gathering value of creatures the player cannot gather (not in the total)
 	friendly = false, -- show the line on friendly (non-attackable) creatures too
-	nodes = true, -- value line on herb, mining vein and fishing pool tooltips
+	nodes = true, -- value line on herb, mining vein, fishing pool and loot object tooltips
 	creatures = true, -- value line on creature (unit) tooltips
 	minvalue = 0, -- silver: a creature line is left out when the kill's total is below this (0 = always show)
 	learn = true, -- record loot from corpses you open
@@ -1395,7 +1396,7 @@ local function GetNode(name)
 	local s = ns.Nodes and ns.Nodes.node and ns.Nodes.node[name]
 	local kind, skill, opens, items
 	if type(s) == "string" then
-		kind, skill, opens, items = s:match("^([HMF]):(%d+):([%d%.]+)|(.*)$")
+		kind, skill, opens, items = s:match("^([HMFO]):(%d+):([%d%.]+)|(.*)$")
 	end
 	if not kind then
 		return nil
@@ -1422,7 +1423,7 @@ function FKV.FindNode(text)
 end
 
 -- Returns nil (not a known node) or a breakdown:
---   { name, kind ("H" herb, "M" vein, "F" pool), opens, need, total, known, unknown,
+--   { name, kind ("H" herb, "M" vein, "F" pool, "O" loot object), opens, need, total, known, unknown,
 --     top = { {id, qty, value, src, age}... }, skill, canGather, stale, staleValue }
 -- qty and total count every open (a vein is mined 2 to 4 times). need is the Herbalism or
 -- Mining skill (0 for pools); skill and canGather are set when the player's skill can be read.
@@ -1456,7 +1457,7 @@ function FKV.ComputeNode(name)
 		acc.stale, acc.staleValue = oldest, old
 	end
 	table.sort(acc.top, ByValue)
-	if node.kind ~= "F" then
+	if node.kind == "H" or node.kind == "M" then -- (a pool or a loot object needs no gathering skill)
 		acc.skill = FKV.GatherSkill(node.kind)
 		if acc.skill then
 			acc.canGather = acc.skill > 0 and acc.skill >= node.skill
@@ -1466,7 +1467,7 @@ function FKV.ComputeNode(name)
 	return acc
 end
 
--- Public: expected copper for one herb, vein or pool by its tooltip name, or nil.
+-- Public: expected copper for one herb, vein, pool or loot object by its tooltip name, or nil.
 function FKV.GetNodeValue(name)
 	local ok, acc = pcall(FKV.ComputeNode, name)
 	return ok and acc and acc.total or nil

@@ -183,8 +183,8 @@ end
 
 -- -------------------------------------------------------------------- node tooltip
 
-local NODE_LABEL = { H = "Herb value", M = "Vein value", F = "Pool value" }
-local NODE_WORD = { H = "herb", M = "vein", F = "pool" }
+local NODE_LABEL = { H = "Herb value", M = "Vein value", F = "Pool value", O = "Loot value" }
+local NODE_WORD = { H = "herb", M = "vein", F = "pool", O = "loot" }
 local OPEN_WORD = { M = "mines", F = "catches" }
 
 local function Plain(v, kind)
@@ -584,10 +584,11 @@ local function Status()
 	end
 	Print(("gathered: %d creatures, %d corpses skinned, herbed or mined"):format(gNpcs, gCorpses))
 	local N = ns.Nodes or {}
-	Print(("nodes: %d herbs, %d veins, %d fishing pools (skills from Forever build %s; tooltips %s)"):format(
+	Print(("nodes: %d herbs, %d veins, %d fishing pools, %d loot objects (skills from Forever build %s; tooltips %s)"):format(
 		N.herbs or 0,
 		N.veins or 0,
 		N.pools or 0,
+		N.objects or 0,
 		tostring(N.build or "none"),
 		FKV.cfg.nodes and "on" or "off"
 	))
@@ -613,11 +614,11 @@ end
 
 ns.title = "Kill Value"
 ns.description = "Adds the expected gold per kill to creature tooltips: coins plus drop table times vendor or Auctionator prices. "
-	.. "Herbs, mining veins and fishing pools show what they yield the same way. "
+	.. "Herbs, mining veins, fishing pools and things you click to pick up, such as Un'Goro's power crystals, show what they yield the same way. "
 	.. "Enemies also show what they are immune to (Nature, stun, bleed ...), with icons, for the spells your class has. "
 	.. "The search box finds where an item drops and what a creature or boss drops (classic drop data plus the loot you have seen)."
 ns.icon = "Interface\\Icons\\INV_Misc_Coin_02"
-ns.blurb = "Gold per kill, herb, vein and pool"
+ns.blurb = "Gold per kill, herb, vein, pool and crystal"
 
 -- The hub card: how much it has learned, and what feeds the numbers.
 function ns.HubStatus()
@@ -642,8 +643,8 @@ ns.options = {
 	{ key = "gather", type = "toggle", label = "Add My Skinning To The Total", tooltip = "When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total.", default = FKV.DEFAULTS.gather },
 	{ key = "skin", type = "toggle", label = "Show Skinning Value", tooltip = "Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it.", default = FKV.DEFAULTS.skin },
 	{ key = "friendly", type = "toggle", label = "Show On Friendly Creatures", tooltip = "Also adds the line to creatures you cannot attack.", default = FKV.DEFAULTS.friendly },
-	{ key = "nodes", type = "toggle", label = "Show On Herbs, Veins And Pools", tooltip = "Adds the expected value of a herb, mining vein or fishing pool to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low.", default = FKV.DEFAULTS.nodes },
-	{ key = "creatures", type = "toggle", label = "Show On Creatures", tooltip = "Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein and pool lines and the drop search without a line on every creature.", default = FKV.DEFAULTS.creatures },
+	{ key = "nodes", type = "toggle", label = "Show On Herbs, Veins, Pools And Objects", tooltip = "Adds the expected value of a herb, mining vein, fishing pool or a thing anyone can click to pick up (Un'Goro's power crystals and dirt piles, supply crates) to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low.", default = FKV.DEFAULTS.nodes },
+	{ key = "creatures", type = "toggle", label = "Show On Creatures", tooltip = "Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein, pool and object lines and the drop search without a line on every creature.", default = FKV.DEFAULTS.creatures },
 	{ key = "minvalue", type = "range", label = "Minimum Value (Silver)", tooltip = "Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line.", default = FKV.DEFAULTS.minvalue, min = 0, max = 200, step = 5 },
 	{
 		key = "immune",
@@ -669,7 +670,7 @@ local TOGGLES = {
 	gather = { "gather", "your skinning in the total" },
 	skin = { "skin", "skinning line for creatures you cannot skin" },
 	friendly = { "friendly", "line on friendly creatures" },
-	nodes = { "nodes", "herb, vein and pool values" },
+	nodes = { "nodes", "herb, vein, pool and object values" },
 	creatures = { "creatures", "line on creature tooltips" },
 	hello = { "hello", "login message" },
 }
@@ -685,7 +686,7 @@ local CONFIG_HELP = {
 	gather = "your skinning in the total, when you can skin it",
 	skin = "skinning line when you cannot (not in total)",
 	friendly = "show on friendly creatures",
-	nodes = "value on herb, vein and pool tooltips",
+	nodes = "value on herb, vein, pool and object tooltips",
 	creatures = "value line on creature tooltips",
 	minvalue = "silver: no creature line below this total",
 	hello = "login message",
@@ -703,7 +704,7 @@ local function Help()
 	Print("commands:")
 	Print("  /fkv                    breakdown for your target")
 	Print("  /fkv id <npcId>         breakdown for any creature")
-	Print("  /fkv node <name>        value of a herb, vein or fishing pool (Copper Vein)")
+	Print("  /fkv node <name>        value of a herb, vein, fishing pool or loot object (Copper Vein)")
 	Print("  /fkv search <text>      where an item drops, what a creature or boss drops, a zone's bosses")
 	Print("  /fkv status | config | options | reset [learned] | help")
 	Print("  /fkv detail <0-10> | cut <pct> | rare <pct>")
@@ -792,7 +793,7 @@ function ns.OnSlash(msg)
 		elseif arg == "" then
 			Print("usage: /fkv node <name>, for example /fkv node copper vein")
 		else
-			Print("no herb, vein or fishing pool named '" .. arg .. "'")
+			Print("no herb, vein, fishing pool or loot object named '" .. arg .. "'")
 		end
 	elseif cmd == "help" then
 		Help()
