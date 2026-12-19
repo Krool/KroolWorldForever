@@ -7,7 +7,7 @@
 
 ## Summary
 
-Expected gold per kill on creature tooltips: coins, each drop's chance times its price, and skinning, learned from your loot. Enemies show their immunities. Herbs, veins, fishing pools and power crystals too. Search an item for what drops it, or a creature for its loot.
+Expected gold per kill on creature tooltips: coins, each drop's chance times its price, and skinning, learned from your loot. Enemies show their immunities. Herbs, veins, pools and power crystals too. Search what drops an item, or a creature's loot.
 
 ## Description
 
