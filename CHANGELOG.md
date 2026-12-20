@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.61.0
+
+- **Loot Browser: Forever's Tier 0.5.** Sets has a new group, Forever's Dungeon Set 2. Forever's upgrade
+  quests for Dungeon Set 1 (An Earnest Proposition, Just Compensation, Anthion's Parting Words, Saving the
+  Best for Last) give spec pieces, such as the Soulforge Greathelm, not classic's Dungeon Set 2. Each class
+  has a list, and each piece says which quest gives it and which choice it is in ("Radiant Helm and
+  Chestpiece"). Classic's Dungeon Set 2 is greyed out: no Forever source is known for it.
+- **Loot Browser: more of what Forever added.** World Drops has two new groups. Added To Dungeons: 64
+  rare and epic dungeon quest rewards no boss list had, such as Blackmaw Hold's four rings and Scarlet
+  Monastery's Pauldrons of Vindication. Added Elsewhere: 51 more, such as the Undermine Trader's relics and
+  belts, the library books' rewards and the Master Angler's Fishing Hat. Upgrades now knows where 108 more
+  of Forever's items come from, greens too, and keeps Tier 0.5's spec pieces to their class.
+- **Krool World search finds items on every Loot Browser tab.** Type "malignant" in the /kw search and
+  Malignant Root shows; a click opens Loot Browser on its list. An item Kill Value's search already
+  lists keeps its one row.
+- **Kill Value: Forever's new drops on 406 creatures.** The tooltip names them under the value, such as
+  Scarlet Executioner's Guise on the Scarlet Executioner, and the search finds them by name. No source
+  gives their chances yet, so they say "chance not known" and stay out of the value.
+
 ## 0.60.0
 
 - **Loot Browser: search every tab at once.** The search box looks through every tab, the one you are on
