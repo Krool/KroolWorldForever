@@ -544,6 +544,9 @@ const rankGear = new Set(); // classic honor rank gear the PvP tab lists
   }
   for (const e of catalog("TabWorld.lua")) {
     if (e.gclosed || e.lclosed || e.flags.includes("x") || e.head === "Recipes And More") continue;
+    // Added To Zones (0.60.0) is vendors', quests' and rares' items as well as drops: not world drops. The zone files
+    // give Upgrades its outdoor creatures' drops directly (attDrops, below).
+    if (e.group === "Added To Zones") continue;
     tabAdd(e.id, { kind: "w", side: "", text: "", map: 0, pct: 0 });
   }
   catalog("TabSets.lua"); // its names only: a set piece's source is its boss, vendor or recipe, read above
