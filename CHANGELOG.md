@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.60.0
+
+- **Loot Browser: search every tab at once.** The search box looks through every tab, the one you are on
+  first, then each other tab under its name: type "malignant" on Dungeons and the ring shows under World
+  Drops. A click opens the match on its tab. Upgrades still filters its own list.
+- **Loot Browser: what Forever added to each zone.** World Drops has a new group, Added To Zones: 473 items
+  Forever added outdoors, zone by zone, from AllTheThings' zone lists. Rares' new drops (Scarlet
+  Executioner's Guise), quest rewards, vendors' recipes and trades such as Malignant Root (bring the
+  Rotheap Innards to Rethiel the Greenwarden in the Wetlands). Each tooltip says who drops, sells or gives
+  it and where. Rare and epic items, and recipes from uncommon up, as on the rest of the tab.
+- **Supplies Check: the card's small icons sit level with their words.** They were drawn too low beside
+  the card's small text.
+
 ## 0.59.0
 
 - **Kill Value: power crystals and other pickups show their value.** Hover a Blue, Green, Red or
