@@ -15,6 +15,10 @@
 //     Its expansion features name the Sealed Writs as dropping all over Azeroth (sources.js readAttAllOver).
 //     Its zone files (sources.js readAttZones): what Forever added to each zone (rares' new drops, quest rewards,
 //     trades), listed under "Added To Zones" with where each comes from; zone names from Forever's UiMap table.
+//     Its dungeon, expansion feature, holiday, PvP, secrets and character files (sources.js readAttForever, 0.61.0):
+//     what Forever added there that no other tab lists, under "Added To Dungeons" and "Added Elsewhere".
+//   - This addon's Data.lua and Crafting, Factions, PvP and Sets tabs (their names tables): what they list stays off
+//     those two groups. Run this after gen-sets.js.
 //   - ForeverDB (GPL-3.0 with an attribution term, NOTICE.txt): Loot.lua, what its players saw drop in each instance.
 //     A Forever item AllTheThings places in no instance that ForeverDB saw in 3 or more instances is a world drop
 //     (owner's call, 2026-12-09; gen-data.js flags its boss rows w): listed under "Seen In Several Dungeons".
@@ -264,6 +268,8 @@ function zoneLine(it, zone) {
 	const name = (k) => attNames.get(k) || "";
 	if (it.quest) return name("q:" + it.quest) ? `Reward from the quest "${name("q:" + it.quest)}" in ${zone}.` : `A quest reward in ${zone}.`;
 	if (it.object) return (name("o:" + it.object) ? `Found in ${name("o:" + it.object)}.` : `Found in ${zone}.`) + at;
+	const pay = it.costItem && items.get(it.costItem) && items.get(it.costItem).name;
+	if (it.provider) return (name("n:" + it.provider) ? `Traded by ${name("n:" + it.provider)}${pay ? ` for ${pay}` : ""}.` : `A trade in ${zone}.`) + at;
 	if (it.vendor || (it.npc && it.cost)) return (name("n:" + it.npc) ? `Sold by ${name("n:" + it.npc)}.` : `Sold in ${zone}.`) + at;
 	if (it.npc) return (name("n:" + it.npc) ? `Dropped by ${name("n:" + it.npc)}${it.rare ? ", a rare" : ""}.` : `Dropped in ${zone}.`) + at;
 	if (it.zoneDrop) return `Drops from creatures in ${zone}.`;
@@ -298,6 +304,71 @@ for (const z of attZones) {
 		zl.get(zone)[isRecipe ? "recipes" : "gear"].push(ent);
 		zoneStats.items++;
 	}
+}
+
+// ---------------------------------------------------------------- what Forever added to dungeons and elsewhere
+// Owner, 2026-12-20, "Do it all", after a sweep found Blackmaw Hold's quest rings, the Undermine Trader's relics and
+// the library books on no list (0.61.0). ATT's other folders (sources.js readAttForever): the dungeons' quest rewards and
+// what no boss list has, under "Added To Dungeons", one list per dungeon; the expansion features, holidays, PvP, secrets
+// and character files under "Added Elsewhere", one list per file. The item carries Forever's ids (200000 and up) or an
+// ADDED stamp of its own: a battleground or vendor Forever brought back stamps the classic items under it. Gear and mounts
+// rare and up, recipes uncommon and up, none another tab lists (Tier 0.5's spec pieces are on Sets).
+const { items: attOther, names: otherNames } = S.readAttForever(path.join(SRC, "att"));
+const onOtherTabs = new Set();
+for (const f of ["Data.lua", "TabCrafting.lua", "TabFactions.lua", "TabPvP.lua", "TabSets.lua"]) {
+	const before = onOtherTabs.size;
+	for (const m of fs.readFileSync(path.join(FEATURE, f), "utf8").matchAll(/^\s*\[(\d+)\]\s*=\s*"\d/gm)) onOtherTabs.add(+m[1]);
+	if (onOtherTabs.size - before < 50 && f !== "TabCrafting.lua") throw new Error(f + "'s item names not understood");
+}
+const CLASS_NAME = { WARRIOR: "Warrior", PALADIN: "Paladin", HUNTER: "Hunter", ROGUE: "Rogue", PRIEST: "Priest", SHAMAN: "Shaman", MAGE: "Mage", WARLOCK: "Warlock", DRUID: "Druid" };
+// A file's name as a list's: "feast of the winter veil" -> "Feast of the Winter Veil".
+const fileTitle = (f) => titleCase(f).replace(/(?<=.) (Of|The|And|In|For)(?= )/g, (m) => m.toLowerCase());
+function otherLine(it, where) {
+	const name = (k) => otherNames.get(k) || "";
+	const tradeFor = it.costItem && items.get(it.costItem) && items.get(it.costItem).name;
+	let line;
+	if (it.desc) line = it.desc.replace(/\s*\n+\s*/g, " ").trim();
+	else if (it.quest) line = name("q:" + it.quest) ? `Reward from the quest "${name("q:" + it.quest)}"${it.inst ? ` in ${where}` : ""}.` : `A quest reward${it.inst ? ` in ${where}` : ""}.`;
+	else if (it.provider) line = name("n:" + it.provider) ? `Traded by ${name("n:" + it.provider)}${tradeFor ? ` for ${tradeFor}` : ""}.` : `A trade in ${where}.`;
+	else if (it.vendor || (it.npc && it.cost)) line = name("n:" + it.npc) ? `Sold by ${name("n:" + it.npc)}${tradeFor ? ` for ${tradeFor}` : ""}.` : `Sold in ${where}.`;
+	else if (it.object) line = name("o:" + it.object) ? `Found in ${name("o:" + it.object)}.` : `Found in ${where}.`;
+	else if (it.npc) line = name("n:" + it.npc) ? `Dropped by ${name("n:" + it.npc)}${it.rare ? ", a rare" : ""}${it.inst ? ` in ${where}` : ""}.` : `Dropped in ${where}.`;
+	else line = `In ${where}: on AllTheThings' list of what Forever added there.`;
+	const cls = (it.classes || []).map((c) => CLASS_NAME[c]).filter(Boolean);
+	return cls.length ? `${line} ${cls.join(", ")} only.` : line;
+}
+const otherLists = { dungeons: new Map(), elsewhere: new Map() }; // list name -> { gear: [entry], recipes: [entry] }
+const otherStats = { items: 0, onTab: 0, onOtherTab: 0, classic: 0 };
+const otherSeen = new Set();
+for (const it of attOther) {
+	if (it.head === "TIER_ZERO_POINT_FIVE_SETS") continue;
+	if (!(it.own || it.id >= 200000)) { if (it.added) otherStats.classic++; continue; }
+	const row = items.get(it.id);
+	if (!row || !row.name) continue;
+	const mount = row.cls === 15 && row.sub === 5;
+	if (!(((row.cls === 2 || row.cls === 4 || mount) && row.quality >= 3) || (row.cls === 9 && row.quality >= 2))) continue;
+	if (onOtherTabs.has(it.id)) { otherStats.onOtherTab++; continue; }
+	const dungeon = it.folder === "dungeons & raids" && it.inst > 0;
+	const where = dungeon ? otherNames.get("instanceroot:" + it.inst) || titleCase(it.file) : fileTitle(it.file);
+	const key = (dungeon ? "d:" : "e:") + where + ":" + it.id;
+	if (otherSeen.has(key)) continue;
+	otherSeen.add(key);
+	const line = otherLine(it, where);
+	if (tips.has(it.id)) {
+		if (!tips.get(it.id).split("\n").includes(line)) tips.set(it.id, tips.get(it.id) + "\n" + line);
+		if (listed.has(it.id)) otherStats.onTab++;
+	} else {
+		tips.set(it.id, line + "\nAdded in Forever.");
+		names.set(it.id, String(row.quality) + row.name);
+	}
+	const inf = info(it.id);
+	const side = it.side || faction(inf.race);
+	const isRecipe = row.cls === 9;
+	const ent = { id: it.id, q: row.quality, key: isRecipe ? inf.skill : inf.req, text: `${isRecipe ? (inf.skill > 0 ? "Skill " + inf.skill : "") : inf.req > 0 ? inf.req : ""}${side ? ":" + side : ""}`, name: row.name };
+	const lists = otherLists[dungeon ? "dungeons" : "elsewhere"];
+	if (!lists.has(where)) lists.set(where, { gear: [], recipes: [] });
+	lists.get(where)[isRecipe ? "recipes" : "gear"].push(ent);
+	otherStats.items++;
 }
 
 const sortEnts = (a) => a.sort((x, y) => y.q - x.q || y.key - x.key || x.name.localeCompare(y.name) || x.id - y.id);
@@ -338,11 +409,25 @@ for (const cont of [...zoneLists.keys()].sort((a, b) => contRank(a) - contRank(b
 		if (zr.length) zl.push({ name: zone + " Recipes", items: str(zr), n: zr.length });
 	}
 }
+// Dungeons' and the other files' lists, by name, each with its recipes after it.
+const otherGroup = (lists) => {
+	const out = [];
+	for (const name of [...lists.keys()].sort()) {
+		const { gear: g, recipes: r } = lists.get(name);
+		if (g.length) out.push({ name, items: str(g), n: g.length });
+		if (r.length) out.push({ name: name + " Recipes", items: str(r), n: r.length });
+	}
+	return out;
+};
+const dl = otherGroup(otherLists.dungeons), el = otherGroup(otherLists.elsewhere);
+const otherTotal = (prefix) => new Set([...otherSeen].filter((k) => k.startsWith(prefix)).map((k) => k.slice(k.lastIndexOf(":") + 1))).size;
 const zoneTotal = new Set([...zoneSeen].map((k) => k.slice(k.lastIndexOf(":") + 1))).size;
 const wl = [...wideLists.keys()].sort((a, b) => (a === "Other Items") - (b === "Other Items") || a.localeCompare(b)).map((k) => ({ name: k, items: str(wideLists.get(k)), n: wideLists.get(k).length }));
-if (fl.length || zl.length || wl.length) groups.push({ head: "Forever" });
+if (fl.length || zl.length || dl.length || el.length || wl.length) groups.push({ head: "Forever" });
 if (fl.length) groups.push({ name: "Added In Forever", right: String(fl.reduce((s, l) => s + l.n, 0)), tip: "World drops Forever added, from AllTheThings' list of what the build added.", lists: fl });
 if (zl.length) groups.push({ name: "Added To Zones", right: String(zoneTotal), tip: "What Forever added to each zone: rares' new drops, quest rewards and trades, from AllTheThings' zone lists. Rare and epic items and recipes only. Hover one for where it comes from.", lists: zl });
+if (dl.length) groups.push({ name: "Added To Dungeons", right: String(otherTotal("d:")), tip: "What Forever added to each dungeon that no boss list has: quest rewards above all, from AllTheThings' dungeon lists. Rare and epic items and recipes only. The bosses' drops are on the Dungeons tab. Hover one for where it comes from.", lists: dl });
+if (el.length) groups.push({ name: "Added Elsewhere", right: String(otherTotal("e:")), tip: "What Forever added outside the zones and dungeons: the Undermine Trader, library books, holidays, battlegrounds and more, from AllTheThings' lists. Rare and epic items and recipes only, none another tab lists. Hover one for where it comes from.", lists: el });
 if (wl.length) groups.push({ name: "Seen In Several Dungeons", right: String(wl.reduce((s, l) => s + l.n, 0)), tip: "Items Forever added that ForeverDB saw drop in 3 or more dungeons, and that AllTheThings puts on no boss: world drops, not boss drops. Hover one for the count.", lists: wl });
 if (!groups.some((g) => g.lists && g.name.startsWith("Level"))) throw new Error("no gear band");
 
@@ -376,7 +461,7 @@ L.push('\ttitle = "World Drops",');
 L.push('\tcol = "Level",');
 L.push('\tcolTip = "The level you must be to use it. A recipe shows the skill it needs.",');
 L.push('\tsearch = "Search world drops",');
-L.push('\tnote = "Rare and epic items, and recipes, any creature can drop, and what Forever added to each zone. Hover one for where it comes from.",');
+L.push('\tnote = "Rare and epic items, and recipes, any creature can drop, and what Forever added to the zones, dungeons and elsewhere. Hover one for where it comes from.",');
 L.push("\tcredits = {");
 L.push('\t\t"World drop pools and creature levels: CMaNGOS classic-db (GPL-3.0).",');
 L.push('\t\t"World drop list, the items Forever added and what it added to each zone: AllTheThings (MIT License).",');
@@ -407,4 +492,5 @@ console.log(`${listed.size} items: ${stats.gear} gear in ${groups.filter((g) => 
 console.log(`pools: ${pools.size} blue and purple (${green} uncommon or lower left out), ${range.size} items; ${creaturesUsing} creatures use them; ${poolsOutsideNames} pools have creatures more than 3 levels outside the name's range`);
 console.log(`recipe and book pools: ${rough.size}, ${roughRange.size} items; ATT's list: ${att.size} items; Forever ids 250000+ with no ATT stamp: ${unstamped}; drops all over Azeroth: ${allOver.size}`);
 console.log(`zones: ${attZones.length} files, ${zoneTotal} items Forever added (${zoneStats.items} zone rows, ${zoneStats.onTab} already on the tab), ${zoneStats.notInGame} not in Forever's Item table`);
+console.log(`dungeons and elsewhere: ${otherTotal("d:")} items in ${dl.length} dungeon lists, ${otherTotal("e:")} in ${el.length} other lists; skipped ${otherStats.onOtherTab} another tab lists, ${otherStats.classic} classic items under a Forever stamp`);
 console.log(`gear with no level (put in Level 1-9): ${stats.noLevel.join(", ") || "none"}`);

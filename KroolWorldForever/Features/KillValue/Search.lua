@@ -87,6 +87,7 @@ local built
 local direct -- item -> { npc, qty, npc, qty, ... }
 local viaRef -- item -> { refId, qty, refId, qty, ... }
 local refUsers -- refId -> { npc, times, npc, times, ... }
+local added = {} -- item -> { npc, ... }: Forever's new drops (Added.lua), no chance known (0.61.0)
 local level, rank = {}, {} -- npc -> level, rank (from the info segment)
 local items -- { item, ... } every item with a drop source
 local itemName, itemHay = {}, {}
@@ -115,7 +116,16 @@ local builds = 0 -- index and name passes, for the tests (ns.SearchBuilds)
 local function BuildIndex()
 	built = true
 	builds = builds + 1
-	direct, viaRef, refUsers, items, creatures = {}, {}, {}, {}, {}
+	direct, viaRef, refUsers, items, creatures, added = {}, {}, {}, {}, {}, {}
+	for npc, s in pairs(ns.ADDED or {}) do
+		if type(npc) == "number" and type(s) == "string" then
+			for id in s:gmatch("%d+") do
+				local list = added[tonumber(id)] or {}
+				list[#list + 1] = npc
+				added[tonumber(id)] = list
+			end
+		end
+	end
 	local D = ns.Data
 	if not D then
 		return
@@ -143,6 +153,9 @@ local function BuildIndex()
 	end
 	local seen = {}
 	for item in pairs(direct) do
+		seen[item] = true
+	end
+	for item in pairs(added) do
 		seen[item] = true
 	end
 	for item, list in pairs(viaRef) do
@@ -361,7 +374,7 @@ local function Chance(q)
 end
 
 local function CreatureLabel(npc)
-	return creatureName[npc] or ("Creature " .. npc)
+	return creatureName[npc] or (ns.ADDED_NAMES and ns.ADDED_NAMES[npc]) or ("Creature " .. npc)
 end
 
 local function LevelText(npc)
@@ -413,6 +426,9 @@ local function Count(item)
 	end
 	if n == 0 and lrnItem[item] then
 		n = #lrnItem[item] -- the baseline lacks it: the creatures you have seen drop it
+	end
+	if n == 0 and added[item] then
+		n = #added[item] -- Forever's new drop: the creatures AllTheThings names
 	end
 	return n
 end
@@ -631,7 +647,26 @@ local function ItemPage(item)
 			rows[#rows + 1] = { note = DIM .. ("and %d more creatures"):format(#mineList - ROW_CAP) .. "|r" }
 		end
 	end
-	if #ownList == 0 and #worldList == 0 and #mineList == 0 and indexed then
+	-- Forever's new drops on these creatures (Added.lua, from AllTheThings): no chance is known.
+	local fresh = {}
+	for _, npc in ipairs(added[item] or {}) do
+		if own[npc] == nil and world[npc] == nil and mine[npc] == nil then
+			fresh[#fresh + 1] = npc
+		end
+	end
+	if #fresh > 0 then
+		rows[#rows + 1] = { header = "Added in Forever" }
+		for i = 1, math.min(#fresh, ROW_CAP) do
+			local row = CreatureRow(fresh[i], 0, true, item)
+			local lt = LevelText(fresh[i])
+			row.right = (lt ~= "" and (DIM .. lt .. "  |r") or "") .. DIM .. "chance not known|r"
+			rows[#rows + 1] = row
+		end
+		if #fresh > ROW_CAP then
+			rows[#rows + 1] = { note = DIM .. ("and %d more creatures"):format(#fresh - ROW_CAP) .. "|r" }
+		end
+	end
+	if #ownList == 0 and #worldList == 0 and #mineList == 0 and #fresh == 0 and indexed then
 		rows[#rows + 1] = { note = DIM .. "No creature in the classic data drops it.|r" }
 	end
 	if lib then
@@ -857,6 +892,12 @@ function ns.SearchItemLoaded(item)
 	else
 		Run()
 	end
+end
+
+-- Whether the search lists this item: Loot Browser's search leaves those to it, one row an item (0.61.0).
+function ns.SearchHasItem(id)
+	Ready()
+	return ((baseItemSet and baseItemSet[id]) or lrnItem[id]) and true or false
 end
 
 -- Test seams.

@@ -141,6 +141,27 @@ do
 	local hyjal = Find("Added To Zones", "Mount Hyjal Recipes")
 	check("world: a zone's recipes have a list of their own", hyjal and Entry(hyjal, 273976) ~= nil and Entry(Find("Added To Zones", "Mount Hyjal") or {}, 273976) == nil, true)
 
+	-- What Forever added to dungeons and elsewhere (0.61.0; owner, 2026-12-20: "Do it all").
+	local bh = Find("Added To Dungeons", "Blackmaw Hold")
+	check("world: Added To Dungeons has Blackmaw Hold's quest rings", bh ~= nil and Entry(bh, 260216) ~= nil, true)
+	check("world: ...their tip names the quest and the dungeon", table.concat(ns.CatalogTips("world", 260216), " "):find('Reward from the quest "Blackmaw Reclamation" in Blackmaw Hold.', 1, true) ~= nil, true)
+	check("world: a class quest's reward says whose", table.concat(ns.CatalogTips("world", 277236), " "):find("Paladin only.", 1, true) ~= nil, true)
+	local ut = Find("Added Elsewhere", "Undermine Trader")
+	check("world: Added Elsewhere has the Undermine Trader's relics", ut ~= nil and Entry(ut, 272432) ~= nil, true)
+	check("world: ...sold by Pix Xizzix", table.concat(ns.CatalogTips("world", 272432), " "):find("Sold by Pix Xizzix.", 1, true) ~= nil, true)
+	local books = Find("Added Elsewhere", "Library Books")
+	check("world: ...and the library books' rewards", books ~= nil and Entry(books, 281637) ~= nil, true)
+	check("world: a file's name reads as a title", Find("Added Elsewhere", "Feast of the Winter Veil Recipes") ~= nil, true)
+	local t05 = false
+	for _, g in ipairs(d.groups) do
+		if g.name == "Added To Dungeons" or g.name == "Added Elsewhere" then
+			for _, l in ipairs(g.lists) do
+				t05 = t05 or Entry(l, 226976) ~= nil
+			end
+		end
+	end
+	check("world: Tier 0.5's spec pieces are left to the Sets tab", t05, false)
+
 	-- Search finds an item by name.
 	local _, items = ns.CatalogFind("world", { "destiny" }, 50)
 	check("world: search finds Destiny", #items >= 1 and items[1].e.id == 647, true)

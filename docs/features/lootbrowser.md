@@ -30,7 +30,10 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
   Summit and Onyxia's Lair) are filed last under "Not Open Yet", dimmed, and say so in every tooltip. Catalogs mark a
   group or list `closed` and an item `x` the same way.
 - **Hub search**: an item, a boss or a dungeon by name. Pages: `i:<item>`, `b:<map>:<id>` (id: a
-  creature id, `go<entry>` for a chest, `trash`, `zone`; stable across builds), `m:<map>`.
+  creature id, `go<entry>` for a chest, `trash`, `zone`; stable across builds), `m:<map>`. Since 0.61.0 it also
+  lists the other tabs' items by name (`CatalogItems`, up to 8 a tab; owner, 2026-12-20, after "i dont see malignant
+  root anywhere"), each opening the window on its list. An item a dungeon row lists, or Kill Value's search lists
+  (`SearchHasItem`), is left to that row: one row an item.
 - The footer says "Forever-measured chances where there are enough kills, else Classic data."; its
   tooltip lists the sources' credits.
 

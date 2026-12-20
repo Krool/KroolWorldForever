@@ -24,8 +24,8 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
   - **Crafting:** what each profession makes, every enchant by the slot it goes on with what it does, and how each recipe is learned and what it uses.
   - **Factions:** what each reputation's vendors sell, by standing.
   - **PvP:** battleground reputation gear, gear bought with Marks of Honor, and rank gear.
-  - **Sets:** every item set, its bonuses, and where each piece comes from.
-  - **World Drops:** gear by level, recipes, and what Forever added, zone by zone.
+  - **Sets:** every item set, its bonuses, and where each piece comes from, with Forever's Tier 0.5 spec pieces and the quests that give them.
+  - **World Drops:** gear by level, recipes, and what Forever added, zone by zone, to dungeons' quests, and elsewhere (the Undermine Trader, library books, holidays).
   - **Upgrades:** pick a slot and a level range, such as your next 3 levels, and it lists the items that beat what you wear, best first, with where each comes from. It weighs stats by the ones you choose, the ones it reads from your gear, or your spec's stat weights (your spec is the talent tree with the most points; weights from [WoWSims](https://wowsims.com/forever)). Click one a boss drops to open that boss.
   - **Wishlist:** Alt-click any item in the window to put it on your wishlist (a star marks it, and the bosses that drop it), and again to take it off. The tab lists your wishlist by the dungeon or raid that drops each item, with the chance. Each character keeps its own, and your other characters' lists are there too.
 - Every item tooltip, in your bags, chat links and the auction house, says where the item drops: the bosses, trash and zones, with the chance, and for gear its quests, vendors and other sources. Hold Shift for more than three. It also says whose wishlist the item is on. A setting turns the drop lines off.

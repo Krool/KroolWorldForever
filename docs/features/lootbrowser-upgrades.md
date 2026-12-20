@@ -300,7 +300,16 @@ read as text, never run:
   only when the item has nothing better (a quest, vendor, recipe, boss, reputation, PvP, container or
   object); the same creature already listed gains ATT's zone and rare mark instead of a second line. It
   reads "Drops from Fernfeather (rare) in Zephras Isle" (the zone from `C_Map.GetMapInfo`), as every
-  creature source now does.
+  creature source now does. A rare drop with Forever's id (250000 and up) counts without the stamp (0.61.0: Razza's Heart).
+- AllTheThings' Forever additions (0.61.0; owner, 2026-12-20, "Do it all", after a sweep found 108 such items
+  on no list): the quest rewards, vendors' wares, trades, objects' items and zone drops of the zone files
+  (readAttZones) and of the dungeon, expansion feature, holiday, PvP, secrets and character folders
+  (readAttForever), for an item stamped ADDED_1_60_1 (on it or above it) or with Forever's ids. "Quest: Blackmaw
+  Reclamation", "Vendor: Pix Xizzix", "Vendor: Rethiel the Greenwarden, for Rotheap Innards" (a trade names what it
+  takes), "Drops from creatures in Zephras Isle" (a zone drop no creature is named for). A quest ForeverDB or
+  classic-db already gives is not repeated. A quest ATT files under one class (`cl(PALADIN)`, Tier 0.5's) limits the
+  reward to that class, ForeverDB's copy of the quest too: Tier 0.5's spec pieces were open to every class before.
+  2,366 items, 1,260 of them upgrade gear; the record count went from 6,829 to 7,028.
 
 Left out: content Forever has not opened (common.js `CLOSED_MAPS`, `CLOSED_NPCS`, a `closed = true` in
 Data.lua or a catalog, an `x` item flag; and the Zandalar Tribe and Brood of Nozdormu, whose standing comes

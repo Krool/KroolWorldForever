@@ -5,8 +5,8 @@
 //   Raids.lua, what ForeverDB players' addons recorded in WoW Forever and what the Forever client says.
 //   Credit: "Data from ForeverDB.net (https://foreverdb.net)".
 // - Efficient Games' EG Link output (CC BY 4.0): data/wowf/<build>/encounters.json.
-// - AllTheThings' Forever database (MIT): .contrib/.db/forever/dungeons & raids/*.lua, world drops/world drops.lua and
-//   two expansion features files (waylaid crates.lua, craftsman's writs.lua).
+// - AllTheThings' Forever database (MIT): .contrib/.db/forever/dungeons & raids/*.lua, world drops/world drops.lua, the
+//   zone files, and the dungeon, expansion feature, holiday, PvP, secrets and character folders (readAttForever).
 // All three are downloaded by hand into tools/lootbrowser-data/cache/ (git-ignored); see docs/features/lootbrowser.md.
 "use strict";
 const fs = require("fs");
@@ -256,11 +256,22 @@ function readAttWorld(dir) {
   return out;
 }
 
+// An item's provider = { "n", id } (who trades it: Rethiel the Greenwarden's Malignant Root) and the first item its
+// cost = { { "i", id, n } } asks (Rotheap Innards), 0 for none.
+const providerOf = (m) => {
+  const p = m && m.provider && m.provider.arr;
+  return p && p[0] === "n" && typeof p[1] === "number" ? p[1] : 0;
+};
+const costItemOf = (m) => {
+  for (const c of (m && m.cost && m.cost.arr) || []) if (c && c.arr && c.arr[0] === "i" && typeof c.arr[1] === "number") return c.arr[1];
+  return 0;
+};
+
 // ATT's zone files ("zones/<continent>/<zone>.lua", and Zephras Isle's at the top) -> { zones, names }:
 //   zones: [{ file (its name, no .lua), map (UiMap id, 0 when ATT names it by a constant maps.lua lacks, such as
 //     DEEPRUN_TRAM, or by its continent alone, as Timbermaw Hold), continent (UiMap id, 0 for none), items: [{ id, added,
 //     npc, rare (under RARES), vendor (under VENDORS: sold, even where ATT has no cost yet), zoneDrop (under ZONE_DROPS), quest, object, cost,
-//     desc, coord ([x, y, spots] or null) }] }]: every item in the zone with what gives it, read from where ATT files it: the nearest creature
+//     desc, coord ([x, y, spots] or null), provider (an NPC that trades it), costItem (what it costs) }] }]: every item in the zone with what gives it, read from where ATT files it: the nearest creature
 //     (n(id)) and whether it sits under the RARES header, the nearest quest (q(id): a reward) or object (o(id)), the
 //     item's own description and cost, and the coordinates of the item or its creature.
 //     added: stamped TIMELINE.ADDED_1_60_1 on the item or a node above it.
@@ -327,7 +338,7 @@ function readAttZones(dir) {
           id: v.args[0], added: c.added, npc: c.npc || (m && typeof m.cr === "number" ? m.cr : 0), rare: !!c.rare && !c.quest,
           vendor: !!c.vendor && !c.quest, zoneDrop: !!c.zoneDrop && !c.quest,
           quest: c.quest || 0, object: c.object || 0, cost: !!(m && m.cost), desc: m && typeof m.description === "string" ? m.description : "",
-          coord: coordOf(m) || c.coord || null,
+          coord: coordOf(m) || c.coord || null, provider: providerOf(m), costItem: costItemOf(m),
         });
       }
       for (const a of v.args) walk(a, c);
@@ -337,6 +348,127 @@ function readAttZones(dir) {
   }
   if (zones.length < 40) throw new Error("ATT: only " + zones.length + " zone files read");
   return { zones, names };
+}
+
+// What Forever added outside the zone files (0.61.0; owner, 2026-12-20: "Do it all" after the sweep of what Loot Browser
+// missed): ATT's dungeon, expansion feature, holiday, PvP, secrets and character folders. -> { items, names }:
+//   items: [{ id, added (stamped TIMELINE.ADDED_1_60_1 on the item or a node above it: a battleground or a vendor Forever
+//     brought back stamps its classic items too), own (stamped on the item itself), folder ("dungeons & raids"),
+//     file (its name, no .lua), inst (instanceroot's id, 0 outside one), head (the first header constant under the file's
+//     root: QUESTS, VENDORS, UNDERMINE_TRADER, TIER_ZERO_POINT_FIVE_SETS), npc, rare, vendor, quest (q(id), or the
+//     Alliance quest of an allianceQuestData/hordeQuestData pair), questH (that pair's Horde quest), object, bundle (the
+//     item a choice of items sits in: "Feline Boots, Legs, and Shoulders Set"), classes (["DRUID"]: cl() or a classes
+//     field), side ("a", "h" or ""), lvl (the nearest lvl field), cost (the item or its quest asks one), desc, coord,
+//     provider, costItem (as readAttZones') }]
+//   names: Map("n:id" | "q:id" | "o:id" | "i:id" | "instanceroot:id" -> ATT's comment after it; "<...>" titles and a
+//     trailing "[A]", "(H)", "[Alliance]" dropped).
+//   skipped: the files left unread (Darkmoon Faire's).
+// A node stamped REMOVED, or CREATED but not ADDED, is skipped with all under it; luatext drops comments, so ATT's
+// commented-out content never reaches here.
+const ATT_FOLDERS = ["dungeons & raids", "expansion features", "holidays", "pvp", "secrets", "character"];
+function readAttForever(dir) {
+  const files = [];
+  const walkDir = (d, folder) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.name.startsWith(".")) continue;
+      if (e.isDirectory()) walkDir(path.join(d, e.name), folder);
+      else if (e.name.endsWith(".lua")) files.push({ p: path.join(d, e.name), folder });
+    }
+  };
+  for (const f of ATT_FOLDERS) walkDir(path.join(dir, f), f);
+  const items = [], names = new Map(), skipped = [];
+  const timeline = (m) => ((m && m.timeline && m.timeline.arr) || []).map(idOf);
+  const gone = (m) => {
+    const t = timeline(m);
+    return t.some((x) => /REMOVED_/.test(x)) || (t.some((x) => /CREATED_/.test(x)) && !t.some((x) => ADDED.test(x)));
+  };
+  const tableOf = (v) => [...v.args].reverse().find((a) => a && (a.map || a.arr));
+  const coordOf = (m) => {
+    const many = m && m.coords && m.coords.arr;
+    const c = (m && m.coord && m.coord.arr) || (many && many[0] && many[0].arr);
+    return c && typeof c[0] === "number" && typeof c[1] === "number" ? [c[0], c[1], many ? many.length : 1] : null;
+  };
+  const sideOf = (m) => {
+    const r = idOf(m && m.races);
+    return /^ALLIANCE/.test(r) ? "a" : /^HORDE/.test(r) ? "h" : "";
+  };
+  // A table's own fields over the context it sits in.
+  const fields = (m, c) => {
+    if (!m) return c;
+    const out = { ...c, added: c.added || timeline(m).some((x) => ADDED.test(x)) };
+    const cls = ((m.classes && m.classes.arr) || []).map(idOf).filter(Boolean);
+    if (cls.length) out.classes = cls;
+    if (sideOf(m)) out.side = sideOf(m);
+    if (typeof m.lvl === "number") out.lvl = m.lvl;
+    if (coordOf(m)) out.coord = coordOf(m);
+    return out;
+  };
+  const clean = (s) => s.replace(/\s*<.*$/, "").replace(/\s*\(\d+\/\d+\)\s*$/, "").replace(/\s*(\[(A|H|Alliance|Horde)\]|\((A|H|Alliance|Horde)\))\s*$/, "").trim();
+  for (const { p: file, folder } of files) {
+    const text = read(file);
+    for (const m of text.matchAll(/\b(n|q|o|i|instanceroot)\((\d+)\s*\)?\s*,?[ \t]*\{?[ \t]*--[ \t]*([^\r\n]*)/g)) {
+      if (!names.has(m[1] + ":" + m[2])) names.set(m[1] + ":" + m[2], clean(m[3]));
+    }
+    const base = path.basename(file, ".lua");
+    const walk = (v, c) => {
+      if (!v || typeof v !== "object") return;
+      if (!v.fn) {
+        const m = v.map;
+        if (m && gone(m)) return;
+        let cc = c;
+        if (m && (m.allianceQuestData || m.hordeQuestData)) {
+          const qa = m.allianceQuestData && m.allianceQuestData.fn === "q" ? m.allianceQuestData.args[0] : 0;
+          const qh = m.hordeQuestData && m.hordeQuestData.fn === "q" ? m.hordeQuestData.args[0] : 0;
+          cc = fields(m, { ...c, quest: qa || qh, questH: qa ? qh : 0, npc: 0, object: 0, vendor: false, rare: false, cost: !!m.cost });
+          for (const [k, x] of Object.entries(m)) if (k !== "allianceQuestData" && k !== "hordeQuestData") walk(x, cc);
+          for (const x of v.arr || []) walk(x, cc);
+          return;
+        }
+        for (const x of v.arr || []) walk(x, c);
+        if (m) for (const x of Object.values(m)) walk(x, c);
+        return;
+      }
+      const t = tableOf(v);
+      const m = t && t.map;
+      if (gone(m)) return;
+      const a0 = v.args[0];
+      let c2 = c;
+      if (v.fn === "instanceroot" && typeof a0 === "number") c2 = { ...c, inst: a0 };
+      else if (v.fn === "cl") c2 = { ...c, classes: [idOf(a0)] };
+      else if (v.fn === "n" && typeof a0 === "number") c2 = { ...c, npc: a0, quest: 0, questH: 0, object: 0 };
+      else if (v.fn === "n" && idOf(a0)) {
+        const h = idOf(a0);
+        const known = { RARES: "rare", VENDORS: "vendor", ZONE_DROPS: "zoneDrop", QUESTS: "" };
+        c2 = { ...c, head: c.head || h };
+        if (h in known) c2 = { ...c2, rare: false, vendor: false, zoneDrop: false, ...(known[h] ? { [known[h]]: true } : {}) };
+      } else if (v.fn === "q" && typeof a0 === "number") c2 = { ...c, quest: a0, questH: 0, npc: 0, object: 0, rare: false, vendor: false, zoneDrop: false, cost: !!(m && m.cost) };
+      else if (v.fn === "o" && typeof a0 === "number") c2 = { ...c, object: a0, npc: 0, quest: 0, questH: 0 };
+      c2 = fields(m, c2);
+      if (v.fn === "i" && typeof a0 === "number") {
+        items.push({
+          id: a0, added: c2.added, own: timeline(m).some((x) => ADDED.test(x)), folder, file: base, inst: c2.inst || 0, head: c2.head || "", npc: c2.npc || (m && typeof m.cr === "number" ? m.cr : 0),
+          rare: !!c2.rare && !c2.quest, vendor: !!c2.vendor && !c2.quest, zoneDrop: !!c2.zoneDrop && !c2.quest, quest: c2.quest || 0, questH: c2.questH || 0,
+          object: c2.object || 0, bundle: c.bundle || 0, classes: c2.classes || [], side: c2.side || "", lvl: c2.lvl || 0,
+          cost: !!(m && m.cost) || !!c2.cost, desc: m && typeof m.description === "string" ? m.description : "", coord: c2.coord || null,
+          provider: providerOf(m), costItem: costItemOf(m),
+        });
+        c2 = { ...c2, bundle: a0 };
+      }
+      for (const x of v.args) walk(x, c2);
+    };
+    // Darkmoon Faire's file builds Lua code in strings (its reputation tiers), which luatext does not read: its rewards
+    // are tickets' and on the Factions tab. Any other file the reader cannot parse is an error.
+    let tree;
+    try {
+      tree = parse(text);
+    } catch (e) {
+      if (folder === "holidays" && base === "darkmoon faire") { skipped.push(base); continue; }
+      throw new Error(`ATT ${folder}/${base}.lua: ${e.message}`);
+    }
+    walk({ arr: tree }, { added: false, inst: 0, head: "", npc: 0, rare: false, vendor: false, zoneDrop: false, quest: 0, questH: 0, object: 0, bundle: 0, classes: [], side: "", lvl: 0, cost: false, coord: null });
+  }
+  if (items.length < 1000) throw new Error("ATT's other folders: only " + items.length + " items read");
+  return { items, names, skipped };
 }
 
 // Forever's drops ATT says come from creatures all over Azeroth ("expansion features"): "Waylaid Crates drop from
@@ -390,4 +522,4 @@ function attPlaced(att) {
 // more is a world drop, not a boss drop (the Scroll of Imbue drops, Forever's Plans and Patterns).
 const SEEN_WIDE = 3;
 
-module.exports = { readForeverDB, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, fdbSeenIn, attPlaced, SEEN_WIDE };
+module.exports = { readForeverDB, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, readAttForever, fdbSeenIn, attPlaced, SEEN_WIDE };

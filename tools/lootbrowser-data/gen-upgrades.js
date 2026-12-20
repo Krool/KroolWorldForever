@@ -24,7 +24,9 @@
 // - Loot Browser's own Data.lua (boss and rare drops) and its catalog tabs (TabCrafting, TabFactions, TabPvP,
 //   TabWorld): sources GearSources lacks.
 // - AllTheThings' zone files (MIT, cache/att/zones): gear its outdoor creatures drop, rares above all, for items in
-//   Forever's ItemSparse or that ATT says Forever added, when they have no better source.
+//   Forever's ItemSparse or that ATT says Forever added, when they have no better source. And what Forever added
+//   (0.61.0): quest rewards, vendors' wares and trades in the zone files and in the dungeon, expansion feature,
+//   holiday, PvP, secrets and character folders.
 // - cmangos classic-db: quest rewards GearSources lacks (only items Forever's ItemSparse has), each quest's
 //   class and faction limit and zone, vendors' factions.
 //
@@ -544,9 +546,9 @@ const rankGear = new Set(); // classic honor rank gear the PvP tab lists
   }
   for (const e of catalog("TabWorld.lua")) {
     if (e.gclosed || e.lclosed || e.flags.includes("x") || e.head === "Recipes And More") continue;
-    // Added To Zones (0.60.0) is vendors', quests' and rares' items as well as drops: not world drops. The zone files
-    // give Upgrades its outdoor creatures' drops directly (attDrops, below).
-    if (e.group === "Added To Zones") continue;
+    // Added To Zones (0.60.0), Added To Dungeons and Added Elsewhere (0.61.0) are vendors', quests' and rares' items as
+    // well as drops: not world drops. ATT's files give Upgrades those sources directly (attDrops and attForever, below).
+    if (e.group === "Added To Zones" || e.group === "Added To Dungeons" || e.group === "Added Elsewhere") continue;
     tabAdd(e.id, { kind: "w", side: "", text: "", map: 0, pct: 0 });
   }
   catalog("TabSets.lua"); // its names only: a set piece's source is its boss, vendor or recipe, read above
@@ -683,8 +685,59 @@ for (const [qid, q] of quests) {
   }
 }
 
+// ATT's Forever additions (0.61.0; owner, 2026-12-20, "Do it all", after 108 such items were found on no list): the
+// quest rewards, vendors' wares, objects' and zone drops of the zone files (readAttZones) and of the dungeon, expansion
+// feature, holiday, PvP, secrets and character folders (readAttForever), for an item stamped as added in Forever (on it
+// or a node above it, so a battleground Forever brought back counts) or with Forever's ids. Creatures' drops come from
+// attDrops above. A quest that names its class (Tier 0.5's, cl(PALADIN)) limits
+// the reward to it, ForeverDB's copy of the quest too.
+const CLASS_BIT = { WARRIOR: 1, PALADIN: 2, HUNTER: 4, ROGUE: 8, PRIEST: 16, SHAMAN: 64, MAGE: 128, WARLOCK: 256, DRUID: 1024 };
+const attForever = new Map(); // item -> [ source ]
+const attQuestClasses = new Map(); // quest -> class mask
+const attForeverStats = { items: 0, sources: 0, zone: 0, other: 0 };
+{
+  const S = require("./sources");
+  const ATT = path.join(SRC, "att");
+  const { zones, names: zn } = S.readAttZones(ATT);
+  const { items: other, names: on } = S.readAttForever(ATT);
+  const nameOf = (k) => on.get(k) || zn.get(k) || "";
+  const questTitle = (q) => (qfQuests.get(q) || {}).title || (qqQuests.get(q) || {}).title || nameOf("q:" + q);
+  const add = (id, s) => {
+    const arr = attForever.get(id) || [];
+    if (arr.some((x) => x.kind === s.kind && x.side === s.side && (s.quest ? x.quest === s.quest : x.text === s.text))) return;
+    if (!arr.length) attForeverStats.items++;
+    attForeverStats.sources++;
+    arr.push(s);
+    attForever.set(id, arr);
+  };
+  const one = (it, map, where) => {
+    if (!(it.added || it.id >= 250000)) return;
+    const mask = (it.classes || []).reduce((m, c) => m | (CLASS_BIT[c] || 0), 0);
+    if (it.quest) {
+      for (const [q, side] of it.questH ? [[it.quest, "a"], [it.questH, "h"]] : [[it.quest, it.side || ""]]) {
+        if (mask) attQuestClasses.set(q, mask);
+        add(it.id, { kind: "q", side, text: questTitle(q), map: 0, pct: 0, quest: q, min: it.lvl || 0, classes: mask, att: true });
+      }
+    } else if (it.provider || it.vendor || (it.npc && it.cost)) {
+      // A trade (Malignant Root for Rotheap Innards) or a vendor's ware; "for <item>" when it costs an item, not gold.
+      const npc = it.provider || it.npc;
+      const who = nameOf("n:" + npc) || npcNames.get(npc) || "";
+      const pay = it.costItem && items.get(it.costItem) && items.get(it.costItem).name;
+      add(it.id, { kind: "V", side: it.side || "", text: who && pay ? `${who}, for ${pay}` : who, map, pct: 0, npc, att: true });
+    } else if (it.object) {
+      add(it.id, { kind: "o", side: it.side || "", text: nameOf("o:" + it.object), map: 0, pct: 0, att: true });
+    } else if (it.zoneDrop && !it.npc && map) {
+      add(it.id, { kind: "m", side: "", text: "", map, pct: 0, npc: 0, att: true }); // "Drops from creatures in <zone>"
+    } else return;
+    attForeverStats[where]++;
+  };
+  for (const z of zones) if (!CLOSED_MAPS.has(z.map)) for (const it of z.items) one(it, z.map, "zone");
+  for (const it of other) one(it, 0, "other");
+  if (attForeverStats.items < 500) throw new Error("ATT's Forever additions not understood: " + JSON.stringify(attForeverStats));
+}
+
 // ---------------------------------------------------------------- one record per candidate
-const INV = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28]);
+const INV =new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28]);
 const ALL_MASK = 1503; // the nine classes' bits (warrior 1 ... druid 1024): a limit that lists all of them is no limit
 const ORDER = "qVcpdmRxorw";
 const record = new Map();
@@ -693,8 +746,8 @@ const instText = (map) => instName.get(map) || (inst.get(map) || [])[0] || "a du
 // An ATT creature drop counts for an item in Forever's ItemSparse, or for one ATT says Forever added (the client's
 // Item table has it; ItemSparse never has Forever's own items: the server sends them).
 const inSparse = (id) => !!(items.get(id) || {}).sparse;
-const attFor = (id) => (attDrops.get(id) || []).filter((a) => inSparse(id) || (items.has(id) && a.added));
-const ids = new Set([...gear.keys(), ...drops.keys(), ...fromTabs.keys(), ...questRewards.keys(), ...[...attDrops.keys()].filter((id) => attFor(id).length)]);
+const attFor = (id) => (attDrops.get(id) || []).filter((a) => inSparse(id) || (items.has(id) && (a.added || id >= 250000)));
+const ids = new Set([...gear.keys(), ...drops.keys(), ...fromTabs.keys(), ...questRewards.keys(), ...attForever.keys(), ...[...attDrops.keys()].filter((id) => attFor(id).length)]);
 const attExamples = [];
 for (const id of [...ids].sort((a, b) => a - b)) {
   bump("candidates");
@@ -749,7 +802,14 @@ for (const id of [...ids].sort((a, b) => a - b)) {
   // Every source, then the ones a player can use.
   let srcs = [...g.srcs, ...(drops.get(id) || []), ...(fromTabs.get(id) || [])];
   const gqs = new Set(srcs.filter((s) => s.kind === "q").map((s) => s.quest));
-  for (const s of questRewards.get(id) || []) if (!gqs.has(s.quest)) srcs.push(s);
+  for (const s of questRewards.get(id) || []) if (!gqs.has(s.quest)) srcs.push(s), gqs.add(s.quest);
+  for (const s of attForever.get(id) || []) {
+    if (s.kind === "q" && gqs.has(s.quest)) continue;
+    if (s.kind === "V" && srcs.some((x) => x.kind === "V" && x.npc === s.npc)) continue;
+    srcs.push({ ...s });
+    if (s.kind === "q") gqs.add(s.quest);
+    bump("attForeverSource");
+  }
   srcs = srcs.filter((s) => {
     if (s.kind === "q") {
       const q = quests.get(s.quest);
@@ -758,6 +818,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
       if (NYI.test(s.text)) return bump("nyiQuest"), false;
       if (q && !s.side && q.side) s.side = q.side;
       if (q && q.classes) s.classes = q.classes;
+      if (!s.classes && attQuestClasses.has(s.quest)) s.classes = attQuestClasses.get(s.quest);
       if (!s.min && q) s.min = q.min;
     }
     if (s.kind === "d" && (CLOSED_MAPS.has(s.inst) || s.closed)) return bump("closedBoss"), false;
@@ -782,7 +843,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     const better = srcs.some((s) => "qVcpdrxo".includes(s.kind));
     if (better) bump("attSkippedForBetter");
     else {
-      const isNew = !gear.has(id) && !drops.has(id) && !fromTabs.has(id) && !questRewards.has(id);
+      const isNew = !gear.has(id) && !drops.has(id) && !fromTabs.has(id) && !questRewards.has(id) && !attForever.has(id);
       for (const a of attList) {
         const same = srcs.find((s) => (s.kind === "m" || s.kind === "R") && s.npc === a.npc);
         if (same) {
@@ -978,4 +1039,5 @@ console.log({
   }
   console.log("ATT zone files:", attStats, `${attDrops.size} items on creatures:`, why);
 }
+console.log("ATT Forever additions:", attForeverStats, `${[...attForever.keys()].filter((id) => record.has(id)).length} of them listed`);
 if (process.argv.includes("--att-examples")) console.log(attExamples.join("\n"));

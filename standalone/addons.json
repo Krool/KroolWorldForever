@@ -18,7 +18,7 @@
       "key": "killvalue",
       "folder": "KW_KillValue",
       "title": "KW Kill Value",
-      "notes": "Gold per kill on creature tooltips: coins plus the drop table at vendor or Auctionator prices. Enemies show their immunities. Herbs, veins and fishing pools too. A search shows what drops an item and what a creature drops.",
+      "notes": "Gold per kill on creature tooltips: coins plus the drop table at vendor or Auctionator prices. Enemies show their immunities. Herbs, veins, fishing pools and power crystals too. A search shows what drops an item and what a creature drops.",
       "iconTexture": "Interface\\Icons\\INV_Misc_Coin_02",
       "category": "Interface Enhancements",
       "features": ["KillValue"],

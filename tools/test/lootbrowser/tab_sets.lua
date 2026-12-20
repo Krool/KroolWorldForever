@@ -242,6 +242,15 @@ do
 	end
 	check("sets: no list tip with a '?', a '1 of N pieces have' or an em dash", odd, 0)
 
+	-- Forever's Tier 0.5 (0.61.0): the spec pieces Forever's quests give; classic's Dungeon Set 2 has no Forever source.
+	local sf = Find("Forever's Dungeon Set 2", "Soulforge Armor")
+	check("sets: Forever's Dungeon Set 2 has the paladin's spec pieces", sf ~= nil and Entry(sf, 226976) ~= nil and Entry(sf, 226989) ~= nil, true)
+	check("sets: ...a piece names its quest and choice", Tip(226976):find("Saving the Best for Last (in the Radiant Helm and Chestpiece choice)", 1, true) ~= nil, true)
+	check("sets: ...same-slot picks say one of several", Tip(226985):find("one of 3 to choose", 1, true) ~= nil, true)
+	check("sets: ...pieces a quest gives together say no choice", Tip(226929):find("choose", 1, true), nil)
+	check("sets: ...all nine classes", #Group("Forever's Dungeon Set 2").lists, 9)
+	check("sets: classic's Dungeon Set 2 is marked closed, and says why", Group("Dungeon Set 2").closed == true and Tip(22091):find("Forever's Dungeon Set 2", 1, true) ~= nil, true)
+
 	-- Search finds a set and a piece.
 	local found, items = ns.CatalogFind("sets", { "might" }, 50)
 	check("sets: search finds the set and its piece", #found >= 1 and #items >= 1, true)

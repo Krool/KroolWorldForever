@@ -60,6 +60,26 @@ do
 	check("...every item has a name (here or in another Loot Browser file)", nameless, 0)
 	check("...and every name here an info line", noInfo, 0)
 	check("...and nothing under uncommon", low, 0)
+
+	-- What Forever added, from AllTheThings' lists (0.61.0; owner, 2026-12-20: "Do it all" after a sweep found 108 such
+	-- items on no list): a dungeon quest's ring, the Undermine Trader's relic, a fishing prize, Tier 0.5's spec pieces.
+	local function Says(id, text)
+		for _, s in ipairs(ns.GearSources(id) or {}) do
+			if tostring(s.text):find(text, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	check("Forever's additions: Blackmaw Hold's quest ring names its quest", Says(260216, "Quest: Blackmaw Reclamation"), true)
+	check("...the Undermine Trader's relic its vendor", Says(272432, "Vendor: Pix Xizzix"), true)
+	check("...a fishing prize what it costs", Says(276272, "Vendor: Jang, for Extravagant Extravaganza Coin"), true)
+	check("...a trade its trader and what it takes", Says(282283, "Vendor: Rethiel the Greenwarden, for Rotheap Innards"), true)
+	local function Mask(id)
+		return tonumber((tostring(d.info[id] or "")):match("^%d+;%d*;%d+;%d+;(%d+);"))
+	end
+	check("...Tier 0.5's spec piece is its class's alone (paladin)", Mask(226985), 2)
+	check("...and so is ForeverDB's copy of a class quest's reward (druid)", Mask(226796), 1024)
 	local closed, rank = 0, 0
 	for _, s in ipairs(d.src) do
 		if s:find("Molten Core", 1, true) or s:find("Blackwing Lair", 1, true) or s:find("Zul'Gurub", 1, true) or s:find("Ahn'Qiraj", 1, true) or s:find("Naxxramas", 1, true) then

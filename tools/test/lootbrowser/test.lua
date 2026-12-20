@@ -1274,6 +1274,26 @@ do
 		warsong = warsong or e.name == "Warsong"
 	end
 	check("...but not the other faction's lists", warsong, false)
+	-- ...and the other tabs' items by name (0.61.0; owner, 2026-12-20: "i dont see malignant root anywhere").
+	local rootRow
+	for _, e in ipairs(ns.Search({ "malignant" })) do
+		if e.item == 282283 then
+			rootRow = e
+		end
+	end
+	check("the hub search finds an item on another tab, with its list and tab", rootRow ~= nil and plain(rootRow.text):find("Wetlands", 1, true) ~= nil and plain(rootRow.right), "World Drops")
+	if rootRow then
+		rootRow.open()
+		check("...and its row opens the window on that list", f:IsShown() and ns.CurrentTab() == "world" and ns.db.sel.world.l, "Wetlands")
+		f:Hide()
+	end
+	local kvItem = root.features.killvalue
+	check("Kill Value's search lists Destiny, a world drop", type(kvItem.SearchHasItem) == "function" and kvItem.SearchHasItem(647), true)
+	local doubled = 0
+	for _, e in ipairs(ns.Search({ "destiny" })) do
+		doubled = doubled + (e.item == 647 and 1 or 0)
+	end
+	check("...so Loot Browser's search leaves it to Kill Value's", doubled, 0)
 	local pg = ns.SearchPage("m:36")
 	pg.rows[1].open()
 	check("an instance page's Open in Loot Browser opens the window on it", ns.CurrentTab() == "dungeons" and ns.db.map, 36)

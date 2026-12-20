@@ -871,6 +871,39 @@ local function CatalogResults(out, words)
 	end
 end
 
+-- The other tabs' items by name (Malignant Root, a vendor's recipe, a faction's reward, a set piece), each opening
+-- the window on its list; up to 8 a tab. Owner, 2026-12-20, after "i dont see malignant root anywhere" (0.61.0). An
+-- item the rows above list (a dungeon's) or Kill Value's search lists is left to that row: one row an item.
+local function CatalogItems(out, words, skip)
+	local kv = KillValueLists() and root.features.killvalue or nil
+	local kvHas = kv and type(kv.SearchHasItem) == "function" and kv.SearchHasItem or nil
+	for _, key in ipairs(ns.TabKeys()) do
+		local d = key ~= "wishlist" and ns.TabData[key] or nil -- your own wishlist is not a search result
+		if type(d) == "table" and type(d.groups) == "table" then
+			local label = ns.TabLabel(key)
+			local _, found = ns.CatalogFind(key, words, 8)
+			for _, m in ipairs(found) do
+				local id = m.e.id
+				if type(id) == "number" and not skip[id] and not (kvHas and kvHas(id)) then
+					skip[id] = true
+					local lst = d.groups[m.gi].lists[m.li]
+					local gi, li = m.gi, m.li
+					out[#out + 1] = {
+						name = ns.EntryName(m.e),
+						text = ns.Colored(id) .. DIM .. ", " .. tostring(lst.name) .. "|r",
+						right = DIM .. label .. "|r",
+						icon = Icon(id),
+						item = id,
+						open = function()
+							ns.OpenAt(key, gi, li)
+						end,
+					}
+				end
+			end
+		end
+	end
+end
+
 -- A page's first row: the same thing in the window.
 local function OpenRow(key, a, b)
 	return {
@@ -901,10 +934,13 @@ function ns.Search(words)
 		end
 	end
 	CatalogResults(out, words)
+	local skip = {}
 	if KillValueLists() then
+		CatalogItems(out, words, skip)
 		return out
 	end
 	for _, it in ipairs(items) do
+		skip[it.id] = true
 		local list = ns.Drops(it.id)
 		local where = list[1]
 		local right = DIM .. ns.SourceName(where.inst, where.inst.list[where.n]) .. "|r"
@@ -913,6 +949,7 @@ function ns.Search(words)
 		end
 		out[#out + 1] = ItemEntry(it.id, right)
 	end
+	CatalogItems(out, words, skip)
 	return out
 end
 

@@ -7,7 +7,7 @@ The tab follows `Catalog.lua`'s contract (docs/features/lootbrowser.md, "Tabs").
 ## What it shows
 
 - **Left:** set categories under headers. Dungeons: Dungeon Set 1 (9 sets, level 58), Dungeon Set 2 (9, level 60),
-  Other Dungeon Sets (17). Raids: Tier 1, Tier 2, Tier 3 (9 each), Zul'Gurub (15), Ahn'Qiraj (18). PvP: Lieutenant
+  Forever's Dungeon Set 2 (9, 0.61.0), Other Dungeon Sets (17). Raids: Tier 1, Tier 2, Tier 3 (9 each), Zul'Gurub (15), Ahn'Qiraj (18). PvP: Lieutenant
   Commander and Champion (30), Field Marshal and Warlord (30), the level 60 Lieutenant Commander and Champion sets (11
   while the PvP tab still lists classic rank gear), Arathi Basin (13). Other: Forever Tier (18), Crafted Sets (15),
   Other Sets (11). The right text is the number of sets.
@@ -26,6 +26,18 @@ The tab follows `Catalog.lua`'s contract (docs/features/lootbrowser.md, "Tabs").
   window dims them and says "Not in Forever yet". Tier 1, Tier 3, Zul'Gurub and Ahn'Qiraj are closed groups; Tier 2 is
   open (Onyxia's helms), its Blackwing Lair and Ragnaros pieces marked one by one; the four Undead Slaying sets are
   closed; Spirit of Eskhandar is open (the collar is Onyxia's) with its claws and pelt marked.
+
+- **Forever's Dungeon Set 2** (0.61.0; owner, 2026-12-20, "Do it all"): Forever's upgrade quests for Dungeon Set 1
+  (An Earnest Proposition, Just Compensation, Anthion's Parting Words, Saving the Best for Last; both factions' copies)
+  give spec pieces (226xxx and 227xxx, Season of Discovery's), not classic's Dungeon Set 2. ForeverDB's set list has
+  none of them; ATT lists them in `dungeons & raids/0.5 - dungeon sets.lua` under TIER_ZERO_POINT_FIVE_SETS, each
+  under its class (`cl(PALADIN)`) and quest, most in a choice bundle ("Radiant Helm and Chestpiece Set"). One list a
+  class, named after its classic set, in slot order; the column is blank (ATT gives no required level). A piece's tip:
+  "Quest: Saving the Best for Last (in the Radiant Helm and Chestpiece choice).", "(one of 3 to choose)" for pieces a
+  quest offers in one slot (the bracers), nothing more for pieces a quest gives together (the mage's). No set bonuses
+  are known for them. Classic's Dungeon Set 2 is now closed: its pieces' only source is classic's quest (ForeverDB
+  labels it Classic data, ATT's Forever lists do not have them), and their tip says Forever's quest of that name gives
+  the spec pieces.
 
 ## Where it comes from
 

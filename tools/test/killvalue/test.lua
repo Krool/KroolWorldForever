@@ -1378,6 +1378,18 @@ do
 	TooltipCallbacks[Enum.TooltipDataType.Unit](GameTooltip, data)
 	check("same tooltip data does not duplicate lines", #GameTooltip.left, n)
 
+	-- Forever's new drops (Added.lua, 0.61.0): named under the value, not in it.
+	local realAdded = ns.ADDED
+	check("Added.lua: Forever's new drop on the Scarlet Executioner", type(realAdded) == "table" and tostring(realAdded[1841] or ""):find("284086", 1, true) ~= nil, true)
+	local before = right[1]
+	ns.ADDED = { [9000070] = "9100003" }
+	GameTooltip:Reset()
+	left, right = Hover(g)
+	check("a creature with Forever's new drops names them, chance not known", has(left, "Forever adds") and has(left, "Item9100003") and has(left, "chance not known"), true)
+	check("...and they leave the value alone", right[1], before)
+	ns.ADDED = realAdded
+	GameTooltip:Reset()
+
 	FKV.cfg.detail = 0
 	left = Hover(g)
 	check("detail 0: only the total", #left, 1)
@@ -2208,6 +2220,23 @@ do
 	local vendor = RowWith(page, "Test Vendor")
 	check("page: Questie's vendor, with its side", vendor ~= nil and Plain(vendor.right) == "Alliance", true)
 
+	-- Forever's new drops (Added.lua, 0.61.0): found by name, the page names the creature with no chance.
+	local realAdded = ns.ADDED
+	ns.ADDED = { [3] = "9800004" }
+	ItemCache[9800004] = { name = "Test Relic", quality = 3 }
+	ns.SearchReset()
+	local relic = Find(ns.Search({ "relic" }), "i:9800004")
+	check("search: Forever's new drop is found, with its creature count", relic ~= nil and Plain(relic.right), "drops from 1")
+	local rp = ns.SearchPage("i:9800004")
+	check("page: under Added in Forever", RowWith(rp, "Added in Forever") ~= nil, true)
+	local rw = RowWith(rp, "Test Worm")
+	check("page: its creature, chance not known", rw ~= nil and Plain(rw.right):find("chance not known", 1, true) ~= nil, true)
+	check("page: not said to be on no creature", RowWith(rp, "No creature in the classic data") == nil, true)
+	check("Loot Browser's search leaves the item to Kill Value's", ns.SearchHasItem(9800004), true)
+	check("...but not one Kill Value does not list", ns.SearchHasItem(9800005), false)
+	ns.ADDED = realAdded
+	ns.SearchReset()
+
 	-- the cap
 	ItemCache[2589] = { name = "Linen Cloth", quality = 1 }
 	local direct = #(ns.SearchIndex().direct[2589] or {}) / 2
@@ -2394,7 +2423,14 @@ do
 	check("a click opens its page, with Back", pane.page ~= nil and pane.page.key == "i:2592" and pane.list.back:IsShown(), true)
 	root.SetEnabled(ns, false)
 	pane.SetText("wool cloth")
-	check("Kill Value off: nothing found, and the list says it is off", #pane.results == 0 and tostring(pane.list.empty.text):find("Kill Value is off", 1, true) ~= nil, true)
+	-- Loot Browser's search may still list the item from one of its tabs (0.61.0): none of the rows is Kill Value's.
+	local kvRows = 0
+	for _, e in ipairs(pane.results) do
+		if e.F == ns then
+			kvRows = kvRows + 1
+		end
+	end
+	check("Kill Value off: none of its rows, and the search says it is off", kvRows == 0 and tostring(pane.emptyText):find("Kill Value is off", 1, true) ~= nil, true)
 	root.SetEnabled(ns, true)
 	pane.SetText("")
 	hub:Hide()

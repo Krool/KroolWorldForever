@@ -177,6 +177,17 @@ local function AddLines(tooltip, data)
 				0.7
 			)
 		end
+		-- Forever's new drops on this creature (Added.lua, from AllTheThings): named, not counted, no chance known.
+		local extra = ns.ADDED and ns.ADDED[npcId]
+		if type(extra) == "string" then
+			local list = {}
+			for id in extra:gmatch("%d+") do
+				list[#list + 1] = root.UI.ItemIcon(tonumber(id), 12) .. ItemName(tonumber(id))
+			end
+			if #list > 0 then
+				tooltip:AddLine("  Forever adds " .. table.concat(list, ", ") .. " |cff888888(chance not known)|r", 0.7, 0.7, 0.7, true)
+			end
+		end
 	end
 	AddGatherLine(tooltip, acc, cfg)
 end

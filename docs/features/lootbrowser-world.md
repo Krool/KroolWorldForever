@@ -8,7 +8,8 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
 
 - **Left:** under "Gear By Level", a band per ten required levels that has items (Levels 10-19 to 50-59 and Level 60;
   right text is the item count). Under "Recipes And More": Recipes (324, uncommon and better) and Cards And Other (33).
-  Under "Forever": Added In Forever (104), Added To Zones (473, 0.60.0) and Seen In Several Dungeons (53).
+  Under "Forever": Added In Forever (104), Added To Zones (473, 0.60.0), Added To Dungeons (64) and Added Elsewhere (51,
+  both 0.61.0), and Seen In Several Dungeons (53).
 - **Middle (a gear band):** Armor (Cloth, Leather, Mail, Plate, Shields), Weapons (One-Handed, Two-Handed, Ranged),
   Other (Cloaks, Jewelry, Off Hands, Relics, Other Gear); only the kinds the band has. Recipes: a list per profession
   (Books are the class 9 books). Added In Forever and Seen In Several Dungeons: their recipes per profession and
@@ -60,7 +61,21 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
   entered every vendor's cost yet), "Dropped by ..., a rare" (a creature, under RARES or not), "Found in ..." (an
   object), "Drops from creatures in ..." (ZONE_DROPS), with the position of the item or its creature ("one of 3
   spots" for a rare with several). Names are ATT's comments after `n(`, `q(`, `o(` and `cr =`. An item already on
-  the tab keeps its tip with the zone's line added (1 in 71427).
+  the tab keeps its tip with the zone's line added (1 in 71427). An item ATT gives a `provider` (who trades it) says
+  "Traded by ... for ..." when it has no description.
+- **Added To Dungeons** and **Added Elsewhere** (0.61.0; owner, 2026-12-20, "Do it all", after a sweep found
+  Blackmaw Hold's quest rings, the Undermine Trader's relics and the library books on no list): ATT's other folders
+  (`dungeons & raids`, `expansion features`, `holidays`, `pvp`, `secrets`, `character`, read by `sources.js`
+  readAttForever). An item counts when it carries Forever's ids (200000 and up) or an ADDED stamp of its own: a
+  battleground or vendor Forever brought back stamps the classic items under it (724 such rows left out), by the same
+  quality rule (mounts too), and when no other tab lists it (Data.lua, TabCrafting, TabFactions, TabPvP and TabSets
+  by their names tables; 1,548 left out, Tier 0.5's spec pieces among them: they are on Sets). A dungeon's items
+  (`instanceroot`, named by ATT's comment) are a list per dungeon, mostly quest rewards; the rest a list per file
+  ("Undermine Trader", "Library Books", "Feast of the Winter Veil Recipes"). The tip: "Reward from the quest
+  \"Blackmaw Reclamation\" in Blackmaw Hold.", "Sold by Pix Xizzix.", "Sold by Jang for Extravagant Extravaganza
+  Coin.", "Dropped by Ambassador Bloodrage in Razorfen Downs.", with "Paladin only." for a class quest's reward.
+  Darkmoon Faire's file builds Lua code in strings that luatext does not read: it is skipped (its rewards are
+  tickets' and on the Factions tab).
 
 ## Counts (build 1.60.1.71309)
 
@@ -70,6 +85,9 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
 Added To Zones (71427, 0.60.0): 473 items from 53 zone files, in 39 zones' lists (171 gear and other items) and 39
 recipe lists (302 recipes). By what the tip says: 220 sold by a vendor, 92 quest rewards, 156 creature drops (64 from
 rares), 3 zone drops, 1 trade. The file grew to 165 KB.
+
+Added To Dungeons and Added Elsewhere (71427, 0.61.0): 64 items in 20 dungeons' lists, 51 in 6 other lists (the
+Undermine Trader's 35 relics and belts among them). 182 KB.
 
 ## Decisions and limits
 
@@ -98,6 +116,7 @@ node tools/lootbrowser-data/gen-world.js 1.60.1.71309
 ```
 
 Needs classic-db (killvalue-data/sqlcache), the CSVs in killvalue-data's cache (UiMap for the zone names), ATT's `world drops`,
-`expansion features`, `zones` and `dungeons & raids` files, its ItemDB export and `.config/constants/maps.lua`, and
-ForeverDB's Loot.lua. It does not read Data.lua. It
-prints the counts and the pool check.
+`expansion features`, `zones`, `dungeons & raids`, `holidays`, `pvp`, `secrets` and `character` files, its ItemDB
+export and `.config/constants/maps.lua`, and ForeverDB's Loot.lua. Since 0.61.0 it reads the names tables of Data.lua and
+the Crafting, Factions, PvP and Sets tabs (what they list stays off Added To Dungeons and Added Elsewhere): run it after
+gen-sets. It prints the counts and the pool check.

@@ -9,7 +9,9 @@
 //     kind, class mask, side, level and pieces as item, slot, source index) and GearSetBonus.lua (the bonuses).
 //   - Forever's Item and ItemSparse tables (killvalue-data's CSV cache): names, quality, required level, class and
 //     race. ItemSparse's ItemSet column is checked against ForeverDB's piece lists: a named piece it adds is listed.
-//   - ATT's item export (.config/exports/ItemDB.lua, MIT): the required level of an item ItemSparse lacks.
+//   - ATT's item export (.config/exports/ItemDB.lua, MIT): the required level and slot of an item ItemSparse lacks.
+//   - ATT's Tier 0.5 file (dungeons & raids/0.5 - dungeon sets.lua, through sources.js readAttForever, 0.61.0): the spec
+//     pieces Forever's upgrade quests give, under "Forever's Dungeon Set 2".
 //   - classic-db (item_template) for the classic items ItemSparse lacks; ATT's names (common.js) for the rest.
 //     Also classic-db's world boss loot and quest rewards, for a piece no other source places.
 //   - the dungeons data (Features/LootBrowser/Data.lua) for which boss or trash drops a piece, and the PvP, Factions
@@ -85,7 +87,7 @@ for (const r of rows("item_template")) classic.set(+r[ii.entry], { cls: +r[ii.al
 const SH = items.sparseHead;
 const jReq = C.col(SH, "RequiredLevel"), jCls = C.col(SH, "AllowableClass"), jRace = C.col(SH, "AllowableRace_0"), jSet = C.col(SH, "ItemSet"), jInv = C.col(SH, "InventoryType");
 // ATT's item export: the required level (lvl) of the items it lists. Read as text, the name string taken out first.
-const attLvl = new Map();
+const attLvl = new Map(), attInv = new Map(); // ATT's required level and slot (inventoryType) of each item
 {
   const f = path.join(SRC, "att", ".config", "exports", "ItemDB.lua");
   if (!fs.existsSync(f)) throw new Error("no " + f);
@@ -94,6 +96,8 @@ const attLvl = new Map();
     if (!m) continue;
     const lv = m[2].replace(/"(?:[^"\\]|\\.)*"/g, '""').match(/\blvl=(\d+)/);
     if (lv && +lv[1] > 0) attLvl.set(+m[1], +lv[1]);
+    const inv = m[2].replace(/"(?:[^"\\]|\\.)*"/g, '""').match(/\binventoryType=(\d+)/);
+    if (inv) attInv.set(+m[1], +inv[1]);
   }
   if (attLvl.size < 1000) throw new Error("only " + attLvl.size + " levels read from ATT's ItemDB");
 }
@@ -310,7 +314,8 @@ const CLOSED_SETS = new Map([533, 534, 535, 536].map((id) => [id, "From the Scou
 const GROUPS = [
 	{ head: "Dungeons" },
 	{ key: "d1", name: "Dungeon Set 1", tip: "The level 58 class sets of Blackrock Spire, Scholomance and Stratholme." },
-	{ key: "d2", name: "Dungeon Set 2", tip: "The level 60 upgrades of Dungeon Set 1." },
+	{ key: "d2", name: "Dungeon Set 2", tip: "Classic's level 60 upgrades of Dungeon Set 1. No Forever source is known for them: Forever's upgrade quests give the spec pieces under Forever's Dungeon Set 2 instead." },
+	{ key: "d2f", name: "Forever's Dungeon Set 2", tip: "Forever's upgrades of Dungeon Set 1: four quests per class each take Dungeon Set 1 pieces and offer a choice of spec pieces. From AllTheThings' Forever lists. Hover a piece for its quest and choice." },
 	{ key: "dx", name: "Other Dungeon Sets", tip: "Other sets that drop in dungeons." },
 	{ head: "Raids" },
 	{ key: "t1", name: "Tier 1", tip: "The class sets of Molten Core." },
@@ -372,6 +377,8 @@ function sourceOf(p, s, cat, stat) {
 		else if (closedGroup) r = { text: `From ${closedGroup}.`, closed: true, from: "closed group" };
 	}
 	if (tab && r && !r.side) r.side = tab.side;
+	// Classic's Dungeon Set 2 comes from classic's quests: Forever's quests of those names give the spec pieces (0.61.0).
+	if (cat === "d2" && r && (r.from === "foreverdb" || r.from === "classic quest")) r = { ...r, text: r.text + "\nThat is classic's reward: Forever's quest of that name gives the pieces under Forever's Dungeon Set 2.", closed: true };
 	if (CLOSED_SETS.has(s.id)) r = { text: r ? r.text : CLOSED_SETS.get(s.id), closed: true, side: r && r.side, from: r ? r.from : "closed set" };
 	return r || { text: "Where it comes from is not known yet.", closed: false, from: "none" };
 }
@@ -457,6 +464,69 @@ for (const s of sets) {
 	stats.sets++;
 	stats.pieces += pieces.length;
 }
+// ---------------------------------------------------------------- Forever's Tier 0.5 (0.61.0)
+// Owner, 2026-12-20, "Do it all": Forever's upgrade quests for Dungeon Set 1 (An Earnest Proposition, Just Compensation,
+// Anthion's Parting Words, Saving the Best for Last, both factions' copies) give a choice of spec pieces (226xxx and
+// 227xxx), not classic's Dungeon Set 2. ATT lists them in "dungeons & raids/0.5 - dungeon sets.lua" (TIER_ZERO_POINT_FIVE_SETS),
+// each under its class and quest, most in a choice of set ("Radiant Helm and Chestpiece Set"); ForeverDB's set list
+// has none. One list per class, named after its classic set, in slot order.
+{
+	const S = require("./sources");
+	const { items: attItems, names: attNames } = S.readAttForever(path.join(SRC, "att"));
+	const CLASS_BIT = { WARRIOR: 1, PALADIN: 2, HUNTER: 4, ROGUE: 8, PRIEST: 16, SHAMAN: 64, MAGE: 128, WARLOCK: 256, DRUID: 1024 };
+	const byClass = new Map(); // bit -> Map(item -> { quests: Set(title), bundle })
+	// bit + quest title (+ slot for a piece outside a bundle) -> Set(the choices): a quest with several bundles offers one
+	// of them; pieces outside a bundle are all given (Sorcerer's Sandals, Leggings and Mantle) unless they share a slot
+	// (Soulforge Wristguards, Bindings or Bracers: one of 3).
+	const options = new Map();
+	const invOf = (id) => (items.get(id) && items.get(id).sparse ? +items.get(id).sparse[jInv] : attInv.get(id));
+	for (const it of attItems) {
+		if (it.head !== "TIER_ZERO_POINT_FIVE_SETS" || !it.quest) continue;
+		const row = items.get(it.id);
+		if (!row || !row.name || !(row.cls === 2 || row.cls === 4)) continue; // the choice bundles (class 15) are not pieces
+		if (!it.classes.length) continue; // the questline's own rewards (Beads of Ogre Might): no class, not a piece
+		const bit = CLASS_BIT[it.classes[0]];
+		if (!bit || it.classes.length !== 1) throw new Error(`Tier 0.5 piece ${it.id} has classes ${it.classes.join(",")}`);
+		if (!byClass.has(bit)) byClass.set(bit, new Map());
+		const m = byClass.get(bit);
+		if (!m.has(it.id)) m.set(it.id, { quests: new Set(), bundle: "" });
+		const e = m.get(it.id);
+		const title = attNames.get("q:" + it.quest);
+		if (!title) throw new Error("no name for Tier 0.5 quest " + it.quest);
+		e.quests.add(title);
+		if (it.bundle) e.bundle = attNames.get("i:" + it.bundle) || (items.get(it.bundle) || {}).name || "";
+		const ok = bit + ":" + title + (it.bundle ? "" : ":" + SLOT[invOf(it.id)]);
+		if (!options.has(ok)) options.set(ok, new Set());
+		options.get(ok).add(it.bundle ? "b" + it.bundle : "i" + it.id);
+	}
+	// "Radiant Helm and Chestpiece Set" -> "Radiant"
+	const setWord = (b) => b.replace(/ (Helm|Boots|Gloves|Belt|Bracers)\b.*$/, "");
+	if (byClass.size !== 9) throw new Error(`Tier 0.5: ${byClass.size} classes in ATT's list, not 9`);
+	const d2 = byGroup.get("d2").sets;
+	for (const [bit, m] of byClass) {
+		const classic = d2.find((x) => classRank(bit) === x.rank);
+		if (!classic) throw new Error("no Dungeon Set 2 for class " + bit);
+		const pieces = [...m].map(([id, e]) => {
+			const it = items.get(id);
+			const inv = invOf(id);
+			const slot = slotOf(inv, { name: classic.name }, id);
+			const n = Math.max(...[...e.quests].map((t) => options.get(bit + ":" + t + (e.bundle ? "" : ":" + slot)).size));
+			const choice = e.bundle && n > 1 ? ` (in the ${e.bundle.replace(/ Set$/, "")} choice)` : !e.bundle && n > 1 ? ` (one of ${n} to choose)` : "";
+			names.set(id, String(it.quality) + it.name);
+			tips.set(id, `Quest: ${andList([...e.quests], "or")}${choice}.\n${classNames(bit).join(", ")} only.`);
+			return { id, slot, req: info(id).req };
+		});
+		pieces.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot) || a.id - b.id);
+		const choices = [...new Set([...m.values()].map((e) => setWord(e.bundle)).filter(Boolean))];
+		byGroup.get("d2f").sets.push({
+			id: 100000 + bit, name: classic.name, level: 58, rank: classRank(bit), cn: classNames(bit), side: "", closed: false,
+			tip: `${classNames(bit).join(", ")}. Level 58.\n${choices.length > 1 ? `The quests offer a choice of pieces: ${andList(choices, "or")}.` : "The quests give these pieces."} No set bonuses are known for them.`,
+			items: pieces.map((p) => `${p.id}:${p.req > 0 ? p.req : ""}`).join(","),
+		});
+		stats.sets++;
+		stats.pieces += pieces.length;
+	}
+}
 if (stats.skipped.length !== SKIP.size) throw new Error("a skipped set is gone from ForeverDB: update SKIP");
 if (stats.leftOut.length !== LEFT_OUT.size) throw new Error("a left-out set is gone from ForeverDB: update LEFT_OUT");
 
@@ -466,7 +536,7 @@ for (const g of GROUPS) {
 	if (g.head) { ordered.push(g); continue; }
 	const grp = byGroup.get(g.key);
 	if (!grp.sets.length) continue;
-	if (["d1", "d2", "t1", "t2", "t3", "zg", "aq", "pvp55", "pvp60", "pvpx", "ab", "forever"].includes(g.key)) grp.sets.sort((a, b) => a.rank - b.rank || b.level - a.level || a.id - b.id);
+	if (["d1", "d2", "d2f", "t1", "t2", "t3", "zg", "aq", "pvp55", "pvp60", "pvpx", "ab", "forever"].includes(g.key)) grp.sets.sort((a, b) => a.rank - b.rank || b.level - a.level || a.id - b.id);
 	else grp.sets.sort((a, b) => a.level - b.level || a.id - b.id);
 	// A list is saved by name: two sets with one name in a group get their level added.
 	const count = new Map();

@@ -42,7 +42,8 @@ those headers when you reuse a file.
    https://github.com/ATTWoWAddon/AllTheThings, its WoW Forever database: the
    dungeons, items, vendors and costs Forever added, and outdoor drops.
    Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/Entrances/Data.lua (the
-   levels Blizzard lists for five of Forever's new dungeons).
+   levels Blizzard lists for five of Forever's new dungeons), Features/KillValue/Added.lua
+   (the drops Forever added to outdoor creatures).
 
    MIT License
 
