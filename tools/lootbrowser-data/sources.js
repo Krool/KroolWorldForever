@@ -256,6 +256,89 @@ function readAttWorld(dir) {
   return out;
 }
 
+// ATT's zone files ("zones/<continent>/<zone>.lua", and Zephras Isle's at the top) -> { zones, names }:
+//   zones: [{ file (its name, no .lua), map (UiMap id, 0 when ATT names it by a constant maps.lua lacks, such as
+//     DEEPRUN_TRAM, or by its continent alone, as Timbermaw Hold), continent (UiMap id, 0 for none), items: [{ id, added,
+//     npc, rare (under RARES), vendor (under VENDORS: sold, even where ATT has no cost yet), zoneDrop (under ZONE_DROPS), quest, object, cost,
+//     desc, coord ([x, y, spots] or null) }] }]: every item in the zone with what gives it, read from where ATT files it: the nearest creature
+//     (n(id)) and whether it sits under the RARES header, the nearest quest (q(id): a reward) or object (o(id)), the
+//     item's own description and cost, and the coordinates of the item or its creature.
+//     added: stamped TIMELINE.ADDED_1_60_1 on the item or a node above it.
+//   names: Map("n:id" | "q:id" | "o:id" -> ATT's comment after it, or after "cr = id,"; "<...>" titles dropped).
+// The zones' MAP constants come from ATT's .config/constants/maps.lua.
+function readAttZones(dir) {
+  const consts = new Map();
+  for (const m of read(dir, ".config", "constants", "maps.lua").matchAll(/^\s*([A-Z_]+)\s*=\s*(\d+);/gm)) consts.set(m[1], +m[2]);
+  if (consts.size < 50) throw new Error("ATT maps.lua: only " + consts.size + " map constants");
+  const mapOf = (v) => consts.get(idOf(v).replace(/^MAP\./, "")) || 0;
+  const files = [];
+  const top = path.join(dir, "zones");
+  for (const f of fs.readdirSync(top)) {
+    const p = path.join(top, f);
+    if (fs.statSync(p).isDirectory()) { for (const g of fs.readdirSync(p)) if (g.endsWith(".lua") && !g.startsWith(".")) files.push({ p: path.join(p, g), folder: true }); }
+    else if (f.endsWith(".lua") && !f.startsWith(".")) files.push({ p, folder: false });
+  }
+  const zones = [], names = new Map();
+  // [x, y, spots]: coord, or the first of coords (a rare with several spawn points).
+  const coordOf = (m) => {
+    const many = m && m.coords && m.coords.arr;
+    const c = (m && m.coord && m.coord.arr) || (many && many[0] && many[0].arr);
+    return c && typeof c[0] === "number" && typeof c[1] === "number" ? [c[0], c[1], many ? many.length : 1] : null;
+  };
+  for (const { p: file, folder } of files) {
+    const text = read(file);
+    for (const m of text.matchAll(/\b(n|q|o)\((\d+),\s*\{[ \t]*--[ \t]*([^\r\n]*)/g)) names.set(m[1] + ":" + m[2], m[3].replace(/\s*<.*$/, "").trim());
+    for (const m of text.matchAll(/\bcr = (\d+),[ \t]*--[ \t]*([^\r\n]*)/g)) if (!names.has("n:" + m[1])) names.set("n:" + m[1], m[2].replace(/\s*<.*$/, "").trim());
+    const tree = parse(text);
+    const root = tree.find((x) => x && x.fn === "maproot");
+    if (!root) continue; // common vendor items.lua: no zone of its own
+    const ids = root.args.filter((a) => a && typeof a.id === "string");
+    if (!ids.length) throw new Error("ATT zone file without a map: " + file);
+    // maproot(continent, zone, {...}); a top-level file names only its zone, a continent folder's file may name only the continent.
+    const one = ids.length === 1;
+    const zone = {
+      file: path.basename(file, ".lua"),
+      map: one && folder ? 0 : mapOf(ids[ids.length - 1]),
+      continent: one ? (folder ? mapOf(ids[0]) : 0) : mapOf(ids[0]),
+      items: [],
+    };
+    if (folder && !zone.continent) throw new Error("ATT zone file: no continent for " + file);
+    const walk = (v, ctx) => {
+      if (!v || typeof v !== "object") return;
+      if (v.arr || v.map) {
+        for (const x of v.arr || []) walk(x, ctx);
+        if (v.map) for (const x of Object.values(v.map)) walk(x, ctx);
+        return;
+      }
+      if (!v.fn) return;
+      const t = [...v.args].reverse().find((a) => a && a.map);
+      const m = t && t.map;
+      let c = { ...ctx, added: ctx.added || v.args.some((a) => isAdded(a)) };
+      const head = idOf(v.args[0]);
+      if (v.fn === "n" && typeof v.args[0] === "number") c = { ...c, npc: v.args[0], quest: 0, object: 0, coord: coordOf(m) || c.coord };
+      else if (v.fn === "n" && head) {
+        const known = { RARES: "rare", VENDORS: "vendor", ZONE_DROPS: "zoneDrop", QUESTS: "" };
+        if (head in known) c = { ...c, rare: false, vendor: false, zoneDrop: false, ...(known[head] ? { [known[head]]: true } : {}) };
+      }
+      else if (v.fn === "q" && typeof v.args[0] === "number") c = { ...c, quest: v.args[0], npc: 0, object: 0, rare: false, vendor: false, zoneDrop: false };
+      else if (v.fn === "o" && typeof v.args[0] === "number") c = { ...c, object: v.args[0], npc: 0, quest: 0, coord: coordOf(m) || c.coord };
+      else if (v.fn === "i" && typeof v.args[0] === "number") {
+        zone.items.push({
+          id: v.args[0], added: c.added, npc: c.npc || (m && typeof m.cr === "number" ? m.cr : 0), rare: !!c.rare && !c.quest,
+          vendor: !!c.vendor && !c.quest, zoneDrop: !!c.zoneDrop && !c.quest,
+          quest: c.quest || 0, object: c.object || 0, cost: !!(m && m.cost), desc: m && typeof m.description === "string" ? m.description : "",
+          coord: coordOf(m) || c.coord || null,
+        });
+      }
+      for (const a of v.args) walk(a, c);
+    };
+    walk(root, { added: false, npc: 0, rare: false, vendor: false, zoneDrop: false, quest: 0, object: 0, coord: null });
+    zones.push(zone);
+  }
+  if (zones.length < 40) throw new Error("ATT: only " + zones.length + " zone files read");
+  return { zones, names };
+}
+
 // Forever's drops ATT says come from creatures all over Azeroth ("expansion features"): "Waylaid Crates drop from
 // creatures of level 10 and above all over Azeroth" (waylaid crates.lua) and "Sealed Journeyman's, Expert's and
 // Artisan's Writs drop all over Azeroth" (craftsman's writs.lua). Those files also hold what the crates and writs
@@ -307,4 +390,4 @@ function attPlaced(att) {
 // more is a world drop, not a boss drop (the Scroll of Imbue drops, Forever's Plans and Patterns).
 const SEEN_WIDE = 3;
 
-module.exports = { readForeverDB, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, fdbSeenIn, attPlaced, SEEN_WIDE };
+module.exports = { readForeverDB, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, fdbSeenIn, attPlaced, SEEN_WIDE };

@@ -8,7 +8,7 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
 
 - **Left:** under "Gear By Level", a band per ten required levels that has items (Levels 10-19 to 50-59 and Level 60;
   right text is the item count). Under "Recipes And More": Recipes (324, uncommon and better) and Cards And Other (33).
-  Under "Forever": Added In Forever (104) and Seen In Several Dungeons (46).
+  Under "Forever": Added In Forever (104), Added To Zones (473, 0.60.0) and Seen In Several Dungeons (53).
 - **Middle (a gear band):** Armor (Cloth, Leather, Mail, Plate, Shields), Weapons (One-Handed, Two-Handed, Ranged),
   Other (Cloaks, Jewelry, Off Hands, Relics, Other Gear); only the kinds the band has. Recipes: a list per profession
   (Books are the class 9 books). Added In Forever and Seen In Several Dungeons: their recipes per profession and
@@ -48,10 +48,28 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
   to the tab. Below that quality they stay out, as elsewhere on the tab: the Scroll of Imbue Flame (uncommon, 4
   dungeons), the Waylaid Crates, Pristine Hide.
 
+- **Added To Zones** (0.60.0; owner, 2026-12-20: "i dont see malignant root anywhere"): what Forever added outdoors,
+  from ATT's zone files (`zones/<continent>/<zone>.lua`, read by `sources.js` readAttZones): every item stamped
+  `TIMELINE.ADDED_1_60_1` (on it or a node above it) or with a Forever id (250000 and up), by the tab's quality rule.
+  The middle pane is a list per zone under its continent (Eastern Kingdoms, Kalimdor, then Elsewhere: Zephras Isle),
+  the zone's recipes in a list of their own ("Mount Hyjal Recipes"). Zone names are Forever's UiMap names through
+  ATT's `.config/constants/maps.lua`; Deeprun Tram and Timbermaw Hold, which ATT names by a constant that file lacks
+  or by their continent alone, take their file's name. The tip says what gives the item, from where ATT files it:
+  its own description when it has one (Malignant Root: trade the Rotheap Innards to Rethiel the Greenwarden), else
+  "Reward from the quest ..." (under a quest), "Sold by ..." (under the VENDORS header or with a cost; ATT has not
+  entered every vendor's cost yet), "Dropped by ..., a rare" (a creature, under RARES or not), "Found in ..." (an
+  object), "Drops from creatures in ..." (ZONE_DROPS), with the position of the item or its creature ("one of 3
+  spots" for a rare with several). Names are ATT's comments after `n(`, `q(`, `o(` and `cr =`. An item already on
+  the tab keeps its tip with the zone's line added (1 in 71427).
+
 ## Counts (build 1.60.1.71309)
 
 635 items: 278 gear, 324 recipes, 33 others; 502 from classic-db's pools, 133 only on ATT's list; 104 added in Forever;
 46 seen in 3+ instances by ForeverDB (none on no other list). 93 KB. (Before 2026-12-09: 436 items, 283 gear, 121 recipes, 32 others, 93 added.)
+
+Added To Zones (71427, 0.60.0): 473 items from 53 zone files, in 39 zones' lists (171 gear and other items) and 39
+recipe lists (302 recipes). By what the tip says: 220 sold by a vendor, 92 quest rewards, 156 creature drops (64 from
+rares), 3 zone drops, 1 trade. The file grew to 165 KB.
 
 ## Decisions and limits
 
@@ -63,7 +81,9 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
   stay in the tip. Gear with no required level is banded by the lowest creature level and its column stays empty.
   Only weapons and armor go in a band; anything else (Broken Blade of Heroes, a quest part) is in Cards And Other.
 - **Forever's additions are recipes and consumables, not gear:** every Forever-added world drop in ATT's list is a
-  recipe (class 9) or a few rare consumables. No new gear world drop shows in the sources.
+  recipe (class 9) or a few rare consumables. No new gear world drop shows in the sources. Forever's new gear outdoors
+  comes from named creatures, quests and vendors, which ATT files under the zones: Added To Zones lists it. Its
+  uncommon gear (about 600 items) stays out by the tab's rule.
 - **Drop chances are not shown.** The pools give about 0.1% (blue) and 0.01% (purple) per kill split over the
   pool's items, but ForeverDB has not measured them and Forever may differ.
 - **Cards And Other** holds ATT's Darkmoon Faire cards (class 12), the Sealed Writs and other non-gear; "Cloak of
@@ -77,6 +97,7 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
 node tools/lootbrowser-data/gen-world.js 1.60.1.71309
 ```
 
-Needs classic-db (killvalue-data/sqlcache), the CSVs in killvalue-data's cache, ATT's `world drops` and `expansion
-features` files, its `dungeons & raids` files and ItemDB export, and ForeverDB's Loot.lua. It does not read Data.lua. It
+Needs classic-db (killvalue-data/sqlcache), the CSVs in killvalue-data's cache (UiMap for the zone names), ATT's `world drops`,
+`expansion features`, `zones` and `dungeons & raids` files, its ItemDB export and `.config/constants/maps.lua`, and
+ForeverDB's Loot.lua. It does not read Data.lua. It
 prints the counts and the pool check.

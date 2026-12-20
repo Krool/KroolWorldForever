@@ -42,7 +42,7 @@ do
 	end
 
 	-- Every group has lists, every list has items, every item has a name and a rare or epic quality (a recipe: uncommon
-	-- or better, in the Recipes group or an Added In Forever "... Recipes" list).
+	-- or better, in the Recipes group or a "... Recipes" list: Added In Forever's, or a zone's under Added To Zones).
 	local groups, lists, entries, bad, greenRecipes = 0, 0, 0, 0, 0
 	for _, g in ipairs(d.groups) do
 		if not g.head then
@@ -129,7 +129,21 @@ do
 	check("world: its tip gives ForeverDB's dungeon count", table.concat(ns.CatalogTips("world", 253942), " "):find("ForeverDB saw it drop in 5 dungeons.", 1, true) ~= nil, true)
 	check("world: credits name ForeverDB", credits:find("ForeverDB", 1, true) ~= nil, true)
 
+	-- What Forever added to the zones, from ATT's zone files (owner, 2026-12-20: "i dont see malignant root anywhere").
+	local wet = Find("Added To Zones", "Wetlands")
+	check("world: Added To Zones has Wetlands", type(wet), "table")
+	check("world: Malignant Root is in it", wet and Entry(wet, 282283) ~= nil, true)
+	local rootTip = table.concat(ns.CatalogTips("world", 282283), " ")
+	check("world: its tip says how to get it, from ATT", rootTip:find("Rethiel the Greenwarden", 1, true) ~= nil and rootTip:find("56.4, 41.3", 1, true) ~= nil, true)
+	check("world: a rare's new drop names the rare", table.concat(ns.CatalogTips("world", 284086), " "):find("Dropped by Scarlet Executioner, a rare.", 1, true) ~= nil, true)
+	check("world: a quest reward names the quest", table.concat(ns.CatalogTips("world", 281319), " "):find('Reward from the quest "Gleaning Our Future"', 1, true) ~= nil, true)
+	check("world: a vendor's item says sold, not dropped", table.concat(ns.CatalogTips("world", 273976), " "):find("Sold by Aisarra Nightmeadow.", 1, true) ~= nil, true)
+	local hyjal = Find("Added To Zones", "Mount Hyjal Recipes")
+	check("world: a zone's recipes have a list of their own", hyjal and Entry(hyjal, 273976) ~= nil and Entry(Find("Added To Zones", "Mount Hyjal") or {}, 273976) == nil, true)
+
 	-- Search finds an item by name.
 	local _, items = ns.CatalogFind("world", { "destiny" }, 50)
 	check("world: search finds Destiny", #items >= 1 and items[1].e.id == 647, true)
+	_, items = ns.CatalogFind("world", { "malignant" }, 50)
+	check("world: search finds Malignant Root", #items >= 1 and items[1].e.id == 282283, true)
 end

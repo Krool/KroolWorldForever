@@ -10,7 +10,7 @@
 --     label = "Factions",              -- the tab's text
 --     title = "Factions",              -- the left pane's title
 --     col = "Cost", colTip = "...",    -- the right pane's column header and its tooltip line
---     search = "Search factions and items", -- the search box's hint on this tab
+--     search = "Search factions and items", -- unused since 0.60.0: the box searches every tab (Upgrades keeps its own)
 --     note = "...",                    -- the footer line on this tab
 --     credits = { "...", ... },        -- the footer's tooltip: the sources and their credit lines
 --     groups = {                       -- the left pane, in order

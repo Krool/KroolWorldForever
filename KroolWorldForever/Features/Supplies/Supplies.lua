@@ -28,6 +28,9 @@ ns.MAX_NEED = 200
 ns.FADE_IN_AFTER = 0.3
 ns.HOLD = 10 -- seconds the card stays before it fades
 ns.SHOWN = 4 -- entries on the card; the rest are "and N more" (its tooltip lists all)
+-- Pixels the card line's 14-pixel icons are raised: beside GameFontHighlightSmall they sat below the
+-- words (owner, 2026-12-20: "the smaller icon is too low").
+local CARD_ICON_UP = 2
 
 -- Classes whose power is mana: water is checked for these.
 local MANA = { DRUID = true, HUNTER = true, MAGE = true, PALADIN = true, PRIEST = true, SHAMAN = true, WARLOCK = true }
@@ -891,7 +894,7 @@ function ns.CardLine(entries)
 	local UI, parts = root.UI, {}
 	for i = 1, math.min(#entries, ns.SHOWN) do
 		local e = entries[i]
-		parts[#parts + 1] = UI.InlineIcon(e.icon, 14) .. " " .. e.text
+		parts[#parts + 1] = UI.InlineIcon(e.icon, 14, false, CARD_ICON_UP) .. " " .. e.text
 	end
 	local line = table.concat(parts, "   ")
 	if #entries > ns.SHOWN then

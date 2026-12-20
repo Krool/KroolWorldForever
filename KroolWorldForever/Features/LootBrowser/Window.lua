@@ -1,7 +1,8 @@
 -- Loot Browser's window: dungeons and raids on the left, the chosen one's bosses, rares and trash in
 -- the middle, and what the chosen boss drops on the right with the chance per kill. A search box in the
--- top band lists matching bosses and items across every instance instead. Hover an item for its
--- tooltip; shift-click links it and ctrl-click tries it on (the game's own modified click).
+-- top band lists what matches on every tab instead, the shown tab first (Upgrades filters its own).
+-- Hover an item for its tooltip; shift-click links it and ctrl-click tries it on (the game's own
+-- modified click).
 -- Tabs along the bottom switch to the other catalogs (Catalog.lua: crafting, factions, PvP, sets, world
 -- drops), shown in the same three panes, and to Upgrades when its code is there.
 -- Built on first open, never at file scope. Read only.
@@ -20,7 +21,8 @@ local COL_MAX = 120 -- a column grows to its widest text, up to this
 local GROW_LEFT, GROW_MID, PANE_MAX = 0.2, 0.3, 340 -- the share of a wider window the left and middle panes take
 local SUB_W, SUB_WIDE, SUB_MIN_ROW = 96, 150, 300 -- the slot column, and the row width that has room for it
 local SUB_SHARE = 0.45 -- the slot column grows to its widest text, up to this share of the row
-local MAX_FOUND = 60
+local MAX_FOUND = 60 -- matches listed per tab
+local SEARCH_HINT = "Search every tab"
 local DIM = "|cffaaaaaa"
 local frame
 local query -- the search box's words (lowercased), nil under two letters
@@ -387,6 +389,7 @@ local function AltDown()
 end
 
 local JumpTo -- below: opens a boss on the Dungeons tab
+local SearchAll -- below: every tab's matches for the search box
 
 -- Alt-click: on the wishlist or off it. The rows get their star, and the tooltip under the mouse its line.
 local function Wish(row)
@@ -530,6 +533,65 @@ JumpTo = function(inst, n)
 	Pick(inst, n)
 end
 
+-- The Dungeons tab's matches for the search box: dungeons and bosses in mid, items in right. A click
+-- opens the boss there, from any tab.
+local function DungeonMatches(mid, right)
+	for _, i in ipairs(ns.Instances()) do
+		if root.Lower(i.name):find(query, 1, true) then
+			mid[#mid + 1] = {
+				text = i.name .. DIM .. ", " .. (i.raid and "Raid" or "Dungeon") .. (i.closed and ", not open" or "") .. "|r",
+				right = DIM .. ns.Levels(i) .. "|r",
+				onClick = function()
+					JumpTo(i, 1)
+				end,
+				onEnter = function()
+					GameTooltip:SetText(i.name, 1, 0.82, 0)
+					for _, line in ipairs(ns.InstanceLines(i)) do
+						GameTooltip:AddLine(line, 1, 1, 1, true)
+					end
+					GameTooltip:AddLine("Click to open it.", 0.4, 0.8, 1)
+				end,
+			}
+		end
+	end
+	local bosses, items = ns.Find(query, MAX_FOUND)
+	for _, b in ipairs(bosses) do
+		local s = b.inst.list[b.n]
+		local count = #ns.WindowLoot(s)
+		mid[#mid + 1] = {
+			text = s.name .. DIM .. ", " .. b.inst.name .. "|r",
+			right = DIM .. ("%d"):format(count) .. "|r",
+			onClick = function()
+				JumpTo(b.inst, b.n)
+			end,
+			onEnter = function()
+				GameTooltip:SetText(ns.SourceName(b.inst, s), 1, 0.82, 0)
+				GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
+				if b.inst.closed then
+					local c = ns.CLOSED_COLOR
+					GameTooltip:AddLine(ns.CLOSED_LINE, c[1], c[2], c[3], true)
+				end
+				GameTooltip:AddLine("Click to open its drops.", 0.4, 0.8, 1)
+			end,
+		}
+	end
+	for _, it in ipairs(items) do
+		local s = it.inst.list[it.n]
+		local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note, closed = it.inst.closed }
+		local where = (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name
+		local e = ItemRow(it.e, from, where)
+		e.hint = "Click to open " .. where .. "."
+		e.onClick = function(row)
+			if Modified() or AltDown() then
+				ItemClick(row)
+			else
+				JumpTo(it.inst, it.n)
+			end
+		end
+		right[#right + 1] = e
+	end
+end
+
 -- The door of a dungeon, when Dungeon Entrances is on: its entry, or nil.
 local function DoorOf(inst)
 	local E = root.features and root.features.entrances
@@ -617,64 +679,7 @@ local function RefreshDungeons()
 	local emptyText = "No drops listed."
 	local trashSel = false
 	if query then
-		-- Matches across every instance: the dungeons and bosses in the middle, items on the right.
-		for _, i in ipairs(ns.Instances()) do
-			if root.Lower(i.name):find(query, 1, true) then
-				mid[#mid + 1] = {
-					text = i.name .. DIM .. ", " .. (i.raid and "Raid" or "Dungeon") .. (i.closed and ", not open" or "") .. "|r",
-					right = DIM .. ns.Levels(i) .. "|r",
-					onClick = function()
-						Pick(i, 1)
-					end,
-					onEnter = function()
-						GameTooltip:SetText(i.name, 1, 0.82, 0)
-						for _, line in ipairs(ns.InstanceLines(i)) do
-							GameTooltip:AddLine(line, 1, 1, 1, true)
-						end
-						GameTooltip:AddLine("Click to open it.", 0.4, 0.8, 1)
-					end,
-				}
-			end
-		end
-		local bosses, items = ns.Find(query, MAX_FOUND)
-		for _, b in ipairs(bosses) do
-			local s = b.inst.list[b.n]
-			local count = #ns.WindowLoot(s)
-			mid[#mid + 1] = {
-				text = s.name .. DIM .. ", " .. b.inst.name .. "|r",
-				right = DIM .. ("%d"):format(count) .. "|r",
-				onClick = function()
-					Pick(b.inst, b.n)
-				end,
-				onEnter = function()
-					GameTooltip:SetText(ns.SourceName(b.inst, s), 1, 0.82, 0)
-					GameTooltip:AddLine(count == 1 and "1 item." or (count .. " items."), 1, 1, 1, true)
-					if b.inst.closed then
-						local c = ns.CLOSED_COLOR
-						GameTooltip:AddLine(ns.CLOSED_LINE, c[1], c[2], c[3], true)
-					end
-					GameTooltip:AddLine("Click to open its drops.", 0.4, 0.8, 1)
-				end,
-			}
-		end
-		frame.mid.title:SetText("Matching \"" .. query .. "\"")
-		for _, it in ipairs(items) do
-			local s = it.inst.list[it.n]
-			local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note, closed = it.inst.closed }
-			local where = (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name
-			local e = ItemRow(it.e, from, where)
-			e.hint = "Click to open " .. where .. "."
-			e.onClick = function(row)
-				if Modified() or AltDown() then
-					ItemClick(row)
-				else
-					Pick(it.inst, it.n)
-				end
-			end
-			right[#right + 1] = e
-		end
-		frame.right.title:SetText("Items matching \"" .. query .. "\"")
-		emptyText = "Nothing matches."
+		emptyText = SearchAll("dungeons", mid, right)
 	elseif inst then
 		-- Middle: the instance's bosses in order, its rares, its trash.
 		for _, s in ipairs(ns.Sections(inst, trashOn)) do
@@ -818,6 +823,81 @@ local function PickList(key, gi, li)
 	ns.RefreshWindow()
 end
 
+-- One catalog's matches for the search box: its lists in mid, its items in right. A click opens the list
+-- on that tab, from any tab.
+local function CatalogMatches(key, mid, right)
+	local d = ns.TabData[key]
+	local words = {}
+	for w in query:gmatch("%S+") do
+		words[#words + 1] = w
+	end
+	local function Open(gi, li)
+		ns.db.tab = key
+		PickList(key, gi, li)
+	end
+	local lists, items = ns.CatalogFind(key, words, MAX_FOUND)
+	for _, m in ipairs(lists) do
+		local grp = d.groups[m.gi]
+		local lst = grp.lists[m.li]
+		mid[#mid + 1] = {
+			text = lst.name .. DIM .. ", " .. grp.name .. "|r",
+			right = DIM .. #ns.CatalogShown(lst) .. "|r",
+			onClick = function()
+				Open(m.gi, m.li)
+			end,
+			onEnter = TipOf(lst.name, lst.tip, grp.name .. "\nClick to open it.", grp.closed or lst.closed),
+		}
+	end
+	for _, m in ipairs(items) do
+		local grp = d.groups[m.gi]
+		local lst = grp.lists[m.li]
+		local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name, grp.closed or lst.closed)
+		e.hint = "Click to open " .. lst.name .. ", " .. grp.name .. "."
+		e.onClick = function(row)
+			if Modified() or AltDown() then
+				ItemClick(row)
+			else
+				Open(m.gi, m.li)
+			end
+		end
+		right[#right + 1] = e
+	end
+end
+
+-- The search box looks in every tab (owner, 2026-12-20: "a meta search option that checks all the tabs"):
+-- the shown tab's matches first, then each other tab's, each under the tab's name. Upgrades filters its
+-- own list instead (Upgrades.lua), and the wishlist is searched only from its own tab: its items are on
+-- the other tabs. Returns the right pane's text for no matches.
+SearchAll = function(current, mid, right)
+	local keys = { current }
+	for _, k in ipairs(ns.TabKeys()) do
+		if k ~= current and k ~= "upgrades" and k ~= "wishlist" then
+			keys[#keys + 1] = k
+		end
+	end
+	for _, key in ipairs(keys) do
+		local m, r = {}, {}
+		if key == "dungeons" then
+			DungeonMatches(m, r)
+		elseif type(ns.TabData[key]) == "table" and type(ns.TabData[key].groups) == "table" then
+			CatalogMatches(key, m, r)
+		end
+		local label = ns.TabLabel(key)
+		for _, pair in ipairs({ { mid, m }, { right, r } }) do
+			local pane, found = pair[1], pair[2]
+			if #found > 0 then
+				pane[#pane + 1] = { head = label }
+				for _, e in ipairs(found) do
+					pane[#pane + 1] = e
+				end
+			end
+		end
+	end
+	frame.mid.title:SetText("Matching \"" .. query .. "\"")
+	frame.right.title:SetText("Items matching \"" .. query .. "\"")
+	return "Nothing matches on any tab."
+end
+
 -- Drops section headers with nothing under them (their rows were all hidden).
 local function Pruned(entries)
 	local out = {}
@@ -873,40 +953,7 @@ local function RefreshCatalog(key)
 	end
 	left = Pruned(left)
 	if query then
-		local words = {}
-		for w in query:gmatch("%S+") do
-			words[#words + 1] = w
-		end
-		local lists, items = ns.CatalogFind(key, words, MAX_FOUND)
-		for _, m in ipairs(lists) do
-			local grp = d.groups[m.gi]
-			local lst = grp.lists[m.li]
-			mid[#mid + 1] = {
-				text = lst.name .. DIM .. ", " .. grp.name .. "|r",
-				right = DIM .. #ns.CatalogShown(lst) .. "|r",
-				onClick = function()
-					PickList(key, m.gi, m.li)
-				end,
-				onEnter = TipOf(lst.name, lst.tip, grp.name .. "\nClick to open it.", grp.closed or lst.closed),
-			}
-		end
-		for _, m in ipairs(items) do
-			local grp = d.groups[m.gi]
-			local lst = grp.lists[m.li]
-			local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name, grp.closed or lst.closed)
-			e.hint = "Click to open " .. lst.name .. ", " .. grp.name .. "."
-			e.onClick = function(row)
-				if Modified() or AltDown() then
-					ItemClick(row)
-				else
-					PickList(key, m.gi, m.li)
-				end
-			end
-			right[#right + 1] = e
-		end
-		frame.mid.title:SetText("Lists matching \"" .. query .. "\"")
-		frame.right.title:SetText("Items matching \"" .. query .. "\"")
-		emptyText = "Nothing matches."
+		emptyText = SearchAll(key, mid, right)
 	else
 		for i, lst in ipairs(g and g.lists or {}) do
 			if lst.head then
@@ -991,7 +1038,8 @@ function ns.RefreshWindow()
 		end
 		restore = tabScroll[key]
 		frame.shownTab = key
-		local hint = key == "dungeons" and "Search bosses and items" or (ns.TabData[key] and ns.TabData[key].search) or "Search"
+		-- Upgrades filters its own list; every other tab's box searches all of them (SearchAll).
+		local hint = key == "upgrades" and (ns.TabData.upgrades and ns.TabData.upgrades.search or "Search") or SEARCH_HINT
 		if type(frame.search.Instructions) == "table" and frame.search.Instructions.SetText then
 			frame.search.Instructions:SetText(hint)
 		end
@@ -1177,7 +1225,7 @@ local function Build()
 	frame.search:SetHeight(20)
 	frame.search:SetAutoFocus(false)
 	if type(frame.search.Instructions) == "table" and frame.search.Instructions.SetText then
-		frame.search.Instructions:SetText("Search bosses and items")
+		frame.search.Instructions:SetText(SEARCH_HINT)
 	end
 	frame.search:SetPoint("TOPLEFT", 72, -34)
 	frame.search:SetPoint("RIGHT", frame, "RIGHT", -16, 0)

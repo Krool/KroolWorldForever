@@ -776,7 +776,7 @@ do
 	-- The search box.
 	local box = f.search
 	check("a search box in the top band", type(box), "table")
-	check("the box's hint", box.Instructions.text, "Search bosses and items")
+	check("the box's hint", box.Instructions.text, "Search every tab")
 	check("its left edge clears the portrait", box.points[1][2] >= 68, true)
 	box.text = "smite"
 	box.scripts.OnTextChanged(box)
@@ -786,13 +786,29 @@ do
 	check("search: boss and instance in the dim column", hit.sub.text, "Mr. Smite, Deadmines")
 	check("search: the chance", plain(hit.right.text), "24%*")
 	check("search: the titles say so", f.mid.title.text, 'Matching "smite"')
+	-- Every tab is searched, the shown one first, each under its name (owner, 2026-12-20).
+	local rightHeads = headsOf(f.right)
+	check("search: this tab's matches come first, under its name", rightHeads[1], "Dungeons")
+	check("...then the other tabs', under theirs", has(rightHeads, "Test Tab"), true)
+	local other
+	for _, r in ipairs(rowsOf(f.right)) do
+		if plain(r.text.text) == "Smite's Mighty Hammer" and plain(r.sub.text) == "Honored, Alpha Group" then
+			other = r
+		end
+	end
+	check("...the same item found on another tab says where there", other ~= nil, true)
 	f.right.scroll.vscroll = 30
 	box.text = "smite's"
 	box.scripts.OnTextChanged(box)
 	check("a new search sends the panes to the top", f.right.scroll.vscroll, 0)
 	box.text = "zzqq"
 	box.scripts.OnTextChanged(box)
-	check("search: nothing found says so", f.empty.text, "Nothing matches.")
+	check("search: nothing found says so", f.empty.text, "Nothing matches on any tab.")
+	if ns.TabData.world then
+		box.text = "malignant"
+		box.scripts.OnTextChanged(box)
+		check("search from Dungeons finds a zone item on World Drops", rowWith(f.right, "Malignant Root") ~= nil and has(headsOf(f.right), "World Drops"), true)
+	end
 	box.text = "rhahk"
 	box.scripts.OnTextChanged(box)
 	local rz = rowWith(f.mid, "Rhahk'Zor, Deadmines")
@@ -1027,7 +1043,7 @@ do
 	check("the column header comes from the data", f.right.colHead.text, "Cost")
 	check("...the middle one is blank", f.mid.colHead.text, "")
 	check("the footer comes from the data", f.note.text, "Test note.")
-	check("the search hint comes from the data", f.search.Instructions.text, "Search the test tab")
+	check("every tab's box searches them all", f.search.Instructions.text, "Search every tab")
 	GameTooltip:Reset()
 	cape.scripts.OnEnter(cape)
 	local tipText = table.concat(GameTooltip.left, "|")
@@ -1061,6 +1077,17 @@ do
 	f.search:SetText("only")
 	f.search.scripts.OnTextChanged(f.search)
 	check("...and its lists", rowWith(f.mid, "Only List, Beta Group") ~= nil, true)
+	f.search:SetText("smite")
+	f.search.scripts.OnTextChanged(f.search)
+	check("search on a tab: its own matches first", headsOf(f.right)[1], "Test Tab")
+	local dungeonHit = rowWith(f.mid, "Mr. Smite, Deadmines")
+	check("...and the Dungeons tab's bosses after", dungeonHit ~= nil and has(headsOf(f.mid), "Dungeons"), true)
+	dungeonHit.scripts.OnClick(dungeonHit, "LeftButton")
+	check("...a click on another tab's match opens that tab", ns.db.tab, "dungeons")
+	check("...on the boss, the search cleared", f.search:GetText() == "" and rowWith(f.right, "Smite's Mighty Hammer") ~= nil, true)
+	ns.ShowTab("zztest")
+	f.search:SetText("smite")
+	f.search.scripts.OnTextChanged(f.search)
 	f.search:SetText("")
 	f.search.scripts.OnTextChanged(f.search)
 

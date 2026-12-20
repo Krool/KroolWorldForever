@@ -47,7 +47,10 @@ slot and stats you want. could guess based on the stats they are wearing."
 - Every tab but Dungeons and Upgrades is a catalog: `Catalog.lua`'s header is the contract its data
   file fills (`ns.TabData[key]`: groups on the left, a group's lists in the middle, a list's items
   `id:col[:flags]` on the right, with the column header, footer, credits and search hint per tab).
-  Search on such a tab finds its lists and items. Show Both Factions' Items applies (`a`, `h`). An entry
+  The search box looks in every tab at once (0.60.0, owner: "a meta search option that checks all the tabs"):
+  Window.lua's `SearchAll` lists the shown tab's matches first, then each other tab's under the tab's name, up to
+  60 lists and 60 items a tab; a click opens the match on its tab. Upgrades filters its own list instead, and the
+  wishlist is searched only from its own tab. The data's per-tab `search` hint is unused since. Show Both Factions' Items applies (`a`, `h`). An entry
   `s<spell>` is a recipe that makes no item (Crafting's enchants, 0.46.0): the window shows the spell's name, icon
   and tooltip, and `subs` gives the dim text after a name.
 - Data files are `Features/LootBrowser/Tab<Name>.lua`, one generator each
