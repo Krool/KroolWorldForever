@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.64.0
+
+- **Market Movers: price history for weapons and armor.** The graph beside the auction house now draws weapons
+  and armor too, crafted gear included, so you can tell when someone has pushed a piece's price up for a day.
+  Pieces that roll random stats ("of the Bear" and the like) are still left out: one name sells at many prices.
+  Gear stays off the four tabs, where one listing would move it. Its record starts with your next full scan.
+
 ## 0.63.1
 
 - **Skill-Up Odds: the Next Skill Point panel no longer fades auction prices.** 0.63.0 averaged each result's

@@ -74,6 +74,7 @@ Features\ReagentUses\Core.lua
 Features\ReagentUses\Tooltip.lua
 Features\ReagentUses\Search.lua
 
+Features\MarketMovers\Random.lua
 Features\MarketMovers\Core.lua
 Features\MarketMovers\Window.lua
 Features\MarketMovers\History.lua

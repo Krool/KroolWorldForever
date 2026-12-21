@@ -32,6 +32,7 @@ ns.TRADE_CLASS = 7 -- Enum.ItemClass.Tradegoods
 -- so a day's lowest says nothing. Bags and quivers (Container 1, Quiver 11) have none: one Runecloth
 -- Bag is priced like the next, so they are recorded (0.47.3, owner: no graph for Runecloth Bag).
 ns.GEAR_CLASS = { [2] = true, [4] = true, [17] = true }
+ns.PET_CLASS = 17
 ns.BAG_ROWS = 40 -- the My Bags list shows at most this many
 ns.TIMES = 5 -- a rise this many times the usual price or more reads "12x", not "+1100%"
 
@@ -101,6 +102,32 @@ function ns.IsGear(id)
 	return c ~= nil and ns.GEAR_CLASS[c] == true
 end
 
+-- Weapons and armor are recorded since 0.64.0 (owner, 2026-12-20: "id like to see historic value
+-- graphs on weapons/armor still. especially ones that are all static like these craftable ones. i
+-- wnat to know if someone has just temporarily jacked up the price"), but not the ones that roll
+-- random stats ("of the Bear": Random.lua, from classic-db): one such id sells at many prices. An
+-- item the auction house lists with a suffix joins them (<slice>.suffixed, learned). Battle pets
+-- (class 17) stay out, and gear stays off the movers lists: its graph only.
+local randomSet
+function ns.IsRandomGear(id)
+	if not randomSet then
+		randomSet = {}
+		for n in tostring(ns.RANDOM_GEAR or ""):gmatch("%d+") do
+			randomSet[tonumber(n)] = true
+		end
+	end
+	if randomSet[id] then
+		return true
+	end
+	local learned = type(ns.db) == "table" and ns.db.suffixed
+	return type(learned) == "table" and learned[id] == true or false
+end
+
+-- Whether the record keeps an item: not a battle pet, not random-stat gear.
+function ns.Recorded(id)
+	return ns.ClassOf(id) ~= ns.PET_CLASS and not ns.IsRandomGear(id)
+end
+
 -- How many of each item the bags hold: { [itemID] = units }.
 function ns.BagCounts()
 	local out = {}
@@ -158,20 +185,21 @@ function ns.Prune(today)
 	end
 end
 
--- The browse results, by item id: the lowest price and the units listed. Pets, gear, nothing
--- listed and anything secret are left out. Returns the table and how many results there were.
+-- The browse results, by item id: the lowest price and the units listed. Pets, random-stat gear,
+-- nothing listed and anything secret are left out. Returns the table and how many results there were.
 function ns.ReadBrowse()
 	local ok, results = pcall(C_AuctionHouse and C_AuctionHouse.GetBrowseResults)
 	if not ok or type(results) ~= "table" then
 		return nil, 0
 	end
-	local items, n = {}, 0
+	local items, n, suffixed = {}, 0, {}
 	for _, r in ipairs(results) do
 		n = n + 1
 		if type(r) == "table" then
 			local key = r.itemKey
 			local id, price, qty = type(key) == "table" and key.itemID, r.minPrice, r.totalQuantity
 			local pet = type(key) == "table" and key.battlePetSpeciesID
+			local suffix = type(key) == "table" and key.itemSuffix
 			if
 				not Secret(id)
 				and not Secret(price)
@@ -183,8 +211,11 @@ function ns.ReadBrowse()
 				and price > 0
 				and qty > 0
 				and not (type(pet) == "number" and pet > 0)
-				and not ns.IsGear(id)
+				and ns.Recorded(id)
 			then
+				if not Secret(suffix) and type(suffix) == "number" and suffix ~= 0 and ns.IsGear(id) then
+					suffixed[id] = true -- random stats the data did not know: never recorded
+				end
 				local e = items[id]
 				if e then -- one item listed under two keys: its cheapest, all its units
 					e.p = math.min(e.p, price)
@@ -193,6 +224,13 @@ function ns.ReadBrowse()
 					items[id] = { p = price, q = qty }
 				end
 			end
+		end
+	end
+	for id in pairs(suffixed) do
+		items[id] = nil
+		if type(ns.db) == "table" then
+			ns.db.suffixed = type(ns.db.suffixed) == "table" and ns.db.suffixed or {}
+			ns.db.suffixed[id] = true
 		end
 	end
 	return items, n
@@ -430,52 +468,55 @@ function ns.Report(faction)
 	local based = false
 
 	for id, cur in pairs(h.now.items) do
-		local usual, usualQty, series = ns.Usual(h, id, nowDay)
-		local vendor = vendorOf[id]
-		vendor = type(vendor) == "number" and vendor > 0 and vendor or nil
-		local row
-		local function Row()
-			if not row then
-				local ratio = usual and cur.p / usual or nil
-				row = {
-					id = id,
-					now = cur.p,
-					usual = usual,
-					ratio = ratio,
-					change = ratio and ratio - 1 or nil,
-					qty = cur.q,
-					usualQty = usualQty,
-					days = series and #series or 0,
-					series = series,
-					vendor = vendor,
-					bags = bags[id],
-				}
-			end
-			return row
-		end
-		if vendor and vendor > cur.p then
-			table.insert(rep.vendor, Row())
-		end
-		if usual then
-			based = true
-			rep.days = math.max(rep.days, #series)
-			local change = cur.p / usual - 1
-			local liquid = math.max(cur.q, usualQty)
-			local priced = cur.p >= floor or usual >= floor
-			if priced and math.abs(change) >= minChange then
-				local isTrade = ns.ClassOf(id) == ns.TRADE_CLASS and liquid >= common
-				if isTrade or liquid >= minListed then
-					local r = Row()
-					r.trade = isTrade
-					table.insert(rep[(isTrade and "trade" or "other") .. (change > 0 and "Up" or "Down")], r)
+		-- Gear is recorded for its graph only (0.64.0): one listing moves it, so it is no mover.
+		if not ns.IsGear(id) then
+			local usual, usualQty, series = ns.Usual(h, id, nowDay)
+			local vendor = vendorOf[id]
+			vendor = type(vendor) == "number" and vendor > 0 and vendor or nil
+			local row
+			local function Row()
+				if not row then
+					local ratio = usual and cur.p / usual or nil
+					row = {
+						id = id,
+						now = cur.p,
+						usual = usual,
+						ratio = ratio,
+						change = ratio and ratio - 1 or nil,
+						qty = cur.q,
+						usualQty = usualQty,
+						days = series and #series or 0,
+						series = series,
+						vendor = vendor,
+						bags = bags[id],
+					}
 				end
+				return row
 			end
-			-- A bargain is far under usual for something that usually has stock: not a one-off listing.
-			if usual >= floor and change <= -bargain and usualQty >= minListed then
-				table.insert(rep.cheap, Row())
+			if vendor and vendor > cur.p then
+				table.insert(rep.vendor, Row())
 			end
-			if bags[id] then
-				table.insert(rep.bags, Row())
+			if usual then
+				based = true
+				rep.days = math.max(rep.days, #series)
+				local change = cur.p / usual - 1
+				local liquid = math.max(cur.q, usualQty)
+				local priced = cur.p >= floor or usual >= floor
+				if priced and math.abs(change) >= minChange then
+					local isTrade = ns.ClassOf(id) == ns.TRADE_CLASS and liquid >= common
+					if isTrade or liquid >= minListed then
+						local r = Row()
+						r.trade = isTrade
+						table.insert(rep[(isTrade and "trade" or "other") .. (change > 0 and "Up" or "Down")], r)
+					end
+				end
+				-- A bargain is far under usual for something that usually has stock: not a one-off listing.
+				if usual >= floor and change <= -bargain and usualQty >= minListed then
+					table.insert(rep.cheap, Row())
+				end
+				if bags[id] then
+					table.insert(rep.bags, Row())
+				end
 			end
 		end
 	end

@@ -28,10 +28,10 @@ end
 -- The item's record for this faction's house: each day with a price, oldest first
 -- ({ d, p = average lowest price, n = scans, q = most units }), the usual price (the report's:
 -- the median of up to ns.LOOKBACK days before today) and how many days it rests on.
--- nil and why: "gear" (never recorded) or "none" (no day yet).
+-- nil and why: "random" (random-stat gear or a pet, never recorded) or "none" (no day yet).
 function ns.History(id)
-	if ns.IsGear(id) then
-		return nil, "gear"
+	if not ns.Recorded(id) then
+		return nil, "random"
 	end
 	local h = ns.House(ns.Faction())
 	local today = ns.Day()
@@ -351,8 +351,8 @@ local function HouseShown()
 	return type(ah) == "table" and type(ah.IsShown) == "function" and ah:IsShown() and ah or nil
 end
 
--- Shows the item's graph beside the open auction house. An item with no recorded day (gear, or
--- one no scan has seen) gets no window at all (owner, 2026-12-06: "the graph when searching doesnt
+-- Shows the item's graph beside the open auction house. An item with no recorded day (random-stat
+-- gear, or one no scan has seen) gets no window at all (owner, 2026-12-06: "the graph when searching doesnt
 -- need to show when i have no data to show"), and the last item's graph goes away.
 function ns.ShowHistory(id)
 	if not (ns.enabled and ns.db.history and ns.HasClock()) then

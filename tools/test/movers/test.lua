@@ -42,14 +42,14 @@ local ns = root.features.movers
 -- ---------------------------------------------------------------- fixtures
 
 local COPPER, LINEN, PEACE, RARE_MAT, POTION, RECIPE, SWORD, CHEST, BAG, CHEAP, SILK, JUNK, HERB =
-	2770, 2589, 2447, 7076, 929, 2553, 900301, 900302, 900303, 900304, 4306, 900305, 2450
+	2770, 2589, 2447, 7076, 929, 2553, 727, 900302, 900303, 900304, 4306, 900305, 2450
 Items[COPPER] = { name = "Copper Ore", class = 7 }
 Items[LINEN] = { name = "Linen Cloth", class = 7 }
 Items[PEACE] = { name = "Peacebloom", class = 7 }
 Items[RARE_MAT] = { name = "Essence of Earth", class = 7 }
 Items[POTION] = { name = "Healing Potion", class = 0 }
 Items[RECIPE] = { name = "Recipe: Elixir of Minor Agility", class = 9 }
-Items[SWORD] = { name = "Cruel Sword", class = 2 }
+Items[SWORD] = { name = "Notched Shortsword", class = 2 } -- rolls random stats (Random.lua)
 Items[CHEST] = { name = "Forever Chestguard", class = 4 }
 Items[BAG] = { name = "Linen Bag", class = 1 }
 Items[CHEAP] = { name = "Rough Stone", class = 7 }
@@ -192,8 +192,11 @@ end
 local day1 = ns.Day()
 check("a full scan is recorded", type(House().days[day1]), "table")
 check("copper recorded", House().days[day1][COPPER].n, 1)
-check("gear is not recorded (weapon)", House().days[day1][SWORD], nil)
-check("gear is not recorded (armor)", House().days[day1][CHEST], nil)
+-- Weapons and armor (0.64.0, owner: "id like to see historic value graphs on weapons/armor still"):
+-- recorded, except the ones that roll random stats.
+check("random-stat gear is not recorded (Notched Shortsword)", House().days[day1][SWORD], nil)
+check("fixed-stat armor is recorded", House().days[day1][CHEST] and House().days[day1][CHEST].s, 120000)
+check("random-stat gear: Random.lua knows Notched Shortsword", ns.IsRandomGear(SWORD), true)
 -- A bag has no random suffix: one is priced like the next, so it is recorded (no graph for Runecloth Bag, 2026-12-13).
 check("bags are recorded", House().days[day1][BAG] and House().days[day1][BAG].s, 4000)
 check("first day: nothing to compare yet", ns.Report().state, "nobase")
@@ -283,6 +286,7 @@ check("copper is marked as held: 16 in the bags", rep.tradeUp[1].bags, 16)
 check("linen's change is -20%", pct(rep.tradeDown[2].change), -20)
 local all = { Rows(rep.tradeUp), Rows(rep.tradeDown), Rows(rep.otherUp), Rows(rep.otherDown) }
 check("peacebloom's 4% is left out", has(all, tostring(PEACE)), false)
+check("gear is never a mover (graph only)", has(all, tostring(CHEST)), false)
 
 -- What other features read (root.PriceInfo, 0.38.0): units in the latest scan, the usual price.
 do
@@ -611,9 +615,14 @@ Filler(250)
 BrowseExtra[1] = { itemKey = { itemID = Secret(), battlePetSpeciesID = 0 }, minPrice = 100, totalQuantity = 1 }
 BrowseExtra[2] = { itemKey = { itemID = LINEN, battlePetSpeciesID = 0 }, minPrice = Secret(), totalQuantity = 1 }
 BrowseExtra[3] = { itemKey = { itemID = 900399, battlePetSpeciesID = 42 }, minPrice = 100, totalQuantity = 1 }
+Items[900306] = { name = "Bracers Of Chance", class = 4 }
+BrowseExtra[4] = { itemKey = { itemID = 900306, itemSuffix = 0, battlePetSpeciesID = 0 }, minPrice = 900, totalQuantity = 1 }
+BrowseExtra[5] = { itemKey = { itemID = 900306, itemSuffix = 1207, battlePetSpeciesID = 0 }, minPrice = 5000, totalQuantity = 1 }
 C_AuctionHouse.SendBrowseQuery(FULL)
 AuctionatorScan()
 check("secrets and pets skipped, the rest recorded", House().now.items[LINEN] == nil and House().now.items[900399] == nil and House().now.items[800001] ~= nil, true)
+check("gear listed with a suffix rolls random stats: not recorded", House().now.items[900306], nil)
+check("...and learned, so it never is", ns.IsRandomGear(900306) and ns.db.suffixed[900306], true)
 
 -- A small house: a full scan of 50 items is still a full scan.
 Now = At(2026, 12, 11, 12, 0)
@@ -673,7 +682,11 @@ do
 	C_AuctionHouse.SendSellSearchQuery(Key(COPPER), {}, false)
 	check("selling: the item's history too", hf:IsShown() and hf.name.text, "Copper Ore")
 	C_AuctionHouse.SendSellSearchQuery(Key(SWORD), {}, false)
-	check("gear has no record: no window", hf:IsShown(), false)
+	check("random-stat gear has no record: no window", hf:IsShown(), false)
+	House().days[ns.Day()][CHEST] = { s = 120000, n = 1, q = 1 }
+	C_AuctionHouse.SendSearchQuery(Key(CHEST), {}, false)
+	check("fixed-stat armor has its graph", hf:IsShown() and hf.name.text, "Forever Chestguard")
+	House().days[ns.Day()][CHEST] = nil
 	House().days[ns.Day()][BAG] = { s = 4000, n = 1, q = 10 } -- (its scan's day is long pruned by now)
 	C_AuctionHouse.SendSearchQuery(Key(BAG), {}, false)
 	check("a bag has its graph", hf:IsShown() and hf.name.text, "Linen Bag")

@@ -85,9 +85,14 @@ to eight, the days "usual" reads, to shrink the file; 0.30.4 put it back: prunin
 player's history, and that is not a size call to make for them.)
 
 **Left out when recording:**
-- gear (`C_Item.GetItemInfoInstant` classes 2 weapon, 4 armor, 17 battle pet): one weapon or armor id
-  sells at many prices (random suffixes). Bags and quivers (classes 1 and 11) are recorded since 0.47.3:
-  they have no suffix, and the owner looked for a Runecloth Bag's graph (2026-12-13);
+- random-stat gear: the 1,693 weapons and armor classic-db gives a RandomProperty ("of the Bear"; `Random.lua`,
+  `tools/movers-data/gen-random.js`), and any weapon or armor a browse lists with an `itemSuffix` (learned in
+  `<slice>.suffixed`): one such id sells at many prices. Fixed-stat weapons and armor are recorded since 0.64.0
+  (owner, 2026-12-20: "id like to see historic value graphs on weapons/armor still. especially ones that are all
+  static like these craftable ones. i wnat to know if someone has just temporarily jacked up the price"), for
+  their graph and `root.PriceInfo` (Skill-Up's gear usual price, Least Valuable's bait check); the report skips
+  gear, as one listing moves it. Bags and quivers (classes 1 and 11) are recorded since 0.47.3. Unverified in
+  game: whether Forever's browse fills `itemSuffix` for a random-stat item; Random.lua covers classic's either way;
 - battle pets (`itemKey.battlePetSpeciesID > 0`);
 - anything not listed;
 - any secret value.
@@ -161,7 +166,7 @@ graph". `History.lua`.
   The left labels are the highest and lowest price on the graph, the bottom ones the first and
   last day. Each dot has a hover: the day, the price (and how many scans it averages), units
   listed. The footer: usual, latest (its day, the change against usual), units listed.
-- **No graph, no window (0.35.1):** an item with no recorded day (gear, or one no scan has seen)
+- **No graph, no window (0.35.1):** an item with no recorded day (random-stat gear, or one no scan has seen)
   shows nothing, and the last item's graph hides. 0.35.0 opened the window with a message instead;
   owner, 2026-12-06: "the graph when searching doesnt need to show when i have no data to show". A
   redraw that finds no day left (they age out after `KEEP_DAYS`) hides it too.
@@ -212,7 +217,7 @@ Odds of selling at a price. It needs a model of sales; this record is two weeks 
 `tools/test/movers` covers:
 - what is a full scan: the query (text, class filter, filter, level range, secret), a broad search
   before any scan, a small house, still-paging browses, repeat callbacks, two scans in a minute;
-- what is recorded: gear and pets left out, bags kept (and a bag's graph); secret values skipped; vendor prices learned;
+- what is recorded: random-stat gear and pets left out, fixed-stat gear and bags kept (and their graphs), gear never a mover; secret values skipped; vendor prices learned;
 - the report: the median usual, the six lists, bag marks, ranking a halving against a rise, each
   option, the row cap and totals;
 - the record over time: a week's gap, pruning at two weeks, and separate faction records;

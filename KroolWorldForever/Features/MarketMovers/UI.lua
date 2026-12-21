@@ -10,9 +10,10 @@ local GREY = "|cffaaaaaa"
 ns.title = "Market Movers"
 ns.description = "After Auctionator scans the auction house, shows what is priced unusually: trade materials and "
 	.. "other items that rose or fell against their usual price, bargains listed under the vendor price or far under "
-	.. "usual, and how the items in your bags stand. Gear is left out. It keeps its own daily record of the scans, so "
+	.. "usual, and how the items in your bags stand. Gear stays off the lists. It keeps its own daily record of the scans, so "
 	.. "the first comparison comes the day after your first scan. When you look at one item to buy or sell, a graph "
-	.. "beside the auction house shows its price on each recorded day. Needs Auctionator."
+	.. "beside the auction house shows its price on each recorded day, weapons and armor included, except those that "
+	.. "roll random stats. Needs Auctionator."
 ns.icon = "Interface\\Icons\\INV_Ore_Copper_01"
 ns.blurb = "Price moves and bargains since the last scan"
 ns.options = {
@@ -39,7 +40,8 @@ ns.options = {
 		label = "Price History On The Auction House",
 		tooltip = "When you look at one item in the auction house, to buy or to sell, a small graph beside the house "
 			.. "shows its lowest price on each day of Market Movers' record (up to two weeks), over its usual price. "
-			.. "Hover a point for that day. An item with no recorded day gets no graph, and gear is never recorded.",
+			.. "Hover a point for that day. An item with no recorded day gets no graph. Weapons and armor are recorded "
+			.. "too (graph only, not on the movers lists), except the ones that roll random stats, \"of the Bear\" and the like.",
 		default = true,
 	},
 	{

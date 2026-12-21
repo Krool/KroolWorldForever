@@ -9,7 +9,7 @@
 
 ## Summary
 
-After Auctionator scans the auction house, see what is priced unusually: items that rose or fell against their usual price, bargains under the vendor price, how your bags stand, and a price history graph for the item you look at. Gear is left out.
+After Auctionator scans the auction house, see what is priced unusually: items that rose or fell against their usual price, bargains under the vendor price, how your bags stand, and a price graph for the item you look at, weapons and armor included.
 
 ## Description
 
@@ -22,7 +22,7 @@ After Auctionator scans the auction house, see what is priced unusually: items t
 - Each row shows a small trend line, the usual price, the price now, the change and the units listed. Hover a row for the days behind the usual price.
 - Click a row to search that item in Auctionator. Shift-click to link it in chat.
 - It keeps its own daily record of the scans, so the first comparison comes the day after your first scan.
-- **Price history:** when you look at one item in the auction house, to buy or to sell, a small window beside the house draws its lowest price on each recorded day (up to two weeks), over a line at its usual price. Hover a point for that day. It goes away when you search for something else.
+- **Price history:** when you look at one item in the auction house, to buy or to sell, a small window beside the house draws its lowest price on each recorded day (up to two weeks), over a line at its usual price. Hover a point for that day. It goes away when you search for something else. Weapons and armor have a graph too, so you can tell when someone has pushed a piece's price up for a day, except the ones that roll random stats ("of the Bear" and the like), which sell at many prices. They stay off the four tabs: one listing moves their price.
 - The window opens beside the auction house, not over it, once per visit and only when there is something to show. It closes with the auction house. Drag it and it stays where you put it.
 - A small button on the auction house shows the number of movers and bargains and opens the window.
 - Options:
