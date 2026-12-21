@@ -505,6 +505,192 @@ if (!buys.has(10525) || !fees.has(10619)) throw new Error("recipe prices: Tough 
   console.log(`added ${extra.length} Forever teachers from forever-teachers.json`);
 }
 
+// ------------------------------------------------------------------ recipes that drop (0.62.0)
+// Owner, 2026-12-20: "on the tooltip for sterling silver breastplate i could find its origin and it comes
+// from thousand needles mob drop, why dont we say that?", "and for other recipes like that where they are
+// bop", "if the list is long we can try to summarize". Who drops each recipe's item, and where:
+//   - the classic-db's loot tables (creature_loot_template and the reference tables it uses), each dropper
+//     at its most crowded spawn; one inside a dungeon or raid at its entrance, with the instance's name;
+//   - ForeverDB.net's recipeInfo dr (up to 3 names; dn counts them all) for what the classic-db cannot
+//     know, Forever's own recipes (Plans: Sterling Silver Breastplate: Grimtotem Bandit), and its
+//     "world drop (level a-b creatures)".
+// A recipe item with Bonding 1 in Forever's ItemSparse binds when picked up: no one can sell it.
+const MAX_DROPPERS = 12; // more than this is a world drop: counted, not named
+const NEAR = 400; // yards: a dropper's spot is the spawn with the most others this close
+const instances = new Map();
+for (const m of table("Map", ["ID", "MapName_lang", "InstanceType", "CorpseMapID", "Corpse_0", "Corpse_1"])) {
+  const c = +m.CorpseMapID;
+  if ((+m.InstanceType === 1 || +m.InstanceType === 2) && (c === 0 || c === 1) && (+m.Corpse_0 || +m.Corpse_1)) {
+    instances.set(+m.ID, { c, x: +m.Corpse_0, y: +m.Corpse_1, name: m.MapName_lang });
+  }
+}
+const lootOwners = new Map(); // lootid -> [entry]
+const levels = new Map(); // entry -> [min, max]
+const byName = new Map(); // name -> [entry]
+{
+  const c = cols("creature_template");
+  for (const r of db.rows("creature_template")) {
+    const e = +r[c.entry];
+    levels.set(e, [+r[c.minlevel], +r[c.maxlevel]]);
+    if (!byName.has(r[c.name])) byName.set(r[c.name], []);
+    byName.get(r[c.name]).push(e);
+    if (+r[c.lootid]) {
+      if (!lootOwners.has(+r[c.lootid])) lootOwners.set(+r[c.lootid], []);
+      lootOwners.get(+r[c.lootid]).push(e);
+    }
+  }
+}
+const dropSpawns = new Map(); // entry -> [{ c, x, y, inside }]
+{
+  const c = cols("creature");
+  for (const r of db.rows("creature")) {
+    if (eventOnly.has(+r[c.guid])) continue;
+    let map = +r[c.map];
+    let x = +r[c.position_x];
+    let y = +r[c.position_y];
+    let inside;
+    const inst = instances.get(map);
+    if (inst) ({ c: map, x, y, name: inside } = inst);
+    if (map !== 0 && map !== 1) continue;
+    if (map === 1 && x > 15000 && y > 15000) continue; // GM Island
+    const id = +r[c.id];
+    if (!dropSpawns.has(id)) dropSpawns.set(id, []);
+    dropSpawns.get(id).push({ c: map, x, y, inside });
+  }
+}
+const itemsOfRecipe = new Map(); // recipe -> [recipe item]
+for (const [item, recipe] of recipeItemOf) {
+  if (!itemsOfRecipe.has(recipe)) itemsOfRecipe.set(recipe, []);
+  itemsOfRecipe.get(recipe).push(item);
+}
+const droppersOf = new Map(); // recipe item -> Set(entry)
+{
+  const refHolders = new Map(); // reference -> [{ t, entry }]
+  const itemRefs = new Map(); // item -> [reference]
+  const push = (m, k, v) => {
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(v);
+  };
+  const dropper = (item, lootid) => {
+    for (const e of lootOwners.get(lootid) || []) {
+      if (!droppersOf.has(item)) droppersOf.set(item, new Set());
+      droppersOf.get(item).add(e);
+    }
+  };
+  for (const t of ["creature_loot_template", "reference_loot_template"]) {
+    const c = cols(t);
+    for (const r of db.rows(t)) {
+      const entry = +r[c.entry];
+      const ref = +r[c.mincountorref];
+      if (ref < 0) {
+        push(refHolders, -ref, { t, entry });
+        continue;
+      }
+      const item = +r[c.item];
+      if (!recipeItemOf.has(item)) continue;
+      if (t === "reference_loot_template") push(itemRefs, item, entry);
+      else dropper(item, entry);
+    }
+  }
+  for (const [item, refs] of itemRefs) {
+    const seen = new Set();
+    const queue = [...refs];
+    while (queue.length) {
+      const ref = queue.shift();
+      if (seen.has(ref)) continue;
+      seen.add(ref);
+      for (const h of refHolders.get(ref) || []) {
+        if (h.t === "reference_loot_template") queue.push(h.entry);
+        else dropper(item, h.entry);
+      }
+    }
+  }
+}
+const fdbDrops = new Map(); // recipe -> { names, n, world: [lo, hi] }
+for (const m of infoLine.matchAll(/\[(\d+)\]=\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)) {
+  const dr = m[2].match(/\bdr="((?:[^"\\]|\\.)*)"/);
+  const dn = m[2].match(/\bdn=(\d+)/);
+  if (!dr && !dn) continue;
+  const d = { names: [], n: dn ? +dn[1] : 0 };
+  for (const part of dr ? dr[1].split(/,\s*/) : []) {
+    const w = part.match(/^world drop \(level (\d+)-(\d+) creatures\)$/);
+    if (w) d.world = [+w[1], +w[2]];
+    else if (part && !/^NPC \d+$/.test(part)) d.names.push(part.replace(/\s+[\d.]+%$/, ""));
+  }
+  fdbDrops.set(+m[1], d);
+}
+// A dropper's spot: the spawn with the most others within NEAR yards (of up to 300 a creature).
+function spotOf(entries) {
+  let best;
+  let bestCount = -1;
+  let total = 0;
+  for (const e of entries) {
+    const all = dropSpawns.get(e) || [];
+    total += all.length;
+    const list = all.slice(0, 300);
+    for (const p of list) {
+      let n = 0;
+      for (const q of list) if (q.c === p.c && Math.hypot(q.x - p.x, q.y - p.y) < NEAR) n++;
+      if (n > bestCount) {
+        best = p;
+        bestCount = n;
+      }
+    }
+  }
+  return { spot: best, spawns: total };
+}
+const drops = new Map(); // recipe -> { n, lo, hi, world, bop, list: [{ name, spot }] }
+const bound = new Set(); // recipe items that bind when picked up
+for (const [item] of recipeItemOf) if (sparse.has(item) && +sparse.get(item).Bonding === 1) bound.add(item);
+const dropStats = { recipes: 0, fdbOnly: 0, world: 0, unplaced: 0 };
+for (const recipe of [...recipeIds].sort((a, b) => a - b)) {
+  const items = itemsOfRecipe.get(recipe) || [];
+  const named = new Map(); // name -> [entry]
+  for (const item of items) {
+    for (const e of droppersOf.get(item) || []) {
+      if (!dropSpawns.has(e)) continue;
+      const name = npcs.get(e).name;
+      if (!named.has(name)) named.set(name, []);
+      named.get(name).push(e);
+    }
+  }
+  const f = fdbDrops.get(recipe);
+  if (f && named.size === 0) dropStats.fdbOnly++;
+  for (const name of f ? f.names : []) {
+    if (!named.has(name)) named.set(name, (byName.get(name) || []).filter((e) => dropSpawns.has(e)));
+  }
+  if (named.size === 0 && !(f && f.world)) continue;
+  const n = Math.max(named.size, f ? f.n : 0);
+  const world = Boolean((f && f.world) || n > MAX_DROPPERS);
+  let lo;
+  let hi;
+  if (f && f.world) [lo, hi] = f.world;
+  else {
+    for (const es of named.values()) {
+      for (const e of es) {
+        const [a, b] = levels.get(e);
+        lo = lo === undefined ? a : Math.min(lo, a);
+        hi = hi === undefined ? b : Math.max(hi, b);
+      }
+    }
+  }
+  const list = [];
+  if (!world) {
+    for (const [name, es] of named) {
+      const { spot, spawns } = spotOf(es);
+      if (!spot) dropStats.unplaced++;
+      list.push({ name, spot, spawns });
+    }
+    list.sort((a, b) => b.spawns - a.spawns || (a.name < b.name ? -1 : 1));
+  } else dropStats.world++;
+  drops.set(recipe, { n, lo, hi, world, bop: items.length > 0 && items.every((i) => bound.has(i)), list });
+  dropStats.recipes++;
+}
+{
+  const ssb = drops.get(1252236);
+  if (!ssb || !ssb.list[0] || ssb.list[0].name !== "Grimtotem Bandit") throw new Error("drops: Sterling Silver Breastplate is not Grimtotem Bandit's any more");
+}
+
 // Every profession needs a source for Journeyman, Expert and Artisan, or the data is broken.
 const missing = [];
 for (const line of PROFESSIONS) {
@@ -540,6 +726,11 @@ out += "-- specs[spell] = { English name, who = the noun (\"Dragonscale Leatherw
 out += "--   level, skill, English quest title }, ... }: a specialization (a trade skill spell at rank 5 or later\n";
 out += "--   of a profession's spell chain, which a quest rewards) and the quests that grant it: the giver, the\n";
 out += "--   character level and the profession skill the quest asks.\n";
+out += "-- drops[recipe spell] = { n = kinds of creature that drop its recipe item, lo, hi = their levels, world = true when\n";
+out += "--   more than 12 do (or ForeverDB calls it a world drop: then lo, hi are its), bop = true when the item binds\n";
+out += "--   when picked up, { English name, continent, x, y, instance or nil }, ... the droppers, most spawns first,\n";
+out += "--   none for a world drop; one with no spot is a name only } (the classic-db's loot tables, ForeverDB's drops).\n";
+out += "-- bound[recipe item] = true: it binds when picked up (Forever's ItemSparse), so no one sells it.\n";
 out += "-- costs.buy[recipe] = the vendor price in copper of the recipe item that teaches it (the lowest);\n";
 out += "--   costs.fee[recipe] = the fee a trainer asks for it, in copper: what ForeverDB.net's players saw at\n";
 out += "--   Forever's trainers, else the lowest classic-db spellcost.\n";
@@ -594,6 +785,26 @@ for (const spec of [...usedSpecs].sort((a, b) => a - b)) {
   out += "\t\t},\n";
 }
 out += "\t},\n";
+out += "\tdrops = {\n";
+const coord = (v) => Math.round(v * 10) / 10;
+for (const [recipe, d] of drops) {
+  let line = `\t\t[${recipe}] = { n = ${d.n}`;
+  if (d.lo !== undefined) line += `, lo = ${d.lo}, hi = ${d.hi}`;
+  if (d.world) line += ", world = true";
+  if (d.bop) line += ", bop = true";
+  for (const x of d.list) {
+    const p = x.spot;
+    line += p ? `, { ${lua(x.name)}, ${p.c}, ${coord(p.x)}, ${coord(p.y)}${p.inside ? ", " + lua(p.inside) : ""} }` : `, { ${lua(x.name)} }`;
+  }
+  out += line + " },\n";
+}
+out += "\t},\n";
+out += "\tbound = {\n";
+{
+  const ids = [...bound].sort((a, b) => a - b);
+  for (let i = 0; i < ids.length; i += 8) out += "\t\t" + ids.slice(i, i + 8).map((id) => `[${id}] = true,`).join(" ") + "\n";
+}
+out += "\t},\n";
 out += "\tcosts = {\n";
 for (const [name, map] of [["buy", buys], ["fee", fees]]) {
   out += `\t\t${name} = {\n`;
@@ -608,7 +819,8 @@ console.log(
   `wrote ${path.relative(process.cwd(), OUT)}: ${count} sources, ${usedNpcs.size} NPCs, ` +
     `${buys.size} recipe item prices, ${fees.size} trainer fees (${feeStats.forever} seen in Forever, ${feeStats.changed} changed from classic-db, ${feeStats.classic} classic-db only); ${taught.size} recipes with named teachers (${[...taught.values()].filter((t) => t.spec).length} with a specialization: ` +
     `${[...usedSpecs].map((s) => spellName.get(s)).join(", ")}), ` +
-    `${rankOf.size} rank spells, ${books.size} books; dropped ${dropped.noSpawn} with no spawn, ${dropped.hostile} hostile to both`
+    `${rankOf.size} rank spells, ${books.size} books; dropped ${dropped.noSpawn} with no spawn, ${dropped.hostile} hostile to both` +
+    `; drops for ${dropStats.recipes} recipes (${dropStats.world} world drops, ${dropStats.fdbOnly} from ForeverDB alone, ${dropStats.unplaced} droppers with no spot), ${bound.size} bound recipe items`
 );
 if (process.argv.includes("--print")) {
   for (const line of [...ranks.keys()].sort((a, b) => a - b)) {

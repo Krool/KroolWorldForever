@@ -511,6 +511,94 @@ leatherworking specialists, whom the guide leaves out. Left out of the guide's l
 and Cook Torka (QuestieDB has an innkeeper and a quest giver, not trainers). A wrong teacher sends
 the player to someone who cannot help; a missing one only to someone farther.
 
+## The route (0.62.0)
+
+Owner, 2026-12-20: "how hard would it be to look at the best expected route to max a profession right now, what
+youd be crafting, etc. like a button available on the crafting cost menu", then "maybe break it up into 75 point
+chunks", "base on points remaining, not a 0-300", "just use last snapshot of prices", "price the other things as
+being bought unless they are crafted in the process of the leveling", "have a checklist?", "this is about crafting
+professions", for Mining "what it would cost to buy mining points at the proper times", and "a blurb about trainers
+would be reasonable". `Route.lua`.
+
+- **The button.** Plan Route, on a row under the panel's rows that is always there (the panel grew 26 px; Check
+  Prices shares the row at the auction house). Also `/kwu route`. Shown for a profession with recipes trained in
+  ranks to 300 (`ns.Routable`: Trainers.lua has its ranks): every crafting profession, Cooking, First Aid and
+  Mining (its smelts). Not Herbalism, Skinning or Fishing (no recipes), nor Poisons (its cap follows your level).
+- **The recipes.** The ones you know (`GetRecipeInfo` learned, not disabled), and the ones a trainer or vendor of
+  your side teaches (Reagent Uses' data through `ns.LearnAt`, a vendor QuestieDB names counting as V; not one only
+  the other side sells, nor one `ns.CannotLearn` rules out). Drops, quests and fishing are left out: nothing says
+  when you would have one. An unknown recipe is usable from its learn skill.
+- **Buying recipes** (owner: "we will need toggles about buying recipes and threshold willing to pay for a recipe").
+  Options Route: Buy Vendor Recipes (on), Route: Buy Recipes At Auction (off) and Route: Most To Pay For A Recipe
+  (10 gold), also as two checks and a slider over the window's footer. A vendor recipe costs its vendor price; an
+  auction one (any recipe whose item Auctionator has priced, a drop's too) its last scan's price, never one whose
+  item binds when picked up (Trainers.lua `bound`). Either is left out above the most to pay; a trainer's fee is
+  never limited. A change plans again once it settles, quietly.
+- **The end** (owner: "id like a slider i can drag to pick what level i want to end at instead of showing the up to
+  300. i cant afford that"). End At, a slider in the footer (5 a step, from just above your skill to 300), kept per
+  character and profession (`<slice>.routes[CharKey].ends`); the next 75 points until one is picked. It plans
+  again half a second after the drag stops (`Settle`), with no toast: the window's toasts sit under it now
+  (`UI.ToastAt(frame, 0, -36)`; owner: "the popup telling me information is also obscuring sliders im interacting
+  with").
+- **The prices.** `ns.CraftCost`, the panel's own: materials at the saved prices (Auctionator's last scan, vendor
+  prices seen, option Auction Prices; no search), less what the result sells for. A material with no price that one
+  of these recipes makes is priced at what making it costs. Learning costs the trainer's fee or the recipe's vendor
+  price (Trainers.lua `costs`), the cheaper.
+- **The odds.** The panel's: orange as measured (`ns.Odds`), yellow and green `min(1, k x curve)`, grey 0, read at
+  the skill plus the racial bonus the known recipes' arrows chose (`ns.UnknownSkill`).
+- **The solver** (`ns.SolveRoute`): every point from your skill to 300 is a stop. A recipe costs its net craft
+  cost over the chance a point; taking up another costs its fee and one more point's worth, so the route does not
+  hop between two that run close. A recipe with no price counts 1e9 copper a point and a point no recipe gives 1e12:
+  each is taken only where nothing better is. A dynamic program over (point, recipe), linear in both. A fee is
+  counted again if the route goes back to a recipe it left; it rarely does.
+- **Legs and parts.** One recipe over a run of points, cut every 75 points from your skill (parts: 142-217,
+  217-292, 292-300) and at a rank's cap: at 75, 150 and 225, when your cap is there or below, a Train step names
+  the rank (`ns.NextRank`, `ns.RankName`) and the lowest level a teacher of it asks. The first use of a recipe you
+  do not know gets a Learn step.
+- **Made in the process.** In route order, each craft's materials come first from what earlier crafts made (their
+  result count x the crafts), the rest bought. Units used that way are not counted as sold by the craft that made
+  them. A row says "keep N" and "N from your earlier crafts"; the shopping list counts only what is bought.
+- **Up front and back** (owner: "i need a sum of component parts because i wont get the sale return quickly unless
+  its a vendor sale"). The banner says what the route takes up front: every material bought at its saved price
+  (the shopping lists) and the recipes' fees. The line under it, what comes back: what the crafts make, less what a
+  later step uses, at the vendor (money at once) or at auction after the cut (when it sells), as `ns.CraftCost`
+  valued it (`resaleSource`). A part's heading shows its up-front cost, its tooltip all four; a craft row its
+  materials. The net (up front less all of it back) still picks the recipes, as on the panel: turn off Value The
+  Result At Auction to plan on vendor sales alone.
+- **The window** (`Skill-Up Route`, a checklist). The banner: the profession, the points, the parts and the
+  up-front cost, "+?" when a step has no price. Each part: its heading (up-front cost; "you are here"), a Trainer line (the
+  rank and the trainer recipes of the part, their fees; the tooltip lists the nearest who train the part's rank, from
+  `ns.WhereToLearn`), its shopping list (Buy N item, with what the bags and bank hold), then its steps in order:
+  Train, Learn (the tooltip as the panel's: how, who teaches, who sells), Craft about N (skill range, cost; a click
+  opens it in the crafting window, or pins the vendor or trainer for one you do not know), Mine from X to Y (Mining
+  where no smelt gives a point), "No recipe gives a point" elsewhere. A step ticks itself: a craft once your skill
+  passes it, a rank once your cap does, a recipe once you know it, a buy once the bags hold it or the part is done.
+  Others are ticked by hand and kept.
+- **Saved** per character and profession (`<slice>.routes[CharKey][line]`, with its ticks) until Re-plan, which
+  plans again from the skill and prices now and clears the ticks (needs the crafting window open). Opening the
+  window again shows the saved plan.
+- **Mining.** Forever's data gives most smelts the same yellow and grey skill (Thorium 250/250, Mithril 175/175), so
+  in the odds they never give a point: the route uses the ones whose yellow and grey differ (Copper 25/70, Tin 50/75,
+  Bronze 65/115, Silver 100/125, Iron 130/140, Gold 170/185) and says to mine elsewhere: from 185 to 300 that is all
+  mining. If Forever's smelts give points past their yellow, the data (SkillLineAbility) does not say so.
+- **Not handled:** specialization and tool steps (Enchanting rods, Engineering tools) beyond what the recipe data
+  holds; the price moving as you buy hundreds; a recipe's own result reused when it is not a material of a later step.
+- **Recipes that drop** (owner: "on the tooltip for sterling silver breastplate i could find its origin and it comes
+  from thousand needles mob drop, why dont we say that?", "and for other recipes like that where they are bop",
+  "if the list is long we can try to summarize"). Trainers.lua's `drops` (gen-trainers.js): the classic-db's loot
+  tables (references followed) and ForeverDB's `dr`/`dn` (Forever's own recipes: Plans: Sterling Silver
+  Breastplate, Grimtotem Bandit), each dropper at its most crowded spawn, an instance's at its entrance with its
+  name. 688 recipes, 251 of them world drops (more than 12 kinds of creature, or ForeverDB's "world drop (level a-b
+  creatures)"). `bound`: recipe items with Bonding 1 in Forever's ItemSparse, 928 of 1,688 (250 of the 759 classic
+  ones; AllTheThings agrees on all but 2). On a recipe you do not know: the tooltip says who drops it and where (up to
+  3 kinds by place; 4 to 12 counted with their first 3 places and the commonest names; a world drop by its count and
+  levels) and whether it binds when picked up; the tag says "drop, <place>"; a click pins the commonest dropper when
+  no seller or teacher of your side is there (so the Raptor Hide Harness, sold only by Horde vendors, points an
+  Alliance player at Dragonmaw Centurion). A recipe item of unknown source (R) that drops reads as a drop.
+- **Unverified in game:** all of it. The route's numbers are averages; the window's layout, the button's place under
+  the panel, and `GetRecipeInfo` and `GetProfessionInfoBySkillLineID` answering with the crafting window closed
+  (the checklist's ticks rely on them; without them a step is ticked by hand).
+
 ## Regenerating the data
 
 ```

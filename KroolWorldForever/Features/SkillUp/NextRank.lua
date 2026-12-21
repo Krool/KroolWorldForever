@@ -111,6 +111,7 @@ end
 
 function ns.ForgetPlaces()
 	places = {}
+	dropPlaces = {}
 end
 
 -- ------------------------------------------------------------------ learned from trainer windows
@@ -333,6 +334,140 @@ end
 -- Puts the game's map pin on a teacher. Returns true when it is set.
 function ns.PinTeacher(s)
 	return s and s.spot and Map.Pin(s.spot[1], s.spot[2], s.spot[3], nil, s.name) or false
+end
+
+-- ------------------------------------------------------------------ recipes that drop (0.62.0)
+
+-- Owner, 2026-12-20: "on the tooltip for sterling silver breastplate i could find its origin and it
+-- comes from thousand needles mob drop, why dont we say that?", "and for other recipes like that where
+-- they are bop", "if the list is long we can try to summarize". Trainers.lua's drops: who drops a
+-- recipe's item, each at one spot, and whether it binds when picked up.
+
+function ns.DropInfo(recipe)
+	local T = ns.Trainers
+	local d = T and type(T.drops) == "table" and T.drops[recipe]
+	return type(d) == "table" and d or nil
+end
+
+-- Whether a recipe item binds when picked up (no one can sell it).
+function ns.RecipeBound(item)
+	local T = ns.Trainers
+	return T and type(T.bound) == "table" and T.bound[item] == true or false
+end
+
+-- Where a dropper stands: the instance it is in, else the zone the client names. Cached.
+local dropPlaces = {}
+local function DropPlace(x)
+	if type(x[2]) ~= "number" then
+		return nil
+	end
+	if x[5] then
+		return x[5]
+	end
+	local key = x[2] .. ":" .. x[3] .. ":" .. x[4]
+	if dropPlaces[key] == nil then
+		dropPlaces[key] = Map.ZoneAt(x[2], x[3], x[4]) or false
+	end
+	return dropPlaces[key] or nil
+end
+
+local function Names(list)
+	if #list <= 1 then
+		return list[1] or ""
+	end
+	return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+end
+
+-- The droppers by place, most spawns first: { { place, names } }, and those with no place.
+local function ByPlace(d)
+	local order, at, loose = {}, {}, {}
+	for _, x in ipairs(d) do
+		local place = DropPlace(x)
+		if place then
+			if not at[place] then
+				at[place] = {}
+				order[#order + 1] = { place = place, names = at[place] }
+			end
+			table.insert(at[place], x[1])
+		else
+			loose[#loose + 1] = x[1]
+		end
+	end
+	return order, loose
+end
+
+-- Tooltip lines: who drops it and where, summed up when more than three kinds of creature do, and
+-- whether it binds when picked up. Empty when it does not drop.
+function ns.DropLines(recipe)
+	local d = ns.DropInfo(recipe)
+	if not d then
+		return {}
+	end
+	local out = {}
+	local levels = d.lo and d.hi and (d.lo == d.hi and ("level " .. d.lo) or ("levels " .. d.lo .. " to " .. d.hi)) or nil
+	if d.world then
+		out[1] = ("A world drop: any of %d kinds of creature%s."):format(d.n, levels and (", " .. levels) or "")
+	else
+		local order, loose = ByPlace(d)
+		if d.n <= 3 and #d >= d.n then
+			local bits = {}
+			for _, g in ipairs(order) do
+				bits[#bits + 1] = Names(g.names) .. " (" .. g.place .. ")"
+			end
+			if #loose > 0 then
+				bits[#bits + 1] = Names(loose)
+			end
+			out[1] = "Drops from " .. table.concat(bits, "; ") .. "."
+		else
+			local places = {}
+			for i = 1, math.min(3, #order) do
+				places[i] = order[i].place
+			end
+			local more = #order - #places
+			local where = #places > 0 and (" in " .. table.concat(places, ", ") .. (more > 0 and (" and " .. more .. (more == 1 and " more place" or " more places")) or "")) or ""
+			out[1] = ("Drops from %d kinds of creature%s%s."):format(d.n, where, levels and (", " .. levels) or "")
+			local top = {}
+			for i = 1, math.min(3, #d) do
+				top[i] = d[i][1]
+			end
+			if #top > 0 then
+				out[2] = "|cff999999Among them: " .. Names(top) .. ".|r"
+			end
+		end
+	end
+	if d.bop then
+		out[#out + 1] = "|cffff9955Binds when picked up:|r the auction house will not have it."
+	end
+	return out
+end
+
+-- The tag's place for a recipe that drops from a few kinds of creature: the first one's place.
+function ns.DropPlaceOf(recipe)
+	local d = ns.DropInfo(recipe)
+	if not d or d.world or d.n > 3 then
+		return nil
+	end
+	for _, x in ipairs(d) do
+		local place = DropPlace(x)
+		if place then
+			return place
+		end
+	end
+	return nil
+end
+
+-- Puts the game's map pin on where the recipe's commonest dropper stands. Returns its name.
+function ns.PinDropper(recipe)
+	local d = ns.DropInfo(recipe)
+	if not d or d.world then
+		return nil
+	end
+	for _, x in ipairs(d) do
+		if type(x[2]) == "number" and Map.Pin(x[2], x[3], x[4], nil, x[1]) then
+			return x[1], DropPlace(x)
+		end
+	end
+	return nil
 end
 
 -- ------------------------------------------------------------------ recipes few trainers teach

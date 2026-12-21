@@ -7,7 +7,7 @@
 
 ## Summary
 
-In the crafting window: each recipe's chance of a skill point, a panel ranking recipes by what a point costs, who sells the recipes you lack, the nearest teacher of your next rank, and craft profit on recipe tooltips.
+In the crafting window: each recipe's chance of a skill point, a panel ranking recipes by what a point costs, a planned route to 300 with shopping lists, who sells the recipes you lack, the nearest teacher of your next rank, and craft profit.
 
 ## Description
 
@@ -22,6 +22,9 @@ In the crafting window: each recipe's chance of a skill point, a panel ranking r
 - In the Krool World Forever bundle, Market Movers' scan record adds two things. A lone listing far under the usual price is passed over: the material is priced at the usual and marked "low listing" until a search shows more selling that low. And the Usual prices box under the panel ranks by the median of a week instead.
 - A potion, bar or other result that sells at auction for more than its reagents cost shows as a gain, and ranks ahead of every recipe that costs gold. Gear counts too, at no more than its usual price when Market Movers knows it.
 - On a recipe's tooltip (Plans, Patterns, Formulas and the like), Craft Profit under Auctionator's lines says what one craft earns: what the item it makes sells for, at auction after the 5% cut or to a vendor, less its materials.
+- Plan Route under the panel plans the cheapest expected way from your skill to the skill you pick with its End At slider (up to 300), at your saved prices: what to craft and how many, in parts of 75 points from where you are. Each part has its shopping list and its trainer visits (the next rank, the recipes to learn and their fees), and the whole route is a checklist: crafts tick themselves as your skill passes them, ranks and recipes once you have them. It says what the route takes up front, and what comes back at once from vendors and later at auction. Materials the route crafts on the way are used, not bought. Vendor recipes count up to a price you set; recipes from the auction house are an option. For Mining it prices the smelts and says where only mining gives points. It only plans: it buys nothing. `/kwu route` opens it too.
+- A recipe you don't know says who drops it and where (Plans: Sterling Silver Breastplate: Grimtotem Bandit, Thousand Needles), summed up when many creatures do, and whether it binds when picked up. Click it in the panel for a map pin on the dropper.
+- The panel shows 8 recipes at a time: the < and > by its title, or the mouse wheel over it, turn the page.
 - `/kwu` shows how your crafts sit against the curve, overall and range by range. `/kwu panel` shows or hides the panel, and `/kwu check` runs Check Prices.
 
 **Works with:** [Auctionator](https://www.curseforge.com/wow/addons/auctionator) (optional) for auction prices; without it, only the vendor prices it has seen. [QuestieDB](https://www.curseforge.com/wow/addons/questiedb) (optional) to name who sells a recipe; without it, the panel says a vendor sells it, not which one.

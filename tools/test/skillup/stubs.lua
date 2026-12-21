@@ -202,6 +202,9 @@ function Widget:CreateAnimationGroup()
 	return ag
 end
 -- A click: the script, then any hooks.
+function Widget:SetEnabled(on)
+	self.enabledState = on and true or false
+end
 function Widget:Click()
 	if self.scripts.OnClick then
 		self.scripts.OnClick(self, "LeftButton")

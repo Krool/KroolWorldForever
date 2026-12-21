@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.62.0
+
+- **Skill-Up Odds: Plan Route.** A new button under the Next Skill Point panel (or `/kwu route`) plans the
+  cheapest expected way from your skill to 300 at your saved prices. It says what to craft and about how
+  many, in parts of 75 points from where you are. Each part has a shopping list and its trainer visits: the
+  next rank, the recipes to learn there and their fees, and who trains nearby. Materials the route crafts on
+  the way, such as bolts for a later pattern, are used instead of bought. It is a checklist: crafts tick
+  themselves as your skill passes them, ranks and recipes once you have them, and the shopping list once
+  your bags hold it. Re-plan after an auction scan. For Mining it prices the smelts and says where only
+  mining gives points. Crafting professions, Cooking and First Aid; it only plans and buys nothing.
+- The route ends where you pick: drag End At (the next 75 points until you do). The banner says what it takes
+  up front (materials and recipe fees), and the line under it what comes back from vendors at once and at
+  auction if it sells.
+- Vendor recipes are on the route up to a price you set (10 gold to start); recipes bought at auction are an
+  option, never one that binds when picked up.
+- **Skill-Up Odds: where a recipe drops.** A recipe you don't know now says who drops it and where (Plans:
+  Sterling Silver Breastplate: Grimtotem Bandit, Thousand Needles), summed up when many creatures do, and
+  whether it binds when picked up. Click it in the panel for a map pin on the dropper.
+- **Skill-Up Odds: more of the panel.** Turn the Next Skill Point panel's pages with the < and > buttons
+  by its title or the mouse wheel, to see the recipes past the first 8.
+
 ## 0.61.0
 
 - **Loot Browser: Forever's Tier 0.5.** Sets has a new group, Forever's Dungeon Set 2. Forever's upgrade

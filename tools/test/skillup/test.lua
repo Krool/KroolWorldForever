@@ -84,7 +84,8 @@ check("measuring on by default", db.learn, true)
 check("recipes you do not know: off by default", db.unknown, false)
 check("craft profit on recipe tooltips: on by default", db.profit, true)
 check("prices: current by default", db.prices, "now")
-check("stats are not an option", ns.options[10], nil)
+check("route: vendor recipes on, auction recipes off, up to 10 gold, by default (0.62.0)", db.routeVendor == true and db.routeAuction == false and db.routeMax == 10, true)
+check("stats are not an option", ns.options[13], nil)
 capture(function()
 	FireEvent("PLAYER_LOGIN")
 end)
@@ -727,7 +728,7 @@ local rowsShown = 0
 for _, r in ipairs(panel.rows) do
 	rowsShown = rowsShown + (r.shown and 1 or 0)
 end
-check("panel is as tall as its rows", panel.height, 30 + rowsShown * 42 - 2 + 8 + 24)
+check("panel is as tall as its rows, with the Plan Route row", panel.height, 30 + rowsShown * 42 - 2 + 8 + 24 + 26)
 check("best row first", panel.rows[1].o.id, VEST)
 check("its gold a point", tostring(panel.rows[1].cost.text):find("a point", 1, true) ~= nil, true)
 check("every row has its gold a point", has({ panel.rows[3].cost.text }, "a point") and has({ panel.rows[4].cost.text }, "a point"), true)
@@ -978,7 +979,7 @@ ProfessionsFrame:Show()
 FireEvent("TRADE_SKILL_SHOW")
 RunTimers()
 check("at the cap the panel says so", tostring(panel.message.text):find("At your cap", 1, true) ~= nil and panel.message.shown, true)
-check("in one row's height", panel.height, 30 + 42 - 2 + 8 + 24)
+check("in one row's height", panel.height, 30 + 42 - 2 + 8 + 24 + 26)
 check("and lists nothing", panel.rows[1].shown, false)
 SkillMax = 75
 
@@ -1023,6 +1024,33 @@ for _, o in ipairs(ranked) do
 	knownStay = knownStay + ((o.id == VEST or o.id == BOOTS or o.id == ROBE or o.id == CLOAK) and not o.unknown and 1 or 0)
 end
 check("the recipes you know stay, unmarked", knownStay, 4)
+-- Pages of 8 (0.62.0).
+RunTimers()
+ns.RefreshPanel()
+check("pages: the list runs past one page here", #ranked > 8, true)
+check("pages: the pager shows, on page 1", panel.pageDown:IsShown() and panel.page == 1 and panel.pageUp.enabledState == false and panel.pageDown.enabledState == true, true)
+local firstOnPage1 = panel.rows[1].o.id
+panel.pageDown:Click()
+check("pages: > shows recipes 9 on", panel.page, 2)
+check("pages: the rank column counts on from 9", tostring(panel.rows[1].rank:GetText()):find("9", 1, true) ~= nil, true)
+check("pages: the top row is another recipe", panel.rows[1].o ~= nil and panel.rows[1].o.id ~= firstOnPage1, true)
+ns.RefreshPanel()
+check("pages: a refresh keeps the page", panel.page, 2)
+panel:GetScript("OnMouseWheel")(panel, 1)
+check("pages: the wheel turns back", panel.page, 1)
+check("pages: back to the first recipe", panel.rows[1].o.id, firstOnPage1)
+panel:GetScript("OnMouseWheel")(panel, 1)
+check("pages: not before the first", panel.page, 1)
+for _ = 1, 20 do
+	panel:GetScript("OnMouseWheel")(panel, -1)
+end
+check("pages: nor past the last", panel.page == panel.pages and panel.pageDown.enabledState == false, true)
+panel:GetScript("OnMouseWheel")(panel, 1)
+panel:GetScript("OnMouseWheel")(panel, 1)
+panel:GetScript("OnMouseWheel")(panel, 1)
+panel.page = 1
+ns.RefreshPanel()
+
 local pants = unk[PANTS]
 check("held against your skill", pants.skill, 50)
 check("at its yellow skill", pants.band, "yellow")
@@ -1150,7 +1178,7 @@ check("results that never come: it moves on", #AHSent > 1, true)
 FireEvent("AUCTION_HOUSE_CLOSED")
 check("closing the auction house stops it", ns.Checking(), nil)
 check("...and hides the button", panel.checkButton:IsShown(), false)
-check("...and gives its room back", panel:GetHeight() < tallAtAH, true)
+check("...and the row stays for Plan Route, centered again", panel:GetHeight() == tallAtAH and panel.routeButton:IsShown(), true)
 RunTimers()
 
 panel.unknownCheck:SetChecked(false)
@@ -1232,7 +1260,7 @@ check("in Alterac Mountains", rows[2] and tostring(rows[2].detail.text):find("Al
 check("then Theramore, on another continent", rows[3] and rows[3].teacher.name, "Timothy Worthington")
 check("which has no distance", rows[3] and rows[3].cost.text, "")
 check("named by its flight master's town", rows[3] and tostring(rows[3].detail.text):find("Theramore", 1, true) ~= nil, true)
-check("the panel fits the heading and three rows", panel.height, 30 + 4 * 42 - 2 + 8 + 24)
+check("the panel fits the heading and three rows", panel.height, 30 + 4 * 42 - 2 + 8 + 24 + 26)
 check("a level the player has goes unsaid", tostring(rows[1].detail.text):find("level", 1, true), nil)
 
 rows[1].scripts.OnEnter(rows[1])
@@ -1514,7 +1542,9 @@ do
 	check("the harness: no vendor of your side", #harnessBuy.mine, 0)
 	check("...a Horde one", harnessBuy.other[1].name, "Tunkk")
 	check("...placed by zone name with no map", harnessBuy.other[1].place, "Arathi Highlands")
-	check("the row tag: a Horde vendor", tostring(ns.UnknownTag(harness)):find(": Horde vendor", 1, true) ~= nil, true)
+	-- It also drops (Dragonmaw Centurion, classic-db): for an Alliance player that is the way (0.62.0).
+	check("the row tag: where it drops, as only Horde vendors sell it", tostring(ns.UnknownTag(harness)):find(": drop, ", 1, true) ~= nil, true)
+	check("...the tooltip still says who sells it", tostring(ns.SellerLines(harness)[1]):find("Only Horde vendors", 1, true) ~= nil, true)
 	check("the tooltip: only Horde vendors", tostring(ns.SellerLines(harness)[1]):find("Only Horde vendors sell it:|r Tunkk, Arathi Highlands.", 1, true) ~= nil, true)
 
 	-- A click: the pin on the nearest, or why there is none.
@@ -1526,8 +1556,8 @@ do
 	check("...logged", ns.db.clicks[#ns.db.clicks].list, "pinned")
 	Waypoint = nil
 	ns.ShowRecipe(harness)
-	check("a click on the harness: no pin", Waypoint, nil)
-	check("...the toast says only Horde vendors sell it", ToastText():find("Only Horde vendors sell it: Tunkk, Arathi Highlands.", 1, true) ~= nil, true)
+	check("a click on the harness: a pin on its dropper", Waypoint ~= nil, true)
+	check("...the toast names it", ToastText():find("Map pin on Dragonmaw Centurion", 1, true) ~= nil and ToastText():find("drops Raptor Hide Harness", 1, true) ~= nil, true)
 
 	-- The panel (0.37.0, owner: "its still showing raptor hide harness on my Night elf"): a recipe
 	-- only the other side's vendors sell, with no other way to learn it, is not offered.
@@ -1797,6 +1827,330 @@ check("back on", ns.enabled, true)
 Clock = Clock + 1 -- a new frame: the profession is read again
 box:InitRow(vestRow, vestNode)
 check("on: odds return", vestRow.kwfOdds.shown, true)
+
+-- ---------------------------------------------------------------- the route (0.62.0)
+-- Owner, 2026-12-20: "how hard would it be to look at the best expected route to max a profession right
+-- now", in "75 point chunks" "base on points remaining", "price the other things as being bought unless
+-- they are crafted in the process", as "a checklist", with "a blurb about trainers".
+
+do
+	-- The cheapest way through, on made-up recipes: a flat chance until each goes grey.
+	local function flat(r, x)
+		return x < r.g and r.p or 0
+	end
+	local A = { r = { p = 1, g = 20 }, net = 10 }
+	local B = { r = { p = 0.5, g = 40 }, net = 4 }
+	local G = { gap = true }
+	local pick = ns.SolveRoute({ A, B, G }, 0, 50, 0, flat)
+	check("route solver: the cheaper point wins (8 a point over 10)", pick[0] == 2 and pick[39] == 2, true)
+	check("route solver: where nothing gives a point, the gap", pick[40] == 3 and pick[49] == 3, true)
+	local C = { r = { p = 1, g = 40 }, net = 1, fee = 1000, from = 10 }
+	pick = ns.SolveRoute({ A, B, C, G }, 0, 50, 0, flat)
+	check("route solver: a fee bigger than it saves keeps the recipe you know", pick[20], 2)
+	C.fee = 100
+	pick = ns.SolveRoute({ A, B, C, G }, 0, 50, 0, flat)
+	check("route solver: a fee it earns back is paid, from the skill it is learned at", pick[9] == 2 and pick[10] == 3 and pick[39] == 3, true)
+	local U = { r = { p = 1, g = 40 } } -- no price
+	pick = ns.SolveRoute({ U, G }, 0, 10, 0, flat)
+	check("route solver: a recipe with no price beats the gap", pick[0], 1)
+
+	-- A plan on the suite's Tailoring: from skill 50, Journeyman's cap at 75.
+	OpenLine, Skill[197], SkillMax, SkillMod = 197, 50, 75, 0
+	ns.ForgetProfession()
+	Prices[BOLT], Prices[THREAD] = 1000, 50
+	check("route: Tailoring is routed", ns.Routable(197), true)
+	check("route: Mining too, for its smelts", ns.Routable(186), true)
+	check("route: not Skinning, Herbalism or Fishing", ns.Routable(393) or ns.Routable(182) or ns.Routable(356), false)
+	check("route: not Poisons, whose cap follows your level", ns.Routable(40), false)
+	ns.db.routes = nil
+	local plan = ns.PlanRoute()
+	check("route end: the next 75 points until you pick one", plan and plan.from == 50 and plan.top == 125 and #plan.parts == 1, true)
+	plan = ns.PlanRoute(nil, 200)
+	check("route end: to the skill asked", plan and plan.top == 200 and #plan.parts == 2 and plan.parts[2].to == 200, true)
+	ns.SetRouteEnd(197, 300)
+	check("route end: kept for the profession", ns.RouteEnd(197, 50), 300)
+	check("route end: never at or under your skill", ns.RouteEnd(197, 300) == 300 and ns.RouteEnd(186, 240) == 300 and ns.RouteEnd(186, 100) == 175, true)
+	plan = ns.PlanRoute()
+	check("route: planned from your skill to 300", plan and plan.from == 50 and plan.top == 300, true)
+	-- Up front: the materials to buy and the recipes' fees, apart from what the results sell back.
+	local spendOk, sum = true, 0
+	for _, p in ipairs(plan.parts) do
+		local buys = p.fees
+		for _, b in ipairs(p.buy) do
+			buys = buys + (b.unit or 0) * b.units
+		end
+		spendOk = spendOk and math.abs(buys - p.spend) < 0.5
+		sum = sum + p.spend
+	end
+	check("route money: a part's up-front cost is its shopping list and its fees", spendOk, true)
+	check("route money: the plan's is its parts'", math.abs(sum - plan.spend) < 0.5 and plan.spend > 0, true)
+	check("route money: what comes back is split, vendor and auction", type(plan.vendor) == "number" and type(plan.ah) == "number", true)
+	local netOk = math.abs((plan.spend - plan.vendor - plan.ah) - plan.total) < 1
+	check("route money: up front less what comes back is the net cost", netOk or plan.unpriced == true, true)
+	check("route: in parts of 75 points from your skill, not from 0", plan and #plan.parts == 4 and plan.parts[1].to == 125 and plan.parts[4].from == 275 and plan.parts[4].to == 300, true)
+	local points, trains, learns, crafts = 0, {}, 0, 0
+	for _, p in ipairs(plan and plan.parts or {}) do
+		for _, st in ipairs(p.steps) do
+			if st.kind == "craft" or st.kind == "gap" then
+				points = points + (st.to - st.from)
+			end
+			if st.kind == "train" then
+				trains[#trains + 1] = st.at .. " " .. st.name
+			elseif st.kind == "learn" then
+				learns = learns + 1
+			elseif st.kind == "craft" then
+				crafts = crafts + 1
+			end
+		end
+	end
+	check("route: every point from 50 to 300 has a step", points, 250)
+	check("route: the ranks trained at their caps", table.concat(trains, ", "), "75 Journeyman Tailoring, 150 Expert Tailoring, 225 Artisan Tailoring")
+	check("route: recipes you don't know are learned on the way", learns > 0 and crafts > learns - 1, true)
+	local p1 = plan and plan.parts[1]
+	local bolt
+	for _, b in ipairs(p1 and p1.buy or {}) do
+		if b.id == BOLT then
+			bolt = b
+		end
+	end
+	check("route: part 1's shopping list buys its cloth, at its price", bolt ~= nil and bolt.units > 0 and bolt.unit == 1000, true)
+	check("route: and names its trainer visits", p1 and table.concat(p1.trainer, ";"):find("Journeyman Tailoring", 1, true) ~= nil, true)
+	check("route: a part costs its crafts and fees", p1 and p1.cost > 0 and p1.fees > 0, true)
+
+	-- Made in the process: a material the route crafts first is used, not bought.
+	local BOLTR, LINEN = 2963, 2589
+	Recipes[BOLTR] = { name = "Bolt of Linen Cloth", line = 197, y = 25, g = 50 }
+	Schematics[BOLTR] = { out = BOLT, reagents = { { LINEN, 2 } } }
+	Items[LINEN] = { name = "Linen Cloth", class = 7 }
+	Items[BOLT].stack = 20
+	Prices[LINEN] = 20
+	Skill[197] = 25
+	ns.ForgetProfession()
+	plan = ns.PlanRoute()
+	local boltLeg, keep, own, boltBuy = nil, 0, 0, nil
+	for _, st in ipairs(plan.parts[1].steps) do
+		if st.kind == "craft" and st.id == BOLTR then
+			boltLeg = st
+			keep = keep + (st.keep or 0)
+		elseif st.kind == "craft" then
+			own = own + (st.own or 0)
+		end
+	end
+	for _, b in ipairs(plan.parts[1].buy) do
+		if b.id == BOLT then
+			boltBuy = b
+		end
+	end
+	check("route: crafts the bolts while they give points", boltLeg ~= nil and boltLeg.from == 25, true)
+	check("route: keeps them for a later step", keep > 0, true)
+	check("route: the later step takes them instead of buying", own > 0 and own == keep, true)
+	check("route: the shopping list says so", boltBuy == nil or boltBuy.own == own, true)
+
+	-- The window: a checklist.
+	Skill[197] = 50
+	ns.ForgetProfession()
+	ns.db.routes = nil
+	ns.SetRouteEnd(197, 300)
+	local shown = ns.OpenRoute()
+	local f = ns.RouteFrame()
+	check("route window: opens on a new plan", f ~= nil and f:IsShown() and shown ~= nil, true)
+	check("route window: says the profession, the points and the cost", tostring(f.banner:GetText()):find("Tailoring 50 to 300: 250 points in 4 parts", 1, true) ~= nil, true)
+	check("route window: what it takes up front", tostring(f.banner:GetText()):find("up front", 1, true) ~= nil, true)
+	check("route window: and what comes back, on its own line", tostring(f.money:GetText()) ~= "", true)
+	check("route window: the end slider says where it ends", tostring(f.endText:GetText()), "End at 300")
+	local function Find(text)
+		for _, r in ipairs(f.rows) do
+			if r:IsShown() and tostring(r.text:GetText()):find(text, 1, true) then
+				return r
+			end
+		end
+	end
+	check("route window: part 1's heading, marked where you are", Find("Part 1: 50 to 125") ~= nil and tostring(Find("Part 1: 50 to 125").text:GetText()):find("you are here", 1, true) ~= nil, true)
+	check("route window: the trainer line", Find("Trainer:") ~= nil, true)
+	local buyRow = Find("Buy ")
+	check("route window: a shopping row", buyRow ~= nil, true)
+	check("route window: the rank to train", Find("Train Journeyman Tailoring") ~= nil, true)
+	check("route window: crafts, with their skill range", Find("Craft about") ~= nil, true)
+	local sv = _G[root.ID.db]
+	local errsBefore = #(sv.errors or {})
+	local tips, kinds = 0, {}
+	for _, r in ipairs(f.rows) do
+		if r:IsShown() then
+			GameTooltip.lines = {}
+			r:GetScript("OnEnter")(r)
+			if #GameTooltip.lines > 0 then
+				tips = tips + 1
+				kinds[r.line.kind] = true
+			end
+		end
+	end
+	check("route window: every row's tooltip builds, with no error logged", #(sv.errors or {}) == errsBefore and tips > 5, true)
+	check("route window: tooltips for each kind of row", kinds.head and kinds.trainers and kinds.buy and kinds.train and kinds.learn and kinds.craft and true or false, true)
+	check("route: saved for this character", ns.SavedRoute(197) ~= nil and ns.SavedRoute(197).from == 50, true)
+	buyRow.check:SetChecked(true)
+	buyRow.check:Click()
+	check("route window: a tick is kept", ns.SavedRoute(197).ticks[buyRow.line.key], true)
+	check("route window: and shown", buyRow.check:GetChecked() and true or false, true)
+	Skill[197] = 80
+	ns.ForgetProfession()
+	ns.RefreshRoute()
+	local first
+	for _, r in ipairs(f.rows) do
+		if r:IsShown() and r.line and r.line.kind == "craft" then
+			first = r
+			break
+		end
+	end
+	check("route window: a craft your skill passed ticks itself", first ~= nil and first.auto == true and first.check:GetChecked() and true or false, true)
+	local at = ns.SavedRoute(197).at
+	Now = Now + 3600
+	ns.OpenRoute()
+	check("route window: opening again keeps the saved plan", ns.SavedRoute(197).at, at)
+	f.replan:Click()
+	check("route window: Re-plan starts from your skill now", ns.SavedRoute(197).from == 80 and next(ns.SavedRoute(197).ticks) == nil, true)
+	check("route window: in parts from there", #ns.SavedRoute(197).parts == 3 and ns.SavedRoute(197).parts[1].to == 155, true)
+	check("the panel's Plan Route button", panel.routeButton ~= nil and panel.routeButton:IsShown(), true)
+	f:Hide()
+	ns.OnSlash("route")
+	check("/kwu route opens it", f:IsShown(), true)
+	-- The end slider (owner: "id like a slider i can drag to pick what level i want to end at").
+	local toasts, realToast = 0, root.UI.Toast
+	root.UI.Toast = function(...)
+		toasts = toasts + 1
+		return realToast(...)
+	end
+	local onEnd = f.endSlider:GetScript("OnValueChanged")
+	onEnd(f.endSlider, 160)
+	onEnd(f.endSlider, 175)
+	check("route end: dragging waits until it stops", ns.SavedRoute(197).top, 300)
+	check("route end: the label follows the drag", tostring(f.endText:GetText()), "End at 175")
+	RunTimers()
+	check("route end: then plans to it once", ns.SavedRoute(197).top == 175 and ns.SavedRoute(197).from == 80, true)
+	check("route end: quietly, no toast over the sliders", toasts, 0)
+	check("route end: kept", ns.RouteEnd(197, 80), 175)
+	f.replan:Click()
+	check("route end: Re-plan keeps it", ns.SavedRoute(197).top, 175)
+	root.UI.Toast = realToast
+	ns.SetRouteEnd(197, 300)
+	f.replan:Click()
+
+	-- Buying recipes (owner: "we will need toggles about buying recipes and threshold willing to pay for a recipe").
+	local function Cand(id)
+		for _, c in ipairs(ns.RouteCandidates(ns.OpenProfession())) do
+			if c.id == id then
+				return c
+			end
+		end
+	end
+	local VENDOR_CHEAP, VENDOR_DEAR, DROP, DROP_ITEM = 12089, 18560, 3758, 4292
+	check("route recipes: a vendor's, at its price, by default", Cand(VENDOR_CHEAP) ~= nil and Cand(VENDOR_CHEAP).src == "V" and Cand(VENDOR_CHEAP).fee == 4500, true)
+	check("route recipes: up to 10 gold by default", ns.db.routeMax == 10 and Cand(VENDOR_DEAR) ~= nil, true)
+	root.SetOption(ns, "routeMax", 1)
+	check("route recipes: the most to pay leaves out a dearer one", Cand(VENDOR_DEAR) == nil and Cand(VENDOR_CHEAP) ~= nil, true)
+	root.SetOption(ns, "routeMax", 10)
+	root.SetOption(ns, "routeVendor", false)
+	check("route recipes: Buy Vendor Recipes off leaves vendors' out", Cand(VENDOR_CHEAP), nil)
+	root.SetOption(ns, "routeVendor", true)
+	check("route recipes: a drop is left out by default", Cand(DROP), nil)
+	Prices[DROP_ITEM] = 5000
+	root.SetOption(ns, "routeAuction", true)
+	check("route recipes: Buy Recipes At Auction takes it at its auction price", Cand(DROP) ~= nil and Cand(DROP).src == "A" and Cand(DROP).fee == 5000 and Cand(DROP).item == DROP_ITEM, true)
+	ns.Trainers.bound[DROP_ITEM] = true
+	check("route recipes: never one that binds when picked up", Cand(DROP), nil)
+	ns.Trainers.bound[DROP_ITEM] = nil
+	Prices[DROP_ITEM] = 200000
+	check("route recipes: but not over the most to pay", Cand(DROP), nil)
+	root.SetOption(ns, "routeAuction", false)
+	Prices[DROP_ITEM] = nil
+	-- From the window: its controls show the settings, and a change plans again.
+	OpenLine, Skill[197], SkillMax = 197, 120, 150
+	ns.ForgetProfession()
+	ns.OpenRoute()
+	f.replan:Click()
+	check("route window: the recipe controls show the settings", f.vendorCheck:GetChecked() and not f.auctionCheck:GetChecked() and tostring(f.maxText:GetText()) == "Up to 10g a recipe", true)
+	local function VendorLearns()
+		local n = 0
+		for _, p in ipairs(ns.SavedRoute(197).parts) do
+			for _, st in ipairs(p.steps) do
+				n = n + ((st.kind == "learn" and st.src == "V") and 1 or 0)
+			end
+		end
+		return n
+	end
+	check("route window: a plan that buys a vendor recipe", VendorLearns() > 0, true)
+	f.vendorCheck:SetChecked(false)
+	f.vendorCheck:Click()
+	RunTimers()
+	check("route window: unticking Vendor recipes plans again without them", ns.db.routeVendor == false and VendorLearns() == 0, true)
+	root.SetOption(ns, "routeVendor", true)
+	RunTimers()
+
+	-- Mining: where no smelt gives a point, it says to mine.
+	ChildOf[186], ProfName[186] = 2946, "Mining"
+	OpenLine, Skill[186], SkillMax = 186, 240, 300
+	ns.ForgetProfession()
+	plan = ns.PlanRoute()
+	local mine = plan and plan.parts[1].steps[1]
+	check("route: Mining past its smelts says to mine", mine and mine.kind == "gap" and mine.mining == true and mine.to == 300, true)
+	ns.OpenRoute()
+	check("route window: as a Mine row", Find("Mine from 240 to 300") ~= nil, true)
+
+	root.SetEnabled(ns, false)
+	check("route window: closes when Skill-Up Odds is turned off", f:IsShown(), false)
+	root.SetEnabled(ns, true)
+
+	OpenLine, Skill[197], SkillMax = 197, 50, 75
+	Recipes[BOLTR], Schematics[BOLTR], Prices[LINEN] = nil, nil, nil
+	ns.db.routes, ns.db.routeLine = nil, nil
+	ns.ForgetProfession()
+end
+
+-- ---------------------------------------------------------------- recipes that drop (0.62.0)
+
+do
+	local SSB, WORLD = 1252236, 3758 -- Sterling Silver Breastplate; Pattern: Green Woolen Bag's recipe
+	local d = ns.DropInfo(SSB)
+	check("drops: Sterling Silver Breastplate's plans drop from Grimtotem Bandit", d ~= nil and d.n == 1 and d[1][1] == "Grimtotem Bandit", true)
+	check("drops: and bind when picked up", d ~= nil and d.bop == true and ns.RecipeBound(251339), true)
+	local realZone, realPin = root.Map.ZoneAt, root.Map.Pin
+	root.Map.ZoneAt = function(c, x, y)
+		return c == 1 and "Thousand Needles" or "Elwynn Forest"
+	end
+	ns.ForgetPlaces()
+	local lines = ns.DropLines(SSB)
+	check("drops: who and where", lines[1], "Drops from Grimtotem Bandit (Thousand Needles).")
+	check("drops: bound, said", tostring(lines[2]):find("Binds when picked up", 1, true) ~= nil, true)
+	check("drops: a world drop is summed up", ns.DropLines(WORLD)[1], "A world drop: any of 526 kinds of creature, levels 10 to 37.")
+	local mid
+	for id, x in pairs(ns.Trainers.drops) do
+		if not x.world and x.n >= 4 and #x >= 3 and type(x[1][2]) == "number" then
+			mid = id
+			break
+		end
+	end
+	local midLines = mid and ns.DropLines(mid) or {}
+	check("drops: four to twelve kinds: counted, with their places", tostring(midLines[1]):find("^Drops from %d+ kinds of creature in ") ~= nil, true)
+	check("drops: ...and the commonest named", tostring(midLines[2]):find("Among them", 1, true) ~= nil, true)
+	local o = { id = SSB, unknown = true, src = "R", learn = 125, name = "Sterling Silver Breastplate" }
+	check("drops: the panel's tag names the place", tostring(ns.UnknownTag(o)):find("drop, Thousand Needles", 1, true) ~= nil, true)
+	check("drops: the tooltip says it drops", tostring(ns.LearnLine(o)):find("a recipe that drops", 1, true) ~= nil, true)
+	local _, tip = ns.TipLines({ id = SSB, unknown = true, src = "R", learn = 125, name = "Sterling Silver Breastplate", r = { y = 155, g = 185 }, skill = 130 })
+	local said = false
+	for _, l in ipairs(type(tip) == "table" and tip or {}) do
+		said = said or tostring(l):find("Grimtotem Bandit", 1, true) ~= nil
+	end
+	check("drops: on the panel's tooltip", said, true)
+	local pinned
+	root.Map.Pin = function(c, x, y, maps, title)
+		pinned = title
+		return true
+	end
+	check("drops: a click pins the dropper", (ns.PinDropper(SSB)), "Grimtotem Bandit")
+	check("drops: ...on the map", pinned, "Grimtotem Bandit")
+	check("drops: never a world drop's", ns.PinDropper(WORLD), nil)
+	root.Map.ZoneAt, root.Map.Pin = realZone, realPin
+	ns.ForgetPlaces()
+end
 
 -- ---------------------------------------------------------------- failures stay inside
 

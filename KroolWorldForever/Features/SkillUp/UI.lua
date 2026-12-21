@@ -61,6 +61,10 @@ local function Src(o)
 	if o.unknown and not src:find("V", 1, true) and ns.HasSellers(o.id) then
 		src = "V" .. src:gsub("R", "")
 	end
+	-- A recipe item whose source the data did not know (R), that Trainers.lua's drops name (0.62.0).
+	if o.unknown and not src:find("D", 1, true) and ns.DropInfo(o.id) then
+		src = src:gsub("R", "") .. "D"
+	end
 	return src
 end
 
@@ -87,6 +91,10 @@ function ns.UnknownTag(o)
 	local src = Src(o)
 	if buy and buy.otherSide then
 		src = src:gsub("[VR]", "")
+	end
+	local dropAt = src:find("D", 1, true) and not src:find("[TV]") and ns.DropPlaceOf(o.id)
+	if dropAt then
+		return Blue("not known") .. Grey(": drop, " .. dropAt)
 	end
 	local how = HowList(src, HOW_SHORT)
 	if buy and buy.otherSide then
@@ -345,6 +353,9 @@ function ns.TipLines(o)
 	if o.unknown then
 		title = title .. " " .. Blue("(not known)")
 		add(ns.LearnLine(o))
+		for _, line in ipairs(ns.DropLines(o.id)) do
+			add(line)
+		end
 		for _, line in ipairs(ns.SellerLines(o)) do
 			add(line)
 		end
@@ -803,6 +814,12 @@ function ns.ShowRecipe(o)
 			UI.Toast(panel, ("Map pin on %s: teaches %s."):format(ns.TeacherText(teacher), o.name or "it"), "ok")
 			return false
 		end
+		local dropper, place = not teacher and ns.PinDropper(o.id)
+		if dropper then
+			LogClick(o.id, "pinned")
+			UI.Toast(panel, ("Map pin on %s%s: drops %s."):format(dropper, place and (", " .. place) or "", o.name or "it"), "ok")
+			return false
+		end
 		LogClick(o.id, "unknown")
 		UI.Toast(panel, (o.name or "That recipe") .. ": you have not learned it. " .. ns.LearnShort(o), "warn")
 		return false
@@ -924,11 +941,12 @@ end
 -- The panel is as tall as its rows: title bar, the rows (40 high, 42 apart), a small margin, and
 -- the check box for recipes you do not know.
 local PANEL_TOP, PANEL_BOTTOM, ROW_STEP, FOOTER = 30, 8, 42, 24
+local PageTip
 local CHECK_ROW = 26 -- Check Prices, over the footer while the auction house is open (0.39.0)
 
+-- Plan Route sits on that row too, always (0.62.0); Check Prices joins it at the auction house.
 local function PanelHeight(rows)
-	local extra = panel and panel.checkShown and CHECK_ROW or 0
-	return PANEL_TOP + math.max(rows, 1) * ROW_STEP - 2 + PANEL_BOTTOM + FOOTER + extra
+	return PANEL_TOP + math.max(rows, 1) * ROW_STEP - 2 + PANEL_BOTTOM + FOOTER + CHECK_ROW
 end
 
 local UNKNOWN_TIP = "Also ranks the recipes you could learn at your skill but have not: a grey icon, a blue name, "
@@ -940,6 +958,10 @@ local CHECK_TIP = "Searches the auction house for the materials of the recipes a
 	.. "prices each at what the grind's worth costs: the cheapest listings that cover the crafts of the next 10 "
 	.. "points, so one cheap listing no longer sets the price. Only searches; it buys nothing. A search of your own "
 	.. "in the Buy tab counts too, for 12 hours."
+
+local ROUTE_TIP = "The cheapest expected way from your skill to 300 at your saved prices: what to craft and how "
+	.. "many, in parts of 75 points, each with its shopping list and trainer visits, as a checklist. Only plans; it "
+	.. "buys nothing."
 
 -- Under the rows: Show recipes you don't know (option unknown).
 local function BuildFooter(f)
@@ -970,6 +992,14 @@ local function BuildFooter(f)
 	pc:SetShown(has)
 	plabel:SetShown(has)
 	f.pricesCheck, f.pricesLabel = pc, plabel
+end
+
+-- The pager's tooltip: which recipes a click shows.
+PageTip = function(dir)
+	local page = (panel and panel.page or 1) + dir
+	local total = panel and panel.total or 0
+	local first = (page - 1) * PANEL_ROWS + 1
+	return ("Shows recipes %d to %d of %d. The mouse wheel over the panel turns the pages too."):format(first, math.min(total, first + PANEL_ROWS - 1), total)
 end
 
 local function BuildPanel()
@@ -1008,16 +1038,47 @@ local function BuildPanel()
 	local check = UI.Button(f, "Check Prices", 140, function()
 		ns.StartCheck()
 	end)
-	check:SetPoint("BOTTOM", 0, PANEL_BOTTOM + FOOTER - 2)
+	check:SetPoint("BOTTOM", -66, PANEL_BOTTOM + FOOTER - 2)
 	UI.Tip(check, function()
 		return "Check Prices", { CHECK_TIP }
 	end)
 	check:Hide()
 	f.checkButton = check
+	local route = UI.Button(f, "Plan Route", 110, function()
+		ns.OpenRoute()
+	end)
+	route:SetPoint("BOTTOM", 0, PANEL_BOTTOM + FOOTER - 2)
+	UI.Tip(route, function()
+		return "Plan Route", { ROUTE_TIP }
+	end)
+	f.routeButton = route
 	f.rows = {}
 	for i = 1, PANEL_ROWS do
 		f.rows[i] = BuildRow(list, i)
 	end
+	-- Pages of 8 (owner, 2026-12-20: "id like to page down and see results 9-16"): < and > at the
+	-- title bar's left, and the mouse wheel over the panel. The rank column says where you are.
+	local function Pager(text, dir, x)
+		local b = UI.Button(f, text, 24, function()
+			ns.PanelPage(dir)
+		end)
+		b:SetHeight(20)
+		b:SetPoint("TOPLEFT", x, -2)
+		UI.Tip(b, function()
+			return dir < 0 and "Earlier Recipes" or "Later Recipes", { PageTip(dir) }
+		end)
+		b:Hide()
+		return b
+	end
+	f.pageUp = Pager("<", -1, 6)
+	f.pageDown = Pager(">", 1, 32)
+	f:EnableMouseWheel(true)
+	f:SetScript(
+		"OnMouseWheel",
+		UI.Safe(function(_, delta)
+			ns.PanelPage(delta > 0 and -1 or 1)
+		end, ns)
+	)
 	f.message = UI.Text(list, "GameFontDisable", "CENTER")
 	f.message:SetPoint("TOPLEFT", 0, -2)
 	f.message:SetPoint("BOTTOMRIGHT", 0, 2)
@@ -1098,10 +1159,40 @@ local function SyncCheck()
 	local on = ns.enabled and ns.AuctionOpen() and true or false
 	panel.checkShown = on
 	panel.checkButton:SetShown(on)
-	panel.list:SetPoint("BOTTOMRIGHT", -12, PANEL_BOTTOM + FOOTER + (on and CHECK_ROW or 0))
+	panel.list:SetPoint("BOTTOMRIGHT", -12, PANEL_BOTTOM + FOOTER + CHECK_ROW)
+	panel.routeButton:ClearAllPoints()
+	panel.routeButton:SetPoint("BOTTOM", on and 66 or 0, PANEL_BOTTOM + FOOTER - 2)
+	local prof = ns.OpenProfession()
+	panel.routeButton:SetShown(prof ~= nil and ns.Routable(prof.line))
 	if not ns.Checking() then
 		panel.checkButton:SetText("Check Prices")
 	end
+end
+
+-- The pager shows when the ranking runs past one page.
+local function SyncPager(total)
+	local pages = math.max(1, math.ceil(total / PANEL_ROWS))
+	panel.total, panel.pages = total, pages
+	panel.page = math.min(math.max(panel.page or 1, 1), pages)
+	local on = pages > 1
+	panel.pageUp:SetShown(on)
+	panel.pageDown:SetShown(on)
+	UI.Enable(panel.pageUp, panel.page > 1)
+	UI.Enable(panel.pageDown, panel.page < pages)
+end
+
+-- Turns the panel's page (the < and > buttons, the mouse wheel).
+function ns.PanelPage(dir)
+	if not (panel and panel:IsShown()) then
+		return
+	end
+	local page = math.min(math.max((panel.page or 1) + dir, 1), panel.pages or 1)
+	if page == panel.page then
+		return
+	end
+	panel.page = page
+	panel.paged = true
+	ns.RefreshPanel()
 end
 
 local function Fit(rows, message)
@@ -1226,25 +1317,37 @@ local function FillPanel()
 		row.icon:SetDesaturated(false)
 	end
 	panel.header:Hide()
+	local paged = panel.paged
+	panel.paged = false
 	if not prof then
+		SyncPager(0)
 		Fit(1, "Open a crafting profession.")
 		return
 	end
 	if prof.max and prof.max > 0 and prof.lvl >= prof.max then
+		SyncPager(0)
 		ShowTeachers(prof, fresh)
 		return
 	end
 	-- Keep the order on screen unless a recipe has clearly earned a higher place. A fresh panel or
-	-- another profession starts from the plain ranking.
-	local prev = (not fresh and panel.orderLine == prof.line) and panel.order or nil
+	-- another profession starts from the plain ranking, on its first page.
+	local same = not fresh and panel.orderLine == prof.line
+	local prev = same and panel.order or nil
 	list, panel.order = ns.Steady(list or {}, prev)
 	panel.orderLine = prof.line
+	if not same then
+		panel.page = 1
+	end
+	SyncPager(#(list or {}))
+	local first = (panel.page - 1) * PANEL_ROWS
 	local shown = 0
-	for i, o in ipairs(list or {}) do
-		if i > PANEL_ROWS then
+	for k = 1, PANEL_ROWS do
+		local i = first + k
+		local o = list[i]
+		if not o then
 			break
 		end
-		local row = panel.rows[i]
+		local row = panel.rows[k]
 		row.o = o
 		row.rank:SetText(o.perPoint and not o.unknown and ("|cffffd100" .. i .. "|r") or Grey(tostring(i)))
 		UI.SetIcon(row.icon, o.icon or ns.icon)
@@ -1279,8 +1382,8 @@ local function FillPanel()
 		row.best:SetShown(i == 1 and o.perPoint ~= nil)
 		row.used = true
 		row:Show()
-		if fresh then
-			UI.FadeIn(row, (i - 1) * 0.04) -- rows arrive one after another
+		if fresh or paged then
+			UI.FadeIn(row, (k - 1) * 0.04) -- rows arrive one after another
 		elseif flash and o.id == flash then
 			UI.Flash(row.cost) -- the recipe just crafted: its numbers moved
 		end
@@ -1406,7 +1509,11 @@ ns.description = "In the crafting window: the chance each recipe gives a skill p
 	.. "At the auction house, Check Prices under the panel searches the materials and prices each at what the grind's "
 	.. "worth costs, cheapest listings first, so one cheap listing does not set the price. With Market Movers on (the "
 	.. "bundle), a listing far under the usual price is marked low listing and priced at the usual, and Auction "
-	.. "Prices can rank by the usual price (the median of a week) instead."
+	.. "Prices can rank by the usual price (the median of a week) instead. The panel pages past its first 8 recipes. A "
+	.. "recipe you don't know says who drops it and where, and whether it binds when picked up. Plan Route under the "
+	.. "panel plans the cheapest expected way from your skill to the skill you pick (up to 300) at your saved prices: "
+	.. "what to craft and how many, in parts of 75 points, each with its shopping list and trainer visits, as a "
+	.. "checklist that ticks itself as you go, with what it takes up front and what comes back."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -1483,6 +1590,30 @@ ns.options = {
 		label = "Value Gear At Auction Too",
 		tooltip = "Also uses the auction price for a result that does not stack, like armor, weapons and bags, at no more than its usual price when Market Movers knows it. One listing can set the price of such an item, and it sells slower: turn this off to count gear at the vendor price.",
 		default = true,
+	},
+	{
+		key = "routeVendor",
+		type = "toggle",
+		label = "Route: Buy Vendor Recipes",
+		tooltip = "Lets Plan Route take up a recipe you buy from a vendor, at the vendor's price, up to Route: Most To Pay For A Recipe. Off: the route uses only the recipes you know and the ones trainers teach (and auction recipes when that is on).",
+		default = true,
+	},
+	{
+		key = "routeAuction",
+		type = "toggle",
+		label = "Route: Buy Recipes At Auction",
+		tooltip = "Lets Plan Route take up a recipe that drops, or one no vendor of yours sells, when Auctionator has a price for its recipe item, at that price, up to Route: Most To Pay For A Recipe. Off by default: one listing may be all there is.",
+		default = false,
+	},
+	{
+		key = "routeMax",
+		type = "range",
+		label = "Route: Most To Pay For A Recipe (Gold)",
+		tooltip = "The most Plan Route pays for a recipe item, from a vendor or at auction. A dearer one is left out of the route. Trainer fees are not limited.",
+		default = 10,
+		min = 1,
+		max = 100,
+		step = 1,
 	},
 	{
 		key = "learn",
@@ -1581,9 +1712,11 @@ function ns.OnSlash(msg)
 		)
 	elseif msg == "check" then
 		ns.StartCheck()
+	elseif msg == "route" then
+		ns.OpenRoute()
 	elseif msg == "help" then
 		ns:Print(
-			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu prices switches between current and usual prices; /kwu check searches the materials at the open auction house; /kwu options."
+			"/kwu - the measured odds; /kwu status; /kwu panel shows or hides the Next Skill Point panel; /kwu unknown adds or removes recipes you don't know; /kwu prices switches between current and usual prices; /kwu check searches the materials at the open auction house; /kwu route plans the way to 300; /kwu options."
 		)
 	else
 		PrintTable()
@@ -1657,11 +1790,13 @@ function ns.OnLoad()
 		ns.OnSkillChanged()
 		ns.ForgetProfession()
 		ns.QueueRefresh()
+		root.Try(ns, "route", ns.RefreshRoute)
 	end)
 	ns:RegisterEvent("TRADE_SKILL_LIST_UPDATE", function()
 		ns.OnSkillChanged()
 		ns.ForgetProfession()
 		ns.QueueRefresh()
+		root.Try(ns, "route", ns.RefreshRoute)
 	end)
 	ns:RegisterEvent("ADDON_LOADED", function(_, name)
 		if name == "Blizzard_Professions" then
@@ -1690,6 +1825,7 @@ function ns.OnLoad()
 		if panel and panel:IsShown() then
 			ns.QueueRefresh()
 		end
+		root.Try(ns, "route", ns.RefreshRoute) -- the shopping list's counts
 	end)
 	-- A result the client had not cached was valued at nothing: re-price once it arrives. An item
 	-- the server has no answer for ends the wait without a refresh, or the two would chase each other.
@@ -1720,6 +1856,7 @@ end
 function ns.OnDisable()
 	ns.UpdatePanel()
 	ns.RedecorateRows()
+	ns.CloseRoute()
 end
 
 function ns.OnOptionChanged(key)
@@ -1727,6 +1864,8 @@ function ns.OnOptionChanged(key)
 		ns.RedecorateRows()
 	elseif key == "panel" then
 		ns.UpdatePanel()
+	elseif key == "routeVendor" or key == "routeAuction" or key == "routeMax" then
+		ns.OnRouteOption()
 	else
 		ns.QueueRefresh()
 		ns.RedecorateRows()
