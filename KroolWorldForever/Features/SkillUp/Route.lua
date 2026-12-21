@@ -128,9 +128,10 @@ local function NetOf(c, makes)
 	end
 end
 
--- Prices a candidate again for the crafts the route gives it.
+-- Prices a candidate again for the crafts the route gives it: materials for them, and the results
+-- fading as that many are sold (Market.lua).
 local function Reprice(c, makes, crafts)
-	local k = ns.CraftCost(c.id, not c.known, nil, crafts)
+	local k = ns.CraftCost(c.id, not c.known, nil, crafts, crafts)
 	if k then
 		c.craft = k
 		NetOf(c, makes)
@@ -339,7 +340,7 @@ function ns.PlanRoute(prof, top)
 	-- so a profitable recipe with poor odds stops looking like a bargain (owner: "i dont want to
 	-- craft 80 poignards, it will drive the price down").
 	local pick = ns.SolveRoute(cands, from, top, off, chance)
-	for _ = 1, 2 do
+	for round = 1, 3 do
 		local crafts = {}
 		for s = from, top - 1 do
 			local c = cands[pick[s]]
@@ -359,8 +360,8 @@ function ns.PlanRoute(prof, top)
 				changed = true
 			end
 		end
-		if not changed then
-			break
+		if not changed or round == 3 then
+			break -- the last round prices what the route uses without solving again
 		end
 		pick = ns.SolveRoute(cands, from, top, off, chance)
 	end

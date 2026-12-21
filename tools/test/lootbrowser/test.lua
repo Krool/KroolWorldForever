@@ -1288,12 +1288,27 @@ do
 		f:Hide()
 	end
 	local kvItem = root.features.killvalue
-	check("Kill Value's search lists Destiny, a world drop", type(kvItem.SearchHasItem) == "function" and kvItem.SearchHasItem(647), true)
-	local doubled = 0
-	for _, e in ipairs(ns.Search({ "destiny" })) do
-		doubled = doubled + (e.item == 647 and 1 or 0)
+	local function Destinies()
+		local n = 0
+		for _, e in ipairs(ns.Search({ "destiny" })) do
+			n = n + (e.item == 647 and 1 or 0)
+		end
+		return n
 	end
-	check("...so Loot Browser's search leaves it to Kill Value's", doubled, 0)
+	-- Kill Value's search shows an item once its name is known (0.63.1): until then it stays here.
+	local realName = C_Item.GetItemNameByID
+	C_Item.GetItemNameByID = nil
+	kvItem.SearchReset()
+	check("an unnamed world drop is not left to Kill Value's search", kvItem.SearchHasItem(647), false)
+	check("...so Loot Browser's search shows it", Destinies(), 1)
+	C_Item.GetItemNameByID = function(id)
+		return id == 647 and "Destiny" or (realName and realName(id))
+	end
+	kvItem.SearchReset()
+	check("Kill Value's search lists Destiny, a world drop, once named", type(kvItem.SearchHasItem) == "function" and kvItem.SearchHasItem(647), true)
+	check("...so Loot Browser's search leaves it to Kill Value's", Destinies(), 0)
+	C_Item.GetItemNameByID = realName
+	kvItem.SearchReset()
 	local pg = ns.SearchPage("m:36")
 	pg.rows[1].open()
 	check("an instance page's Open in Loot Browser opens the window on it", ns.CurrentTab() == "dungeons" and ns.db.map, 36)

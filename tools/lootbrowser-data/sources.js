@@ -290,6 +290,10 @@ function readAttZones(dir) {
     else if (f.endsWith(".lua") && !f.startsWith(".")) files.push({ p, folder: false });
   }
   const zones = [], names = new Map();
+  const gone = (m) => {
+    const t = ((m && m.timeline && m.timeline.arr) || []).map(idOf);
+    return t.some((x) => /REMOVED_/.test(x)) || (t.some((x) => /CREATED_/.test(x)) && !t.some((x) => ADDED.test(x)));
+  };
   // [x, y, spots]: coord, or the first of coords (a rare with several spawn points).
   const coordOf = (m) => {
     const many = m && m.coords && m.coords.arr;
@@ -324,6 +328,7 @@ function readAttZones(dir) {
       if (!v.fn) return;
       const t = [...v.args].reverse().find((a) => a && a.map);
       const m = t && t.map;
+      if (gone(m)) return; // stamped REMOVED, or CREATED but not ADDED: skipped with all under it, as readAttForever does
       let c = { ...ctx, added: ctx.added || v.args.some((a) => isAdded(a)) };
       const head = idOf(v.args[0]);
       if (v.fn === "n" && typeof v.args[0] === "number") c = { ...c, npc: v.args[0], quest: 0, object: 0, coord: coordOf(m) || c.coord };
@@ -338,12 +343,13 @@ function readAttZones(dir) {
           id: v.args[0], added: c.added, npc: c.npc || (m && typeof m.cr === "number" ? m.cr : 0), rare: !!c.rare && !c.quest,
           vendor: !!c.vendor && !c.quest, zoneDrop: !!c.zoneDrop && !c.quest,
           quest: c.quest || 0, object: c.object || 0, cost: !!(m && m.cost), desc: m && typeof m.description === "string" ? m.description : "",
-          coord: coordOf(m) || c.coord || null, provider: providerOf(m), costItem: costItemOf(m),
+          coord: coordOf(m) || c.coord || null, provider: providerOf(m), costItem: costItemOf(m), bundle: ctx.bundle || 0,
         });
+        c = { ...c, bundle: v.args[0] }; // items nested under this one are its contents, not the creature's own drops
       }
       for (const a of v.args) walk(a, c);
     };
-    walk(root, { added: false, npc: 0, rare: false, vendor: false, zoneDrop: false, quest: 0, object: 0, coord: null });
+    walk(root, { added: false, npc: 0, rare: false, vendor: false, zoneDrop: false, quest: 0, object: 0, bundle: 0, coord: null });
     zones.push(zone);
   }
   if (zones.length < 40) throw new Error("ATT: only " + zones.length + " zone files read");
@@ -420,6 +426,9 @@ function readAttForever(dir) {
           const qa = m.allianceQuestData && m.allianceQuestData.fn === "q" ? m.allianceQuestData.args[0] : 0;
           const qh = m.hordeQuestData && m.hordeQuestData.fn === "q" ? m.hordeQuestData.args[0] : 0;
           cc = fields(m, { ...c, quest: qa || qh, questH: qa ? qh : 0, npc: 0, object: 0, vendor: false, rare: false, cost: !!m.cost });
+          // A quest under only one faction's data belongs to that faction; a real pair is both (no side).
+          if (qa && !qh) cc = { ...cc, side: "a" };
+          else if (qh && !qa) cc = { ...cc, side: "h" };
           for (const [k, x] of Object.entries(m)) if (k !== "allianceQuestData" && k !== "hordeQuestData") walk(x, cc);
           for (const x of v.arr || []) walk(x, cc);
           return;

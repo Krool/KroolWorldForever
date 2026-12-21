@@ -453,24 +453,6 @@ function ns.TipLines(o)
 			end
 			if c.resale and c.resale > 0 then
 				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. ResaleSource(c) .. ")"))
-				if c.resaleHalf and c.resaleFirst and c.resale < c.resaleFirst * c.outQty - 0.5 then
-					-- Selling many fades the price (Market.lua): say how, and what one alone makes.
-					add(Grey(("That is the average over the %d crafts of the next points: the first sells for %s, each one more for a little less, toward the vendor's %s."):format(
-						c.crafts,
-						root.Money(c.resaleFirst),
-						root.Money(c.resaleSell or 0)
-					)))
-					add(Grey(("The gain over the vendor halves every %d sold: %s."):format(
-						c.resaleHalf,
-						c.resaleListed and c.resaleListed > 0 and (("about %d are usually listed"):format(c.resaleListed))
-							or c.resaleListed and "your scans have seen none listed"
-							or "no full scan has seen how many are listed yet"
-					)))
-					local one = c.cost and (c.resaleFirst * c.outQty - c.cost)
-					if one and one >= 0.5 then
-						add(("One craft alone: |cff33ff99%s ahead|r."):format(root.Money(one)))
-					end
-				end
 				if c.resaleGear then
 					add(Grey(c.resaleCapped and "Gear: counted at its usual price, under today's listing. Gear sells slower than potions."
 						or "Gear: one listing can set this price, and gear sells slower than potions."))

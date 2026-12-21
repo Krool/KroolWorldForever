@@ -881,11 +881,17 @@ local function CatalogItems(out, words, skip)
 		local d = key ~= "wishlist" and ns.TabData[key] or nil -- your own wishlist is not a search result
 		if type(d) == "table" and type(d.groups) == "table" then
 			local label = ns.TabLabel(key)
-			local _, found = ns.CatalogFind(key, words, 8)
+			-- Every match, then 8 of those shown: the ones left to other rows must not use up the 8 (0.63.1).
+			local _, found = ns.CatalogFind(key, words)
+			local shown = 0
 			for _, m in ipairs(found) do
+				if shown >= 8 then
+					break
+				end
 				local id = m.e.id
 				if type(id) == "number" and not skip[id] and not (kvHas and kvHas(id)) then
 					skip[id] = true
+					shown = shown + 1
 					local lst = d.groups[m.gi].lists[m.li]
 					local gi, li = m.gi, m.li
 					out[#out + 1] = {

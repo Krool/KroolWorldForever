@@ -693,7 +693,7 @@ for (const [qid, q] of quests) {
 // the reward to it, ForeverDB's copy of the quest too.
 const CLASS_BIT = { WARRIOR: 1, PALADIN: 2, HUNTER: 4, ROGUE: 8, PRIEST: 16, SHAMAN: 64, MAGE: 128, WARLOCK: 256, DRUID: 1024 };
 const attForever = new Map(); // item -> [ source ]
-const attQuestClasses = new Map(); // quest -> class mask
+const attQuestClasses = new Map(); // "quest:item" -> class mask (per reward: a quest's other rewards may be open)
 const attForeverStats = { items: 0, sources: 0, zone: 0, other: 0 };
 {
   const S = require("./sources");
@@ -715,7 +715,7 @@ const attForeverStats = { items: 0, sources: 0, zone: 0, other: 0 };
     const mask = (it.classes || []).reduce((m, c) => m | (CLASS_BIT[c] || 0), 0);
     if (it.quest) {
       for (const [q, side] of it.questH ? [[it.quest, "a"], [it.questH, "h"]] : [[it.quest, it.side || ""]]) {
-        if (mask) attQuestClasses.set(q, mask);
+        if (mask) attQuestClasses.set(q + ":" + it.id, mask);
         add(it.id, { kind: "q", side, text: questTitle(q), map: 0, pct: 0, quest: q, min: it.lvl || 0, classes: mask, att: true });
       }
     } else if (it.provider || it.vendor || (it.npc && it.cost)) {
@@ -818,7 +818,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
       if (NYI.test(s.text)) return bump("nyiQuest"), false;
       if (q && !s.side && q.side) s.side = q.side;
       if (q && q.classes) s.classes = q.classes;
-      if (!s.classes && attQuestClasses.has(s.quest)) s.classes = attQuestClasses.get(s.quest);
+      if (!s.classes && attQuestClasses.has(s.quest + ":" + id)) s.classes = attQuestClasses.get(s.quest + ":" + id);
       if (!s.min && q) s.min = q.min;
     }
     if (s.kind === "d" && (CLOSED_MAPS.has(s.inst) || s.closed)) return bump("closedBoss"), false;

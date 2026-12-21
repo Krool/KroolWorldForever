@@ -328,7 +328,12 @@ function otherLine(it, where) {
 	const tradeFor = it.costItem && items.get(it.costItem) && items.get(it.costItem).name;
 	let line;
 	if (it.desc) line = it.desc.replace(/\s*\n+\s*/g, " ").trim();
-	else if (it.quest) line = name("q:" + it.quest) ? `Reward from the quest "${name("q:" + it.quest)}"${it.inst ? ` in ${where}` : ""}.` : `A quest reward${it.inst ? ` in ${where}` : ""}.`;
+	else if (it.quest) {
+		const qa = name("q:" + it.quest), qh = it.questH ? name("q:" + it.questH) : "";
+		const pair = qa && qh && qh !== qa;
+		const title = pair ? `"${qa}" (Alliance) or "${qh}" (Horde)` : qa ? `"${qa}"` : qh ? `"${qh}"` : "";
+		line = title ? `Reward from the quest${pair ? "s" : ""} ${title}${it.inst ? ` in ${where}` : ""}.` : `A quest reward${it.inst ? ` in ${where}` : ""}.`;
+	}
 	else if (it.provider) line = name("n:" + it.provider) ? `Traded by ${name("n:" + it.provider)}${tradeFor ? ` for ${tradeFor}` : ""}.` : `A trade in ${where}.`;
 	else if (it.vendor || (it.npc && it.cost)) line = name("n:" + it.npc) ? `Sold by ${name("n:" + it.npc)}${tradeFor ? ` for ${tradeFor}` : ""}.` : `Sold in ${where}.`;
 	else if (it.object) line = name("o:" + it.object) ? `Found in ${name("o:" + it.object)}.` : `Found in ${where}.`;

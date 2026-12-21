@@ -35,6 +35,45 @@ local function ItemName(id)
 	return "item:" .. id
 end
 
+-- A name, or nil after asking the server for it: Forever's own items (250000 and up) are not in the
+-- client's cache until something asks (0.63.1; the line read "item:284086").
+local function LoadedName(id)
+	local ok, name = pcall(C_Item.GetItemNameByID, id)
+	if ok and type(name) == "string" and name ~= "" and not Secret(name) then
+		return name
+	end
+	if C_Item.RequestLoadItemDataByID then
+		pcall(C_Item.RequestLoadItemDataByID, id)
+	end
+	return nil
+end
+
+-- Forever's new drops on a creature (Added.lua, from AllTheThings): named, not counted, no chance
+-- known. Shown whatever else the tooltip shows (0.63.1): the 59 creatures classic never had, a
+-- creature still being learned and one under Minimum Value had lost it.
+local function AddedLine(tooltip, npcId, indent)
+	local extra = ns.ADDED and ns.ADDED[npcId]
+	if type(extra) ~= "string" then
+		return
+	end
+	local list, loading = {}, 0
+	for id in extra:gmatch("%d+") do
+		id = tonumber(id)
+		local name = LoadedName(id)
+		if name then
+			list[#list + 1] = root.UI.ItemIcon(id, 12) .. name
+		else
+			loading = loading + 1
+		end
+	end
+	if loading > 0 then
+		list[#list + 1] = ("%d more loading"):format(loading)
+	end
+	if #list > 0 then
+		tooltip:AddLine((indent and "  " or "") .. "Forever adds " .. table.concat(list, ", ") .. " |cff888888(chance not known)|r", 0.7, 0.7, 0.7, true)
+	end
+end
+
 -- -------------------------------------------------------------------- tooltip
 
 local function TooltipUnit(tooltip)
@@ -119,20 +158,24 @@ local function AddLines(tooltip, data)
 	FKV.NoteUnit(npcId, unit) -- its kind and level, for the skinning guess
 	local acc = FKV.Compute(npcId)
 	if not acc then
+		AddedLine(tooltip, npcId, false)
 		return
 	end
 	local tag = "|cff888888(" .. FKV.SourceTag(acc) .. ")|r"
 	if acc.learning then
 		if (acc.kills or 0) == 0 and not GatherShown(acc, cfg) then
+			AddedLine(tooltip, npcId, false)
 			return -- known only by a skinning value it would not show
 		end
 		tooltip:AddDoubleLine(LINE_LABEL, tag, 0.2, 1, 0.6, 1, 1, 1)
+		AddedLine(tooltip, npcId, true)
 		AddGatherLine(tooltip, acc, cfg)
 		return
 	end
 	-- A creature still learning has no total to compare, so it keeps its line (above): the line
 	-- is what tells the player it is being learned.
 	if type(acc.total) == "number" and acc.total < (cfg.minvalue or 0) * 100 then
+		AddedLine(tooltip, npcId, false)
 		return
 	end
 	if acc.known == 0 and acc.unknown > 0 and acc.gold <= 0 then
@@ -177,18 +220,8 @@ local function AddLines(tooltip, data)
 				0.7
 			)
 		end
-		-- Forever's new drops on this creature (Added.lua, from AllTheThings): named, not counted, no chance known.
-		local extra = ns.ADDED and ns.ADDED[npcId]
-		if type(extra) == "string" then
-			local list = {}
-			for id in extra:gmatch("%d+") do
-				list[#list + 1] = root.UI.ItemIcon(tonumber(id), 12) .. ItemName(tonumber(id))
-			end
-			if #list > 0 then
-				tooltip:AddLine("  Forever adds " .. table.concat(list, ", ") .. " |cff888888(chance not known)|r", 0.7, 0.7, 0.7, true)
-			end
-		end
 	end
+	AddedLine(tooltip, npcId, true)
 	AddGatherLine(tooltip, acc, cfg)
 end
 

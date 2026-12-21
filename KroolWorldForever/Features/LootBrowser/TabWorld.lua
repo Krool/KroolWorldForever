@@ -161,7 +161,7 @@ ns.TabData.world = {
 			{ name = "Tailoring Recipes", items = "254102:Skill 235,254100:Skill 235,254098:Skill 235,254096:Skill 235,254104:Skill 235,254106:Skill 235,254044:Skill 190,254042:Skill 190,254040:Skill 190,254038:Skill 190,254046:Skill 190,254048:Skill 190,253980:Skill 125,253984:Skill 125,253976:Skill 125,253982:Skill 125,253986:Skill 125,253978:Skill 125,253942:Skill 100,253946:Skill 100,253938:Skill 100,253944:Skill 100,253948:Skill 100,253940:Skill 100,253906:Skill 75,253910:Skill 75,253902:Skill 75,253908:Skill 75,253912:Skill 75,253904:Skill 75" },
 			{ name = "Other Items", items = "262890:10,262889:10,262888:10" },
 		} },
-		{ name = "Added To Zones", right = "473", tip = "What Forever added to each zone: rares' new drops, quest rewards and trades, from AllTheThings' zone lists. Rare and epic items and recipes only. Hover one for where it comes from.", lists = {
+		{ name = "Added To Zones", right = "470", tip = "What Forever added to each zone: rares' new drops, quest rewards and trades, from AllTheThings' zone lists. Rare and epic items and recipes only. Hover one for where it comes from.", lists = {
 			{ head = "Eastern Kingdoms" },
 			{ name = "Alterac Mountains", items = "219343:50,282778:41,276896:1,276899:1,276898:1" },
 			{ name = "Alterac Mountains Recipes", items = "255727:Skill 210,276986:Skill 175,276987:Skill 175,276990:Skill 175,276991:Skill 175,276988:Skill 175,276989:Skill 175,276984:Skill 175,276985:Skill 175,251391:Skill 175" },
@@ -241,7 +241,7 @@ ns.TabData.world = {
 			{ name = "Winterspring", items = "284231:58,284253:57,284261:56,284257:54,274760:50,274759:50,274761:50,274024:1" },
 			{ name = "Winterspring Recipes", items = "252890:Skill 280,251443:Skill 270,254122:Skill 250" },
 			{ head = "Elsewhere" },
-			{ name = "Zephras Isle", items = "269671:60,269678:60,274933:60,269681:40,269683:40,274930:40,13584:,13583:,13582:" },
+			{ name = "Zephras Isle", items = "269671:60,269678:60,274933:60,269681:40,269683:40,274930:40" },
 			{ name = "Zephras Isle Recipes", items = "276958:Skill 60,276962:Skill 60,276974:Skill 60,276970:Skill 60,276964:Skill 60,276968:Skill 60,276934:Skill 60,276938:Skill 60,276950:Skill 60,276946:Skill 60,276940:Skill 60,276944:Skill 60,276952:Skill 60,276956:Skill 60,276928:Skill 60,276932:Skill 60,276963:Skill 55,276960:Skill 55,276972:Skill 55,276975:Skill 55,276969:Skill 55,276966:Skill 55,276939:Skill 55,276936:Skill 55,276948:Skill 55,276951:Skill 55,276945:Skill 55,276942:Skill 55,276954:Skill 55,276957:Skill 55,276930:Skill 55,276933:Skill 55,276961:Skill 50,276959:Skill 50,276973:Skill 50,276971:Skill 50,276965:Skill 50,276967:Skill 50,276937:Skill 50,276935:Skill 50,276949:Skill 50,276947:Skill 50,276941:Skill 50,276943:Skill 50,276955:Skill 50,276953:Skill 50,276931:Skill 50,276929:Skill 50,6342:Skill 20" },
 		} },
 		{ name = "Added To Dungeons", right = "64", tip = "What Forever added to each dungeon that no boss list has: quest rewards above all, from AllTheThings' dungeon lists. Rare and epic items and recipes only. The bosses' drops are on the Dungeons tab. Hover one for where it comes from.", lists = {
@@ -721,9 +721,6 @@ ns.TabData.world = {
 		[13492] = "2Recipe: Purification Potion",
 		[13493] = "2Recipe: Greater Arcane Elixir",
 		[13518] = "2Recipe: Flask of Petrification",
-		[13582] = "3Zergling Leash",
-		[13583] = "3Panda Collar",
-		[13584] = "3Diablo Stone",
 		[14466] = "2Pattern: Frostweave Tunic",
 		[14467] = "2Pattern: Frostweave Robe",
 		[14470] = "2Pattern: Runecloth Tunic",
@@ -1945,9 +1942,6 @@ ns.TabData.world = {
 		[13492] = "Dropped by creatures of about levels 50 to 63.\nNeeds Alchemy 285.",
 		[13493] = "Dropped by creatures of about levels 50 to 63.\nNeeds Alchemy 285.",
 		[13518] = "Dropped by creatures of about levels 50 to 63.\nNeeds Alchemy 300.",
-		[13582] = "Reward from the quest \"Welcome!\" in Zephras Isle.\nAdded in Forever.",
-		[13583] = "Reward from the quest \"Welcome!\" in Zephras Isle.\nAdded in Forever.",
-		[13584] = "Reward from the quest \"Welcome!\" in Zephras Isle.\nAdded in Forever.",
 		[14466] = "Dropped by creatures of about levels 48 to 63.\nNeeds Tailoring 210.",
 		[14467] = "Dropped by creatures of about levels 48 to 63.\nNeeds Tailoring 210.",
 		[14470] = "Dropped by creatures of about levels 48 to 63.\nNeeds Tailoring 215.",

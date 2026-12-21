@@ -430,12 +430,14 @@ c = ns.CraftCost(VEST, nil, nil, 1)
 check("resale at auction after the cut", c.resale, 950)
 -- Selling many fades the price (0.63.0, owner: "i dont want to craft 80 poignards, it will drive the
 -- price down"): thirty crafts' results average less, never under the vendor's.
-local many = ns.CraftCost(VEST, nil, nil, 30)
+local many = ns.CraftCost(VEST, nil, nil, 30, 30)
 check("thirty crafts' results average less at auction", many.resale < 950 and many.resale > 300, true)
-check("...a stack halving its gain every 40 sold before any scan", many.resaleHalf == ns.HALF_STACK and many.resaleFirst == 950 and many.resaleSell == 300, true)
-local manyO = ns.Evaluate(VEST, nil, nil, true)
-local _, fadeLines = ns.TipLines(manyO)
-check("tooltip: says it is an average over the crafts", manyO.craft.crafts > 1 and has(fadeLines, "each one more for a little less") or manyO.craft.crafts == 1, true)
+check("...a stack halving its gain every 100 sold before any scan", many.resaleHalf == ns.HALF_STACK and ns.HALF_STACK == 100 and many.resaleFirst == 950 and many.resaleSell == 300, true)
+-- The panel never fades (owner: "dont do it over ten points, only in the planner when we know how
+-- many points to go for"): materials for the next 10 points, each result at its auction price.
+check("without the crafts sold: no fade, the auction price", ns.CraftCost(VEST, nil, nil, 30).resale, 950)
+local pointO = ns.Evaluate(VEST, nil, nil, true)
+check("the panel does not fade", pointO.craft.sold == nil and pointO.craft.resale == 950 and pointO.craft.crafts == ns.BatchCrafts(pointO), true)
 check("from the auction house", c.resaleSource, "ah")
 check("with the price's age", c.resaleAge, 0)
 check("nothing left uncounted", c.unsold, nil)
@@ -2223,12 +2225,12 @@ do
 	local today = ns.db.market[PlayerFaction].days[math.floor(Now / 86400)]
 	check("market: an item no recipe makes is left out", today[999999], nil)
 	check("market: a made item not listed that day counts none", ns.MarketOf(BOOTS_ITEM).listed, 0)
-	check("market: gear halves its gain every 10 sold at the least", ns.HalfLife(VEST_ITEM, false), 10)
-	browse[1].totalQuantity = 30
+	check("market: gear halves its gain every 20 sold at the least", ns.HalfLife(VEST_ITEM, false), ns.HALF_GEAR)
+	browse[1].totalQuantity = 60
 	C_AuctionHouse.SendBrowseQuery({ searchString = "" })
 	ns.RecordMarket(Now + 86400)
 	check("market: more listed, slower to fade (twice the usual count)", ns.HalfLife(VEST_ITEM, false), 2 * ns.MarketOf(VEST_ITEM).listed)
-	check("market: before any scan, a stack every 40", ns.HalfLife(424242, true), 40)
+	check("market: before any scan, a stack every 100", ns.HalfLife(424242, true), 100)
 	check("market: the same scan's results, called back again, are not counted twice", ns.RecordMarket(Now + 86400), false)
 	C_AuctionHouse.SendBrowseQuery({})
 	ns.RecordMarket(Now + 9 * 86400)

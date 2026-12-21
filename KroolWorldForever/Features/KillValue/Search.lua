@@ -151,6 +151,12 @@ local function BuildIndex()
 			creatures[#creatures + 1] = npc
 		end
 	end
+	-- Forever's own creatures (Added.lua names them; classic has no record): searchable too (0.63.1).
+	for npc in pairs(ns.ADDED or {}) do
+		if type(npc) == "number" and not (D.mob and D.mob[npc]) then
+			creatures[#creatures + 1] = npc
+		end
+	end
 	local seen = {}
 	for item in pairs(direct) do
 		seen[item] = true
@@ -332,6 +338,13 @@ local function BuildNames()
 		local n = Text(rec.name)
 		if n and (creatureName[npc] == nil or fromLearned[npc]) then
 			creatureName[npc], creatureHay[npc], fromLearned[npc] = n, root.Lower(n), true
+		end
+	end
+	-- ...and one neither knows by the name Added.lua gives it (from AllTheThings)
+	for npc, n in pairs(ns.ADDED_NAMES or {}) do
+		n = Text(n)
+		if n and creatureName[npc] == nil then
+			creatureName[npc], creatureHay[npc] = n, root.Lower(n)
 		end
 	end
 	newLearned = false
@@ -738,7 +751,8 @@ end
 local function CreaturePage(npc)
 	local s = ns.Data and ns.Data.mob and ns.Data.mob[npc]
 	local learned = lrnNpc[npc]
-	if type(s) ~= "string" and not learned then
+	local extra = ns.ADDED and ns.ADDED[npc]
+	if type(s) ~= "string" and not learned and type(extra) ~= "string" then
 		return nil
 	end
 	local FKV = ns.FKV
@@ -781,7 +795,9 @@ local function CreaturePage(npc)
 	end
 	local list = SortedByQty(loot)
 	if #list == 0 then
-		rows[#rows + 1] = { note = DIM .. "It drops no items in the classic data.|r" }
+		if type(s) == "string" or type(extra) ~= "string" then
+			rows[#rows + 1] = { note = DIM .. "It drops no items in the classic data.|r" }
+		end
 	else
 		rows[#rows + 1] = { header = "Drops, per kill" }
 	end
@@ -800,6 +816,32 @@ local function CreaturePage(npc)
 	end
 	if #list > LOOT_CAP then
 		rows[#rows + 1] = { note = DIM .. ("and %d more items with a lower chance"):format(#list - LOOT_CAP) .. "|r" }
+	end
+	-- Forever's new drops on it (Added.lua): the item pages link here, so the creature lists them too.
+	local fresh = {}
+	for id in (type(extra) == "string" and extra or ""):gmatch("%d+") do
+		id = tonumber(id)
+		if not loot[id] then
+			fresh[#fresh + 1] = id
+		end
+	end
+	if #fresh > 0 then
+		rows[#rows + 1] = { header = "Added in Forever" }
+		for i = 1, math.min(#fresh, LOOT_CAP) do
+			local item = fresh[i]
+			local name = ItemName(item)
+			rows[#rows + 1] = {
+				key = "i:" .. item,
+				item = item,
+				icon = ItemIcon(item),
+				indent = true,
+				text = name and Colored(item, name) or (DIM .. "Item " .. item .. "|r"),
+				right = DIM .. "chance not known|r",
+			}
+		end
+		if #fresh > LOOT_CAP then
+			rows[#rows + 1] = { note = DIM .. ("and %d more"):format(#fresh - LOOT_CAP) .. "|r" }
+		end
 	end
 	return { title = CreatureLabel(npc), icon = ICON_CREATURE, rows = rows }
 end
@@ -858,7 +900,7 @@ function ns.SearchPage(key)
 		return nil
 	end
 	if kind == "i" then
-		if direct[id] or viaRef[id] or lrnItem[id] or Lib() then
+		if direct[id] or viaRef[id] or lrnItem[id] or added[id] or Lib() then
 			return ItemPage(id)
 		end
 	elseif kind == "c" then
@@ -895,9 +937,11 @@ function ns.SearchItemLoaded(item)
 end
 
 -- Whether the search lists this item: Loot Browser's search leaves those to it, one row an item (0.61.0).
+-- Only a named one: the search shows an item once its name is known, so an unnamed one stays
+-- Loot Browser's (0.63.1).
 function ns.SearchHasItem(id)
 	Ready()
-	return ((baseItemSet and baseItemSet[id]) or lrnItem[id]) and true or false
+	return (((baseItemSet and baseItemSet[id]) or lrnItem[id]) and itemHay[id]) and true or false
 end
 
 -- Test seams.

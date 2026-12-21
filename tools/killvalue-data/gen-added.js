@@ -22,7 +22,12 @@ const OUT = path.join(FEATURE, "Added.lua");
 
 // The baseline's direct drops per creature (Data.mob: "coins|item:qty,...|refs|skin|level").
 const mob = new Map();
-for (const m of fs.readFileSync(path.join(FEATURE, "Data.lua"), "utf8").matchAll(/^\[(\d+)\]="([^"]*)"/gm)) {
+// Only the creature table: ref and contents entries have the same [id]="..." shape and are not creatures.
+const dataText = fs.readFileSync(path.join(FEATURE, "Data.lua"), "utf8");
+const mobStart = dataText.indexOf("local mob = {");
+const mobEnd = dataText.indexOf("local ref = {");
+if (mobStart < 0 || mobEnd < mobStart) throw new Error("Data.lua's mob table not found");
+for (const m of dataText.slice(mobStart, mobEnd).matchAll(/^\[(\d+)\]="([^"]*)"/gm)) {
 	const drops = new Set();
 	for (const d of (m[2].split("|")[1] || "").matchAll(/(\d+):/g)) drops.add(+d[1]);
 	mob.set(+m[1], drops);
@@ -35,7 +40,7 @@ const stats = { pairs: 0, inBaseline: 0, newCreatures: 0 };
 for (const z of zones) {
 	for (const it of z.items) {
 		// A creature's own drop: not its vendor's wares, a quest's reward, a trade or what an object holds.
-		if (!it.npc || it.vendor || it.quest || it.provider || it.object || it.cost) continue;
+		if (!it.npc || it.vendor || it.quest || it.provider || it.object || it.cost || it.bundle) continue; // (bundle: nested under another item, a satchel's ring)
 		if (!(it.added || it.id >= 250000)) continue;
 		if (mob.has(it.npc) && mob.get(it.npc).has(it.id)) { stats.inBaseline++; continue; }
 		if (!added.has(it.npc)) added.set(it.npc, new Set());

@@ -614,12 +614,13 @@ windows are open when its clicked?" and "when i hover swiftness potion it says i
 
 - **The fade** (`Market.lua`, `ns.DecayTotal`). The k-th result sold at auction is worth the vendor price plus
   the auction price's gain over it times `d^k`, `d = 0.5^(1/half)`. `half` is twice the units usually listed,
-  at least `HALF_GEAR` 10 (gear) or `HALF_STACK` 40 (stacks), which is also what it is before any scan.
-  `ns.CraftCost(id, unknown, sch, crafts)` averages over `crafts` x the result count: the panel's batch (the
-  crafts of the next 10 points), the route's crafts of that recipe. One craft is the auction price as before
-  (`Profit.lua`'s one-craft profit is unchanged). Ten gear pieces keep about three quarters of the gain, eighty
-  about a fifth. The first try halved gear every 2 sold, and the owner saw nothing profitable left ("the list
-  has everything costing more than they make now", never released); the floors are a guess to tune on use.
+  at least `HALF_GEAR` 20 (gear) or `HALF_STACK` 100 (stacks), which is also what it is before any scan. Only
+  Plan Route fades, over the crafts it makes (`ns.CraftCost(id, unknown, sch, crafts, sold)`; without `sold` no
+  fade). Thirty gear pieces keep about two thirds of the gain, eighty about a third. History: the first try
+  halved gear every 2 sold (never released); 0.63.0 halved it every 10 and faded the panel over its 10-point
+  batch, so an Iron Hammer at 77% read 8s a point against a 15s profit. Owner: "it would be 1.3 expected
+  crafts", "it wouldnt have that big of a drop off", "dont do it over ten points, only in the planner when we
+  know how many points to go for". Since 0.63.1 the panel prices each result at its auction price again.
 - **The record** (`ns.RecordMarket`, `ns.MarketOf`). After each full scan (a hook on
   `C_AuctionHouse.SendBrowseQuery` sees an empty, unfiltered query, as Market Movers does; without the hook a
   browse of 200 or more rows), per faction and day: for each item a recipe makes (Reagent Uses' outputs), the

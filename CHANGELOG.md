@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.63.1
+
+- **Skill-Up Odds: the Next Skill Point panel no longer fades auction prices.** 0.63.0 averaged each result's
+  price over the next 10 points' crafts, which turned a 15s profit into an 8s cost a point. The panel prices
+  each result at its auction price again. Only Plan Route fades the price, over the crafts it plans, and more
+  gently: gear halves its gain over the vendor every 20 sold, stacks every 100.
+- **Kill Value: Forever's added drops everywhere they belong.** The "Forever adds" tooltip line now shows on
+  Forever's own creatures (Zephras Isle's rares and the like), on creatures still being learned and under
+  Minimum Value, and names items the game had not loaded yet instead of "item:284086". Those creatures are
+  in the search now, their pages list their Forever drops, and an item page's creature rows open. Without
+  QuestieDB, an item known only from Forever's additions opens its page.
+- **Loot Browser: the hub search finds the item you typed.** Each tab showed its first 8 matches before
+  leaving Kill Value's items out, so a 9th match such as Malignant Root could go missing. An item Kill Value
+  cannot name yet stays in Loot Browser's results.
+- **Loot Browser: removed rewards gone.** World Drops no longer lists the Diablo Stone, Panda Collar and
+  Zergling Leash as rewards of Zephras Isle's "Welcome!" quest, and Upgrades no longer lists Essene's Hope:
+  AllTheThings marks them removed or never added. A quest given to one faction keeps its faction.
+
 ## 0.63.0
 
 - **Skill-Up Odds: selling many fades the price.** A result that sells at auction is no longer counted at

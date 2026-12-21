@@ -788,9 +788,13 @@ end
 -- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
 -- re-prices the panel. sch: a schematic to price instead of the client's (recipe profit's fallback).
 -- crafts: how many crafts the materials are bought for (ns.BatchCrafts; BATCH_CRAFTS by default).
+-- sold: how many crafts' results are sold, for the fade (Market.lua); none without it. Only Plan
+-- Route gives it, the crafts it makes (owner, 2026-12-20: "dont do it over ten points, only in the
+-- planner when we know how many points to go for", after the panel's 10-point fade put an Iron
+-- Hammer at 77% at 8s a point against a 15s profit).
 -- Each reagent also carries need (units for those crafts) and AuctionOf's usual, depth, low and
 -- short; res.low and res.short list the reagents marked, res.depth counts those priced by a search.
-function ns.CraftCost(id, unknown, sch, crafts)
+function ns.CraftCost(id, unknown, sch, crafts, sold)
 	local T = C_TradeSkillUI
 	sch = sch or (T and Call(T.GetRecipeSchematic, id, false))
 	if type(sch) ~= "table" and unknown then
@@ -801,7 +805,8 @@ function ns.CraftCost(id, unknown, sch, crafts)
 	end
 	local basic = Enum and Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
 	crafts = math.max(1, math.floor(Num(crafts) or ns.BATCH_CRAFTS))
-	local res = { cost = 0, reagents = {}, resale = 0, fromData = sch.fromData, crafts = crafts }
+	sold = Num(sold) and sold > 0 and sold or nil
+	local res = { cost = 0, reagents = {}, resale = 0, fromData = sch.fromData, crafts = crafts, sold = sold }
 	for _, slot in ipairs(type(sch.reagentSlotSchematics) == "table" and sch.reagentSlotSchematics or {}) do
 		local qty = Num(slot.quantityRequired)
 		if qty and qty > 0 and (basic == nil or slot.reagentType == nil or slot.reagentType == basic) then
@@ -881,7 +886,7 @@ function ns.CraftCost(id, unknown, sch, crafts)
 						each, src, res.resaleAge, res.resaleGear = after, "ah", age, gear or nil
 						-- Selling many fades the price (Market.lua): the crafts' results average less
 						-- than the first, by how many of the item the house usually lists.
-						local units = crafts * res.outQty
+						local units = (sold or 0) * res.outQty
 						if units > 0 and ns.DecayTotal then
 							local half, mk = ns.HalfLife(out, not gear)
 							res.resaleFirst, res.resaleSell, res.resaleHalf = after, sell or 0, half

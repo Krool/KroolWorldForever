@@ -16,18 +16,22 @@
 --
 -- The fade: each result sold at auction is worth the vendor price plus the auction price's gain
 -- over it, and that gain halves with every `half` more sold: twice the units usually listed, and at
--- least HALF_GEAR (gear) or HALF_STACK (stacks), which is also what it is before any full scan. Ten
--- maces keep about three quarters of the gain, eighty about a fifth; a potion with 100 listed hardly
+-- least HALF_GEAR (gear) or HALF_STACK (stacks), which is also what it is before any full scan. Thirty
+-- maces keep about two thirds of the gain, eighty about a third; a potion with 100 listed hardly
 -- moves over a grind. Gentle on purpose (owner: "decay a little with each subsequent craft insted of
--- a harsh cliff"): the first try (never released) halved gear every 2 sold, and nothing looked profitable.
+-- a harsh cliff"): the first try (never released) halved gear every 2 sold, and nothing looked
+-- profitable; 0.63.0 halved it every 10 over the panel's 10-point batch, and an Iron Hammer at 77%
+-- read 8s a point against a 15s profit (owner: "it wouldnt have that big of a drop off", "dont do it
+-- over ten points, only in the planner when we know how many points to go for"). Since 0.63.1 only
+-- Plan Route fades, over the crafts it makes; the panel prices each result at its auction price.
 
 local _, root = ...
 local ns = root.Feature("skillup")
 
 ns.MARKET_DAYS = 7
 ns.MARKET_FULL_MIN = 200 -- without the query hook: a browse this large is a full scan
-ns.HALF_GEAR = 10 -- units sold that halve the gain, at the least: gear sells to few
-ns.HALF_STACK = 40 -- ...and a stack to many
+ns.HALF_GEAR = 20 -- units sold that halve the gain, at the least: gear sells to few
+ns.HALF_STACK = 100 -- ...and a stack to many
 ns.HALF_LISTED = 2 -- ...or this many times the units usually listed, when more
 
 local function Secret(v)
