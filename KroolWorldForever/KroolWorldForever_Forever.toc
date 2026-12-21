@@ -53,6 +53,7 @@ Features\SkillUp\Data.lua
 Features\SkillUp\Trainers.lua
 Features\SkillUp\Core.lua
 Features\SkillUp\Depth.lua
+Features\SkillUp\Market.lua
 Features\SkillUp\NextRank.lua
 Features\SkillUp\Sellers.lua
 Features\SkillUp\UI.lua

@@ -582,7 +582,8 @@ would be reasonable". `Route.lua`.
   Bronze 65/115, Silver 100/125, Iron 130/140, Gold 170/185) and says to mine elsewhere: from 185 to 300 that is all
   mining. If Forever's smelts give points past their yellow, the data (SkillLineAbility) does not say so.
 - **Not handled:** specialization and tool steps (Enchanting rods, Engineering tools) beyond what the recipe data
-  holds; the price moving as you buy hundreds; a recipe's own result reused when it is not a material of a later step.
+  holds; a recipe's own result reused when it is not a material of a later step. (The price moving as you buy
+  hundreds: handled since 0.63.0, below.)
 - **Recipes that drop** (owner: "on the tooltip for sterling silver breastplate i could find its origin and it comes
   from thousand needles mob drop, why dont we say that?", "and for other recipes like that where they are bop",
   "if the list is long we can try to summarize"). Trainers.lua's `drops` (gen-trainers.js): the classic-db's loot
@@ -598,6 +599,52 @@ would be reasonable". `Route.lua`.
 - **Unverified in game:** all of it. The route's numbers are averages; the window's layout, the button's place under
   the panel, and `GetRecipeInfo` and `GetProfessionInfoBySkillLineID` answering with the crafting window closed
   (the checklist's ticks rely on them; without them a step is ticked by hand).
+
+## Selling many, the market record and the route's money (0.63.0)
+
+Owner, 2026-12-20: "when an item is profitable, and it has a really low craft chance, it thinks its a smart thing
+to craft but i dont want to craft 80 poignards, it will drive the price down", "can the vendor value decay a
+little with each subsequent craft insted of a harsh cliff? i dont nkow the market tolernace/liquidity for any
+particular weapon / armor etc.", "potions probably have less of a problem than a 2h mace", "is there value in
+keeping track of gear data with market movers even if we dont dispaly it?", "theres also availability of a
+component ... if i need 100 iron, its not 100x lowest price its sum of lowest 100", "the current skill up route is
+pretty confusing about what is profitable vs costing and the sum etc.", "when i click an item in the planner, add
+its name to my clipboard", "is it possible to populate teh auctionhouse window search with the itme name if both
+windows are open when its clicked?" and "when i hover swiftness potion it says item 2534 or whatever".
+
+- **The fade** (`Market.lua`, `ns.DecayTotal`). The k-th result sold at auction is worth the vendor price plus
+  the auction price's gain over it times `d^k`, `d = 0.5^(1/half)`. `half` is twice the units usually listed,
+  at least `HALF_GEAR` 10 (gear) or `HALF_STACK` 40 (stacks), which is also what it is before any scan.
+  `ns.CraftCost(id, unknown, sch, crafts)` averages over `crafts` x the result count: the panel's batch (the
+  crafts of the next 10 points), the route's crafts of that recipe. One craft is the auction price as before
+  (`Profit.lua`'s one-craft profit is unchanged). Ten gear pieces keep about three quarters of the gain, eighty
+  about a fifth. The first try halved gear every 2 sold, and the owner saw nothing profitable left ("the list
+  has everything costing more than they make now", never released); the floors are a guess to tune on use.
+- **The record** (`ns.RecordMarket`, `ns.MarketOf`). After each full scan (a hook on
+  `C_AuctionHouse.SendBrowseQuery` sees an empty, unfiltered query, as Market Movers does; without the hook a
+  browse of 200 or more rows), per faction and day: for each item a recipe makes (Reagent Uses' outputs), the
+  sum and count of its lowest prices and the most units listed. Kept 7 days in `<slice>.market`. `listed` is
+  the median over the scanned days (0 on a day it was absent), `usual` the median day's average price, which
+  also caps gear's auction price (Market Movers has none for gear). Nothing shows it.
+- **The route's prices.** It solves, prices each recipe it used for the crafts it does there, and solves again
+  (twice at most). What it buys is priced along the latest search's listings (`ns.BuyRange`: the units after
+  those earlier steps took), else at the saved price for every unit (a grey "~" on the row). What comes back
+  fades across the whole route (an offset carries the units already sold), at the vendor price at once and the
+  gain at auction.
+- **The money.** Spend column: shopping rows and Learn fees (the part's heading sums them). Net column: each
+  craft's results sold less its materials bought, green "+" or red "-", and a Learn row's fee as a minus; the
+  heading sums the column. The top line: Spend, Back (vendor + auction), Net. The trainer line shows no money.
+- **Check Prices on the route** (`ns.RouteCheck`, `ns.CheckItems`): at the auction house, the shopping list's
+  materials, dearest first, any not searched in 10 minutes, at most 20; then it plans again when the crafting
+  window shows the profession, else says to open it and Re-plan.
+- **A click on an item** (a buy row, or an auction recipe's Learn row): at the auction house on a Buy tab,
+  `AuctionHouseFrame:SetSearchText(name)` (Blizzard's own, forever branch) and `SearchBar:StartSearch()`;
+  otherwise a box over the list with the name selected for Ctrl+C. `CopyToClipboard` is restricted in Forever's
+  API docs, so no addon can copy for the player. Shift-click still links it.
+- **Names not loaded yet**: `ns.ItemName` asks `C_Item.RequestLoadItemDataByID` and `GET_ITEM_INFO_RECEIVED`
+  redraws the panel and the route; a craft row saved as "item <id>" reads the name when it shows.
+- **Unverified in game:** the search box and StartSearch at a real auction house (and beside Auctionator's tabs),
+  the record's scan detection, and whether the floors feel right.
 
 ## Regenerating the data
 

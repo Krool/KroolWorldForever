@@ -148,6 +148,17 @@ end
 -- was every listing and fewer than need, cheapest, at }. Units past what the search showed are
 -- priced at its dearest price. nil without such a search.
 function ns.BuyCost(id, need, now)
+	local r = ns.BuyRange(id, 0, need, now)
+	if not r then
+		return nil
+	end
+	return { each = r.each, seen = r.seen, short = r.short, cheapest = r.cheapest, at = r.at, need = r.need }
+end
+
+-- The same for the units after the first `skip` (Plan Route buys a material for many steps: each
+-- takes the next listings up, owner: "if i need 100 iron, its not 100x lowest price its sum of
+-- lowest 100"): { total, each, seen, short, cheapest, at, need }, or nil without a search.
+function ns.BuyRange(id, skip, need, now)
 	now = now or Now()
 	local b = Book(false)
 	local e = b and Num(id) and b[id]
@@ -155,11 +166,15 @@ function ns.BuyCost(id, need, now)
 		return nil
 	end
 	need = math.max(1, math.ceil(Num(need) or 1))
+	skip = math.max(0, Num(skip) or 0)
 	local left, total, seen = need, 0, 0
 	for i, p in ipairs(e.p) do
 		local q = Num(e.q[i]) or 0
 		seen = seen + q
-		if left > 0 then
+		local past = math.min(skip, q) -- this rung's units the earlier steps took
+		skip = skip - past
+		q = q - past
+		if left > 0 and q > 0 then
 			local take = math.min(left, q)
 			total, left = total + take * p, left - take
 		end
@@ -167,7 +182,7 @@ function ns.BuyCost(id, need, now)
 	if left > 0 then
 		total = total + left * e.p[#e.p]
 	end
-	return { each = total / need, seen = seen, short = (left > 0 and e.full) or nil, cheapest = e.p[1], at = e.at, need = need }
+	return { total = total, each = total / need, seen = seen, short = (left > 0 and e.full) or nil, cheapest = e.p[1], at = e.at, need = need }
 end
 
 -- -------------------------------------------------------------------- Check Prices
@@ -270,6 +285,35 @@ Step = function()
 	end
 	current = { id = id }
 	Later(CHECK_WAIT, current)
+end
+
+-- Searches these items at the open auction house (Plan Route's shopping list, 0.63.0), any not
+-- searched in the last CHECK_FRESH seconds, at most max. Returns how many it will search, or nil
+-- and why not.
+function ns.CheckItems(ids, max)
+	if queue then
+		return nil, "busy"
+	end
+	local A = C_AuctionHouse
+	if not ns.AuctionOpen() or not (A and A.SendSearchQuery and A.MakeItemKey) then
+		return nil, "closed"
+	end
+	local b, now, out = Book(false), Now(), {}
+	for _, id in ipairs(type(ids) == "table" and ids or {}) do
+		local e = b and b[id]
+		if not (type(e) == "table" and type(e.at) == "number" and now and now - e.at < CHECK_FRESH) then
+			out[#out + 1] = id
+			if #out >= (max or ns.CHECK_MAX) then
+				break
+			end
+		end
+	end
+	if #out == 0 then
+		return 0
+	end
+	queue, total, done = out, #out, 0
+	Step()
+	return total
 end
 
 -- Searches the materials of the ranked list at the open auction house. Returns how many it will

@@ -636,10 +636,20 @@ end
 
 -- -------------------------------------------------------------------- prices
 
+-- An item's name; "item <id>" while the client has not loaded it, and then it asks the server, so
+-- GET_ITEM_INFO_RECEIVED redraws the panel and the route with the name (owner, 2026-12-20: "when i
+-- hover swiftness potion it says item 2534 or whatever instead of the name").
 local function ItemName(id)
 	local name = C_Item and Call(C_Item.GetItemNameByID, id)
 	if type(name) == "string" and name ~= "" and not Secret(name) then
 		return name
+	end
+	if type(id) == "number" and C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+		ns.waiting = ns.waiting or {}
+		if not ns.waiting[id] then
+			ns.waiting[id] = true
+			pcall(C_Item.RequestLoadItemDataByID, id)
+		end
 	end
 	return "item " .. id
 end
@@ -857,9 +867,11 @@ function ns.CraftCost(id, unknown, sch, crafts)
 				local after = ah and ah * (1 - CUT)
 				local gear = not (stack and stack > 1)
 				if after and gear then
-					-- One listing sets a gear price: never count more than its usual price (Market
-					-- Movers' record), so one high listing does not make a craft look cheap.
-					local usual = q.info and Num(q.info.usual)
+					-- One listing sets a gear price: never count more than its usual price, so one high
+					-- listing does not make a craft look cheap. Market Movers leaves gear out of its
+					-- record, so Skill-Up's own (Market.lua, 0.63.0) gives it.
+					local mk = ns.MarketOf and ns.MarketOf(out)
+					local usual = (q.info and Num(q.info.usual)) or (mk and Num(mk.usual))
 					if usual and usual * (1 - CUT) < after then
 						after, res.resaleCapped = usual * (1 - CUT), true
 					end
@@ -867,6 +879,15 @@ function ns.CraftCost(id, unknown, sch, crafts)
 				if after and after > each then
 					if ns.db.resaleGear or not gear then
 						each, src, res.resaleAge, res.resaleGear = after, "ah", age, gear or nil
+						-- Selling many fades the price (Market.lua): the crafts' results average less
+						-- than the first, by how many of the item the house usually lists.
+						local units = crafts * res.outQty
+						if units > 0 and ns.DecayTotal then
+							local half, mk = ns.HalfLife(out, not gear)
+							res.resaleFirst, res.resaleSell, res.resaleHalf = after, sell or 0, half
+							res.resaleListed = mk and mk.listed or nil
+							each = ns.DecayTotal(sell or 0, after, units, half) / units
+						end
 					else
 						res.unsold = after * res.outQty
 					end

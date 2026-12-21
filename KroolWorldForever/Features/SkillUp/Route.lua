@@ -22,6 +22,7 @@ local Num, Call = ns.Num, ns.Call
 
 ns.ROUTE_PART = 75 -- points a part
 ns.ROUTE_TOP = 300 -- Artisan's cap
+ns.ROUTE_CHECK_MAX = 20 -- materials a route's Check Prices searches
 local BIG = 1e9 -- copper a point for a recipe with no price: taken only where no priced recipe gives one
 local GAP = 1e12 -- a point no recipe gives (Mining past its smelts): taken only where nothing else does
 local MINING = 186
@@ -101,6 +102,41 @@ local function SpellName(id)
 	return nil
 end
 
+-- A candidate's net a craft from its CraftCost: a material with no price that another candidate
+-- makes is priced at what making it costs.
+local function NetOf(c, makes)
+	c.net, c.crafted = nil, nil
+	local k = c.craft
+	if not k then
+		return
+	end
+	if k.net then
+		c.net = k.net
+	elseif k.missing then
+		local cost = 0
+		for _, rg in ipairs(k.reagents) do
+			local unit = rg.unit or makes[rg.id]
+			if not unit then
+				cost = nil
+				break
+			end
+			cost = cost + rg.qty * unit
+		end
+		if cost then
+			c.net, c.crafted = cost - (k.resale or 0), true
+		end
+	end
+end
+
+-- Prices a candidate again for the crafts the route gives it.
+local function Reprice(c, makes, crafts)
+	local k = ns.CraftCost(c.id, not c.known, nil, crafts)
+	if k then
+		c.craft = k
+		NetOf(c, makes)
+	end
+end
+
 -- The recipes a route may use: the ones you know, and the ones a trainer or vendor of your side
 -- teaches (drops, quests and fishing are left out: nothing says when you would have one). Each is
 -- { id, r, known, from (the skill it can be used from), src, fee, name, icon, craft, net }.
@@ -174,22 +210,7 @@ local function Candidates(prof)
 	for _, c in ipairs(list) do
 		local k = c.craft
 		if k then
-			if k.net then
-				c.net = k.net
-			elseif k.missing then
-				local cost = 0
-				for _, rg in ipairs(k.reagents) do
-					local unit = rg.unit or makes[rg.id]
-					if not unit then
-						cost = nil
-						break
-					end
-					cost = cost + rg.qty * unit
-				end
-				if cost then
-					c.net, c.crafted = cost - (k.resale or 0), true
-				end
-			end
+			NetOf(c, makes)
 			if not c.name and k.out then
 				c.name = ns.ItemName(k.out)
 			end
@@ -313,7 +334,36 @@ function ns.PlanRoute(prof, top)
 	cands[#cands + 1] = { gap = true, from = 0 }
 	local chance = Chancer()
 	local off = ns.UnknownSkill(prof) - prof.lvl
+	-- Solve, then price each recipe the route uses for the crafts it does there and solve again:
+	-- materials for 80 crafts cost more than for 10, and 80 results sell for less each (Market.lua),
+	-- so a profitable recipe with poor odds stops looking like a bargain (owner: "i dont want to
+	-- craft 80 poignards, it will drive the price down").
 	local pick = ns.SolveRoute(cands, from, top, off, chance)
+	for _ = 1, 2 do
+		local crafts = {}
+		for s = from, top - 1 do
+			local c = cands[pick[s]]
+			if c and not c.gap then
+				local p = chance(c.r, s + off)
+				if p and p > 0 then
+					crafts[c] = (crafts[c] or 0) + 1 / p
+				end
+			end
+		end
+		local changed = false
+		for c, n in pairs(crafts) do
+			local want = math.max(1, math.ceil(n - 1e-6))
+			if c.craftsFor ~= want then
+				c.craftsFor = want
+				Reprice(c, makes, want)
+				changed = true
+			end
+		end
+		if not changed then
+			break
+		end
+		pick = ns.SolveRoute(cands, from, top, off, chance)
+	end
 
 	-- Legs: one recipe over a run of points, cut where a part ends and where a rank must be trained.
 	local cap = Num(prof.max) or 0
@@ -339,13 +389,17 @@ function ns.PlanRoute(prof, top)
 		end
 	end
 
-	-- Materials, in the order the route crafts: what an earlier craft made is used before buying.
-	local stock = {} -- item -> { { leg, left, each } }
+	-- Materials, in the order the route crafts: what an earlier craft made is used before buying,
+	-- and what is bought is priced along the auction's listings, cheapest first, across the whole
+	-- route (owner: "if i need 100 iron, its not 100x lowest price its sum of lowest 100"): the
+	-- latest search's ladder (Depth.lua) where there is one, else the saved price for every unit.
+	local stock = {} -- item -> { { leg, left } }
+	local bought = {} -- item -> units bought so far
 	for _, leg in ipairs(legs) do
 		local c, k = leg.c, leg.c.craft
 		if not c.gap then
 			leg.n = math.max(1, math.ceil(leg.crafts - 1e-6))
-			leg.buy, leg.own, leg.keep, leg.cost, leg.spend = {}, {}, {}, 0, 0
+			leg.buy, leg.own, leg.keep, leg.spend = {}, {}, {}, 0
 			leg.priced = c.net ~= nil
 			for _, rg in ipairs(k and k.reagents or {}) do
 				local need = rg.qty * leg.n
@@ -357,32 +411,36 @@ function ns.PlanRoute(prof, top)
 					if take > 0 then
 						lot.left, need = lot.left - take, need - take
 						lot.leg.keep[rg.id] = (lot.leg.keep[rg.id] or 0) + take
-						lot.leg.cost = lot.leg.cost + take * lot.each -- not sold after all
 						leg.own[rg.id] = (leg.own[rg.id] or 0) + take
 					end
 				end
 				if need > 0 then
-					-- No auction price, but a recipe here makes it: priced at what making it costs.
-					local unit, source = rg.unit, rg.source
-					if not unit and makes[rg.id] then
-						unit, source = makes[rg.id], "craft"
+					local b = { id = rg.id, units = need, source = rg.source }
+					local range = rg.source ~= "vendor" and ns.BuyRange(rg.id, bought[rg.id] or 0, need) or nil
+					if range then
+						b.cost, b.checked, b.short, b.at = range.total, true, range.short, range.at
+					else
+						local unit = rg.unit
+						if not unit and makes[rg.id] then
+							unit, b.source = makes[rg.id], "craft"
+						end
+						if unit then
+							b.cost = need * unit
+						end
 					end
-					leg.buy[#leg.buy + 1] = { id = rg.id, units = need, unit = unit, source = source }
-					if unit then
-						leg.cost = leg.cost + need * unit
-						leg.spend = leg.spend + need * unit
+					bought[rg.id] = (bought[rg.id] or 0) + need
+					leg.buy[#leg.buy + 1] = b
+					if b.cost then
+						leg.spend = leg.spend + b.cost
 					else
 						leg.missing = leg.missing or ns.ItemName(rg.id)
 					end
 				end
 			end
 			if k and k.out and (k.outQty or 0) > 0 then
-				local made = math.floor(leg.n * k.outQty + 1e-6)
-				local each = (k.resale or 0) / k.outQty
+				leg.made = math.floor(leg.n * k.outQty + 1e-6)
 				stock[k.out] = stock[k.out] or {}
-				table.insert(stock[k.out], { leg = leg, left = made, each = each })
-				leg.cost = leg.cost - leg.n * (k.resale or 0)
-				leg.made, leg.each, leg.sells = made, each, k.resaleSource
+				table.insert(stock[k.out], { leg = leg, left = leg.made })
 			end
 			if leg.missing then
 				leg.priced = false
@@ -390,32 +448,42 @@ function ns.PlanRoute(prof, top)
 		end
 	end
 
-	-- What each craft's results sell back, now that later steps have taken what they use: to a vendor
-	-- (money at once) or at auction (when it sells).
+	-- What the results bring, now that later steps have taken what they use: the vendor's price at
+	-- once, and at auction the gain over it, fading with each one more sold across the route.
+	local sold = {} -- item -> units sold so far
 	for _, leg in ipairs(legs) do
 		leg.vendor, leg.ah = 0, 0
-		if leg.made and (leg.each or 0) > 0 then
+		local k = leg.c.craft
+		if leg.made and k and k.out and (k.outQty or 0) > 0 then
 			local kept = 0
 			for _, n in pairs(leg.keep or {}) do
 				kept = kept + n
 			end
-			local back = math.max(0, leg.made - kept) * leg.each
-			if leg.sells == "ah" then
-				leg.ah = back
-			else
-				leg.vendor = back
+			local units = math.max(0, leg.made - kept)
+			if units > 0 then
+				if k.resaleSource == "ah" and k.resaleFirst then
+					local total = ns.DecayTotal(k.resaleSell, k.resaleFirst, units, k.resaleHalf, sold[k.out] or 0)
+					leg.vendor = units * (k.resaleSell or 0)
+					leg.ah = total - leg.vendor
+				elseif k.resaleSource == "ah" then
+					leg.ah = units * (k.resale or 0) / k.outQty
+				else
+					leg.vendor = units * (k.resale or 0) / k.outQty
+				end
+				sold[k.out] = (sold[k.out] or 0) + units
 			end
 		end
 	end
 
-	-- Parts: the trainer's visits, the shopping list and the steps in order.
-	local plan = { v = 1, line = prof.line, name = prof.name, from = from, top = top, at = Num(time and time()) or 0, parts = {}, total = 0, spend = 0, vendor = 0, ah = 0, fees = 0 }
+	-- Parts: the trainer's visits, the shopping list and the steps in order. Money adds up: a part
+	-- spends its shopping list and its fees, and its net is its crafts' nets less its fees.
+	local plan = { v = 2, line = prof.line, name = prof.name, from = from, top = top, at = Num(time and time()) or 0, parts = {}, spend = 0, vendor = 0, ah = 0, fees = 0 }
 	local learned = {}
 	local function Part(n)
 		local p = plan.parts[n]
 		if not p then
 			local a = from + (n - 1) * ns.ROUTE_PART
-			p = { from = a, to = math.min(top, a + ns.ROUTE_PART), cost = 0, steps = {}, buy = {}, fees = 0, trainer = {}, own = {}, spend = 0, vendor = 0, ah = 0 }
+			p = { from = a, to = math.min(top, a + ns.ROUTE_PART), steps = {}, buy = {}, fees = 0, trainer = {}, own = {}, spend = 0, vendor = 0, ah = 0 }
 			plan.parts[n] = p
 		end
 		return p
@@ -438,17 +506,18 @@ function ns.PlanRoute(prof, top)
 				learned[c.id] = true
 				p.steps[#p.steps + 1] = { kind = "learn", id = c.id, name = c.name, icon = c.icon, src = c.src, item = c.item, fee = c.fee, at = math.max(c.from, leg.from) }
 				if c.fee then
-					p.cost, p.fees, p.spend = p.cost + c.fee, p.fees + c.fee, p.spend + c.fee
+					p.fees, p.spend = p.fees + c.fee, p.spend + c.fee
+				elseif c.src ~= "T" then
+					p.unpriced = true
 				end
-				if c.src and c.src:find("T", 1, true) then
+				if c.src == "T" then
 					p.trainer[#p.trainer + 1] = c.name
 				end
 			end
-			local keep = 0
+			local keep, own = 0, 0
 			for _, n in pairs(leg.keep) do
 				keep = keep + n
 			end
-			local own = 0
 			for _, n in pairs(leg.own) do
 				own = own + n
 			end
@@ -464,19 +533,19 @@ function ns.PlanRoute(prof, top)
 				crafts = leg.crafts,
 				pFrom = leg.pFrom,
 				pTo = leg.pTo,
-				cost = leg.priced and leg.cost or nil,
 				spend = leg.spend,
 				vendor = leg.vendor > 0 and leg.vendor or nil,
 				ah = leg.ah > 0 and leg.ah or nil,
-				each = c.net,
+				net = leg.priced and (leg.vendor + leg.ah - leg.spend) or nil,
+				half = c.craft and c.craft.resaleHalf,
+				listed = c.craft and c.craft.resaleListed,
 				missing = leg.missing,
 				out = c.craft and c.craft.out,
+				made = leg.made,
 				keep = keep > 0 and keep or nil,
 				own = own > 0 and own or nil,
 			}
-			if leg.priced then
-				p.cost = p.cost + leg.cost
-			else
+			if not leg.priced then
 				p.unpriced = true
 			end
 			p.spend, p.vendor, p.ah = p.spend + leg.spend, p.vendor + leg.vendor, p.ah + leg.ah
@@ -489,10 +558,14 @@ function ns.PlanRoute(prof, top)
 					end
 				end
 				if not row then
-					row = { id = b.id, units = 0, unit = b.unit, source = b.source, own = 0 }
+					row = { id = b.id, units = 0, cost = 0, source = b.source, checked = true, own = 0 }
 					p.buy[#p.buy + 1] = row
 				end
 				row.units = row.units + b.units
+				row.cost = row.cost and b.cost and (row.cost + b.cost) or nil
+				row.checked = row.checked and b.checked or false
+				row.short = row.short or b.short
+				row.at = b.at or row.at
 			end
 			for id, n in pairs(leg.own) do
 				p.own[id] = (p.own[id] or 0) + n
@@ -504,16 +577,17 @@ function ns.PlanRoute(prof, top)
 			x.own = p.own[x.id] or 0
 		end
 		table.sort(p.buy, function(a, b)
-			local ca, cb = (a.unit or 0) * a.units, (b.unit or 0) * b.units
+			local ca, cb = a.cost or 0, b.cost or 0
 			if ca ~= cb then
 				return ca > cb
 			end
 			return a.id < b.id
 		end)
-		plan.total = plan.total + p.cost
+		p.net = p.vendor + p.ah - p.spend
 		plan.spend, plan.vendor, plan.ah, plan.fees = plan.spend + p.spend, plan.vendor + p.vendor, plan.ah + p.ah, plan.fees + p.fees
 		plan.unpriced = plan.unpriced or p.unpriced
 	end
+	plan.net = plan.vendor + plan.ah - plan.spend
 	return plan
 end
 
@@ -529,7 +603,7 @@ end
 
 function ns.SavedRoute(line)
 	local r = line and Routes()[line]
-	return type(r) == "table" and r.v == 1 and r or nil
+	return type(r) == "table" and r.v == 2 and r or nil
 end
 
 -- The skill to plan to (owner, 2026-12-20: "id like a slider i can drag to pick what level i want to
@@ -613,7 +687,7 @@ end
 -- -------------------------------------------------------------------- the window
 
 local frame
-local W, H, ROW_H = 470, 560, 22
+local W, H, ROW_H, COL_W = 540, 580, 22, 74
 
 local VENDOR_TIP = "Lets the route take up a recipe you buy from a vendor, at the vendor's price, up to the most you "
 	.. "pay for a recipe. Off: only the recipes you know and the ones trainers teach (and auction recipes when on)."
@@ -621,6 +695,9 @@ local AUCTION_TIP = "Lets the route take up a recipe that drops, or one no vendo
 	.. "has a price for its recipe item, at that price, up to the most you pay for a recipe. One listing may be all there is."
 local END_TIP = "The skill to plan to. Drag it, or turn the mouse wheel over it: the route plans again when you stop, "
 	.. "with the crafting window open. Kept for each profession. The numbers are averages: crafts can run over or under."
+local CHECK_TIP = "Searches the auction house for the shopping list (up to 20 materials, the dearest first, any not searched in the last "
+	.. "10 minutes), then plans again, pricing each along its listings: 100 bought cost the cheapest 100 listed, not 100 at the lowest price. "
+	.. "Only searches; it never buys. Needs the auction house open, and your crafting window to plan again."
 local MAX_TIP = "The most the route pays for a recipe item, from a vendor or at auction, in gold. A dearer one is "
 	.. "left out. Trainer fees are not limited."
 
@@ -653,18 +730,53 @@ local function CostText(cost, unpriced)
 	return Money(cost) .. (unpriced and " |cffff9955+?|r" or "")
 end
 
+-- Money for a column: gold and silver, or silver and copper under a gold.
+local function Short(copper)
+	copper = math.floor(math.abs(copper or 0) + 0.5)
+	local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
+	if g > 0 then
+		return s > 0 and ("%dg %ds"):format(g, s) or (g .. "g")
+	elseif s > 0 then
+		return c > 0 and ("%ds %dc"):format(s, c) or (s .. "s")
+	end
+	return c .. "c"
+end
+
+-- The Spend column: money that leaves your bags. rough: the lowest saved price for every unit, not
+-- priced along the listings (a grey "~").
+local function SpendText(cost, rough, unpriced)
+	if cost == nil then
+		return "|cffff9955no price|r"
+	end
+	return (rough and Grey("~" .. Short(cost)) or Short(cost)) .. (unpriced and "|cffff9955+?|r" or "")
+end
+
+-- The Net column: green "+X" when what it makes sells for more than it cost, red "-X" when it costs
+-- you (owner, 2026-12-20: "the current skill up route is pretty confusing about what is profitable
+-- vs costing and the sum etc.").
+local function NetText(net, unpriced)
+	local q = unpriced and "|cffff9955?|r" or ""
+	if net == nil then
+		return "|cffff9955?|r"
+	elseif net >= 0.5 then
+		return "|cff33ff33+" .. Short(net) .. "|r" .. q
+	elseif net <= -0.5 then
+		return "|cffff5555-" .. Short(net) .. "|r" .. q
+	end
+	return Grey("0") .. q
+end
+
 local LEARN_HOW = { T = "trainer", V = "vendor", A = "auction house" }
 
--- What a part or the plan takes up front and what it gives back (owner: "i need a sum of component
--- parts because i wont get the sale return quickly unless its a vendor sale").
+-- What a part or the plan spends and what comes back (owner: "i need a sum of component parts
+-- because i wont get the sale return quickly unless its a vendor sale").
 MoneyLines = function(t, first)
 	local out = {}
 	if first then
 		out[1] = first
 	end
-	local spend = t.spend or 0
-	out[#out + 1] = ("Up front: %s%s, the materials to buy%s."):format(
-		root.Money(spend),
+	out[#out + 1] = ("Spend: %s%s, the materials to buy%s."):format(
+		root.Money(t.spend or 0),
 		t.unpriced and " |cffff9955and more|r" or "",
 		(t.fees or 0) > 0 and (" and " .. root.Money(t.fees) .. " to learn recipes") or ""
 	)
@@ -674,22 +786,34 @@ MoneyLines = function(t, first)
 	if (t.ah or 0) > 0 then
 		out[#out + 1] = ("Back later: about %s at auction, after the cut, if it sells."):format(root.Money(t.ah))
 	end
-	if t.cost or t.total then
-		out[#out + 1] = Grey(("After selling it all: %s. The route picks its recipes on this, as the panel does."):format(CostText(t.total or t.cost, t.unpriced)))
+	if t.net then
+		if t.net >= 0 then
+			out[#out + 1] = ("Net: |cff33ff33%s ahead|r once it has all sold."):format(root.Money(t.net))
+		else
+			out[#out + 1] = ("Net: |cffff5555%s spent|r after selling it all."):format(root.Money(-t.net))
+		end
 	end
 	return out
 end
 
--- One row's text, right text and tooltip lines.
+local function CopyKey()
+	return (IsMacClient and IsMacClient()) and "Cmd+C" or "Ctrl+C"
+end
+
+local CLICK_SEARCH = "Click: at the auction house, search it there; elsewhere, its name to copy. Shift-click: link it."
+
+-- One row's text, Spend and Net columns, and tooltip.
 local function StepText(step, prof)
 	if step.kind == "head" then
 		local p = step.part
 		local here = step.here and ("  |cff33ff99(you are here)|r") or ""
-		return ("Part %d: %d to %d"):format(step.n, p.from, p.to) .. here, CostText(p.spend or p.cost, p.unpriced), "Part " .. step.n, MoneyLines(p, ("Skill %d to %d: %d points."):format(p.from, p.to, p.to - p.from))
+		local tip = MoneyLines(p, ("Skill %d to %d: %d points."):format(p.from, p.to, p.to - p.from))
+		tip[#tip + 1] = Grey("Spend adds up the part's Spend column, Net its Net column.")
+		return ("Part %d: %d to %d"):format(step.n, p.from, p.to) .. here, SpendText(p.spend, false, p.unpriced), p.net and NetText(p.net, p.unpriced) or "", "Part " .. step.n, tip
 	elseif step.kind == "trainers" then
 		local tip = { "Visit a " .. (prof or "profession") .. " trainer in this part for: " .. table.concat(step.names, ", ") .. "." }
 		if step.fees > 0 then
-			tip[#tip + 1] = "Their fees: " .. root.Money(step.fees) .. ", counted in the part's cost."
+			tip[#tip + 1] = "Their fees: " .. root.Money(step.fees) .. ", on the Learn rows below."
 		end
 		local w = step.where
 		if type(w) == "table" and type(w.list) == "table" and #w.list > 0 then
@@ -701,26 +825,38 @@ local function StepText(step, prof)
 			end
 		end
 		tip[#tip + 1] = Grey("Any trainer of the profession teaches its recipes; the higher ranks have fewer trainers.")
-		return Grey("Trainer: ") .. table.concat(step.names, ", "), step.fees > 0 and root.Money(step.fees) or "", "Trainer", tip
+		return Grey("Trainer: ") .. table.concat(step.names, ", "), "", "", "Trainer", tip
 	elseif step.kind == "buy" then
 		local have = BagCount(step.id)
 		local name = ns.ItemName(step.id)
 		local text = ("Buy %d %s"):format(step.units, name) .. (have and have > 0 and Grey((" (have %d)"):format(have)) or "")
 		local tip = {}
-		if step.unit and step.source == "craft" then
-			tip[1] = ("No auction price: making it costs about %s each, so it is counted at that."):format(root.Money(step.unit))
-		elseif step.unit then
-			tip[1] = ("%s each, %s."):format(root.Money(step.unit), step.source == "vendor" and "from a vendor" or "at the auction house")
+		local each = step.cost and step.units > 0 and step.cost / step.units
+		local rough = step.cost ~= nil and not step.checked and step.source ~= "vendor" and step.source ~= "craft"
+		if step.checked and each then
+			local ago = Ago(step.at)
+			tip[1] = ("%s each on average: the cheapest %d listed when you checked%s, then the next dearest."):format(root.Money(each), step.units, ago and (" " .. ago) or "")
+			if step.short then
+				tip[#tip + 1] = "|cffff9955Fewer were listed than that:|r the rest are counted at the dearest price seen."
+			end
+		elseif step.source == "vendor" and each then
+			tip[1] = ("%s each from a vendor."):format(root.Money(each))
+		elseif step.source == "craft" and each then
+			tip[1] = ("No auction price: making it costs about %s each, so it is counted at that."):format(root.Money(each))
+		elseif each then
+			tip[1] = ("~%s each: the lowest saved price, for every unit. Buying %d takes dearer listings once the cheapest run out, so expect more."):format(root.Money(each), step.units)
+			tip[#tip + 1] = Grey("Check Prices, at the auction house, prices it along the listings.")
 		else
 			tip[1] = "|cffff9955No price saved for it.|r Scan the auction house with Auctionator, then Re-plan."
 		end
 		if (step.own or 0) > 0 then
 			tip[#tip + 1] = ("%d more come from your own crafts on the way, not bought."):format(step.own)
 		end
-		return text, step.unit and root.Money(step.unit * step.units) or CostText(nil), name, tip
+		tip[#tip + 1] = Grey(CLICK_SEARCH)
+		return text, SpendText(step.cost, rough), "", name, tip
 	elseif step.kind == "train" then
 		local text = "Train " .. step.name .. (step.level and Grey(", level " .. step.level) or "")
-		return text, "", step.name, { ("Your cap is %d: train %s to go on."):format(step.at, step.name) }
+		return text, "", "", step.name, { ("Your cap is %d: train %s to go on."):format(step.at, step.name) }
 	elseif step.kind == "learn" then
 		local text = "Learn " .. Blue(step.name) .. Grey(" (" .. (LEARN_HOW[step.src] or "?") .. ")")
 		local o = { id = step.id, unknown = true, src = step.src, learn = step.at, name = step.name }
@@ -737,32 +873,52 @@ local function StepText(step, prof)
 		if not step.fee then
 			tip[#tip + 1] = Grey("What it costs to learn is not in the data.")
 		end
-		return text, step.fee and root.Money(step.fee) or "", step.name, tip
+		if step.src == "A" then
+			tip[#tip + 1] = Grey(CLICK_SEARCH)
+		end
+		return text, step.fee and SpendText(step.fee) or "", step.fee and NetText(-step.fee) or "", step.name, tip
 	elseif step.kind == "gap" then
 		if step.mining then
-			return ("Mine from %d to %d"):format(step.from, step.to), "", "Mine", {
+			return ("Mine from %d to %d"):format(step.from, step.to), "", "", "Mine", {
 				"No smelt you could learn gives a point here: mine ore for these points.",
 			}
 		end
-		return ("No recipe gives a point from %d to %d"):format(step.from, step.to), "", "No Recipe", {
+		return ("No recipe gives a point from %d to %d"):format(step.from, step.to), "", "", "No Recipe", {
 			"None of the recipes you know or could learn from a trainer or vendor gives a point here. A recipe that drops, or a quest's, may.",
 		}
 	end
-	-- craft
-	local text = ("Craft about %d %s"):format(step.n, step.known and step.name or Blue(step.name)) .. Grey(("  %d-%d"):format(step.from, step.to))
+	-- craft: a name saved as "item <id>" before the client had it shows the name now
+	local name = step.name
+	if type(name) == "string" and name:match("^item %d+$") and step.out then
+		name = ns.ItemName(step.out)
+	end
+	local text = ("Craft about %d %s"):format(step.n, step.known and name or Blue(name)) .. Grey(("  %d-%d"):format(step.from, step.to))
 	local tip = {
 		("Skill %d to %d: about %d crafts (%.1f expected), the chance falling from %s to %s."):format(step.from, step.to, step.n, step.crafts or step.n, Pct(step.pFrom), Pct(step.pTo)),
 	}
 	if step.spend and step.spend > 0 then
-		tip[#tip + 1] = ("Materials to buy: %s."):format(root.Money(step.spend))
+		tip[#tip + 1] = ("Its materials: %s, in the part's shopping list."):format(root.Money(step.spend))
 	end
-	if step.vendor then
-		tip[#tip + 1] = ("What it makes sells to a vendor for about %s."):format(root.Money(step.vendor))
+	local made = (step.made or 0) - (step.keep or 0)
+	if step.vendor and step.ah then
+		tip[#tip + 1] = ("Selling the %d it makes: about %s at auction, after the cut, if they sell."):format(made, root.Money(step.vendor + step.ah))
+	elseif step.vendor then
+		tip[#tip + 1] = ("Selling the %d it makes to a vendor: about %s."):format(made, root.Money(step.vendor))
 	elseif step.ah then
-		tip[#tip + 1] = ("What it makes sells at auction for about %s, after the cut, if it sells."):format(root.Money(step.ah))
+		tip[#tip + 1] = ("Selling the %d it makes: about %s at auction, after the cut, if they sell."):format(made, root.Money(step.ah))
 	end
-	if step.each then
-		tip[#tip + 1] = Grey(("A craft costs %s after selling the result: the route picks the recipes on that."):format(Money(step.each)))
+	if step.ah and step.half then
+		tip[#tip + 1] = Grey(("Each one more for sale brings less: the gain over the vendor's price halves every %d sold, %s."):format(
+			step.half,
+			step.listed and (("about %d being usually listed"):format(step.listed)) or "no scan having seen how many are listed"
+		))
+	end
+	if step.net then
+		if step.net >= 0 then
+			tip[#tip + 1] = ("|cff33ff33%s ahead|r once it has all sold."):format(root.Money(step.net))
+		else
+			tip[#tip + 1] = ("|cffff5555%s spent|r after selling what it makes."):format(root.Money(-step.net))
+		end
 	end
 	if step.missing then
 		tip[#tip + 1] = ("|cffff9955No price for %s:|r scan the auction house with Auctionator, then Re-plan."):format(step.missing)
@@ -774,8 +930,7 @@ local function StepText(step, prof)
 		tip[#tip + 1] = ("Keep %d of what it makes: a later step uses them."):format(step.keep)
 	end
 	tip[#tip + 1] = Grey("Click to open it in the crafting window.")
-	local right = step.spend and (step.missing and CostText(step.spend, true) or root.Money(step.spend)) or CostText(step.cost)
-	return text, right, step.name, tip
+	return text, "", NetText(step.net, step.missing ~= nil), name, tip
 end
 
 local function Key(pi, si, step)
@@ -815,7 +970,7 @@ local function Lines(plan, skill)
 			out[#out + 1] = { kind = "trainers", names = p.trainer, fees = p.fees, where = TrainersFor(plan, pi, p) }
 		end
 		for _, b in ipairs(p.buy) do
-			out[#out + 1] = { kind = "buy", id = b.id, units = b.units, unit = b.unit, source = b.source, own = b.own, key = Key(pi, 0, { kind = "buy", id = b.id }), part = pi, partTo = p.to }
+			out[#out + 1] = { kind = "buy", id = b.id, units = b.units, cost = b.cost, checked = b.checked, short = b.short, at = b.at, source = b.source, own = b.own, key = Key(pi, 0, { kind = "buy", id = b.id }), part = pi, partTo = p.to }
 		end
 		for si, s in ipairs(p.steps) do
 			local row = {}
@@ -831,7 +986,48 @@ end
 ns.RouteLines = Lines
 ns.RouteCandidates = Candidates
 
-local Refresh, SyncControls
+local Refresh, SyncControls, SyncCheck
+
+-- The name to copy: a box with it selected, since an addon cannot write to the clipboard
+-- (CopyToClipboard is Blizzard's alone).
+local function ShowCopy(name)
+	local box = frame.copy
+	box.name = name
+	box.edit:SetText(name)
+	box:Show()
+	box.edit:SetFocus()
+	box.edit:HighlightText()
+	UI.Toast(frame, ("%s: press %s to copy"):format(name, CopyKey()), "ok")
+end
+
+-- An item to buy, clicked (owner, 2026-12-20: "is it possible to populate teh auctionhouse window
+-- search with the itme name if both windows are open when its clicked?"): at the auction house, on
+-- its Buy tab, the name goes into its search box and is searched; else the copy box.
+local function SearchFor(id)
+	local name = id and ns.ItemName(id)
+	if not name or name:match("^item %d+$") then
+		UI.Toast(frame, "Its name has not loaded yet: click again in a moment", "warn")
+		return "loading"
+	end
+	local ah = AuctionHouseFrame
+	if ns.AuctionOpen() and type(ah) == "table" and type(ah.SetSearchText) == "function" then
+		local ok, set = pcall(ah.SetSearchText, ah, name)
+		if ok and set then
+			local bar = ah.SearchBar
+			if type(bar) == "table" and type(bar.StartSearch) == "function" then
+				pcall(bar.StartSearch, bar)
+			end
+			if frame.copy then
+				frame.copy:Hide()
+			end
+			UI.Toast(frame, "Searching the auction house for " .. name, "ok")
+			return "search"
+		end
+	end
+	ShowCopy(name)
+	return "copy"
+end
+ns.RouteSearchFor = SearchFor
 
 local function RowClick(row)
 	local line = row.line
@@ -844,6 +1040,12 @@ local function RowClick(row)
 			pcall(HandleModifiedItemClick, link)
 		end
 		return
+	end
+	if line.kind == "buy" then
+		return SearchFor(line.id)
+	end
+	if line.kind == "learn" and line.src == "A" and line.item then
+		return SearchFor(line.item)
 	end
 	if line.kind == "craft" or line.kind == "learn" then
 		local prof = ns.OpenProfession()
@@ -882,12 +1084,16 @@ local function Row(i)
 	row.icon = row:CreateTexture(nil, "ARTWORK")
 	row.icon:SetSize(18, 18)
 	row.icon:SetPoint("LEFT", row.check, "RIGHT", 4, 0)
-	row.right = UI.Text(row, "GameFontHighlightSmall", "RIGHT")
-	row.right:SetPoint("RIGHT", -6, 0)
-	row.right:SetWidth(96)
+	-- Two money columns: Spend (money that leaves your bags) and Net (what a step comes to).
+	row.net = UI.Text(row, "GameFontHighlightSmall", "RIGHT")
+	row.net:SetPoint("RIGHT", -6, 0)
+	row.net:SetWidth(COL_W)
+	row.spend = UI.Text(row, "GameFontHighlightSmall", "RIGHT")
+	row.spend:SetPoint("RIGHT", row.net, "LEFT", -4, 0)
+	row.spend:SetWidth(COL_W)
 	row.text = UI.Text(row, "GameFontHighlight")
 	row.text:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-	row.text:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
+	row.text:SetPoint("RIGHT", row.spend, "LEFT", -6, 0)
 	row.text:SetWordWrap(false)
 	row:SetScript("OnEnter", function(self)
 		root.TryQuiet(ns, "route tooltip", function()
@@ -917,7 +1123,7 @@ local GAP_ICON = "Interface\\Icons\\Trade_Mining"
 
 local function Fill(row, line, skill, max, ticks)
 	row.line = line
-	local text, right, title, tip = StepText(line, frame.plan and frame.plan.name)
+	local text, spend, net, title, tip = StepText(line, frame.plan and frame.plan.name)
 	row.title, row.tip = title, tip
 	local head = line.kind == "head" or line.kind == "trainers"
 	row.check:SetShown(not head)
@@ -945,7 +1151,8 @@ local function Fill(row, line, skill, max, ticks)
 	else
 		row.text:SetText(text)
 	end
-	row.right:SetText(right or "")
+	row.spend:SetText(spend or "")
+	row.net:SetText(net or "")
 end
 
 Refresh = function()
@@ -963,6 +1170,8 @@ Refresh = function()
 		frame.banner:SetText(frame.why or "Open a crafting profession's window, then Plan Route.")
 		frame.sub:SetText("")
 		frame.money:SetText("")
+		frame.colSpend:Hide()
+		frame.colNet:Hide()
 		frame.content:SetHeight(10)
 		return
 	end
@@ -978,20 +1187,27 @@ Refresh = function()
 	end
 	frame.content:SetHeight(#lines * ROW_H + 8)
 	local points = plan.top - plan.from
-	frame.banner:SetText(
-		("%s %d to %d: %d points in %d %s, %s up front"):format(plan.name or "Profession", plan.from, plan.top, points, #plan.parts, #plan.parts == 1 and "part" or "parts", CostText(plan.spend or plan.total, plan.unpriced))
-	)
+	frame.colSpend:Show()
+	frame.colNet:Show()
+	frame.banner:SetText(("%s %d to %d: %d points in %d %s"):format(plan.name or "Profession", plan.from, plan.top, points, #plan.parts, #plan.parts == 1 and "part" or "parts"))
+	-- Spend, then what comes back and when, then the net: the three sums, in that order.
 	local back = {}
 	if (plan.vendor or 0) > 0 then
-		back[#back + 1] = root.Money(plan.vendor) .. " back from vendors"
+		back[#back + 1] = Short(plan.vendor) .. " vendor"
 	end
 	if (plan.ah or 0) > 0 then
-		back[#back + 1] = root.Money(plan.ah) .. " at auction if it sells"
+		back[#back + 1] = Short(plan.ah) .. " auction"
 	end
-	frame.money:SetText(Grey(#back > 0 and ("Then about " .. table.concat(back, ", ") .. ".") or "What it makes is not counted as sold."))
+	frame.money:SetText(("Spend %s%s.  Back %s.  Net %s."):format(
+		Short(plan.spend or 0),
+		plan.unpriced and "|cffff9955+?|r" or "",
+		#back > 0 and table.concat(back, " + ") or Grey("none counted"),
+		NetText(plan.net, plan.unpriced)
+	))
 	local ago = Ago(plan.at)
 	local now = skill and (" You are at " .. skill .. ".") or ""
 	frame.sub:SetText(Grey(("Planned at %d%s from your saved prices.%s"):format(plan.from, ago and (", " .. ago .. ",") or "", now)))
+	SyncCheck()
 end
 ns.RefreshRoute = Refresh
 
@@ -1009,7 +1225,64 @@ local function Build()
 	frame.sub:SetPoint("TOPLEFT", 68, -64)
 	frame.sub:SetWidth(W - 84)
 	frame.sub:SetWordWrap(false)
-	frame.content = UI.ScrollList(frame, -80, 62)
+	frame.sub:SetWidth(W - 84 - 118)
+	frame.check = UI.Button(frame, "Check Prices", 110, function()
+		ns.RouteCheck()
+	end)
+	frame.check:SetPoint("TOPRIGHT", -12, -58)
+	UI.Tip(frame.check, function()
+		return "Check Prices", { CHECK_TIP }
+	end)
+	-- The columns' names, over the rows' right edge (the list starts 10 in and is W - 50 wide).
+	frame.colNet = UI.Text(frame, "GameFontDisableSmall", "RIGHT")
+	frame.colNet:SetPoint("TOPRIGHT", frame, "TOPLEFT", W - 46, -84)
+	frame.colNet:SetWidth(COL_W)
+	frame.colNet:SetText("Net")
+	frame.colSpend = UI.Text(frame, "GameFontDisableSmall", "RIGHT")
+	frame.colSpend:SetPoint("RIGHT", frame.colNet, "LEFT", -4, 0)
+	frame.colSpend:SetWidth(COL_W)
+	frame.colSpend:SetText("Spend")
+	frame.content = UI.ScrollList(frame, -98, 62)
+	-- The name to copy (a click on an item away from the auction house).
+	local copy = CreateFrame("Frame", nil, frame)
+	copy:SetPoint("TOPLEFT", 10, -78)
+	copy:SetPoint("TOPRIGHT", -10, -78)
+	copy:SetHeight(24)
+	copy:SetFrameLevel((frame:GetFrameLevel() or 1) + 20)
+	copy.bg = copy:CreateTexture(nil, "BACKGROUND")
+	copy.bg:SetAllPoints()
+	copy.bg:SetColorTexture(0, 0, 0, 0.9)
+	copy.label = UI.Text(copy, "GameFontNormalSmall")
+	copy.label:SetPoint("LEFT", 8, 0)
+	copy.label:SetText("Copy:")
+	copy.edit = CreateFrame("EditBox", nil, copy, "InputBoxTemplate")
+	copy.edit:SetSize(W - 220, 20)
+	copy.edit:SetPoint("LEFT", copy.label, "RIGHT", 10, 0)
+	copy.edit:SetAutoFocus(false)
+	copy.hint = UI.Text(copy, "GameFontDisableSmall")
+	copy.hint:SetPoint("LEFT", copy.edit, "RIGHT", 8, 0)
+	copy.hint:SetText(CopyKey() .. ", then Esc")
+	copy.edit:SetScript("OnTextChanged", function(self)
+		if copy.name and self:GetText() ~= copy.name then
+			self:SetText(copy.name) -- read-only: put the name back
+		end
+		self:HighlightText()
+	end)
+	copy.edit:SetScript("OnEscapePressed", function(self)
+		self:ClearFocus()
+	end)
+	copy.edit:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+	end)
+	copy.edit:SetScript("OnEditFocusLost", function()
+		copy:Hide()
+	end)
+	copy:Hide()
+	frame.copy = copy
+	frame:HookScript("OnHide", function()
+		copy.edit:ClearFocus()
+		copy:Hide()
+	end)
 	UI.ToastAt(frame, 0, -36) -- under the window, clear of its sliders (owner: "obscuring sliders im interacting with")
 	frame.content:SetWidth(W - 50)
 	frame.rows = {}
@@ -1144,6 +1417,102 @@ function ns.OnRouteOption()
 	end
 	SyncControls()
 	Settle(Replan)
+end
+
+-- -------------------------------------------------------------------- Check Prices (0.63.0)
+
+-- The route's shopping list, dearest first, vendor goods left out: what its Check Prices searches.
+local function ShoppingIds(plan)
+	local cost, ids = {}, {}
+	for _, p in ipairs(plan and plan.parts or {}) do
+		for _, b in ipairs(p.buy) do
+			if b.source ~= "vendor" then
+				if not cost[b.id] then
+					ids[#ids + 1] = b.id
+				end
+				cost[b.id] = (cost[b.id] or 0) + (b.cost or 0)
+			end
+		end
+	end
+	table.sort(ids, function(a, b)
+		if cost[a] ~= cost[b] then
+			return cost[a] > cost[b]
+		end
+		return a < b
+	end)
+	return ids
+end
+ns.RouteShopping = ShoppingIds
+
+SyncCheck = function()
+	if not frame then
+		return
+	end
+	if not frame.checking then
+		frame.check:SetText("Check Prices")
+	end
+	UI.Enable(frame.check, frame.plan ~= nil and ns.AuctionOpen() and not ns.Checking())
+end
+
+function ns.SyncRouteCheck()
+	if frame and frame:IsShown() then
+		SyncCheck()
+	end
+end
+
+-- Searches the shopping list at the open auction house, then plans again at what it found (owner:
+-- "if i need 100 iron, its not 100x lowest price its sum of lowest 100"). Only searches.
+function ns.RouteCheck()
+	if not (frame and frame.plan) then
+		return "noplan"
+	end
+	if not ns.AuctionOpen() then
+		UI.Toast(frame, "Open the auction house first: Check Prices searches it", "warn")
+		return "closed"
+	end
+	frame.checking = true -- the first search's step counts already
+	local n, why = ns.CheckItems(ShoppingIds(frame.plan), ns.ROUTE_CHECK_MAX)
+	if not (n and n > 0) then
+		frame.checking = nil
+	end
+	if why == "busy" then
+		UI.Toast(frame, "Already checking prices: a moment", "warn")
+		return "busy"
+	elseif not n then
+		return why
+	elseif n == 0 then
+		frame.warned = nil
+		Replan()
+		UI.Toast(frame, "Checked in the last 10 minutes")
+		return "fresh"
+	end
+	SyncCheck()
+	return n
+end
+
+function ns.RouteCheckStep(done, total)
+	if frame and frame.checking then
+		frame.check:SetText(("Checking %d of %d"):format(done, total))
+	end
+end
+
+function ns.RouteCheckDone(n)
+	if not (frame and frame.checking) then
+		return
+	end
+	frame.checking = nil
+	SyncCheck()
+	if not frame:IsShown() then
+		return
+	end
+	local prof = ns.OpenProfession()
+	if prof and frame.plan and prof.line == frame.plan.line then
+		frame.warned = true -- this toast says it
+		Replan()
+		UI.Toast(frame, ("Checked %d: planned again at their listings"):format(n or 0), "ok")
+	else
+		UI.Toast(frame, ("Checked %d: open your %s window and Re-plan to use them"):format(n or 0, frame.plan and frame.plan.name or "profession"), "warn")
+	end
 end
 
 -- Plan Route (the panel's button, /kwu route): the open profession's saved plan, or a new one; with

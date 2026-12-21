@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.63.0
+
+- **Skill-Up Odds: selling many fades the price.** A result that sells at auction is no longer counted at
+  the first sale's price for every craft. Each one more you sell brings a little less, sliding toward the
+  vendor's price: the gain halves every 10 gear pieces sold, or every 40 of a stacking item, and more slowly
+  when the house usually lists more of it. So a profitable recipe with poor odds no longer looks like a
+  bargain because you would make 80 of it. The panel's tooltip gives the average over the crafts and what
+  one craft alone makes.
+- Skill-Up Odds now keeps a week of what each full auction scan shows of the items recipes make (gear
+  included, which Market Movers leaves out): how many are listed and their price. That sets how fast the price
+  fades, and gives gear its usual price.
+- **Skill-Up Odds: Plan Route's money is clearer.** Two columns: Spend (the shopping list and recipe fees,
+  the money that leaves your bags) and Net (each craft green "+" when what it makes sells for more than its
+  materials, red "-" when it costs you). A part's heading sums both, and the top line reads Spend, Back
+  (vendor and auction) and Net.
+- **Skill-Up Odds: Plan Route buys along the listings.** 100 iron is priced as the cheapest 100 listed, not
+  100 at the lowest price, once Check Prices has searched it. The route window has its own Check Prices at
+  the auction house, which searches the shopping list and plans again. A price not yet searched shows "~".
+- **Skill-Up Odds: click an item on the route to search for it.** At the auction house, the item's name goes
+  into the search box and is searched. Away from it, the name shows selected for Ctrl+C: the game lets no
+  addon write to the clipboard.
+- Skill-Up Odds: an item the game has not loaded yet showed as "item 2459" on the route and in tooltips. It
+  now asks for the item and shows its name when it arrives.
+
 ## 0.62.0
 
 - **Skill-Up Odds: Plan Route.** A new button under the Next Skill Point panel (or `/kwu route`) plans the

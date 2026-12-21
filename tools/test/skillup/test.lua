@@ -426,8 +426,16 @@ check("resale at vendor", c.resale, 300)
 check("net", c.net, 710)
 -- The result at auction: on by default, for results that stack.
 Prices[VEST_ITEM], Ages[VEST_ITEM] = 1000, 0
-c = ns.CraftCost(VEST)
+c = ns.CraftCost(VEST, nil, nil, 1)
 check("resale at auction after the cut", c.resale, 950)
+-- Selling many fades the price (0.63.0, owner: "i dont want to craft 80 poignards, it will drive the
+-- price down"): thirty crafts' results average less, never under the vendor's.
+local many = ns.CraftCost(VEST, nil, nil, 30)
+check("thirty crafts' results average less at auction", many.resale < 950 and many.resale > 300, true)
+check("...a stack halving its gain every 40 sold before any scan", many.resaleHalf == ns.HALF_STACK and many.resaleFirst == 950 and many.resaleSell == 300, true)
+local manyO = ns.Evaluate(VEST, nil, nil, true)
+local _, fadeLines = ns.TipLines(manyO)
+check("tooltip: says it is an average over the crafts", manyO.craft.crafts > 1 and has(fadeLines, "each one more for a little less") or manyO.craft.crafts == 1, true)
 check("from the auction house", c.resaleSource, "ah")
 check("with the price's age", c.resaleAge, 0)
 check("nothing left uncounted", c.unsold, nil)
@@ -437,7 +445,7 @@ Ages[VEST_ITEM] = 0
 Prices[VEST_ITEM] = 200
 check("the vendor when it pays more", ns.CraftCost(VEST).resaleSource, "vendor")
 Prices[VEST_ITEM] = 2000
-c = ns.CraftCost(VEST)
+c = ns.CraftCost(VEST, nil, nil, 1)
 check("a craft that pays: the net is below zero", c.net, 1010 - 1900)
 local paid = ns.Evaluate(VEST, nil, nil, true)
 check("and so is its gold a point", paid.perPoint < 0, true)
@@ -448,7 +456,7 @@ check("tooltip: the point is a gain", has(payLines, "A point costs |cff33ff99+")
 -- A result that does not stack: one listing sets its price. Counted at auction by default (0.42.3),
 -- at no more than its usual price; with the option off it stays at the vendor's.
 Items[VEST_ITEM].stack = 1
-c = ns.CraftCost(VEST)
+c = ns.CraftCost(VEST, nil, nil, 1)
 check("gear at auction by default", c.resale, 1900)
 check("then nothing is left uncounted", c.unsold, nil)
 check("and it is marked gear", c.resaleGear, true)
@@ -460,7 +468,7 @@ do
 	M.PriceInfo = function(id)
 		return id == VEST_ITEM and { at = Now, units = 3, usual = 1500, days = 5 } or nil
 	end
-	c = ns.CraftCost(VEST)
+	c = ns.CraftCost(VEST, nil, nil, 1)
 	check("a gear listing above its usual price counts at the usual", c.resale, math.floor(1500 * 0.95 + 0.5) == 1425 and 1425 or 1500 * 0.95)
 	check("and says so", c.resaleCapped, true)
 	local _, capLines = ns.TipLines(ns.Evaluate(VEST, nil, nil, true))
@@ -627,7 +635,7 @@ FireEvent("GET_ITEM_INFO_RECEIVED", Secret())
 check("a secret item id is ignored", ns.waiting[VEST_ITEM], true)
 FireEvent("GET_ITEM_INFO_RECEIVED", VEST_ITEM, true)
 check("its arrival ends the wait", ns.waiting[VEST_ITEM], nil)
-check("and it is priced", ns.CraftCost(VEST).resale, 1900)
+check("and it is priced", ns.CraftCost(VEST, nil, nil, 1).resale, 1900)
 root.SetOption(ns, "resaleAH", false)
 check("auction off: the vendor price", ns.CraftCost(VEST).resale, 300)
 Prices[VEST_ITEM], Ages[VEST_ITEM] = nil, nil
@@ -1877,7 +1885,7 @@ do
 	for _, p in ipairs(plan.parts) do
 		local buys = p.fees
 		for _, b in ipairs(p.buy) do
-			buys = buys + (b.unit or 0) * b.units
+			buys = buys + (b.cost or 0)
 		end
 		spendOk = spendOk and math.abs(buys - p.spend) < 0.5
 		sum = sum + p.spend
@@ -1885,8 +1893,19 @@ do
 	check("route money: a part's up-front cost is its shopping list and its fees", spendOk, true)
 	check("route money: the plan's is its parts'", math.abs(sum - plan.spend) < 0.5 and plan.spend > 0, true)
 	check("route money: what comes back is split, vendor and auction", type(plan.vendor) == "number" and type(plan.ah) == "number", true)
-	local netOk = math.abs((plan.spend - plan.vendor - plan.ah) - plan.total) < 1
-	check("route money: up front less what comes back is the net cost", netOk or plan.unpriced == true, true)
+	check("route money: the net is what comes back less what is spent", math.abs(plan.vendor + plan.ah - plan.spend - plan.net) < 1, true)
+	local rowsNet = 0
+	for _, p in ipairs(plan.parts) do
+		local partNet = -p.fees
+		for _, st in ipairs(p.steps) do
+			if st.kind == "craft" then
+				partNet = partNet + (st.net or 0)
+			end
+		end
+		rowsNet = rowsNet + partNet
+		check("route money: part " .. _ .. "'s net is its crafts' nets less its fees", math.abs(partNet - p.net) < 1 or p.unpriced == true, true)
+	end
+	check("route money: the parts' nets add to the plan's", math.abs(rowsNet - plan.net) < 1 or plan.unpriced == true, true)
 	check("route: in parts of 75 points from your skill, not from 0", plan and #plan.parts == 4 and plan.parts[1].to == 125 and plan.parts[4].from == 275 and plan.parts[4].to == 300, true)
 	local points, trains, learns, crafts = 0, {}, 0, 0
 	for _, p in ipairs(plan and plan.parts or {}) do
@@ -1913,9 +1932,10 @@ do
 			bolt = b
 		end
 	end
-	check("route: part 1's shopping list buys its cloth, at its price", bolt ~= nil and bolt.units > 0 and bolt.unit == 1000, true)
+	check("route: part 1's shopping list buys its cloth, at its price", bolt ~= nil and bolt.units > 0 and bolt.cost == bolt.units * 1000, true)
+	check("route: not searched, so marked as the lowest price for every unit", bolt ~= nil and bolt.checked == false, true)
 	check("route: and names its trainer visits", p1 and table.concat(p1.trainer, ";"):find("Journeyman Tailoring", 1, true) ~= nil, true)
-	check("route: a part costs its crafts and fees", p1 and p1.cost > 0 and p1.fees > 0, true)
+	check("route: a part spends on its shopping list and fees", p1 and p1.spend > 0 and p1.fees > 0 and p1.net < 0, true)
 
 	-- Made in the process: a material the route crafts first is used, not bought.
 	local BOLTR, LINEN = 2963, 2589
@@ -1955,8 +1975,7 @@ do
 	local f = ns.RouteFrame()
 	check("route window: opens on a new plan", f ~= nil and f:IsShown() and shown ~= nil, true)
 	check("route window: says the profession, the points and the cost", tostring(f.banner:GetText()):find("Tailoring 50 to 300: 250 points in 4 parts", 1, true) ~= nil, true)
-	check("route window: what it takes up front", tostring(f.banner:GetText()):find("up front", 1, true) ~= nil, true)
-	check("route window: and what comes back, on its own line", tostring(f.money:GetText()) ~= "", true)
+	check("route window: and its money on its own line", tostring(f.money:GetText()):find("Spend", 1, true) ~= nil, true)
 	check("route window: the end slider says where it ends", tostring(f.endText:GetText()), "End at 300")
 	local function Find(text)
 		for _, r in ipairs(f.rows) do
@@ -1986,6 +2005,60 @@ do
 	end
 	check("route window: every row's tooltip builds, with no error logged", #(sv.errors or {}) == errsBefore and tips > 5, true)
 	check("route window: tooltips for each kind of row", kinds.head and kinds.trainers and kinds.buy and kinds.train and kinds.learn and kinds.craft and true or false, true)
+	-- Two money columns (0.63.0, owner: "the current skill up route is pretty confusing about what is
+	-- profitable vs costing and the sum etc.").
+	local moneyText = tostring(f.money:GetText())
+	check("route window: the header sums Spend, Back and Net", moneyText:find("Spend", 1, true) and moneyText:find("Back", 1, true) and moneyText:find("Net", 1, true) and true or false, true)
+	check("route window: the columns are named", f.colSpend:GetText() == "Spend" and f.colNet:GetText() == "Net" and f.colSpend:IsShown(), true)
+	local headRow = Find("Part 1: 50 to 125")
+	check("route window: a part's heading has its spend and net", tostring(headRow.spend:GetText()) ~= "" and tostring(headRow.net:GetText()) ~= "", true)
+	check("route window: a shopping row spends, no net", tostring(buyRow.spend:GetText()) ~= "" and tostring(buyRow.net:GetText()) == "", true)
+	check("route window: a price not searched is marked rough", tostring(buyRow.spend:GetText()):find("~", 1, true) ~= nil, true)
+	local craftRow = Find("Craft about")
+	check("route window: a craft row has a signed net, no spend", tostring(craftRow.spend:GetText()) == "" and tostring(craftRow.net:GetText()):find("[%+%-]") ~= nil, true)
+	check("route window: the trainer line has no money", tostring(Find("Trainer:").spend:GetText()) == "" and tostring(Find("Trainer:").net:GetText()) == "", true)
+
+	-- A click on an item to buy (owner: "is it possible to populate teh auctionhouse window search
+	-- with the itme name if both windows are open when its clicked?").
+	local searched, started
+	AuctionHouseFrame = { SearchBar = {}, onBuy = true }
+	function AuctionHouseFrame:IsShown()
+		return true
+	end
+	function AuctionHouseFrame:SetSearchText(t)
+		if self.onBuy then
+			searched = t
+		end
+		return self.onBuy
+	end
+	function AuctionHouseFrame.SearchBar:StartSearch()
+		started = true
+	end
+	local buyName = ns.ItemName(buyRow.line.id)
+	buyRow:Click()
+	check("route click: at the auction house, its name goes in the search box", searched, buyName)
+	check("route click: ...and is searched", started, true)
+	check("route click: no copy box then", f.copy:IsShown(), false)
+	AuctionHouseFrame.onBuy = false
+	check("route click: on another tab, the name to copy", ns.RouteSearchFor(buyRow.line.id), "copy")
+	check("route click: in a box, selected", f.copy:IsShown() and f.copy.edit:GetText() == buyName, true)
+	f.copy.edit:SetText("typed over")
+	f.copy.edit:GetScript("OnTextChanged")(f.copy.edit)
+	check("route click: the box keeps the name", f.copy.edit:GetText(), buyName)
+	AuctionHouseFrame = nil
+	f.copy:Hide()
+	check("route click: away from the auction house, the copy box too", ns.RouteSearchFor(buyRow.line.id) == "copy" and f.copy:IsShown(), true)
+	f.copy:Hide()
+	local LOADING = 777001
+	local requested
+	C_Item.RequestLoadItemDataByID = function(id)
+		requested = id
+	end
+	check("an item the client has not loaded: its id for now", ns.ItemName(LOADING), "item " .. LOADING)
+	check("...and it asks the server for it", requested == LOADING and ns.waiting[LOADING] == true, true)
+	check("route click: an unloaded name is not searched", ns.RouteSearchFor(LOADING), "loading")
+	C_Item.RequestLoadItemDataByID = nil
+	ns.waiting[LOADING] = nil
 	check("route: saved for this character", ns.SavedRoute(197) ~= nil and ns.SavedRoute(197).from == 50, true)
 	buyRow.check:SetChecked(true)
 	buyRow.check:Click()
@@ -2084,6 +2157,88 @@ do
 	check("route window: unticking Vendor recipes plans again without them", ns.db.routeVendor == false and VendorLearns() == 0, true)
 	root.SetOption(ns, "routeVendor", true)
 	RunTimers()
+
+	-- Check Prices from the route (0.63.0, owner: "if i need 100 iron, its not 100x lowest price its
+	-- sum of lowest 100"): searches the shopping list, then plans again along the listings.
+	ns.OpenRoute()
+	f.replan:Click()
+	local shop = ns.RouteShopping(ns.SavedRoute(197))
+	local hasThread, hasBolt = false, false
+	for _, id in ipairs(shop) do
+		hasThread = hasThread or id == THREAD
+		hasBolt = hasBolt or id == BOLT
+	end
+	check("route check: the shopping list, without vendor goods", #shop > 0 and not hasThread, true)
+	check("route check: away from the auction house it says to open it", ns.RouteCheck(), "closed")
+	AuctionHouseFrame = { IsShown = function()
+		return true
+	end }
+	AHSent, AHResults, AHThrottled, db.depth = {}, {}, false, nil
+	check("route check: at the auction house it searches", type(ns.RouteCheck()) == "number" and #AHSent == 1, true)
+	check("route check: ...and the button counts", tostring(f.check:GetText()):find("Checking 1 of", 1, true) ~= nil, true)
+	local n = 0
+	while #AHSent > n and n < 40 do
+		n = n + 1
+		local id = AHSent[n]
+		AHResults[id] = { { 100, 5 }, { 300, 100000 } } -- five cheap, then dearer
+		FireEvent("COMMODITY_SEARCH_RESULTS_UPDATED", id)
+	end
+	check("route check: done, the button reads Check Prices again", ns.Checking() == nil and f.check:GetText() == "Check Prices", true)
+	-- Each material's first row is priced from the cheapest listing up; later parts go on from there.
+	local firstSeen, along, rows = {}, true, 0
+	for _, p in ipairs(ns.SavedRoute(197).parts) do
+		for _, b in ipairs(p.buy) do
+			if b.checked and not firstSeen[b.id] then
+				firstSeen[b.id] = true
+				rows = rows + 1
+				along = along and b.cost == 5 * 100 + math.max(0, b.units - 5) * 300 - math.max(0, 5 - b.units) * 0
+			end
+		end
+	end
+	check("route check: planned again, each material along its listings", rows > 0 and along, true)
+	check("route: BuyRange takes the listings after those already bought", ns.BuyRange(shop[1], 3, 4).total, 2 * 100 + 2 * 300)
+	AuctionHouseFrame = nil
+	FireEvent("AUCTION_HOUSE_CLOSED")
+
+	-- Skill-Up's own record of what recipes make (Market.lua, 0.63.0): full scans only.
+	ns.db.market = nil
+	local browse = {}
+	C_AuctionHouse.GetBrowseResults = function()
+		return browse
+	end
+	C_AuctionHouse.HasFullBrowseResults = function()
+		return true
+	end
+	C_AuctionHouse.SendBrowseQuery = function() end
+	ns.browseHooked = nil
+	ns.WatchBrowse()
+	check("market: watches what each browse asked", ns.browseHooked, true)
+	browse = { { itemKey = { itemID = VEST_ITEM }, minPrice = 2000, totalQuantity = 3 }, { itemKey = { itemID = 999999 }, minPrice = 5, totalQuantity = 50 } }
+	C_AuctionHouse.SendBrowseQuery({ searchString = "vest" })
+	check("market: a search is not recorded", ns.RecordMarket(Now), false)
+	C_AuctionHouse.SendBrowseQuery({ searchString = "" })
+	check("market: a full scan is", ns.RecordMarket(Now), true)
+	local mk = ns.MarketOf(VEST_ITEM)
+	check("market: what a recipe makes, its units and price", mk and mk.listed == 3 and mk.usual == 2000 and mk.days == 1, true)
+	local today = ns.db.market[PlayerFaction].days[math.floor(Now / 86400)]
+	check("market: an item no recipe makes is left out", today[999999], nil)
+	check("market: a made item not listed that day counts none", ns.MarketOf(BOOTS_ITEM).listed, 0)
+	check("market: gear halves its gain every 10 sold at the least", ns.HalfLife(VEST_ITEM, false), 10)
+	browse[1].totalQuantity = 30
+	C_AuctionHouse.SendBrowseQuery({ searchString = "" })
+	ns.RecordMarket(Now + 86400)
+	check("market: more listed, slower to fade (twice the usual count)", ns.HalfLife(VEST_ITEM, false), 2 * ns.MarketOf(VEST_ITEM).listed)
+	check("market: before any scan, a stack every 40", ns.HalfLife(424242, true), 40)
+	check("market: the same scan's results, called back again, are not counted twice", ns.RecordMarket(Now + 86400), false)
+	C_AuctionHouse.SendBrowseQuery({})
+	ns.RecordMarket(Now + 9 * 86400)
+	check("market: a week kept", ns.MarketOf(VEST_ITEM).days, 1)
+	ns.db.market = nil
+	check("fade: one sold brings the auction price", ns.DecayTotal(100, 1000, 1, 10), 1000)
+	local ten = ns.DecayTotal(100, 1000, 10, 10) / 10
+	check("fade: ten bring less each, three quarters of the gain", ten < 1000 and ten > 100 + 0.7 * 900, true)
+	check("fade: at or under the vendor, the vendor's", ns.DecayTotal(500, 400, 4, 10), 2000)
+	check("fade: goes on from earlier sales", math.abs(ns.DecayTotal(100, 1000, 5, 10) + ns.DecayTotal(100, 1000, 5, 10, 5) - ns.DecayTotal(100, 1000, 10, 10)) < 1e-6, true)
 
 	-- Mining: where no smelt gives a point, it says to mine.
 	ChildOf[186], ProfName[186] = 2946, "Mining"

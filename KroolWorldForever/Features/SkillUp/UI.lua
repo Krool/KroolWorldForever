@@ -453,6 +453,24 @@ function ns.TipLines(o)
 			end
 			if c.resale and c.resale > 0 then
 				add("The result sells for " .. root.Money(c.resale) .. Grey(" (" .. ResaleSource(c) .. ")"))
+				if c.resaleHalf and c.resaleFirst and c.resale < c.resaleFirst * c.outQty - 0.5 then
+					-- Selling many fades the price (Market.lua): say how, and what one alone makes.
+					add(Grey(("That is the average over the %d crafts of the next points: the first sells for %s, each one more for a little less, toward the vendor's %s."):format(
+						c.crafts,
+						root.Money(c.resaleFirst),
+						root.Money(c.resaleSell or 0)
+					)))
+					add(Grey(("The gain over the vendor halves every %d sold: %s."):format(
+						c.resaleHalf,
+						c.resaleListed and c.resaleListed > 0 and (("about %d are usually listed"):format(c.resaleListed))
+							or c.resaleListed and "your scans have seen none listed"
+							or "no full scan has seen how many are listed yet"
+					)))
+					local one = c.cost and (c.resaleFirst * c.outQty - c.cost)
+					if one and one >= 0.5 then
+						add(("One craft alone: |cff33ff99%s ahead|r."):format(root.Money(one)))
+					end
+				end
 				if c.resaleGear then
 					add(Grey(c.resaleCapped and "Gear: counted at its usual price, under today's listing. Gear sells slower than potions."
 						or "Gear: one listing can set this price, and gear sells slower than potions."))
@@ -1207,6 +1225,9 @@ function ns.UpdateCheckButton()
 		SyncCheck()
 		panel:SetHeight(PanelHeight(panel.rowsShown or 1))
 	end
+	if ns.SyncRouteCheck then
+		ns.SyncRouteCheck()
+	end
 end
 
 -- Check Prices: the click, /kwu check. Returns what it told the player.
@@ -1236,6 +1257,9 @@ function ns.OnCheckStep(done, total)
 	if panel then
 		panel.checkButton:SetText(("Checking %d of %d"):format(done, total))
 	end
+	if ns.RouteCheckStep then
+		ns.RouteCheckStep(done, total)
+	end
 end
 
 function ns.OnCheckDone(n)
@@ -1246,6 +1270,9 @@ function ns.OnCheckDone(n)
 		end
 	end
 	ns.QueueRefresh()
+	if ns.RouteCheckDone then
+		root.Try(ns, "route", ns.RouteCheckDone, n)
+	end
 end
 
 local TEACHER_ROWS = 3
@@ -1513,7 +1540,9 @@ ns.description = "In the crafting window: the chance each recipe gives a skill p
 	.. "recipe you don't know says who drops it and where, and whether it binds when picked up. Plan Route under the "
 	.. "panel plans the cheapest expected way from your skill to the skill you pick (up to 300) at your saved prices: "
 	.. "what to craft and how many, in parts of 75 points, each with its shopping list and trainer visits, as a "
-	.. "checklist that ticks itself as you go, with what it takes up front and what comes back."
+	.. "checklist that ticks itself as you go: a Spend and a Net column, buying priced along the auction's listings "
+	.. "after Check Prices, and the auction price of what you make fading a little with each one more you sell. "
+	.. "Click an item on it at the auction house to search for it."
 ns.icon = "Interface\\Icons\\Trade_BlackSmithing"
 -- The Next Skill Point tab sits in the column of profession tabs, so it must not wear a profession's
 -- icon (the anvil read as a second Blacksmithing tab; owner, 2026-11-15). A plus: "+1 skill point".
@@ -1775,8 +1804,11 @@ function ns.OnLoad()
 		root.SetOption(ns, "resaleGear", true)
 	end
 	-- A scan that lands while the crafting window is open re-prices the panel at once.
+	-- Skill-Up's own record of what recipes make (Market.lua, 0.63.0) takes each full scan first.
+	ns.WatchBrowse()
 	ns.auctionHooked = root.OnAuctionPrices(function()
 		if ns.enabled then
+			root.TryQuiet(ns, "market record", ns.RecordMarket)
 			ns.QueueRefresh()
 		end
 	end)
@@ -1836,6 +1868,7 @@ function ns.OnLoad()
 			local secret = issecretvalue ~= nil and issecretvalue(success)
 			if secret or success ~= false then
 				ns.QueueRefresh()
+				root.Try(ns, "route", ns.RefreshRoute) -- a name it showed as "item <id>"
 			end
 		end
 	end)
