@@ -2,7 +2,7 @@
 ## Title: Krool World Forever
 ## Notes: Small quality-of-life features for WoW Forever, each with its own on/off switch: Quest Trash (quest items you can delete), Kill Value (gold per kill, enemies' immunities, what a herb, vein, pool or power crystal is worth, where items drop), Setups (copy bars, keybinds, macros and layouts between characters), Rare Alert (an alert and a one-key marker for rares), Disenchant Value, Camp Guide (what a campfire's objects give), Skill-Up Odds (skill-up chances, the cheapest next point, a route to 300, recipe sellers and trainers, craft profit), Sayge's Fortune (when your next fortune comes), Least Valuable (the bag slot worth the least), Quest Reward Value (the reward worth the most), One-Button Fishing, Reagent Uses (every recipe a material goes into), Market Movers (prices that moved, and bargains, after an Auctionator scan), Food Reminder (eat after a kill), Loot Browser (what every boss drops, with chances, plus more tabs), Map Icons (doors, boats, zeppelins, portals and townsfolk on your maps) and Supplies Check (reagents, ammo, food and repairs before you leave town). /kw
 ## Author: Krool
-## Version: 0.62.0
+## Version: 0.63.0
 ## Category: Interface Enhancements
 ## X-License: GPL-3.0
 ## X-Curse-Project-ID: 1804317
