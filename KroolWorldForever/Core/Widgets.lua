@@ -56,21 +56,17 @@ end
 
 -- Inline art for chat and tooltip text: "|T...|t" for a file or file id, "|A...|a" for an atlas.
 -- size 0 follows the font. An Interface\Icons file has its border trimmed; raw = true shows any
--- other texture (a raid marker) whole. Returns "" for nothing. up raises it that many pixels: an
--- icon taller than a small font sits low beside its letters (Supplies Check's card, 0.59.1).
-function UI.InlineIcon(file, size, raw, up)
+-- other texture (a raid marker) whole. Returns "" for nothing. An icon taller than its font sits low beside
+-- its letters (Supplies Check's card, 0.59.1 to 0.65.1): beside small text, use 0.
+function UI.InlineIcon(file, size, raw)
 	if file == nil or file == "" then
 		return ""
 	end
 	size = size or 0
-	up = tonumber(up) or 0
 	if raw then
-		if up == 0 then
-			return ("|T%s:%d:%d|t"):format(tostring(file), size, size)
-		end
-		return ("|T%s:%d:%d:0:%d|t"):format(tostring(file), size, size, up)
+		return ("|T%s:%d:%d|t"):format(tostring(file), size, size)
 	end
-	return ("|T%s:%d:%d:0:%d:64:64:5:59:5:59|t"):format(tostring(file), size, size, up)
+	return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t"):format(tostring(file), size, size)
 end
 
 function UI.InlineAtlas(atlas, size)

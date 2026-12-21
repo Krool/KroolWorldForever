@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.65.2
+
+- **Supplies Check: the card's small icons are centered on their words.** Raising them in 0.60.0 was not
+  enough: they still sat below the text. They are now the text's own height.
+
 ## 0.65.1
 
 - **Kill Value: poison immunity.** The immunity line now shows Poison for a rogue or a hunter on the creatures

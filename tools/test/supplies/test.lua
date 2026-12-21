@@ -426,7 +426,7 @@ for i = 1, 6 do
 	many[i] = { icon = 1, text = "thing " .. i }
 end
 check("more than four: the rest counted", has(ns.CardLine(many), "and 2 more"), true)
-check("the card's small icons are raised beside the small font", has(ns.CardLine(many), "|T1:14:14:0:2:"), true)
+check("the card's small icons follow the font's height (0.65.2: a 14-pixel one sat low)", has(ns.CardLine(many), "|T1:0:0:0:0:"), true)
 ns.ShowCard("t", many)
 card.scripts.OnClick(card, "LeftButton")
 check("click hides it", Shown(), false)
