@@ -94,6 +94,16 @@ Owner, 2026-12-16: "possible to show immunities on enemies in their tooltip? lik
   undead, horror, charm). Dropped: distract, fumble, pacify, bandage, shield, mount, persuade,
   invulnerability, daze, discovery. Most are undead (fear, sleep, horror) and mechanicals and elementals
   (bleed); 40 are immune to Nature, 52 to Fire, 46 to Frost.
+- **Poison (0.65.1):** classic-db keeps poison immunity apart from the masks, in `creature_immunities` (Type 4,
+  cmangos' IMMUNITY_DISPEL; Value 4, poison; SetId 0). 49 creatures, 24 of them kept (open world or summoned):
+  Blazing and Inferno Elementals, Tempered and Heavy War Golems, War Reaver, Toxic Horror, the Blighted and
+  Plague creatures of the Plaguelands, Dust Stormer, Desert Rumbler. Letter `Q`, Deadly Poison's icon, a
+  rogue's and a hunter's (Serpent Sting). 1,075 creatures since. Owner, 2026-12-21: "skeleton mages say immune
+  to fear but not immune to bleed/poison which they seem to be". classic-db gives every skeletal caster
+  (Skeletal Mage 203, Sorcerer 1784, Acolyte 1789, Shadowcaster 7340, Magelord 15121) fear, sleep and horror
+  only, and no `creature_immunities` row: if they resist bleeds and poisons on Forever, Forever changed them.
+  The rest of that table is left out: taunt (8, all in instances), cast slowing (151, bosses and faction
+  leaders), and Atal'ai Deathwalker's Spirit.
 - **The line** (UI.lua, `AddImmuneLine`, after the kill value lines in the same unit hook): "Immune:" then
   each immunity with the icon of a spell it stops, read from the game (`C_Spell.GetSpellTexture`: Lightning
   Bolt for Nature, Hammer of Justice for stun, Rend for bleed ...), schools in their school color. Only on a
@@ -109,6 +119,8 @@ Owner, 2026-12-16: "possible to show immunities on enemies in their tooltip? lik
   (SecretWhenUnitIdentityRestricted), so a dungeon boss shows nothing; that is where a list of boss
   immunities would help most (Loot Browser's boss pages could carry it later). Classic's data: Forever may
   have changed a creature's immunities, and an immunity a creature gains from an aura is not in the masks.
+  Learning them in game is not possible: an immune miss shows only in the combat log, which Forever, like
+  Midnight, closes to addons (`C_CombatLog`, docs/02).
 
 ## Data: two layers, blended
 

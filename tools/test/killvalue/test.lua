@@ -1853,6 +1853,10 @@ do
 	check("immune: Whirlwind Stormwalker is immune to Nature and Bleed", IMM[11577], "nB")
 	check("immune: Lucifron (spawned only in Molten Core) is left out", IMM[12118], nil)
 	check("immune: a creature with none is left out", IMM[299], nil)
+	-- Poison (0.65.1): creature_immunities' dispel rows, which the masks do not carry.
+	check("immune: Tempered War Golem is immune to poison alone", IMM[5853], "Q")
+	check("...Blazing Elemental: poison after bleed, in the data's order", IMM[5850], "fLKDBQ")
+	check("...a Skeletal Mage: fear, sleep and horror in Classic's data, no bleed or poison", IMM[203], "FLO")
 	local unknown = 0
 	for _, codes in pairs(IMM) do
 		for code in codes:gmatch(".") do
@@ -1912,6 +1916,15 @@ do
 	Class = "PALADIN"
 	l = Line(Hover(g))
 	check("immune: a paladin sees stun alone (Hammer of Justice)", l and l:find("Stun") and not l:find("Fear") and not l:find("Nature") and true, true)
+	IMM[9000304] = "BQ"
+	Units.mouseover = { guid = G(9000304), canAttack = true }
+	Class = "ROGUE"
+	l = Line(Hover(G(9000304)))
+	check("immune: a rogue sees bleed and poison, with Deadly Poison's icon", l and l:find("Bleed", 1, true) and l:find("|T1002823:0|t Poison", 1, true) and true, true)
+	Class = "WARRIOR"
+	l = Line(Hover(G(9000304)))
+	check("...a warrior bleed, not poison", l and l:find("Bleed", 1, true) and not l:find("Poison", 1, true) and true, true)
+	Class = "PALADIN"
 	IMM[9000303] = "nB"
 	Units.mouseover = { guid = G(9000303), canAttack = true }
 	check("immune: nothing a paladin uses, no line", Line(Hover(G(9000303))), nil)

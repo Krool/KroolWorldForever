@@ -388,6 +388,7 @@ local IMMUNITY = {
 	I = { "Interrupt", 1766, nil, "WARRIOR ROGUE MAGE SHAMAN DRUID" },
 	A = { "Disarm", 676, nil, "WARRIOR ROGUE" },
 	B = { "Bleed", 772, nil, "WARRIOR ROGUE DRUID" },
+	Q = { "Poison", 2823, nil, "ROGUE HUNTER" }, -- 0.65.1: Deadly Poison's icon; poisons and Serpent Sting
 	N = { "Banish", 710, nil, "WARLOCK" },
 	H = { "Shackle", 9484, nil, "PRIEST" },
 	U = { "Turn Undead", 2878, nil, "PALADIN" },

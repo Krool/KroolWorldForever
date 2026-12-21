@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.65.1
+
+- **Kill Value: poison immunity.** The immunity line now shows Poison for a rogue or a hunter on the creatures
+  Classic's data makes immune to it: some elementals and golems, Toxic Horror, the Plaguelands' Blighted and
+  Plague creatures, Dust Stormer and Desert Rumbler. That part of the data had not been read before.
+
 ## 0.65.0
 
 - **Loot Browser: Upgrades counts health per 5, block value and expertise.** Three new rows in the stats list. Your
