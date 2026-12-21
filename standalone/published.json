@@ -24,16 +24,16 @@
                     "version":  "0.61.0"
                 },
     "killvalue":  {
-                      "hash":  "62ea10c175fd36bf028ebee20bb97a78e7662ce3a28a3ec666655c55b832dd3e",
-                      "version":  "0.61.0"
+                      "hash":  "7e9a93251daebeaa5bc51cc87d963777c9d790134f9237becfb3a13ce9f1c79b",
+                      "version":  "0.63.1"
                   },
     "leastvaluable":  {
                           "hash":  "756aadba1d8cede92ce2a2ed4a7e5187c7e1582fe344b2fa786fdbd1d6ffd07a",
                           "version":  "0.61.0"
                       },
     "lootbrowser":  {
-                        "hash":  "29e3b91e158bcf5067a61518c8dea1d952ba90c1baa3acfa57da12050739fcc3",
-                        "version":  "0.61.0"
+                        "hash":  "88782a051ab0c0a35a683e6b93c472edfefb9b86c3749e7d718737244f6b15f2",
+                        "version":  "0.63.1"
                     },
     "mapicons":  {
                      "hash":  "1db4c299b78bca13e108d262559ef3b7bd64385afe22430a85d374ba3ca28c80",
@@ -48,8 +48,8 @@
                        "version":  "0.61.0"
                    },
     "rares":  {
-                  "hash":  "25e7faa7b56783a9fcb9a57a6f67a6013ea9da91a555daa915dbe7a95ea3523a",
-                  "version":  "0.61.0"
+                  "hash":  "9cf1394701a0bcffa8425d5c1c949ecd3a1c567cfaf6532c840afaf56dd861f7",
+                  "version":  "0.63.1"
               },
     "reagents":  {
                      "hash":  "b75ff7b7158eebcf88db24ac6f3062e289a2ddd2cf79a7ff3cb48568ead5f38a",
@@ -64,8 +64,8 @@
                    "version":  "0.61.0"
                },
     "skillup":  {
-                    "hash":  "9f110fe2558f8b5484b4264cf2378f9312345677e2f6895730d8989e18ad9aef",
-                    "version":  "0.63.0"
+                    "hash":  "53e281408aba518f4d4ddc3aa1bf55878da44b8ae7e2e244c0f19e450effbf63",
+                    "version":  "0.63.1"
                 },
     "supplies":  {
                      "hash":  "b6a56c10fe599eee50fb5dd0d7a4c08b263dbe074c3c418cec9049264f72b528",
