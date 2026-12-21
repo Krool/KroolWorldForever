@@ -384,7 +384,7 @@ On by default: yes. Toggle: `/kwf reagents on|off`. Commands: `/ru, /reagentuses
 
 ### Market Movers
 
-After Auctionator scans the auction house, shows what is priced unusually: trade materials and other items that rose or fell against their usual price, bargains listed under the vendor price or far under usual, and how the items in your bags stand. Gear stays off the lists. It keeps its own daily record of the scans, so the first comparison comes the day after your first scan. When you look at one item to buy or sell, a graph beside the auction house shows its price on each recorded day, weapons and armor included, except those that roll random stats ("of the Bear"). Needs Auctionator.
+After Auctionator scans the auction house, shows what is priced unusually: trade materials and other items that rose or fell against their usual price, bargains listed under the vendor price or far under usual, and how the items in your bags stand. Gear stays off the lists. It keeps its own daily record of the scans, so the first comparison comes the day after your first scan. When you look at one item to buy or sell, a graph beside the auction house shows its price on each recorded day, weapons and armor included, except those that roll random stats. Needs Auctionator.
 
 On by default: yes. Toggle: `/kwf movers on|off`. Commands: `/kwm, /marketmovers`.
 
@@ -392,7 +392,7 @@ On by default: yes. Toggle: `/kwf movers on|off`. Commands: `/kwm, /marketmovers
 |---|---|---|
 | Open After A Full Scan | On | Opens the window beside the auction house when Auctionator finishes its first full scan of each visit, if anything moved or there is a bargain. It closes with the auction house. Later scans in the same visit only update it. |
 | Button On The Auction House | On | A small button above the auction house's top right corner with the number of movers and bargains. A click opens or closes the window. |
-| Price History On The Auction House | On | When you look at one item in the auction house, to buy or to sell, a small graph beside the house shows its lowest price on each day of Market Movers' record (up to two weeks), over its usual price. Hover a point for that day. An item with no recorded day gets no graph, and gear is never recorded. |
+| Price History On The Auction House | On | When you look at one item in the auction house, to buy or to sell, a small graph beside the house shows its lowest price on each day of Market Movers' record (up to two weeks), over its usual price. Hover a point for that day. An item with no recorded day gets no graph. Weapons and armor are recorded too (graph only, not on the movers lists), except the ones that roll random stats, "of the Bear" and the like. |
 | Common At | 40 (10 to 200) | A trade material listed in at least this many units, now or usually, goes under Materials. Fewer, and it goes under Other. |
 | Ignore Under (Listed) | 10 (1 to 50) | Other items listed in fewer units than this, now and usually, are left out: one odd listing of a rare item is not a market move. |
 | Smallest Change (%) | 10 (5 to 50) | Price moves smaller than this are left out. |
