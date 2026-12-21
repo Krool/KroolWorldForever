@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.65.3
+
+- **Kill Value: Skeletal Mages are immune to bleeds.** Forever changed them from Classic: Rend does not work
+  on them. The immunity data now takes Forever's changes as they are seen in game, on top of Classic's.
+
 ## 0.65.2
 
 - **Supplies Check: the card's small icons are centered on their words.** Raising them in 0.60.0 was not

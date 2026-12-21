@@ -1856,7 +1856,8 @@ do
 	-- Poison (0.65.1): creature_immunities' dispel rows, which the masks do not carry.
 	check("immune: Tempered War Golem is immune to poison alone", IMM[5853], "Q")
 	check("...Blazing Elemental: poison after bleed, in the data's order", IMM[5850], "fLKDBQ")
-	check("...a Skeletal Mage: fear, sleep and horror in Classic's data, no bleed or poison", IMM[203], "FLO")
+	-- Forever's own changes, seen in game (forever-immune.json, 0.65.3: "rend didnt work on skeleton mages").
+	check("...a Skeletal Mage: Classic's fear, sleep and horror, and the bleed Forever added", IMM[203], "FLBO")
 	local unknown = 0
 	for _, codes in pairs(IMM) do
 		for code in codes:gmatch(".") do

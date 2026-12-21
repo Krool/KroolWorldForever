@@ -102,6 +102,11 @@ Owner, 2026-12-16: "possible to show immunities on enemies in their tooltip? lik
   to fear but not immune to bleed/poison which they seem to be". classic-db gives every skeletal caster
   (Skeletal Mage 203, Sorcerer 1784, Acolyte 1789, Shadowcaster 7340, Magelord 15121) fear, sleep and horror
   only, and no `creature_immunities` row: if they resist bleeds and poisons on Forever, Forever changed them.
+- **Forever's changes (0.65.3):** `tools/killvalue-data/forever-immune.json`, kept by hand from what is seen in
+  game, adds letters to classic-db's (or takes them away: `remove`). The generator checks each id is an
+  open-world creature of that name and each letter is known. First entry: Skeletal Mage (203, Duskwood) +B,
+  owner 2026-12-21, "rend didnt work on skeleton mages". Poison is not added: a warrior cannot test it. Other
+  skeletons are not added on a guess (Skeletal Warrior, Horror and Healer are in Duskwood too).
   The rest of that table is left out: taunt (8, all in instances), cast slowing (151, bosses and faction
   leaders), and Atal'ai Deathwalker's Spirit.
 - **The line** (UI.lua, `AddImmuneLine`, after the kill value lines in the same unit hook): "Immune:" then

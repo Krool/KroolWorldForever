@@ -1,0 +1,10 @@
+{
+  "about": [
+    "Immunities Forever changed from Classic's, as seen in game. gen-immune.js adds each entry's letters to classic-db's (and takes away any in remove), then writes Immune.lua.",
+    "Letters as in Immune.lua's header: p h f n o s a for the schools, T F R W Z L K X D P S I A B Q N H U O C for the effects (B bleed, Q poison).",
+    "Add only what was seen: the addon cannot learn immunities, since an immune miss shows only in the combat log, which Forever closes to addons."
+  ],
+  "creatures": {
+    "203": { "name": "Skeletal Mage", "add": "B", "seen": "2026-12-21", "how": "owner: Rend did not work on them (Duskwood)" }
+  }
+}
