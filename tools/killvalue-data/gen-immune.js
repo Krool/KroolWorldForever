@@ -1,115 +1,37 @@
 // Kill Value's immunities (Krool World Forever, feature "killvalue", 0.52.0): Immune.lua.
 //
-// Reads cmangos classic-db's creature_template (the same full dump gen-data.js reads, through
-// classicdb.js) and writes, for each creature spawned in the open world (map 0 or 1) or nowhere
-// at all (summoned), what it is immune to: MechanicImmuneMask (bit n-1 is Mechanic n) and
-// SchoolImmuneMask (bit 0 physical ... bit 6 arcane), each kept immunity one letter, and since 0.65.1
-// creature_immunities' poison rows (Type 4 dispel, Value 4 poison, SetId 0: 49 creatures, the open-world ones
-// elementals, golems and plague horrors; owner, 2026-12-21, asked why skeleton mages showed no poison immunity,
-// and the table had never been read). Inside
-// instances an addon cannot read a creature's id (UnitGUID and UnitCreatureID are secret there),
-// so instance creatures are left out. Forever may have changed some: the addon says "Classic data".
-//
-// Forever's own changes, seen in game, come from forever-immune.json beside this file (0.65.3: owner, 2026-12-21,
-// "rend didnt work on skeleton mages"); classic-db gives the Skeletal Mage fear, sleep and horror only.
+// Writes, for each creature spawned in the open world (map 0 or 1) or nowhere at all (summoned), what it is
+// immune to, one letter each, from VMaNGOS's world database through immunities.js (since 0.66.0; cmangos
+// classic-db's masks before, which Forever disproved both ways: owner, 2026-12-21). Inside instances an addon
+// cannot read a creature's id (UnitGUID and UnitCreatureID are secret there), so instance creatures are left
+// out here; Loot Browser shows its bosses' and rares' (tools/lootbrowser-data/gen-data.js). Forever may have
+// changed some: the addon says "Classic data".
 //
 // Usage:  node tools\killvalue-data\gen-immune.js
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { load, SOURCE_NAME } = require("./classicdb");
+const { build } = require("./immunities");
 const OUT = path.join(__dirname, "..", "..", "KroolWorldForever", "Features", "KillValue", "Immune.lua");
 
-// Letter per immunity, in the order the tooltip lists them: schools first (lowercase), then
-// mechanics (uppercase). Mechanic ids are Classic's (SharedDefines Mechanics).
-const SCHOOLS = [
-  [0, "p"], // physical
-  [1, "h"], // holy
-  [2, "f"], // fire
-  [3, "n"], // nature
-  [4, "o"], // frost
-  [5, "s"], // shadow
-  [6, "a"], // arcane
-];
-const MECHANICS = [
-  [12, "T"], // stun
-  [5, "F"], // fear
-  [7, "R"], // root
-  [11, "W"], // snare (slow)
-  [13, "Z"], // freeze
-  [10, "L"], // sleep
-  [14, "K"], // knockout (incapacitate)
-  [30, "X"], // sapped
-  [2, "D"], // disoriented
-  [17, "P"], // polymorph
-  [9, "S"], // silence
-  [26, "I"], // interrupt
-  [3, "A"], // disarm
-  [15, "B"], // bleed
-  ["poison", "Q"], // poison: creature_immunities, not the mask
-  [18, "N"], // banish
-  [20, "H"], // shackle
-  [23, "U"], // turn (Turn Undead)
-  [24, "O"], // horror
-  [1, "C"], // charm
-];
-
-const { columns, rows } = load();
-const open = new Set();
-const spawned = new Set();
-const cr = columns("creature");
-for (const r of rows("creature")) {
-  const id = +r[cr.id];
-  spawned.add(id);
-  if (+r[cr.map] === 0 || +r[cr.map] === 1) open.add(id);
-}
-// Dispel-type immunities (cmangos SpellImmunity: 4 IMMUNITY_DISPEL; DispelType 4 poison), the default set only.
-const poison = new Set();
-const ci = columns("creature_immunities");
-for (const r of rows("creature_immunities")) {
-  if (+r[ci.type] === 4 && +r[ci.value] === 4 && +r[ci.setid] === 0) poison.add(+r[ci.entry]);
-}
-if (poison.size < 20) throw new Error("only " + poison.size + " poison-immune creatures: the dump changed?");
-// Forever's changes (forever-immune.json): letters to add and to remove, per creature.
-const FOREVER = JSON.parse(fs.readFileSync(path.join(__dirname, "forever-immune.json"), "utf8")).creatures;
-const LETTERS = new Set([...SCHOOLS, ...MECHANICS].map(([, ch]) => ch));
-for (const [id, e] of Object.entries(FOREVER)) {
-  for (const ch of (e.add || "") + (e.remove || "")) {
-    if (!LETTERS.has(ch)) throw new Error("forever-immune.json " + id + ": no letter " + ch);
-  }
-}
-const ct = columns("creature_template");
+const { letters, spawnMaps, sourceName } = build();
 const out = [];
-const found = new Set();
 const tally = {};
-for (const r of rows("creature_template")) {
-  const id = +r[ct.entry];
-  if (spawned.has(id) && !open.has(id)) continue;
-  const mech = +r[ct.mechanicimmunemask];
-  const school = +r[ct.schoolimmunemask];
-  const fe = FOREVER[id];
-  if (fe) {
-    found.add(String(id));
-    if (r[ct.name] !== fe.name) throw new Error("forever-immune.json " + id + " is " + r[ct.name] + ", not " + fe.name);
-  }
-  const has = (ch, classic) => (classic || (fe && (fe.add || "").includes(ch))) && !(fe && (fe.remove || "").includes(ch));
-  let s = "";
-  for (const [bit, ch] of SCHOOLS) if (has(ch, school & (1 << bit))) s += ch;
-  for (const [m, ch] of MECHANICS) if (has(ch, m === "poison" ? poison.has(id) : mech & (1 << (m - 1)))) s += ch;
-  if (!s) continue;
+for (const [id, s] of letters) {
+  const maps = spawnMaps.get(id);
+  if (maps && !maps.has(0) && !maps.has(1)) continue;
   out.push([id, s]);
   for (const ch of s) tally[ch] = (tally[ch] || 0) + 1;
 }
 out.sort((a, b) => a[0] - b[0]);
-for (const id of Object.keys(FOREVER)) if (!found.has(id)) throw new Error("forever-immune.json " + id + ": no such open-world creature");
 
 const lines = [
-  "-- Generated by tools/killvalue-data/gen-immune.js from " + SOURCE_NAME + " (cmangos classic-db,",
-  "-- GPL-3.0): what each open-world creature is immune to, one letter each (creature_template's masks, and",
-  "-- creature_immunities' poison), with Forever's changes seen in game (forever-immune.json). Do not edit by hand.",
-  "-- Schools: p physical, h holy, f fire, n nature, o frost, s shadow, a arcane. Mechanics: T stun,",
-  "-- F fear, R root, W slow, Z freeze, L sleep, K incapacitate, X sap, D disorient, P polymorph,",
-  "-- S silence, I interrupt, A disarm, B bleed, Q poison, N banish, H shackle, U turn undead, O horror, C charm.",
+  "-- Generated by tools/killvalue-data/gen-immune.js from the " + sourceName + ",",
+  "-- GPL-2.0-or-later, credited to the VMaNGOS project: what each open-world creature is immune to, one letter each",
+  "-- (creature_template's masks and immunity flags, and the immunity auras it always has). Do not edit by hand.",
+  "-- Schools: p physical, h holy, f fire, n nature, o frost, s shadow, a arcane. Mechanics: T stun, F fear, R root,",
+  "-- W slow, Z freeze, L sleep, K incapacitate, X sap, D disorient, P polymorph, S silence, I interrupt, M cast slow,",
+  "-- A disarm, G taunt, B bleed, Q poison, V disease, Y curse, N banish, H shackle, U turn undead, O horror, C charm.",
   "",
   "local _, root = ...",
   "local ns = root.Feature(\"killvalue\")",

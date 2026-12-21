@@ -377,7 +377,8 @@ do
 	-- A boss's own drops (1% or more) first, then Rare Extras (world drops are an option: Kam's is one).
 	local stock = ns.Instance(34)
 	page = ns.SearchPage("b:34:1666")
-	check("boss page: Open in Loot Browser, then its own drops", page.rows[1].text == "Open in Loot Browser" and page.rows[2].key, "i:273808")
+	check("boss page: Open in Loot Browser, what it is immune to, then its own drops", page.rows[1].text == "Open in Loot Browser" and page.rows[3].key, "i:273808")
+	check("...Kam Deepfury: fear and horror (0.66.0)", page.rows[2].note, "|cffff8040Immune:|r Fear  Horror")
 	check("boss page: a world drop is left out by default", find(page.rows, "i:1529"), nil)
 	check("boss page: no Rare Extras without it", #page.rows == 0 or (function()
 		for _, r in ipairs(page.rows) do
@@ -917,6 +918,37 @@ do
 	GameTooltip:Reset()
 	noteRow.scripts.OnEnter(noteRow)
 	check("a boss's note is in its tooltip", GameTooltip.left[2], "One of these each run.")
+
+	-- What a boss is immune to (0.66.0, VMaNGOS's data): in its row's tooltip, every one, unless the option is off.
+	local dmBoss = ns.Instance(36)
+	local smite
+	for _, s in ipairs(ns.Sections(dmBoss, true)) do
+		if s.src and s.src.npc == 646 then
+			smite = s
+		end
+	end
+	check("Mr. Smite's immunities are in the data", smite and smite.src.imm, "FRWZLKXDPNHUC")
+	ns.Select(dmBoss, smite.n)
+	ns.RefreshWindow()
+	local smiteRow = rowWith(f.mid, smite.no .. ". " .. smite.src.name)
+	local function ImmLine()
+		for _, l in ipairs(GameTooltip.left) do
+			if tostring(l):find("Immune:", 1, true) then
+				return l
+			end
+		end
+		return nil
+	end
+	GameTooltip:Reset()
+	smiteRow.scripts.OnEnter(smiteRow)
+	local il = ImmLine() or ""
+	check("a boss's tooltip lists what it is immune to, every one", il:find("Fear", 1, true) and il:find("Charm", 1, true) and il:find("Turn Undead", 1, true) and true, true)
+	check("...in the data's order", il:find("Fear", 1, true) < il:find("Charm", 1, true), true)
+	root.SetOption(ns, "immune", false)
+	GameTooltip:Reset()
+	smiteRow.scripts.OnEnter(smiteRow)
+	check("...none with Show Boss Immunities off", ImmLine(), nil)
+	root.SetOption(ns, "immune", true)
 
 	local dmI = ns.Instance(36)
 	ns.Select(dmI, ns.SourceByKey(dmI, 3586))

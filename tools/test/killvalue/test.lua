@@ -1849,15 +1849,19 @@ do
 		end
 	end
 	local IMM = ns.IMMUNE
-	-- The real data: classic-db's creature masks, open-world creatures only.
+	-- The real data: VMaNGOS's creatures (0.66.0; classic-db's before), open-world creatures only.
 	check("immune: Whirlwind Stormwalker is immune to Nature and Bleed", IMM[11577], "nB")
 	check("immune: Lucifron (spawned only in Molten Core) is left out", IMM[12118], nil)
 	check("immune: a creature with none is left out", IMM[299], nil)
-	-- Poison (0.65.1): creature_immunities' dispel rows, which the masks do not carry.
-	check("immune: Tempered War Golem is immune to poison alone", IMM[5853], "Q")
-	check("...Blazing Elemental: poison after bleed, in the data's order", IMM[5850], "fLKDBQ")
-	-- Forever's own changes, seen in game (forever-immune.json, 0.65.3: "rend didnt work on skeleton mages").
-	check("...a Skeletal Mage: Classic's fear, sleep and horror, and the bleed Forever added", IMM[203], "FLBO")
+	-- What Forever showed the owner (2026-12-21), where classic-db said otherwise: "rend didnt work on skeleton mages".
+	check("immune: a Skeletal Mage can't bleed", IMM[203], "FLDPBNOC")
+	check("...nor a Skeletal Warrior: VMaNGOS marks every skeleton", IMM[48], "FLDPBNOC")
+	-- Poison, disease, curse, taunt and cast slow: VMaNGOS's immunity flags, in the data's order.
+	check("immune: Tempered War Golem: bleed and poison", IMM[5853], "BQ")
+	check("...Blazing Elemental: Fire first, poison after bleed", IMM[5850], "fFWLKXDPSIABQOC")
+	check("...Lesser Rock Elemental: disease", IMM[2735], "nLKXPSIABVOC")
+	-- Always-on auras: Lost Whelp's Shadow immunity.
+	check("immune: Lost Whelp's aura makes it Shadow-immune", IMM[1043], "s")
 	local unknown = 0
 	for _, codes in pairs(IMM) do
 		for code in codes:gmatch(".") do
@@ -1925,6 +1929,18 @@ do
 	Class = "WARRIOR"
 	l = Line(Hover(G(9000304)))
 	check("...a warrior bleed, not poison", l and l:find("Bleed", 1, true) and not l:find("Poison", 1, true) and true, true)
+	-- 0.66.0's letters: taunt, cast slow, disease, curse.
+	IMM[9000305] = "MGVY"
+	Units.mouseover = { guid = G(9000305), canAttack = true }
+	l = Line(Hover(G(9000305)))
+	check("immune: a warrior sees Taunt, with Taunt's icon", l, "|cffff8040Immune:|r |T1000355:0|t Taunt")
+	Class = "WARLOCK"
+	l = Line(Hover(G(9000305)))
+	check("...a warlock cast slow and curse", l, "|cffff8040Immune:|r |T1001714:0|t Cast Slow  |T1000702:0|t Curse")
+	Class = "PRIEST"
+	l = Line(Hover(G(9000305)))
+	check("...a priest disease", l, "|cffff8040Immune:|r |T1002944:0|t Disease")
+	Class = "WARRIOR"
 	Class = "PALADIN"
 	IMM[9000303] = "nB"
 	Units.mouseover = { guid = G(9000303), canAttack = true }

@@ -20,6 +20,7 @@ Core\Launchers.lua
 Core\Prices.lua
 Core\QuestieDB.lua
 Core\Map.lua
+Core\Immunity.lua
 Core\Characters.lua
 Core\CharactersWindow.lua
 Core\Search.lua

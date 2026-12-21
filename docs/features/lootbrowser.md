@@ -23,8 +23,15 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
   these each run." on Ring of Law's six and Edge of Madness's four).
 - **Options**: Show Trash Drops (also Zone Drops), Hide Unlikely Drops, Show Both Factions' Items (off:
   the other faction's version of an item is hidden, `UnitFactionGroup("player")`), Show Where Items
-  Drop On Tooltips (on), Show World Drops On Bosses (off; the World Drops tab is not affected). The footer's Opacity slider is the kit's
+  Drop On Tooltips (on), Show World Drops On Bosses (off; the World Drops tab is not affected), Show Boss Immunities (`immune`, on). The footer's Opacity slider is the kit's
   (`UI.OpacitySlider`, kept in `<db>.opacity` by window name since 0.44.2; 0.44.1 had it as a setting, taken over once).
+- **Immunities** (0.66.0; owner, 2026-12-21, of creature immunities: "applies to bosses and raids too"): a boss's or
+  rare's row tooltip ends with "Immune:" and every immunity it has, each with the icon of a spell it stops
+  (`ns.ImmuneLine`, Core/Immunity.lua's names and icons, the same as Kill Value's), and its search page (`b:`) has
+  the line under Open in Loot Browser. Every one, not the player's class's only: a group fights a boss. Kill
+  Value cannot show these, since the game hides a creature's id inside instances. Data.lua's `imm` (letters),
+  from VMaNGOS's world database through tools/killvalue-data/immunities.js (docs/features/killvalue.md,
+  Immunities): 248 bosses and rares. The 9 dungeons Forever added have none (their creatures are new).
 - **Not open yet** (2026-12-09): raids Forever has not opened (`common.js` CLOSED_MAPS: Zul'Gurub, Molten Core,
   Blackwing Lair, the Ahn'Qiraj raids, Naxxramas; ForeverDB's raid list says the first are The Barrow Deeps, Hyjal
   Summit and Onyxia's Lair) are filed last under "Not Open Yet", dimmed, and say so in every tooltip. Catalogs mark a
@@ -113,6 +120,11 @@ beside it); `eglink/` from github.com/JIVESCORP/eg-link-output-wowf; `att/` the 
 `.contrib/.db/forever/` of github.com/ATTWoWAddon/AllTheThings (12.8 MB). Forever's Item,
 ItemSparse and LFGDungeons CSVs come from wago.tools into killvalue-data's cache (quoted newlines
 handled).
+
+Bosses' and rares' immunities (0.66.0) come from VMaNGOS's world database, downloaded by hand into
+`tools/killvalue-data/cache/vmangos/` (2026-12-21, owner's OK: `db-89a0aef.zip`, 30.5 MB, release db_latest of
+github.com/vmangos/core; how to refresh it is in `vmangos.js`'s header). The generator prints how many entries
+got an `imm` and any creature VMaNGOS names otherwise (none at 71427: the ids are the same creatures).
 
 For 71427 (2026-12-14, owner's OK): ForeverDB 0.91.0 (9.3 MB; `/api/dl/companion` answered 502, its
 target `https://foreverdb.net/downloads/ForeverDB.zip` worked), whose data is 71346's: ForeverDB extracts a

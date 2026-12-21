@@ -136,7 +136,17 @@ those headers when you reuse a file.
    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    SOFTWARE.
 
-8. The WoW Forever client
+8. VMaNGOS (GPL-2.0-or-later)
+   https://github.com/vmangos/core, its world database (release db_latest), the
+   World of Warcraft Classic 1.12 world database, Copyright (C) the VMaNGOS
+   project and its contributors, under the GNU General Public License version 2
+   "or (at your option) any later version", taken here under version 3. What
+   creatures are immune to: Kill Value's enemy tooltips, Loot Browser's bosses
+   and rares.
+   Files: Features/KillValue/Immune.lua, Features/LootBrowser/Data.lua (each
+   boss's imm).
+
+9. The WoW Forever client
    Names and numbers read from the game's own tables through wago.tools
    (https://wago.tools): recipes, items, maps, boat routes, dungeon doors, food
    buffs. These are Blizzard Entertainment's. World of Warcraft and WoW Forever

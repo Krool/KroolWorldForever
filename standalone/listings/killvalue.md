@@ -24,7 +24,7 @@ Hover a creature and its tooltip says what one kill is worth on average.
 - Herbs, mining veins and fishing pools show what one is worth: everything it yields, every mine of a vein counted, and the Herbalism or Mining it needs when yours is too low. `/fkv node <name>` gives the breakdown.
 - So do things anyone can click to pick up: Un'Goro's power crystals and dirt piles, supply crates, a Shellfish Trap. A name that covers chests of many levels, such as Solid Chest, is left out.
 - `/fkv` gives the full breakdown for your target; `/fkv id <npcId>` for any creature.
-- Enemies show what they are immune to, under their name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Only the ones your class has a spell for, unless you set Show Immunities to All. A Whirlwind Stormwalker, for one, is immune to Nature. From Classic's creature data, so Forever may differ.
+- Enemies show what they are immune to, under their name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Only the ones your class has a spell for, unless you set Show Immunities to All. A Whirlwind Stormwalker, for one, is immune to Nature, and no skeleton bleeds. From [VMaNGOS](https://github.com/vmangos/core)'s Classic creature data (GPL-2.0-or-later), so Forever may differ.
 - Show On Creatures turns the creature line off and keeps the herb, vein, pool and object values and the search. Minimum Value (Silver) leaves out creatures worth less.
 - Inside instances the game hides creature tooltip data from addons, so it shows nothing there.
 

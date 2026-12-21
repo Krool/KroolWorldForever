@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.66.0
+
+- **Loot Browser: what each boss and rare is immune to.** Hover a boss or rare in the window: its tooltip lists
+  every immunity, each with the icon of a spell it stops (stun, fear, taunt, bleed, poison, a school ...). Its
+  search page shows them too. Every one is listed, not only your class's: a group fights it. A new setting, Show
+  Boss Immunities, turns them off. 248 bosses and rares have some.
+- **Kill Value: immunities from a better source.** Creature immunities now come from VMaNGOS, a Classic server
+  database whose immunity fixes cite what landed on Blizzard's Classic servers, in place of cmangos'. It agrees with what
+  Forever shows where cmangos did not: every kind of skeleton is immune to bleeds (Rend does not work on a Skeletal
+  Mage), and Shadowfang Keep's ghosts bleed. The hand-kept list from 0.65.3 is gone.
+- **Kill Value: more kinds of immunity.** Taunt (a warrior or druid sees it), cast slow (Curse of Tongues,
+  Mind-numbing Poison), disease and curse, and the immunities some creatures always carry as an aura: a Lost
+  Whelp is immune to Shadow, a Frostmaul Giant to Frost.
+
 ## 0.65.3
 
 - **Kill Value: Skeletal Mages are immune to bleeds.** Forever changed them from Classic: Rend does not work

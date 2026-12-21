@@ -362,66 +362,11 @@ ns.OnObjectTooltip = OnObjectTooltip -- test seam
 
 -- -------------------------------------------------------------------- immunities (0.52.0)
 -- Owner, 2026-12-16: "possible to show immunities on enemies in their tooltip? like with icons maybe?"
--- ns.IMMUNE (Immune.lua, from classic-db's creature masks) gives what each open-world creature is
+-- ns.IMMUNE (Immune.lua, from VMaNGOS's creature data since 0.66.0) gives what each open-world creature is
 -- immune to, a letter each. The line lists, each with the icon of a spell it stops, the ones the
--- player's class has a spell for ("immune" option "mine"), or every one ("all"). Each entry:
--- { name, the spell whose icon it shows, its color (schools) or nil, the classes that use it }.
-local IMMUNITY = {
-	p = { "Physical", 78, "ffffff00", "WARRIOR ROGUE HUNTER DRUID PALADIN SHAMAN" },
-	h = { "Holy", 635, "ffffe680", "PALADIN PRIEST" },
-	f = { "Fire", 133, "ffff8000", "MAGE WARLOCK SHAMAN HUNTER" },
-	n = { "Nature", 403, "ff4dff4d", "SHAMAN DRUID HUNTER ROGUE" },
-	o = { "Frost", 116, "ff80ffff", "MAGE SHAMAN" },
-	s = { "Shadow", 686, "ff8080ff", "PRIEST WARLOCK" },
-	a = { "Arcane", 5143, "ffff80ff", "MAGE DRUID HUNTER" },
-	T = { "Stun", 853, nil, "WARRIOR ROGUE PALADIN DRUID HUNTER MAGE PRIEST" },
-	F = { "Fear", 5782, nil, "WARRIOR PRIEST WARLOCK HUNTER" },
-	R = { "Root", 339, nil, "DRUID HUNTER MAGE WARRIOR" },
-	W = { "Slow", 1715, nil, "WARRIOR ROGUE MAGE HUNTER SHAMAN PRIEST WARLOCK" },
-	Z = { "Freeze", 3355, nil, "MAGE HUNTER" },
-	L = { "Sleep", 2637, nil, "DRUID HUNTER" },
-	K = { "Incapacitate", 1776, nil, "ROGUE PALADIN" },
-	X = { "Sap", 6770, nil, "ROGUE" },
-	D = { "Disorient", 2094, nil, "ROGUE HUNTER" },
-	P = { "Polymorph", 118, nil, "MAGE" },
-	S = { "Silence", 15487, nil, "PRIEST WARLOCK ROGUE MAGE" },
-	I = { "Interrupt", 1766, nil, "WARRIOR ROGUE MAGE SHAMAN DRUID" },
-	A = { "Disarm", 676, nil, "WARRIOR ROGUE" },
-	B = { "Bleed", 772, nil, "WARRIOR ROGUE DRUID" },
-	Q = { "Poison", 2823, nil, "ROGUE HUNTER" }, -- 0.65.1: Deadly Poison's icon; poisons and Serpent Sting
-	N = { "Banish", 710, nil, "WARLOCK" },
-	H = { "Shackle", 9484, nil, "PRIEST" },
-	U = { "Turn Undead", 2878, nil, "PALADIN" },
-	O = { "Horror", 6789, nil, "WARLOCK" },
-	C = { "Charm", 605, nil, "PRIEST WARLOCK" },
-}
-for _, e in pairs(IMMUNITY) do
-	local set = {}
-	for class in e[4]:gmatch("%u+") do
-		set[class] = true
-	end
-	e[4] = set
-end
-FKV.IMMUNITY = IMMUNITY -- test seam
-
--- "|T<icon>:0|t " for a spell, from the game's own spell data (so never a missing texture); "" when
--- the game gives none. Kept per spell.
-local icons = {}
-local function SpellIcon(spell)
-	local icon = icons[spell]
-	if icon == nil then
-		icon = false
-		local get = C_Spell and C_Spell.GetSpellTexture
-		if get then
-			local ok, tex = pcall(get, spell)
-			if ok and not Secret(tex) and (type(tex) == "number" or type(tex) == "string") then
-				icon = "|T" .. tex .. ":0|t "
-			end
-		end
-		icons[spell] = icon
-	end
-	return icon or ""
-end
+-- player's class has a spell for ("immune" option "mine"), or every one ("all"). The letters' names, icons
+-- and classes are Core's (Core/Immunity.lua, root.IMMUNITY), shared with Loot Browser's bosses.
+FKV.IMMUNITY = root.IMMUNITY -- test seam
 
 local function PlayerClass()
 	local ok, _, class = pcall(UnitClass, "player")
@@ -434,21 +379,7 @@ end
 -- "[icon] Nature  [icon] Bleed": what creature npcId is immune to, every one with all, else the ones
 -- class uses. nil when nothing is left.
 function FKV.ImmuneText(npcId, class, all)
-	local codes = ns.IMMUNE and ns.IMMUNE[npcId]
-	if type(codes) ~= "string" then
-		return nil
-	end
-	local parts = {}
-	for code in codes:gmatch(".") do
-		local e = IMMUNITY[code]
-		if e and (all or (class and e[4][class])) then
-			parts[#parts + 1] = SpellIcon(e[2]) .. (e[3] and ("|c" .. e[3] .. e[1] .. "|r") or e[1])
-		end
-	end
-	if #parts == 0 then
-		return nil
-	end
-	return table.concat(parts, "  ")
+	return root.ImmuneText(ns.IMMUNE and ns.IMMUNE[npcId], class, all)
 end
 
 -- The line goes on creatures you can attack, alive, and not a player's pet or summon.
@@ -695,7 +626,7 @@ ns.options = {
 		key = "immune",
 		type = "choice",
 		label = "Show Immunities",
-		tooltip = "Adds what an enemy is immune to under its name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Ones My Class Uses leaves out what your class has no spell for. From Classic's creature data, so Forever may differ. In dungeons and raids the game hides which creature it is, so no line shows there.",
+		tooltip = "Adds what an enemy is immune to under its name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Ones My Class Uses leaves out what your class has no spell for. From VMaNGOS's Classic creature data, so Forever may differ. In dungeons and raids the game hides which creature it is, so no line shows there.",
 		default = FKV.DEFAULTS.immune,
 		choices = { { value = "mine", label = "Ones My Class Uses" }, { value = "all", label = "All" }, { value = "off", label = "Off" } },
 	},

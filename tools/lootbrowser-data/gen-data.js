@@ -26,6 +26,7 @@ const fs = require("fs");
 const path = require("path");
 const { load, SOURCE_NAME } = require("../killvalue-data/classicdb");
 const S = require("./sources");
+const IMM = require("../killvalue-data/immunities");
 const C = require("./common");
 
 const build = process.argv[2];
@@ -899,6 +900,11 @@ function foreverInstance(map) {
 for (const map of FOREVER_NEW) results.push(foreverInstance(map));
 
 // ---------------------------------------------------------------- write
+// What each boss and rare is immune to (0.66.0, owner: immunities "applies to bosses and raids too"): VMaNGOS's
+// creature data through killvalue-data/immunities.js, the letters Core/Immunity.lua names.
+const immune = IMM.build();
+stats.immune = 0;
+stats.immuneNamed = []; // a creature VMaNGOS names otherwise: printed to check the ids are the same creature
 const q = (s) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 const idLua = (id) => (typeof id === "number" ? String(id) : q(id));
 let sources = 0, flaggedItems = 0;
@@ -912,6 +918,9 @@ for (const r of results) {
     let s = `{ id = ${idLua(e.id)}, name = ${q(e.name)}, kind = "${e.kind}", npc = ${e.npc}`;
     if (e.wing) s += `, wing = ${q(e.wing)}`;
     if (e.note) s += `, note = ${q(e.note)}`;
+    const imm = e.npc && immune.letters.get(e.npc);
+    if (imm) { s += `, imm = "${imm}"`; stats.immune++; }
+    if (imm && immune.names.get(e.npc) !== e.name) stats.immuneNamed.push(e.npc + " " + e.name + " / " + immune.names.get(e.npc));
     s += `, loot = "${loot}" },`;
     parts.push("\t\t\t" + s);
     flaggedItems += (loot.match(/:[a-z]/g) || []).length;
@@ -944,19 +953,20 @@ L.push("--   each instance's levels and Forever's raids (GPL-3.0 with an attribu
 L.push("-- Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).");
 L.push("--   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added).");
 L.push(`-- Bosses, rares, trash and chances: ${SOURCE_NAME}, GPL-3.0, credited to the cmangos project.`);
+L.push(`-- What bosses and rares are immune to: the ${immune.sourceName}, GPL-2.0-or-later, credited to the VMaNGOS project.`);
 L.push("-- The dungeons Forever added, the items it added on classic bosses and trash, and its world drop list: AllTheThings'");
 L.push("-- Forever database (MIT License):");
 for (const l of mit) L.push(l ? "--   " + l : "--");
 L.push("-- Instances: Forever's dungeon finder (Dungeon Entrances' Data.lua, build " + build + ").");
 L.push("-- Item names and quality: Forever's ItemSparse and Item tables (wago.tools); items the client lacks are left out.");
 L.push("--");
-L.push("-- instances[n] = { map, name, min, max, raid, closed, list = { { id, name, kind, npc, wing, note, loot }, ... } }");
+L.push("-- instances[n] = { map, name, min, max, raid, closed, list = { { id, name, kind, npc, wing, note, imm, loot }, ... } }");
 L.push("--   min, max: the levels the Forever client gives (ForeverDB_Helper), else classic-db's; closed: Forever has not");
 L.push("--   opened it yet (common.js CLOSED_MAPS).");
 L.push("--   kind: \"boss\", \"rare\", \"trash\" or \"zone\" (what any creature in the instance can drop); id: the creature id,");
 L.push("--   \"go<entry>\" for a chest, \"trash\" or \"zone\" (stable: the window and search pages key on it); npc: the creature");
 L.push("--   (0 for a chest and the trash and zone lists); wing: the wing the boss is in (Dire Maul, Scarlet Monastery...);");
-L.push("--   note: shown in the boss's tooltip.");
+L.push("--   note: shown in the boss's tooltip; imm: what the creature is immune to, a letter each (Core/Immunity.lua).");
 L.push("--   loot = \"item:chance[:flags[:kills]],...\", chance in percent per kill, best quality first, then likeliest;");
 L.push("--     flags (letters): m measured in Forever over 10 or more looted kills of the item's row (the number after),");
 L.push("--     s seen dropping in Forever (the chance is Classic's), n a Forever addition (ATT says so, or ForeverDB saw a");
@@ -998,4 +1008,5 @@ if (stats.attLost.length) console.log("  not placed: " + stats.attLost.join("; "
 console.log(`closed: ${results.filter((r) => C.CLOSED_MAPS.has(r.inst.map)).length} instances (not in the dungeon finder: ${closedAbsent.map((m) => C.CLOSED_MAPS.get(m)).join(", ") || "none"}); newer: ${newer.join(", ") || "none"}`);
 console.log(`hand entries ${stats.hand}, zone lists ${stats.zone}, world drops tagged ${stats.world}, empty lists skipped ${stats.skippedEmpty}`);
 console.log(`quest items named: ${questOf.size}`);
+console.log(`immunities: ${stats.immune} bosses and rares` + (stats.immuneNamed.length ? "; named otherwise in VMaNGOS: " + stats.immuneNamed.join("; ") : ""));
 console.log(`${results.length} instances, ${sources} loot lists, ${used.size} items -> ${path.relative(REPO, OUT)} (${Math.round(fs.statSync(OUT).size / 1024)} KB)`);

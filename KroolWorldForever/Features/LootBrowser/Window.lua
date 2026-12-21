@@ -708,14 +708,18 @@ local function RefreshDungeons()
 							GameTooltip:AddLine(("%d on your wishlist."):format(wished), 1, 0.82, 0)
 						end
 						if s.src.note then
-								GameTooltip:AddLine(s.src.note, 0.7, 0.7, 0.7, true)
-							end
-							if s.src.kind == "rare" then
+							GameTooltip:AddLine(s.src.note, 0.7, 0.7, 0.7, true)
+						end
+						if s.src.kind == "rare" then
 							GameTooltip:AddLine("Rare spawn: not there every run.", 0.7, 0.7, 0.7, true)
 						elseif isZone then
-								GameTooltip:AddLine("Any creature here can drop these.", 0.7, 0.7, 0.7, true)
-							elseif isTrash then
+							GameTooltip:AddLine("Any creature here can drop these.", 0.7, 0.7, 0.7, true)
+						elseif isTrash then
 							GameTooltip:AddLine("What the other creatures here drop that nothing outside the dungeons and raids does, at the best chance of any one of them.", 0.7, 0.7, 0.7, true)
+						end
+						local imm = ns.ImmuneLine(s.src)
+						if imm then
+							GameTooltip:AddLine(imm, 1, 1, 1, true)
 						end
 					end,
 				}

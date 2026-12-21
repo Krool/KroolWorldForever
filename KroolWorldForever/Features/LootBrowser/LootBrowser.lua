@@ -16,6 +16,7 @@ ns.description = "Every dungeon and raid, its bosses in order, its rares and its
 	.. "Hover an item for its tooltip, shift-click to link it, ctrl-click to try it on. "
 	.. "Tabs under it: Crafting, Factions, PvP, Sets, World Drops, Upgrades (what beats your gear in your next few levels) and Wishlist. "
 	.. "Alt-click any item to put it on your wishlist: its tab lists them by the dungeon or raid that drops them. "
+	.. "Hover a boss or rare to see what it is immune to. "
 	.. "Every item tooltip (your bags, chat links, the auction house) says where the item drops, and whose wishlist it is on, and gear how many Upgrades points it adds or loses against what you wear. "
 	.. "Chances are measured in Forever where enough kills were recorded, else Classic data: "
 	.. "Forever may have changed some drops."
@@ -72,6 +73,13 @@ ns.options = {
 		default = false,
 	},
 	{
+		key = "immune",
+		type = "toggle",
+		label = "Show Boss Immunities",
+		tooltip = "A boss's or rare's tooltip in the window, and its search page, list what it is immune to (stun, fear, taunt, bleed, poison, a school ...), each with the icon of a spell it stops. From VMaNGOS's Classic creature data, so Forever may differ.",
+		default = true,
+	},
+	{
 		key = "minimap",
 		type = "toggle",
 		label = "Minimap Button",
@@ -102,6 +110,7 @@ ns.CREDITS = {
 	"Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Changed: joined with other sources.",
 	"AllTheThings (MIT License): the dungeons and items Forever added.",
 	"Classic drops: CMaNGOS classic-db (GPL-3.0).",
+	"Boss immunities: VMaNGOS (GPL-2.0-or-later).",
 }
 ns.EXTRAS = "Rare Extras" -- the header over drops under 1%
 -- Content Forever has not opened (Data.lua's closed raids; a catalog's closed groups, lists and x items):
@@ -111,6 +120,17 @@ ns.CLOSED_LINE = "Not in Forever yet: Forever has not opened it."
 ns.CLOSED_ITEM = "Not in Forever yet: where it comes from has not opened."
 ns.CLOSED_COLOR = { 1, 0.5, 0.25 }
 local OWN_MIN = 1 -- a boss's own drops: this chance or more
+
+-- "Immune: [icon] Stun  [icon] Fear ...": every immunity of a boss or rare (0.66.0, owner: immunities "applies to
+-- bosses and raids too"). Data.lua's imm letters (VMaNGOS's creature data), named by Core/Immunity.lua. nil when
+-- none is known or Show Boss Immunities is off. Every one, not only the player's class's: a group fights it.
+function ns.ImmuneLine(src)
+	if not (ns.db and ns.db.immune ~= false) or type(src) ~= "table" or type(src.imm) ~= "string" then
+		return nil
+	end
+	local text = root.ImmuneText and root.ImmuneText(src.imm, nil, true)
+	return text and ("|cffff8040Immune:|r " .. text) or nil
+end
 
 local function D()
 	return ns.Data or { instances = {}, items = {}, newer = {} }
@@ -1000,6 +1020,10 @@ function ns.SearchPage(key)
 			return nil
 		end
 		local rows = { OpenRow("dungeons", inst, ns.SourceByKey(inst, b)) }
+		local imm = ns.ImmuneLine(src)
+		if imm then
+			rows[#rows + 1] = { note = imm }
+		end
 		DropRows(rows, ns.Shown(src))
 		rows[#rows + 1] = { note = ns.NOTE }
 		return {

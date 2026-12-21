@@ -255,7 +255,9 @@ before writing addon code.
 - `tools/test/` test runner + suites; `tools/forever-api/` lint; `tools/killvalue-data/` the cmangos
   classic-db generators (`classicdb.js` reader; `gen-data.js` Kill Value loot, `gen-nodes.js <build>`
   Kill Value's herbs, veins, fishing pools and loot objects (power crystals) with Forever's Lock skills, `gen-disenchant.js`
-  Disenchant Value tables, `gen-immune.js` Kill Value's `Immune.lua`, creature immunities, `gen-added.js` its `Added.lua`,
+  Disenchant Value tables, `gen-immune.js` Kill Value's `Immune.lua`, creature immunities (since 0.66.0 from VMaNGOS's
+  world db, not classic-db: `vmangos.js` reads the zip downloaded by hand into `cache/vmangos/`, `immunities.js` builds
+  the letters, which lootbrowser-data's `gen-data.js` also puts on bosses and rares; names and icons in `Core/Immunity.lua`), `gen-added.js` its `Added.lua`,
   the drops Forever added to outdoor creatures, from ATT's zone files: run after lootbrowser-data's ATT cache changes); `tools/skillup-data/gen-skillup.js` Skill-Up Odds recipe thresholds from
   wago.tools `SkillLineAbility` (regenerate when a build changes recipes);
   `tools/skillup-data/gen-trainers.js <build>` Skill-Up's `Trainers.lua`, who teaches each rank and

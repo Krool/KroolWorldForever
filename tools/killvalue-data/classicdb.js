@@ -23,7 +23,11 @@ function load() {
     }
     fs.writeFileSync(sqlFile, zlib.gunzipSync(fs.readFileSync(gz)));
   }
-  const SQL = fs.readFileSync(sqlFile, "utf8");
+  return parse(fs.readFileSync(sqlFile, "utf8"));
+}
+
+// The reader for any mysqldump text: classic-db's, or VMaNGOS's (vmangos.js).
+function parse(SQL) {
 
   // Column names (lower-cased) -> index for one table.
   function columns(table) {
@@ -98,4 +102,4 @@ function load() {
   return { columns, rows, loadLoot };
 }
 
-module.exports = { load, SOURCE_NAME };
+module.exports = { load, parse, SOURCE_NAME };
