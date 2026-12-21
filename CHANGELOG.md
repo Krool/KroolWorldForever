@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.65.0
+
+- **Loot Browser: Upgrades counts health per 5, block value and expertise.** Three new rows in the stats list. Your
+  spec's weights count them too, as WoWSims measured them: Protection weighs block value at 0.7 of a point of
+  Stamina and expertise at 1.8, and health per 5 at 0.06 (in a long boss fight, health back is slow next to
+  Stamina). Ticked yourself, a point of health per 5 is worth half a point of Strength.
+- Spell penetration stays out: WoWSims prices it against a raid boss that resists, which would overrate it for
+  levelling. A shield's own block value is not counted.
+
 ## 0.64.0
 
 - **Market Movers: price history for weapons and armor.** The graph beside the auction house now draws weapons

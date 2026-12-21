@@ -88,9 +88,9 @@ that gives a number, the class's usual stats (`CLASS_STATS`) are used, with the 
 
 Score = sum over chosen stats of weight x value. Weights (points of Strength per point of the stat):
 Strength, Agility, Stamina, Intellect, Spirit 1; Armor 0.1; Attack Power 0.5; Spell Damage and Healing 1
-(spell power gives both); Mana Per 5 Sec 2; Critical Strike 1 per rating point (14 is 1%); Hit 1.5 per
-rating (10 is 1%); Dodge Parry Block 1 per rating (12, 15 and 10 are 1%); Defense 1.5 per skill point;
-Weapon DPS 5. Forever's items give crit, hit and avoidance as rating (ItemSparse stat 32 and its kin: 845
+(spell power gives both); Mana Per 5 Sec 2; Health Per 5 Sec 0.5; Critical Strike 1 per rating point (14 is
+1%); Hit 1.5 per rating (10 is 1%); Dodge Parry Block 1 per rating (12, 15 and 10 are 1%); Block Value 1;
+Expertise 1.5 per rating; Defense 1.5 per skill point; Weapon DPS 5. Forever's items give crit, hit and avoidance as rating (ItemSparse stat 32 and its kin: 845
 of 1,065 crit items give 14 per old 1%). The same weights for every class: the choice of stats is what
 makes it yours. The gain is the item's score minus the score of what it would replace (for Finger and
 Trinket the lower of the two; an empty slot scores 0).
@@ -152,9 +152,26 @@ simulator built for this game: its stat weight presets, measured at level 60 on 
   Shaman: casters take Balance, Elemental and Shadow averaged; healers the two priest healing presets
   averaged (which WoWSims set by hand, not measured); Protection Paladin Protection Warrior's. Each says so in
   its tooltip.
-- **What it cannot count:** haste, expertise, armor penetration, spell penetration, block value, health per 5,
-  feral skill and the sim's physical damage bonus (each spec's tooltip lists its own). Haste and expertise are
-  on 4 and 8 of Forever's items (ItemSparse). Hit counted in full until 0.50.2; it now counts only below the cap
+- **Health per 5, block value and expertise (0.65.0).** Owner, 2026-12-21: "i feel like i should get some weight to
+  hp per 5 on protection warrior? i dont see it in the stat list for loot browser", then "are there other missing
+  stats we should be including?". All three were in WoWSims' presets and dropped because Upgrades had no stat for
+  them. Forever's ItemSparse at 71427 gives health per 5 (stat 46) on 32 items, about a dozen of them levelling gear
+  (Raven Hill Crest, Souvenir Sea Shell, Knucklebound Thimble, Enduring Chain Vest, Silverrune Greaves, Bloodsport
+  Band), block value (48) on 12 (Clobrok's Block Rock, Sawyer Family Seal, The Immovable Object) and expertise
+  (37) on 7 (Dwarven Tree Chopper, Servomechanic Sledgehammer, the Signets of Vigilance). Protection Warrior's
+  worth per point, in Stamina: health per 5 0.061 (WoWSims measures a boss fight, where health back is slow
+  next to a hit), block value 0.696, expertise 1.791; Feral Bear's health per 5 0.047 and expertise 1.935; the
+  melee specs' expertise 0.64 (Survival) to 5.45 (Retribution) Attack Power. Like hit, expertise is weighed at
+  its worth below its cap, which Upgrades does not model. A shield's own block value is not an item stat and is
+  not counted. The stats pane's fixed worths (points of Strength): Health Per 5 Sec 0.5, Block Value 1,
+  Expertise 1.5 (as Hit).
+- **What it cannot count:** haste, armor penetration, spell penetration, feral skill and the sim's physical damage
+  bonus (each spec's tooltip lists its own). Haste is on 4 of Forever's items, armor penetration on none.
+  Spell penetration (stat 47, 24 items, nearly all level 60 raid and PvP gear) stays out on purpose: WoWSims'
+  boss resists, so it weighs a point at up to 2.49 spell damage (Shadow), and the mobs a player levels on mostly
+  do not resist. Also not read (ItemSparse 71427 and the on-equip spells): resistances (about 450 items, end
+  game), weapon skill (stats 90 to 98, 8 items, no WoWSims weight), attack power against one creature type
+  (about 25 items), run speed, stealth, profession skills, one spell's bonus, and armor or trinket procs. Hit counted in full until 0.50.2; it now counts only below the cap
   (The score, above). A hunter's ranged AP items count as AP (melee plus ranged weight), and each school's spell
   damage at the sim's worth for it (0.47.2: see the Equip lines above); dodge's weight stands for Dodge,
   Parry, Block.
@@ -225,7 +242,8 @@ do it but it seems worth doing".
    your talents lead) if it has schools, else every school of your class's specs (`MySchools`; a Shaman's
    Fire and Nature, none for a warrior, rogue or hunter). The item's tooltip names a school that does not
    count and why; the Spell Damage row's tooltip lists the schools that do. Health back ("Restores 15 health per 5 sec.", Unbridled Leggings)
-   counts nothing (before 0.45.3 it counted as mana). Ranged hit and ranged attack power
+   is Health Per 5 Sec since 0.65.0 (it counted nothing from 0.45.3, and as mana before); "Increases the block value
+   of your shield by N." is Block Value and "Increases your expertise rating by N." Expertise. Ranged hit and ranged attack power
    (`ITEM_MOD_RANGED_ATTACK_POWER_SHORT`) count for a hunter only. `ITEM_MOD_EXTRA_ARMOR_SHORT` (bonus
    armor) counts as armor. Every value is checked with `issecretvalue` first.
    **Equip effects from the data first (2026-12-15).** Forever's items that give a stat through an on-equip spell
@@ -372,6 +390,11 @@ Not verifiable outside the client (the suite stubs `C_Item`, `C_TooltipInfo`, `C
 5. `C_SkillInfo.GetSkillLineInfoByID(id).rank` for a learned profession (Kill Value reads it the same way).
 6. `C_Item.GetDetailedItemLevelInfo(link)` for the worn item level in the slot tooltip.
 7. That a failed load sends `ITEM_DATA_LOAD_RESULT` with `false` (the retry and drop rely on it).
+8. The `GetItemStats` keys for health per 5, block value and expertise (0.65.0): read as
+   `ITEM_MOD_HEALTH_REGEN_SHORT` or `ITEM_MOD_HEALTH_REGENERATION_SHORT`, `ITEM_MOD_BLOCK_VALUE_SHORT` and
+   `ITEM_MOD_EXPERTISE_RATING_SHORT`, retail's names, not in forever-api.json. If Forever names them otherwise,
+   the item's English "Equip:" line still counts. `/dump C_Item.GetItemStats(select(2, C_Item.GetItemInfo(277229)))`
+   (Enduring Chain Vest) shows it.
 
 Not done: resistances, per-spec weights, set bonuses and enchants on worn gear, unique-equipped limits, and
 the player's honor rank (`UnitPVPRank` is not allowlisted; `GetPVPLifetimeStats` is, but its Forever return

@@ -82,10 +82,15 @@ local STATS = {
 	{ key = "sd", name = "Spell Damage", w = 1, tip = "Damage of your spells. Spell power counts, and so does one school's damage when your spells are of that school (a Shaman's Nature and Fire, not Shadow)." },
 	{ key = "heal", name = "Healing", w = 1, tip = "Healing of your spells (spell power counts)." },
 	{ key = "mp5", name = "Mana Per 5 Sec", w = 2, tip = "Mana back during a fight." },
+	-- Health per 5, Block Value and Expertise since 0.65.0 (owner, 2026-12-21: "i feel like i should get some weight to
+	-- hp per 5 on protection warrior"): WoWSims weighs all three, and 32, 12 and 7 of Forever's items give them.
+	{ key = "hp5", name = "Health Per 5 Sec", w = 0.5, tip = "Health back every 5 seconds, in a fight and out of one. Worth half a point of Strength." },
 	{ key = "crit", name = "Critical Strike", w = 1, tip = "Critical strike rating: 14 is 1% more crits." },
 	{ key = "hit", name = "Hit", w = 1.5, tip = "Hit rating: 10 is 1% fewer misses." },
 	{ key = "def", name = "Defense", w = 1.5, tip = "Defense skill: harder to crit, fewer hits land." },
 	{ key = "avoid", name = "Dodge, Parry, Block", w = 1, tip = "Avoidance rating: 12 dodge, 15 parry or 5 block is 1%." },
+	{ key = "bv", name = "Block Value", w = 1, tip = "Damage a shield block stops, beyond the shield's own block value (which is not counted)." },
+	{ key = "exp", name = "Expertise", w = 1.5, tip = "Expertise rating: fewer of your attacks dodged or parried." },
 	{ key = "dps", name = "Weapon Damage Per Second", w = 5, tip = "How hard the weapon hits: most of a fighter's damage." },
 }
 local STAT_BY_KEY = {}
@@ -138,10 +143,14 @@ local RAW = {
 	ITEM_MOD_BLOCK_RATING_SHORT = "avoid",
 	ITEM_MOD_MANA_REGENERATION_SHORT = "mp5",
 	ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
+	ITEM_MOD_HEALTH_REGEN_SHORT = "hp5", -- ItemSparse stat 46
+	ITEM_MOD_HEALTH_REGENERATION_SHORT = "hp5",
+	ITEM_MOD_BLOCK_VALUE_SHORT = "bv", -- 48
+	ITEM_MOD_EXPERTISE_RATING_SHORT = "exp", -- 37
 	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps",
 	RESISTANCE0_NAME = "armor",
 }
-local TAKE_MAX = { ap = true, crit = true, hit = true, mp5 = true }
+local TAKE_MAX = { ap = true, crit = true, hit = true, mp5 = true, hp5 = true }
 -- An "Equip:" line in percent, in rating (what Forever's items give for 1%).
 local PER_PCT = { crit = 14, hit = 10, dodge = 12, parry = 15, block = 5 }
 -- Hit counts only up to the cap (0.50.2): the spec weights are what a point is worth below it (WoWSims measured Arms
@@ -398,7 +407,7 @@ local function EquipLine(text, have, into, hunter)
 	end
 	-- Forever's own stat wordings (its TOOLTIP_ITEM_STAT_* formats, and the older spell wordings of crit, hit and
 	-- mana), matched from the start of the line. Anything else scores nothing: procs, one spell's bonus, a pet's
-	-- or an enemy's stat, conditions ("in Forest areas"), expertise and damage dealt when you block.
+	-- or an enemy's stat, conditions ("in Forest areas") and damage dealt when you block.
 	local a, b = text:match("^%+" .. N .. " attack power%.")
 	if a then
 		return add("ap", a)
@@ -441,10 +450,23 @@ local function EquipLine(text, have, into, hunter)
 		end
 		return
 	end
-	-- Mana back is Mana Per 5 Sec. Health back ("Restores 15 health per 5 sec.") is no stat here: it counts nothing.
+	-- Mana back is Mana Per 5 Sec; health back ("Restores 15 health per 5 sec.", Unbridled Leggings) is Health Per
+	-- 5 Sec since 0.65.0 (it counted nothing from 0.45.3, and as mana before).
 	a = text:match("^restores " .. N .. " mana per 5 sec%.")
 	if a then
 		return add("mp5", a)
+	end
+	a = text:match("^restores " .. N .. " health per 5 sec%.") or text:match("^restores " .. N .. " health every 5 sec%.")
+	if a then
+		return add("hp5", a)
+	end
+	a = text:match("^increases the block value of your shield by " .. N .. "%.")
+	if a then
+		return add("bv", a)
+	end
+	a = text:match("^increases your expertise rating by " .. N .. "%.") or text:match("^increases expertise rating by " .. N .. "%.")
+	if a then
+		return add("exp", a)
 	end
 	a = text:match("^increased defense %+" .. N .. "%.")
 	if a then

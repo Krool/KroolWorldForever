@@ -16,9 +16,11 @@
 // 354, 593; Warrior 26, 256, 257). TREES below follows that order.
 //
 // Each spec's weights are divided by its reference stat's (the unit a gain is counted in): Attack Power for melee,
-// Agility for hunters, Spell Damage for casters, Healing for healers, Stamina for tanks. Upgrades reads 15 stats;
-// the rest the sim weighs are listed per spec as not counted (haste and expertise are on 4 and 8 of Forever's
-// items; ItemSparse 71139).
+// Agility for hunters, Spell Damage for casters, Healing for healers, Stamina for tanks. Upgrades reads 18 stats
+// (health per 5, block value and expertise since 0.65.0: owner, 2026-12-21, "i feel like i should get some weight to
+// hp per 5 on protection warrior"); the rest the sim weighs are listed per spec as not counted (haste is on 4 of
+// Forever's items, armor penetration on none; ItemSparse 71427). Spell penetration stays out: the sim's raid boss
+// resists, so it weighs a point at up to 2.49 spell damage (Shadow), and the mobs a player levels on mostly do not.
 
 "use strict";
 const fs = require("fs");
@@ -68,6 +70,7 @@ const MAP = {
   Strength: "str", Agility: "agi", Stamina: "sta", Intellect: "int", Spirit: "spi", AttackPower: "ap",
   SpellDamage: "sd", HealingPower: "heal", MP5: "mp5", HitRating: "hit", CritRating: "crit", DefenseRating: "def",
   DodgeRating: "avoid", Armor: "armor", MainHandDps: "dps", OffHandDps: "dpsOff", RangedDps: "dpsRanged",
+  HP5: "hp5", BlockValue: "bv", ExpertiseRating: "exp",
   // One school's spell damage, in the same units as Spell Damage (Elemental: Fire 0.31 + Nature 0.69 = Spell
   // Damage 1). Upgrades reads them from "Increases damage done by Fire spells ..." lines.
   ArcaneDamage: "sdArcane", FireDamage: "sdFire", FrostDamage: "sdFrost", HolyDamage: "sdHoly",
@@ -84,8 +87,7 @@ const HAND_SCHOOLS = {
 };
 // Weighed by the sim, not read by Upgrades: said in the spec's tooltip.
 const NOT_READ = {
-  HasteRating: "haste", ExpertiseRating: "expertise", ArmorPenetration: "armor penetration",
-  SpellPiercing: "spell penetration", BlockValue: "block value", HP5: "health per 5 sec",
+  HasteRating: "haste", ArmorPenetration: "armor penetration", SpellPiercing: "spell penetration",
   FeralCombatSkill: "feral combat skill", PhysicalDamage: "weapon damage bonuses",
 };
 const UNIT = { ap: "Attack Power", agi: "Agility", sd: "Spell Damage", heal: "Healing", sta: "Stamina" };

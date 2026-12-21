@@ -182,7 +182,7 @@ do
 		[900007] = { ITEM_MOD_STRENGTH_SHORT = 100 },
 		[900008] = { ITEM_MOD_STRENGTH_SHORT = 9, ITEM_MOD_STAMINA_SHORT = 9 },
 		[900009] = {},
-		[900016] = {},
+		[900016] = { ITEM_MOD_HEALTH_REGEN_SHORT = 6 }, -- health per 5 from the stat table (ItemSparse 46)
 		[900017] = { ITEM_MOD_RANGED_ATTACK_POWER_SHORT = 30 },
 		[900010] = { ITEM_MOD_STRENGTH_SHORT = Secret(), ITEM_MOD_STAMINA_SHORT = 30 },
 		[900011] = { ITEM_MOD_AGILITY_SHORT = 5 },
@@ -205,6 +205,8 @@ do
 			{ leftText = "Equip: Increases attack power by 40 against Undead." },
 			{ leftText = "Equip: Restores 15 health per 5 sec." },
 			{ leftText = "Equip: Restores 4 mana per 5 sec." },
+			{ leftText = "Equip: Increases the block value of your shield by 18." },
+			{ leftText = "Equip: Increases your expertise rating by 5." },
 			-- Lines that are not the wearer's permanent stat score nothing (reviewed 2026-12-12).
 			{ leftText = "Equip: Increases the critical strike chance of your Holy Shock spell by 6%." },
 			{ leftText = "Equip: Increases your pet's critical strike chance by 2%." },
@@ -503,10 +505,24 @@ do
 	check("...an 'against Undead' line and a secret line add nothing", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+28")
 	click(f.mid, "Mana Per 5 Sec")
 	-- Unbridled Leggings (2026-12-12) ranked on their health per 5 sec, read as mana.
-	check("Mana Per 5 Sec: the mana line's 4 counts twice, the health per 5 line not at all (28 + 8 = +36)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+36")
+	check("Mana Per 5 Sec: the mana line's 4 counts twice, the health per 5 line not as mana (28 + 8 = +36)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+36")
 	click(f.mid, "Critical Strike")
 	click(f.mid, "Attack Power")
 	check("...with Mana Per 5 Sec alone, +8", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+8")
+	-- Health per 5, Block Value and Expertise (0.65.0, owner: "i feel like i should get some weight to hp per 5 on
+	-- protection warrior"): from the stat table or the item's English "Equip:" line.
+	click(f.mid, "Mana Per 5 Sec")
+	click(f.mid, "Health Per 5 Sec")
+	check("Health Per 5 Sec: the equip line's 15, at half a point each (+7.5)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+7.5")
+	check("...and the stat table's 6 (ITEM_MOD_HEALTH_REGEN_SHORT, +3)", plain(rowWith(f.right, "29 Test Helm Spell").right.text), "+3")
+	click(f.mid, "Health Per 5 Sec")
+	click(f.mid, "Block Value")
+	check("Block Value: the shield line's 18 (+18)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+18")
+	click(f.mid, "Block Value")
+	click(f.mid, "Expertise")
+	check("Expertise: the rating line's 5, at 1.5 (+7.5)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+7.5")
+	click(f.mid, "Expertise")
+	click(f.mid, "Mana Per 5 Sec")
 	-- Whole-line wordings only: Black Horn's line is healing 11 and spell damage 4; procs and one spell's bonus count
 	-- nothing. One school's damage counts only for a class whose spells are of it (Shadoweave Mask's Shadow damage
 	-- counted for a Shaman, 2026-12-13), the largest of them once (Frost 30, listed twice, not 20 + 30 + 30).
@@ -748,7 +764,7 @@ do
 		check("spec weights are loaded", type(SW) == "table" and type(SW.specs) == "table" and type(SW.classes) == "table", true)
 		local badClass, badSpec, badUnit, badKey
 		local UNITKEY = { ["Attack Power"] = "ap", Agility = "agi", ["Spell Damage"] = "sd", Healing = "heal", Stamina = "sta" }
-		local KEYS = { str = 1, agi = 1, sta = 1, int = 1, spi = 1, armor = 1, ap = 1, sd = 1, heal = 1, mp5 = 1, crit = 1, hit = 1, def = 1, avoid = 1, dps = 1, dpsOff = 1, dpsRanged = 1 }
+		local KEYS = { str = 1, agi = 1, sta = 1, int = 1, spi = 1, armor = 1, ap = 1, sd = 1, heal = 1, mp5 = 1, hp5 = 1, crit = 1, hit = 1, def = 1, avoid = 1, bv = 1, exp = 1, dps = 1, dpsOff = 1, dpsRanged = 1 }
 		for _, k in ipairs({ "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow" }) do
 			KEYS[k] = 1
 		end
@@ -779,6 +795,8 @@ do
 		check("...and only stats Upgrades reads", badKey, nil)
 		check("Druid's Feral tree is Cat, then Bear", table.concat(SW.classes.DRUID[2], ","), "feralcat,feralbear")
 		check("WoWSims' numbers: Arms hit 5.03, main-hand DPS 16.71", SW.specs.arms.w.hit == 5.03 and SW.specs.arms.w.dps == 16.71, true)
+		check("...Protection Warrior: health per 5 0.061, block value 0.696, expertise 1.791 of a Stamina", SW.specs.protwarrior.w.hp5 == 0.061 and SW.specs.protwarrior.w.bv == 0.696 and SW.specs.protwarrior.w.exp == 1.791, true)
+		check("...and spell penetration still not counted (the sim's boss resists)", SW.specs.shadow.w.spen == nil and SW.specs.shadow.skip, "spell penetration")
 		check("...Elemental's schools: Nature 0.69, Fire 0.31, no Shadow", SW.specs.elemental.w.sdNature == 0.69 and SW.specs.elemental.w.sdFire == 0.31 and SW.specs.elemental.w.sdShadow == nil and table.concat(SW.specs.elemental.schools, ","), "sdFire,sdNature")
 		check("...a borrowed caster's school by its spec (Fire mage: Fire; Destruction: Shadow and Fire)", SW.specs.fire.w.sdFire == 1 and SW.specs.fire.w.sdFrost == nil and SW.specs.destruction.w.sdShadow == 1 and SW.specs.destruction.w.sdFire == 1, true)
 		check("...no school for a melee spec", SW.specs.arms.schools, nil)
@@ -844,7 +862,7 @@ do
 			local _, text = hover(rowWith(f.mid, "From Your Talents"))
 			check("...its tooltip names the tree and its points", text:find("Your talents lead in Fury (21 points)", 1, true) ~= nil, true)
 			_, text = hover(rowWith(f.mid, "Fury"))
-			check("a spec's tooltip: its stats by worth, biggest first", text:find("Main-Hand Weapon DPS 12.59, Off-Hand Weapon DPS 2.66, Critical Strike 2.26, Strength 2.2, Agility 1.7, Hit 1.69, Attack Power 1", 1, true) ~= nil, true)
+			check("a spec's tooltip: its stats by worth, biggest first", text:find("Main-Hand Weapon DPS 12.59, Off-Hand Weapon DPS 2.66, Expertise 2.35, Critical Strike 2.26, Strength 2.2, Agility 1.7, Hit 1.69, Attack Power 1", 1, true) ~= nil, true)
 			check("...where they come from", text:find("WoWSims' Pre-BiS Fury weights", 1, true) ~= nil and text:find("wowsims.com/forever", 1, true) ~= nil, true)
 			check("...the hit cap", text:find("below the hit cap", 1, true) ~= nil, true)
 			check("...what it does not count", text:find("Not counted: ", 1, true) ~= nil and text:find("haste", 1, true) ~= nil, true)
@@ -852,8 +870,9 @@ do
 			_, text = hover(rowWith(f.mid, "Hit"))
 			check("a stat's tooltip gives its worth to the spec", text:find("Fury: a point is worth 1.69 Attack Power.", 1, true) ~= nil, true)
 		end
-		-- Worn Helm: Strength 4 (8.8). Crit helm: 2% = 28 rating x 2.26 = 63.28, its mp5 worth nothing to Fury.
-		check("Fury scores by its weights (63.28 - 8.8 = +54)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+54")
+		-- Worn Helm: Strength 4 (8.8). Crit helm: 2% = 28 rating x 2.26 = 63.28, expertise 5 x 2.35 = 11.75 (0.65.0),
+		-- its mp5, health per 5 and block value worth nothing to Fury.
+		check("Fury scores by its weights (63.28 + 11.75 - 8.8 = +66)", plain(rowWith(f.right, "29 Test Helm Crit").right.text), "+66")
 		check("...Stamina is worth nothing to it: the Stamina helm is no upgrade", rowWith(f.right, "30 Test Helm Two"), nil)
 		check("...an item's tooltip says the unit", flat(rowWith(f.right, "29 Test Helm Crit").entry.lines):find("In points of Attack Power, by Fury's weights.", 1, true) ~= nil, true)
 		local before = #Timers
