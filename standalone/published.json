@@ -24,8 +24,8 @@
                     "version":  "0.65.2"
                 },
     "killvalue":  {
-                      "hash":  "6b37bae6a1daca401657c4d425840b33fea73286414506f8937518c5ca958040",
-                      "version":  "0.65.2"
+                      "hash":  "0845036a9ace08f1cc9f78520f565884047d05ae005ed6922df75a6fbdd7f6ce",
+                      "version":  "0.65.3"
                   },
     "leastvaluable":  {
                           "hash":  "04eeba223057fdca291a8fc36a6466c59d804b88853481e1ca5b8e0de801d41d",
@@ -48,8 +48,8 @@
                        "version":  "0.65.2"
                    },
     "rares":  {
-                  "hash":  "74ac19a2f6cba5844c00cd0569b54ea55ce44a3043cef99b1975d186a444d744",
-                  "version":  "0.65.2"
+                  "hash":  "a2b90413c362c9099f9bc7c55ee29cb5f290d099202df971c388251962dc0d5c",
+                  "version":  "0.65.3"
               },
     "reagents":  {
                      "hash":  "cdbe3a7380cfc824ddfc6e156d43bce1ad69f8b9ea46d4f41f06bfe7aab81e22",
