@@ -430,7 +430,7 @@ On by default: yes. Toggle: `/kwf food on|off`. Commands: `/kwfood, /foodreminde
 
 ### Supplies Check
 
-As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows or bullets for your bow or gun, poisons, pet food, bandages, water on a class with mana, buff food, gear that needs repairs, and any item you add. Each shows only where it applies. At a vendor that sells one of them, it says which. These settings are for every character; untick a line in the window to stop it on one. It never buys or uses anything for you.
+As you walk out of a town or an inn's rest area, and as a flight map opens, a small card names what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows or bullets for your bow or gun, poisons, pet food, bandages, water on a class with mana, buff food, gear that needs repairs, and any item you add. Each shows only where it applies. At a vendor that sells one of them, it says which. A Spirit Healer's tooltip says what resurrecting there adds to your repair bill. These settings are for every character; untick a line in the window to stop it on one. It never buys or uses anything for you.
 
 On by default: yes. Toggle: `/kwf supplies on|off`. Commands: `/kwsupplies, /suppliescheck`.
 
@@ -449,6 +449,7 @@ On by default: yes. Toggle: `/kwf supplies on|off`. Commands: `/kwsupplies, /sup
 | Bandages | On | Once you have learned First Aid, checks for bandages your First Aid can use (not the battleground ones). Wants 5 at first. |
 | Repairs | On | Warns when a piece of gear you wear is worn below Repair Below, and says so at a vendor that repairs. |
 | Repair Below | 50% (one of 25%, 50%, 75%) | How worn a piece of gear you wear may get before Repairs warns. |
+| Spirit Healer Cost | On | Adds to the Spirit Healer's tooltip, and says in chat as you ask it to resurrect you, what that adds to your repair bill: everything you wear and carry loses 25% durability (an item at 10% loses only what it has left). Full price, before a vendor's reputation discount. Free below level 10. |
 | Sound | Soft Chime (one of Soft Chime, Page Turn, None) | What plays as the card shows. |
 | Also Say It In Chat | Off | Prints the warning in chat as well as on the card. |
 
