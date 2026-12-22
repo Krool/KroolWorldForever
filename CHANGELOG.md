@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.68.0
+
+- **Supplies Check: what a Spirit Healer costs.** Hover a Spirit Healer: its tooltip says what resurrecting there
+  adds to your repair bill, and chat says it again as the game asks you to confirm. Everything you wear and carry
+  in your bags loses 25% durability, so it prices every item from the game's own repair tables; an item at 10%
+  loses only what it has left, and a broken one nothing. Full price, before a vendor's reputation discount. Below
+  level 10 the game charges nothing and it says so. The Repairs row's tooltip in the window shows the same. A new
+  setting, Spirit Healer Cost, turns it off.
+
 ## 0.67.0
 
 - **Loot Browser: wider item tooltips.** An item you hover in the window now has a wider tooltip, so long lines such

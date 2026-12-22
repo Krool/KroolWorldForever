@@ -185,3 +185,26 @@ function hooksecurefunc(a, b, c)
 		end
 	end
 end
+
+-- The Spirit Healer's cost (0.68.0): each item's quality, item level, class and subclass
+-- (ItemFacts[id] = { quality, ilvl, class, sub }; others read as the base stub's), each bag slot's
+-- durability (BagDurability[bag][slot] = { current, max }) and the level the game's no-penalty rule reads.
+ItemFacts = {}
+local baseInfo = C_Item.GetItemInfo
+C_Item.GetItemInfo = function(id)
+	local f = ItemFacts[id]
+	if not f then
+		return baseInfo(id)
+	end
+	return "Item" .. id, "link", f[1], f[2], 0, "type", "subtype", 1, "", 134400, 0, f[3], f[4], 0, 0, nil, false
+end
+BagDurability = {}
+C_Container.GetContainerItemDurability = function(bag, slot)
+	local d = BagDurability[bag] and BagDurability[bag][slot]
+	if d then
+		return d[1], d[2]
+	end
+	return nil
+end
+Constants = Constants or {}
+Constants.LevelConstsExposed = { MIN_RES_SICKNESS_LEVEL = 10 }

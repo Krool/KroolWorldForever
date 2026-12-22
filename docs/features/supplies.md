@@ -79,6 +79,26 @@ post-call (`TooltipDataProcessor`), so the game redrawing it (the item arriving,
 them. Shift-click a row links its best item in the bags, or the most worn piece. The repairs row's
 - and + step Repair Below (25, 50, 75%; a setting, every character), and its count reads "33% / 50%".
 
+- **Spirit Healer Cost** (0.68.0; owner, 2026-12-22: "shows the cost of doing the res at the spirit healer",
+  "account for being at like 10% and for inventory items that get the effect"; option `spirit`, on at first).
+  Forever's own prompt says a Spirit Healer's resurrection costs "25% durability damage (equipped and
+  inventory)" and that below level 10 there is no penalty (GlobalStrings CONFIRM_XP_LOSS and
+  CONFIRM_XP_LOSS_NO_SICKNESS_NO_DURABILITY; the handler compares UnitLevel with
+  Constants.LevelConstsExposed.MIN_RES_SICKNESS_LEVEL). The rules are the server's, from VMaNGOS:
+  WorldSession::SendSpiritResurrect calls DurabilityLossAll(0.25, true), worn gear, the backpack and the bags (not
+  the bank, not the keyring); DurabilityLoss takes uint32(most x 0.25), at least 1, and DurabilityPointsLoss stops
+  at 0, so an item at 10% loses only what it has left and a broken one nothing. DurabilityRepair prices the points
+  lost: uint32(points x DurabilityCosts[item level].multiplier[subclass] x DurabilityQuality[(quality + 1) x 2]),
+  at least 1 copper, the weapon subclass as its column and an armor subclass plus 21 (ItemPrototype.h
+  ItemSubClassToDurabilityMultiplierId). `ns.SpiritCost()` sums that before and after for every item with
+  durability (GetInventoryItemDurability, C_Container.GetContainerItemDurability, C_Item.GetItemInfo for quality,
+  item level, class and subclass); an item the client has not loaded, or a level or column the table lacks, is
+  counted as not priced and left out of the sums. Full price: a vendor's reputation discount comes off it.
+  Shown three ways: a line on the Spirit Healer's tooltip (creature 6491, classic-db's npcflag 0x20; the
+  battlegrounds' Spirit Guides, 13116 and 13117, cost nothing), a chat line as the game asks to resurrect you
+  (CONFIRM_XP_LOSS, under `root.Answer` so quiet chat shows it; none below level 10, where the game's prompt
+  says free), and a line in the window's Repairs row tooltip. Not seen in game yet.
+
 ## When it warns
 
 - **Leaving town**: `PLAYER_UPDATE_RESTING` with `IsResting()` going from true to false. Not on a
@@ -101,6 +121,9 @@ killvalue-data's cache, and reagents-data's for the skill and reagent tables. ru
 build matches the allowlist's. Build 1.60.1.71427: 45 reagent spells (23 reagents), 61 drinks,
 252 foods, 9 arrows and 15 bullets (item class 6; test, creature and deprecated rows left out), 383 pet foods,
 12 bandages and 25 poisons; every one of Food Reminder's 125 buff foods is a food or a drink here.
+Since 0.68.0 it also writes REPAIR_COSTS (DurabilityCosts: per item level, the copper a point costs, weapon
+subclasses 0-20 then armor 0-7) and REPAIR_QUALITY (DurabilityQuality row (quality + 1) x 2), for the Spirit
+Healer's cost; it fails if row 6 (uncommon) is not 1 or the table has fewer than 60 item levels.
 
 ## Commands
 

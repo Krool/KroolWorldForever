@@ -24,6 +24,8 @@
 //             level (classic's rule, cmangos-classic Pet::GetCurrentFoodBenefitLevel).
 //   BANDAGES  First Aid's bandages (class 0 subclass 7) by the rank they need, not the battleground ones.
 //   POISONS   a rogue's poisons (made by the Poisons skill line, rogue-only), by required level.
+//   REPAIR_COSTS, REPAIR_QUALITY  what a point of durability costs to repair (DurabilityCosts by item level, then
+//             DurabilityQuality's multiplier by quality), for the Spirit Healer's cost (0.68.0).
 // Items named "Deprecated ..." are left out.
 //
 // Source: wago.tools db2 CSVs for the given build, read from tools/killvalue-data/cache/<build>
@@ -323,6 +325,29 @@ out += rows(ids(bandages), 8, (id) => `[${id}]=${bandages.get(id)},`);
 out += "\t},\n";
 out += "\tPOISONS = {\n";
 out += rows(ids(poisons), 8, (id) => `[${id}]=${poisons.get(id)},`);
+out += "\t},\n";
+// What a point of durability costs to repair (0.68.0, the Spirit Healer's cost): DurabilityCosts by item level, the
+// copper per point for weapon subclasses 0-20 then armor subclasses 0-7, and DurabilityQuality's multiplier, row
+// (quality + 1) * 2 as the server reads it (VMaNGOS Player::DurabilityRepair).
+const WEAPON_COLS = 21, ARMOR_COLS = 8;
+const costCols = [...Array(WEAPON_COLS).keys()].map((i) => "WeaponSubClassCost_" + i).concat([...Array(ARMOR_COLS).keys()].map((i) => "ArmorSubClassCost_" + i));
+const durCosts = table("DurabilityCosts", ["ID", ...costCols]).map((r) => [+r.ID, costCols.map((c) => +r[c] || 0)]).sort((a, b) => a[0] - b[0]);
+const durQuality = new Map(table("DurabilityQuality", ["ID", "Data"]).map((r) => [+r.ID, r.Data]));
+if (durCosts.length < 60) throw new Error("DurabilityCosts has " + durCosts.length + " item levels: its shape changed");
+out += "\t-- Repairs: per item level, the copper a point of durability costs before quality, weapon subclasses 0-20 then\n";
+out += "\t-- armor subclasses 0-7 (DurabilityCosts); per item quality, the multiplier (DurabilityQuality row (quality + 1) * 2).\n";
+out += "\tREPAIR_COSTS = {\n";
+for (const [lv, c] of durCosts) out += `\t\t[${lv}] = { ${c.join(", ")} },\n`;
+out += "\t},\n";
+out += "\tREPAIR_QUALITY = {\n";
+const qualities = [];
+for (let q = 0; q <= 7; q++) {
+  const v = durQuality.get((q + 1) * 2);
+  if (v === undefined) throw new Error("DurabilityQuality has no row " + (q + 1) * 2 + " (quality " + q + ")");
+  qualities.push(`[${q}]=${v}`);
+}
+if (+durQuality.get(6) !== 1) throw new Error("DurabilityQuality row 6 (uncommon) is " + durQuality.get(6) + ", not 1: its shape changed");
+out += "\t\t" + qualities.join(", ") + ",\n";
 out += "\t},\n";
 out += "\t-- The ammunition's English names (the fallback while the item is not cached).\n";
 out += "\tAMMO_NAMES = {\n";

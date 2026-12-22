@@ -3,7 +3,8 @@
 -- Reincarnation, Fish Oil for Water Walking, Soul Shards, Symbols, Runes, Candles, Powders,
 -- Seeds), arrows or bullets for a bow or gun, a rogue's poisons, a hunter's pet food, bandages with First
 -- Aid, water on a class with mana, buff food, plain food (off by default), worn gear, and any item you add. At a vendor that sells one of them, the card
--- says which. Advice only: it never buys, uses or moves anything.
+-- says which. A Spirit Healer's tooltip, and chat as you ask it to resurrect you, say what that adds to your repair
+-- bill. Advice only: it never buys, uses or moves anything.
 --
 -- Each thing it checks is a "line": a key, the items that count for it, how many you have and how
 -- many you want (1 unless you raise it). A line is short when you have fewer than you want.
@@ -250,6 +251,168 @@ function ns.StepRepairAt(dir)
 	end
 	return at
 end
+
+-- -------------------------------------------------------------------- Spirit Healer
+-- What resurrecting at a Spirit Healer adds to the repair bill (0.68.0; owner, 2026-12-22: "shows the cost of doing
+-- the res at the spirit healer", "the 25% sum value of repairs", "account for being at like 10% and for inventory
+-- items that get the effect"). Forever's own prompt says every item takes 25% durability damage, "equipped and
+-- inventory", and that below level 10 there is no penalty (GlobalStrings CONFIRM_XP_LOSS and
+-- CONFIRM_XP_LOSS_NO_SICKNESS_NO_DURABILITY, build 1.60.1.71427). The rules are the server's (VMaNGOS
+-- Player::DurabilityLoss and DurabilityRepair): an item loses a quarter of its most, at least 1 point, never going
+-- below 0, so one at 10% loses only what it has left and a broken one nothing; repairing an item costs
+-- floor(points x REPAIR_COSTS[item level][subclass] x REPAIR_QUALITY[quality]) copper, at least 1. The bank keeps
+-- its items' durability. Full price: a vendor's reputation discount comes off it.
+ns.SPIRIT_LOSS = 0.25
+ns.SPIRIT_HEALER = 6491 -- classic-db's Spirit Healer (npcflag 0x20); the battlegrounds' Spirit Guides cost nothing
+ns.SPIRIT_FREE_BELOW = 10
+
+-- The copper to repair `lost` points of an item, or nil when the data cannot price it.
+function ns.RepairCost(lost, ilvl, quality, classID, subID)
+	if lost <= 0 then
+		return 0
+	end
+	local D = ns.Data or {}
+	local row = D.REPAIR_COSTS and D.REPAIR_COSTS[ilvl]
+	local q = D.REPAIR_QUALITY and D.REPAIR_QUALITY[quality]
+	local col = (classID == 2 and subID + 1) or (classID == 4 and subID + 22) or nil -- weapon 0-20, armor 0-7
+	local per = row and col and row[col]
+	if not (per and q) then
+		return nil
+	end
+	return math.max(1, math.floor(lost * per * q))
+end
+
+-- An item's quality, item level, class and subclass (C_Item.GetItemInfo), or nil while the client lacks it.
+local function RepairFacts(id)
+	if type(id) ~= "number" or not (C_Item and type(C_Item.GetItemInfo) == "function") then
+		return nil
+	end
+	local ok, _, _, quality, ilvl, _, _, _, _, _, _, _, classID, subID = pcall(C_Item.GetItemInfo, id)
+	quality, ilvl = ok and Plain(quality, "number"), ok and Plain(ilvl, "number")
+	classID, subID = ok and Plain(classID, "number"), ok and Plain(subID, "number")
+	if not (quality and ilvl and classID and subID) then
+		return nil
+	end
+	return quality, ilvl, classID, subID
+end
+
+-- Everything the Spirit Healer's damage reaches: { { id, cur, most }, ... }, worn gear, then the backpack's and
+-- bags' (1 to NUM_BAG_SLOTS).
+local function DurableItems()
+	local out = {}
+	local function Add(id, cur, most)
+		cur, most = Plain(cur, "number"), Plain(most, "number")
+		if cur and most and most > 0 then
+			out[#out + 1] = { id = Plain(id, "number"), cur = cur, most = most }
+		end
+	end
+	if type(GetInventoryItemDurability) == "function" then
+		for slot = 1, 19 do
+			local ok, cur, most = pcall(GetInventoryItemDurability, slot)
+			if ok then
+				Add(Call(GetInventoryItemID, "player", slot), cur, most)
+			end
+		end
+	end
+	local Cn = C_Container
+	if Cn and type(Cn.GetContainerItemDurability) == "function" then
+		for bag = 0, Plain(NUM_BAG_SLOTS, "number") or 4 do
+			for slot = 1, Plain(Call(Cn.GetContainerNumSlots, bag), "number") or 0 do
+				local ok, cur, most = pcall(Cn.GetContainerItemDurability, bag, slot)
+				if ok then
+					Add(Call(Cn.GetContainerItemID, bag, slot), cur, most)
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- What resurrecting at a Spirit Healer would do to the repair bill now: { now, after, extra } in copper, pieces
+-- (items that would lose durability), unpriced (items the data cannot price, left out of the sums) and free (below
+-- level 10, no penalty).
+function ns.SpiritCost()
+	local r = { now = 0, after = 0, extra = 0, pieces = 0, unpriced = 0 }
+	local level = Plain(Call(UnitLevel, "player"), "number")
+	local consts = Constants and Constants.LevelConstsExposed
+	local floor = consts and Plain(consts.MIN_RES_SICKNESS_LEVEL, "number") or ns.SPIRIT_FREE_BELOW
+	if level and level < floor then
+		r.free = true
+		return r
+	end
+	for _, it in ipairs(DurableItems()) do
+		local lost = it.most - it.cur
+		local loss = it.cur > 0 and math.min(it.cur, math.max(1, math.floor(it.most * ns.SPIRIT_LOSS))) or 0
+		if loss > 0 then
+			r.pieces = r.pieces + 1
+		end
+		local quality, ilvl, classID, subID = RepairFacts(it.id)
+		local now = quality and ns.RepairCost(lost, ilvl, quality, classID, subID)
+		local after = quality and ns.RepairCost(lost + loss, ilvl, quality, classID, subID)
+		if now and after then
+			r.now, r.after = r.now + now, r.after + after
+		elseif lost + loss > 0 then
+			r.unpriced = r.unpriced + 1
+		end
+	end
+	r.extra = r.after - r.now
+	return r
+end
+
+-- The Spirit Healer's cost as a line: "+2g 10s to your repairs (3g 45s in all)".
+function ns.SpiritText(r)
+	r = r or ns.SpiritCost()
+	if r.free then
+		return "free below level " .. ns.SPIRIT_FREE_BELOW
+	end
+	local text
+	if r.pieces == 0 then
+		text = "no repairs: nothing you carry wears down"
+	else
+		text = "+" .. root.Money(r.extra) .. " to your repairs (" .. root.Money(r.after) .. " in all)"
+	end
+	if r.unpriced > 0 then
+		text = text .. (r.unpriced == 1 and ", 1 item not priced" or (", %d items not priced"):format(r.unpriced))
+	end
+	return text
+end
+
+-- The Spirit Healer's tooltip (a creature is one by its id in the GUID; graveyards are outdoors, where it reads).
+local function AddSpiritLines(tooltip, data)
+	local guid = Plain(data.guid, "string") or ""
+	local kind, id = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+	if kind ~= "Creature" or tonumber(id) ~= ns.SPIRIT_HEALER then
+		return
+	end
+	local r = ns.SpiritCost()
+	tooltip:AddLine("|cffffd100Resurrect here:|r " .. ns.SpiritText(r), 1, 1, 1, true)
+	if not r.free then
+		tooltip:AddLine(GREY .. "Everything you wear and carry loses 25% durability. Your corpse costs nothing.|r", nil, nil, nil, true)
+	end
+end
+local function OnUnitTooltip(tooltip, data)
+	if tooltip ~= GameTooltip or not (ns.enabled and ns.db and ns.db.spirit ~= false) or type(data) ~= "table" or not root.TipsShown() then
+		return
+	end
+	root.TryQuiet(ns, "spirit healer tooltip", AddSpiritLines, tooltip, data)
+end
+ns.OnUnitTooltip = OnUnitTooltip -- test seam
+
+-- Talking to a Spirit Healer: the game asks before it resurrects you (CONFIRM_XP_LOSS). The cost goes in chat as
+-- the answer to that talk, so quiet chat shows it too.
+local function OnSpiritPrompt()
+	if ns.db.spirit == false then
+		return
+	end
+	local r = ns.SpiritCost()
+	if r.free then
+		return -- the game's own prompt says it is free
+	end
+	root.Answer(ns, "spirit healer", function()
+		ns:Print("Spirit Healer: resurrecting here costs " .. ns.SpiritText(r) .. ". Your corpse costs nothing.")
+	end)
+end
+ns.OnSpiritPrompt = OnSpiritPrompt -- test seam
 
 local function MerchantRepairs()
 	if type(CanMerchantRepair) ~= "function" then
@@ -1143,6 +1306,7 @@ ns.description = "As you walk out of a town or an inn's rest area, and as a flig
 	.. "what your bags are short of: the reagents your spells use (Ankh, Fish Oil, Soul Shards and the like), arrows "
 	.. "or bullets for your bow or gun, poisons, pet food, bandages, water on a class with mana, buff food, gear that needs "
 	.. "repairs, and any item you add. Each shows only where it applies. At a vendor that sells one of them, it says which. "
+	.. "A Spirit Healer's tooltip says what resurrecting there adds to your repair bill. "
 	.. "These settings are for every character; untick a line in the window to stop it on one. It never buys or uses "
 	.. "anything for you."
 ns.icon = ns.ICON
@@ -1248,6 +1412,15 @@ ns.options = {
 			{ value = "50", label = "50%" },
 			{ value = "75", label = "75%" },
 		},
+	},
+	{
+		key = "spirit",
+		type = "toggle",
+		label = "Spirit Healer Cost",
+		tooltip = "Adds to the Spirit Healer's tooltip, and says in chat as you ask it to resurrect you, what that adds to "
+			.. "your repair bill: everything you wear and carry loses 25% durability (an item at 10% loses only what it has "
+			.. "left). Full price, before a vendor's reputation discount. Free below level 10.",
+		default = true,
 	},
 	{
 		key = "sound",
@@ -1416,6 +1589,12 @@ function ns.OnLoad()
 end
 
 function ns.OnEnable()
+	-- Tooltip hooks cannot be removed: added once, they check ns.enabled each time.
+	local kinds = TooltipDataProcessor and Enum and Enum.TooltipDataType
+	if not ns.unitHooked and kinds and kinds.Unit then
+		ns.unitHooked = true
+		TooltipDataProcessor.AddTooltipPostCall(kinds.Unit, OnUnitTooltip)
+	end
 	loading = false
 	resting = Resting()
 	visit = nil
@@ -1453,6 +1632,7 @@ ns:RegisterEvent("UNIT_PET", function(_, unit)
 		ns.RefreshWindow()
 	end
 end)
+ns:RegisterEvent("CONFIRM_XP_LOSS", OnSpiritPrompt)
 ns:RegisterEvent("UPDATE_INVENTORY_DURABILITY", function()
 	ns.RefreshWindow()
 end)

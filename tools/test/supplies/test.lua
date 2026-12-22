@@ -737,6 +737,11 @@ check("its - lowers it", db.repairAt, "50")
 repairRow.scripts.OnEnter(repairRow)
 tip = table.concat(GameTooltip.lines, " | ")
 check("its tooltip lists the pieces, worn first", has(tip, "[Worn Helm]|h|r = 33%"), true)
+check("...and what a Spirit Healer would add", has(tip, "Spirit Healer: +"), true)
+db.spirit = false
+repairRow.scripts.OnEnter(repairRow)
+check("...not with Spirit Healer Cost off", has(table.concat(GameTooltip.lines, " | "), "Spirit Healer"), false)
+db.spirit = true
 ShiftDown = true
 repairRow.scripts.OnClick(repairRow)
 ShiftDown = false
@@ -838,6 +843,87 @@ check("...a plain click links nothing", Linked, nil)
 ItemClass[ANKH] = nil
 ns.CloseWindow()
 Reset()
+-- ---------------------------------------------------------------- Spirit Healer
+
+-- What a Spirit Healer's resurrection adds to the repair bill (0.68.0): 25% of each item's most, at least 1,
+-- never past what it has left; priced per point by item level, subclass and quality.
+Reset()
+check("Spirit Healer Cost on by default", db.spirit, true)
+check("a point of epic plate at item level 60: 55 x 2.5", ns.RepairCost(25, 60, 4, 4, 4), 3437)
+check("a rare two-hander: 88 x 1.25", ns.RepairCost(12, 60, 3, 2, 8), 1320)
+check("nothing lost costs nothing", ns.RepairCost(0, 60, 4, 4, 4), 0)
+check("a poor item's point rounds up to 1 copper", ns.RepairCost(1, 1, 0, 4, 1), 1)
+check("an item level the table lacks: not priced", ns.RepairCost(5, 500, 4, 4, 4), nil)
+check("a class that is not weapon or armor: not priced", ns.RepairCost(5, 60, 4, 15, 0), nil)
+check("nothing that wears: no pieces", ns.SpiritCost().pieces, 0)
+check("...and says so", ns.SpiritText(), "no repairs: nothing you carry wears down")
+
+-- Worn: epic plate chest, whole; a rare two-hander at 10%; broken uncommon leather legs.
+Worn[5], Worn[16], Worn[7] = 9001, 9002, 9003
+ItemFacts[9001], ItemFacts[9002], ItemFacts[9003] = { 4, 60, 4, 4 }, { 3, 60, 2, 8 }, { 2, 60, 4, 2 }
+Durability[5], Durability[16], Durability[7] = { 100, 100 }, { 12, 120 }, { 0, 75 }
+-- Carried: common mail (loses 12 of 50), a poor 3-point cloth (loses the 1-point floor), an item the client
+-- cannot price yet.
+BagSlots[0], BagSlots[1] = 2, 2
+Bags[0], Bags[1] = { 0, 9004 }, { 9005, 9006 }
+ItemFacts[9004], ItemFacts[9005] = { 1, 60, 4, 3 }, { 0, 1, 4, 1 }
+BagDurability[0] = { [2] = { 50, 50 } }
+BagDurability[1] = { [1] = { 3, 3 }, [2] = { 40, 40 } }
+local r = ns.SpiritCost()
+check("repairs now: the two-hander's 108 points and the broken legs", r.now, 11880 + 4125)
+check("after: the chest's 25, the two-hander's last 12, the bag's mail and cloth", r.after, 3437 + 13200 + 4125 + 528 + 1)
+check("what the resurrection adds", r.extra, 3437 + 1320 + 528 + 1)
+check("the pieces that lose durability: the broken legs do not", r.pieces, 5)
+check("the item it cannot price", r.unpriced, 1)
+check("not free at 55", r.free, nil)
+check("the line", ns.SpiritText(r), "+" .. root.Money(5286) .. " to your repairs (" .. root.Money(21291) .. " in all), 1 item not priced")
+
+-- The Spirit Healer's tooltip, and chat as you ask it to resurrect you.
+GameTooltip.lines = {}
+ns.OnUnitTooltip(GameTooltip, { guid = "Creature-0-1-0-1-6491-0000ABCD" })
+check("the Spirit Healer's tooltip: two lines", #GameTooltip.lines, 2)
+check("...the cost", has(GameTooltip.lines[1], "Resurrect here:") and has(GameTooltip.lines[1], root.Money(5286)), true)
+check("...what it does", has(GameTooltip.lines[2], "loses 25% durability"), true)
+GameTooltip.lines = {}
+ns.OnUnitTooltip(GameTooltip, { guid = "Creature-0-1-0-1-13116-0000ABCD" })
+check("a battleground's Spirit Guide: nothing", #GameTooltip.lines, 0)
+ns.OnUnitTooltip(GameTooltip, { guid = "Player-1-0000ABCD" })
+check("a player: nothing", #GameTooltip.lines, 0)
+ns.OnUnitTooltip(GameTooltip, { guid = Secret("Creature-0-1-0-1-6491-0000ABCD") })
+check("a secret GUID: nothing, no error", #GameTooltip.lines, 0)
+local said = capture(function()
+	FireEvent("CONFIRM_XP_LOSS")
+end)
+check("asking to resurrect: the cost in chat", has(said, "Spirit Healer: resurrecting here costs +" .. root.Money(5286)), true)
+root.SetGeneral("quiet", true)
+said = capture(function()
+	FireEvent("CONFIRM_XP_LOSS")
+end)
+check("...in quiet chat too: it answers the player", has(said, "Spirit Healer:"), true)
+root.SetGeneral("quiet", false)
+
+Player.level = 9
+check("below level 10: free", ns.SpiritCost().free, true)
+GameTooltip.lines = {}
+ns.OnUnitTooltip(GameTooltip, { guid = "Creature-0-1-0-1-6491-0000ABCD" })
+check("...the tooltip says so, in one line", #GameTooltip.lines == 1 and has(GameTooltip.lines[1], "free below level 10"), true)
+check("...and chat says nothing: the game's prompt says it", capture(function()
+	FireEvent("CONFIRM_XP_LOSS")
+end), "")
+Player.level = 55
+
+db.spirit = false
+GameTooltip.lines = {}
+ns.OnUnitTooltip(GameTooltip, { guid = "Creature-0-1-0-1-6491-0000ABCD" })
+check("Spirit Healer Cost off: no tooltip line", #GameTooltip.lines, 0)
+check("...and no chat", capture(function()
+	FireEvent("CONFIRM_XP_LOSS")
+end), "")
+db.spirit = true
+wipe(ItemFacts)
+wipe(BagDurability)
+Bags[0], Bags[1] = nil, nil
+GameTooltip.lines = {}
 -- ---------------------------------------------------------------- off
 
 Reset()
@@ -856,6 +942,13 @@ Merchant = { ANKH }
 FireEvent("MERCHANT_SHOW")
 check("off: no card at a vendor", Shown(), false)
 check("off: no sound", #Sounds, 1)
+Worn[5], Durability[5], ItemFacts[9001] = 9001, { 100, 100 }, { 4, 60, 4, 4 }
+GameTooltip.lines = {}
+ns.OnUnitTooltip(GameTooltip, { guid = "Creature-0-1-0-1-6491-0000ABCD" })
+check("off: no Spirit Healer line", #GameTooltip.lines, 0)
+check("off: no chat as you ask to resurrect", capture(function()
+	FireEvent("CONFIRM_XP_LOSS")
+end), "")
 
 realPrint(("%d checks, %d failed"):format(count, failures))
 if failures > 0 then

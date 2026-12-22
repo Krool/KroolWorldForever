@@ -111,6 +111,9 @@ local function RowLines(row)
 			local name = Link(GetInventoryItemLink, "player", p.slot) or SLOT[p.slot] or ("Slot " .. p.slot)
 			GameTooltip:AddDoubleLine("  " .. name, p.pct .. "%", 1, 1, 1, low and 1 or 0.6, low and 0.33 or 1, low and 0.33 or 0.6)
 		end
+		if ns.db.spirit ~= false then
+			GameTooltip:AddLine("Spirit Healer: " .. ns.SpiritText(), 0.6, 0.8, 1, true)
+		end
 	else
 		if line.spells and line.kind ~= "petfood" then
 			GameTooltip:AddLine("Used by: " .. table.concat(line.spells, ", "), 0.6, 0.8, 1, true)
