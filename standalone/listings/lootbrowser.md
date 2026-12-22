@@ -34,7 +34,7 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 - The search box looks through every tab at once, the one you are on first: items, bosses, dungeons and lists by name. `/kwloot <name>` opens that dungeon, raid or boss.
 - A minimap button opens and closes it, and a right-click opens its settings. Drag it around the edge to move it; it follows a square minimap too. When another addon has loaded LibDBIcon (Questie, BugSack and many more), minimap addons and button bars can gather it. Titan Panel and other LibDataBroker displays list it as well. A setting hides it.
 - The first time, it opens on the dungeon you are in, or one for your level; after that, where you left it. Drag the corner to resize it: the window keeps its size and place, and each tab keeps its scroll. The Opacity slider at the bottom lets the world show through it.
-- Options: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, show upgrade points on tooltips, show world drops on bosses, show boss immunities, and the minimap button.
+- Options: show trash drops, hide unlikely drops, show both factions' items, show where items drop on tooltips, show upgrade points on tooltips, show world drops on bosses, show boss immunities, how wide item tooltips are, and the minimap button.
 - It only shows: it never equips, buys or uses anything.
 
 Settings: Esc > Options > AddOns > KW Loot Browser.

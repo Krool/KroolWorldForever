@@ -584,6 +584,18 @@ do
 	check("tooltip: the click hint", GameTooltip.left[at + 3], "Shift-click to link, Ctrl-click to try it on")
 	check("tooltip: the wishlist hint", GameTooltip.left[at + 4], "Alt-click to add it to your wishlist")
 	check("tooltip: our lines are last", #GameTooltip.left, at + 4)
+	-- Item Tooltip Width (0.67.0): an item row's tooltip is at least that wide, and the width goes back after.
+	check("an item's tooltip is drawn Item Tooltip Width wide (360 by default)", GameTooltip:GetMinimumWidth(), 360)
+	hammer.scripts.OnLeave(hammer)
+	check("...and back to 0 when the row is left", GameTooltip:GetMinimumWidth(), 0)
+	root.SetOption(ns, "tipWidth", 520)
+	hammer.scripts.OnEnter(hammer)
+	check("...wider when the option says so", GameTooltip:GetMinimumWidth(), 520)
+	GameTooltip:Hide()
+	check("...back to 0 when the tooltip hides without the row being left", GameTooltip:GetMinimumWidth(), 0)
+	ns.db.tipWidth = 9999
+	check("...kept in the option's range", ns.TipWidth(), 640)
+	root.SetOption(ns, "tipWidth", 360)
 	Owned[7230], Worn[7230] = nil, true
 	ns.RefreshWindow()
 	check("a worn item counts as owned", rowWith(f.right, "Smite's Mighty Hammer").right.text:find("common-icon-checkmark", 1, true) ~= nil, true)
@@ -953,6 +965,7 @@ do
 	GameTooltip:Reset()
 	smiteRow.scripts.OnEnter(smiteRow)
 	check("...none with Show Boss Immunities off", ImmLine(), nil)
+	check("a boss row's tooltip keeps its own width (Item Tooltip Width is for items)", GameTooltip:GetMinimumWidth(), 0)
 	root.SetOption(ns, "immune", true)
 
 	local dmI = ns.Instance(36)

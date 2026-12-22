@@ -92,6 +92,27 @@ local function Pane(f, colW, colTitle, colTip)
 	return p
 end
 
+-- An item's or enchant's tooltip from a row is drawn at least Tooltip Width wide (0.67.0, owner: "make it slightly
+-- wider so its not a pillar of text"), so the long lines (sources, upgrade points) run across instead of down.
+-- GameTooltip is everyone's: the width goes back to 0 when the row is left or the tooltip hides.
+local widened
+local function Unwiden()
+	if widened and GameTooltip and type(GameTooltip.SetMinimumWidth) == "function" then
+		GameTooltip:SetMinimumWidth(0)
+	end
+	widened = nil
+end
+local function Widen(row)
+	local tip = GameTooltip
+	local e = row.entry
+	if not (type(row.itemID) == "number" or (type(e) == "table" and e.spell)) or type(tip.SetMinimumWidth) ~= "function" then
+		Unwiden() -- a boss's or a list's row: the tooltip's own width
+		return
+	end
+	tip:SetMinimumWidth(ns.TipWidth())
+	widened = true
+end
+
 local function Row(p, i)
 	local r = p.rows[i]
 	if r then
@@ -127,6 +148,7 @@ local function Row(p, i)
 	r:SetScript("OnEnter", function(self)
 		if self.onEnter and GameTooltip then
 			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			Widen(self)
 			if root.TryQuiet(ns, "tooltip", self.onEnter, self) then
 				GameTooltip:Show()
 			end
@@ -134,6 +156,7 @@ local function Row(p, i)
 	end)
 	r:SetScript("OnLeave", function()
 		if GameTooltip then
+			Unwiden()
 			GameTooltip:Hide()
 		end
 	end)
@@ -358,7 +381,7 @@ end
 -- The game redraws an item tooltip by itself (the item arriving from the server, another addon's
 -- modifier key), which drops lines added after SetItemByID. So once the item post-call is in, the lines go
 -- in there, on every draw, for this window's rows only. Hooks cannot be removed: it checks ns.enabled.
-local hooked
+local hooked, hideHooked
 local function OnItemTooltip(tip, data)
 	if tip ~= GameTooltip or not ns.enabled or type(data) ~= "table" then
 		return
@@ -1295,6 +1318,10 @@ local function Build()
 	-- Our tooltip lines go in on every draw of an item tooltip (OnItemTooltip). Added once: hooks stay.
 	if not hooked and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
 		hooked = pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, OnItemTooltip) or nil
+	end
+	-- A widened tooltip that hides without its row being left (another owner took it) gets its width back too.
+	if not hideHooked and GameTooltip and type(GameTooltip.HookScript) == "function" then
+		hideHooked = pcall(GameTooltip.HookScript, GameTooltip, "OnHide", Unwiden) or nil
 	end
 end
 

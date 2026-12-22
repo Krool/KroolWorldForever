@@ -23,7 +23,11 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
   these each run." on Ring of Law's six and Edge of Madness's four).
 - **Options**: Show Trash Drops (also Zone Drops), Hide Unlikely Drops, Show Both Factions' Items (off:
   the other faction's version of an item is hidden, `UnitFactionGroup("player")`), Show Where Items
-  Drop On Tooltips (on), Show World Drops On Bosses (off; the World Drops tab is not affected), Show Boss Immunities (`immune`, on). The footer's Opacity slider is the kit's
+  Drop On Tooltips (on), Show World Drops On Bosses (off; the World Drops tab is not affected), Show Boss Immunities (`immune`, on),
+  Item Tooltip Width (`tipWidth`, 240 to 640, 360 by default; 0.67.0, owner, 2026-12-21: "make it slightly wider so its not a
+  pillar of text", "make it wider on demand"): an item's or enchant's row in the window draws GameTooltip at least that wide
+  (`SetMinimumWidth`), so wrapped lines run across. Window.lua's `Widen`/`Unwiden` put it back to 0 on the row's OnLeave, on
+  any other row, and in a `GameTooltip` OnHide hook (GameTooltip is everyone's); tooltips elsewhere keep their width. The footer's Opacity slider is the kit's
   (`UI.OpacitySlider`, kept in `<db>.opacity` by window name since 0.44.2; 0.44.1 had it as a setting, taken over once).
 - **Immunities** (0.66.0; owner, 2026-12-21, of creature immunities: "applies to bosses and raids too"): a boss's or
   rare's row tooltip ends with "Immune:" and every immunity it has, each with the icon of a spell it stops

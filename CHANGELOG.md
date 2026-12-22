@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.67.0
+
+- **Loot Browser: wider item tooltips.** An item you hover in the window now has a wider tooltip, so long lines such
+  as where it comes from and upgrade points run across instead of down. A new setting, Item Tooltip Width, sets how
+  wide (240 to 640, 360 by default). Bosses' and lists' tooltips, and item tooltips outside the window, keep their
+  own width.
+
 ## 0.66.1
 
 - **Loot Browser: Onyxia is no longer listed as immune to Fire or Taunt.** Forever's developers said no boss in its

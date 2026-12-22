@@ -80,6 +80,16 @@ ns.options = {
 		default = true,
 	},
 	{
+		key = "tipWidth",
+		type = "range",
+		label = "Item Tooltip Width",
+		tooltip = "How wide an item's tooltip is when you hover it in the window, at the least. Wider runs its long lines (where it comes from, upgrade points) across instead of down, so the tooltip is shorter.",
+		default = 360,
+		min = 240,
+		max = 640,
+		step = 20,
+	},
+	{
 		key = "minimap",
 		type = "toggle",
 		label = "Minimap Button",
@@ -130,6 +140,13 @@ function ns.ImmuneLine(src)
 	end
 	local text = root.ImmuneText and root.ImmuneText(src.imm, nil, true)
 	return text and ("|cffff8040Immune:|r " .. text) or nil
+end
+
+-- The least width of an item's tooltip from the window (Item Tooltip Width, 0.67.0), kept in the option's range.
+local TIP_WIDTH, TIP_MIN, TIP_MAX = 360, 240, 640
+function ns.TipWidth()
+	local w = tonumber(ns.db and ns.db.tipWidth) or TIP_WIDTH
+	return math.max(TIP_MIN, math.min(TIP_MAX, w))
 end
 
 local function D()

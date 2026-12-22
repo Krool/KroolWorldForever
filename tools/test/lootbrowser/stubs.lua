@@ -33,8 +33,25 @@ end
 function GameTooltip:Show()
 	self.shown = true
 end
+-- The least width and the OnHide hooks, like the client's (Item Tooltip Width).
+GameTooltip.minWidth = 0
+GameTooltip.hideHooks = {}
+function GameTooltip:SetMinimumWidth(w)
+	self.minWidth = w
+end
+function GameTooltip:GetMinimumWidth()
+	return self.minWidth
+end
+function GameTooltip:HookScript(event, fn)
+	if event == "OnHide" then
+		table.insert(self.hideHooks, fn)
+	end
+end
 function GameTooltip:Hide()
 	self.shown = false
+	for _, fn in ipairs(self.hideHooks) do
+		fn(self)
+	end
 end
 function GameTooltip:IsShown()
 	return self.shown
