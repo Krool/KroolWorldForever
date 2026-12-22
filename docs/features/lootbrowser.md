@@ -32,6 +32,16 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
   Value cannot show these, since the game hides a creature's id inside instances. Data.lua's `imm` (letters),
   from VMaNGOS's world database through tools/killvalue-data/immunities.js (docs/features/killvalue.md,
   Immunities): 248 bosses and rares. The 9 dungeons Forever added have none (their creatures are new).
+  **Launch raids (0.66.1, owner's OK 2026-12-21):** Forever's developers said "no bosses in any of the three launch
+  raids will have damage immunities, though trash mobs might be another story" (WoW Forever Podcast episode 9,
+  2026-12-03, about 16:30; reported by Warcraft Tavern, and by Gamingcy as "no bleed or poison immunities"). So
+  gen-data.js (`LAUNCH_RAIDS`: The Barrow Deeps, Hyjal Summit, Onyxia's Lair, checked against ForeverDB_Helper's
+  Raids.lua) drops the school letters, Bleed and Poison from those raids' bosses, and Taunt from Onyxia (Warcraft
+  Tavern's Forever Onyxia guide: Classic's taunt immunity is "not the case in Forever"). Today that changes only
+  Onyxia (Fire and Taunt gone, crowd control kept): the other two are Forever's own raids, with no data. A raid
+  Forever opens later keeps VMaNGOS's letters (Baron Geddon, Ragnaros: Fire and Bleed) until Forever says otherwise.
+  Checked 2026-12-21: no player report of fire or a bleed landing on Onyxia was found either way; the podcast is the
+  first-hand source.
 - **Not open yet** (2026-12-09): raids Forever has not opened (`common.js` CLOSED_MAPS: Zul'Gurub, Molten Core,
   Blackwing Lair, the Ahn'Qiraj raids, Naxxramas; ForeverDB's raid list says the first are The Barrow Deeps, Hyjal
   Summit and Onyxia's Lair) are filed last under "Not Open Yet", dimmed, and say so in every tooltip. Catalogs mark a

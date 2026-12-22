@@ -905,6 +905,26 @@ for (const map of FOREVER_NEW) results.push(foreverInstance(map));
 const immune = IMM.build();
 stats.immune = 0;
 stats.immuneNamed = []; // a creature VMaNGOS names otherwise: printed to check the ids are the same creature
+// Forever's launch raids (0.66.1, owner's OK 2026-12-21). Its developers: "no bosses in any of the three launch raids
+// will have damage immunities, though trash mobs might be another story" (WoW Forever Podcast episode 9, 2026-12-03,
+// about 16:30, as Warcraft Tavern and Gamingcy reported it; Gamingcy: no bleed or poison immunities). Their bosses
+// lose the damage schools, Bleed and Poison; trash and rares keep VMaNGOS's letters. Onyxia also loses Taunt:
+// Warcraft Tavern's Forever Onyxia guide says Classic's taunt immunity is "not the case in Forever". A raid Forever
+// opens later keeps VMaNGOS's letters until Forever says otherwise.
+const LAUNCH_RAIDS = new Map([[3052, "The Barrow Deeps"], [2981, "Hyjal Summit"], [249, "Onyxia's Lair"]]);
+const LAUNCH_DROP = "phfnosaBQ"; // the damage schools (immunities.js SCHOOLS), Bleed, Poison
+const ONYXIA = 10184;
+for (const [map, name] of LAUNCH_RAIDS) {
+  if (!raids.some((x) => x.map === map && x.name === name)) throw new Error(`launch raid ${map} ${name} is not in ForeverDB_Helper's Raids.lua: check the list`);
+}
+stats.launchDropped = [];
+const launchLetters = (map, e, imm) => {
+  if (!imm || e.kind !== "boss" || !LAUNCH_RAIDS.has(map)) return imm;
+  const drop = LAUNCH_DROP + (e.npc === ONYXIA ? "G" : "");
+  const kept = [...imm].filter((ch) => !drop.includes(ch)).join("");
+  if (kept !== imm) stats.launchDropped.push(`${e.name} ${[...imm].filter((ch) => drop.includes(ch)).join("")}`);
+  return kept;
+};
 const q = (s) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 const idLua = (id) => (typeof id === "number" ? String(id) : q(id));
 let sources = 0, flaggedItems = 0;
@@ -918,7 +938,7 @@ for (const r of results) {
     let s = `{ id = ${idLua(e.id)}, name = ${q(e.name)}, kind = "${e.kind}", npc = ${e.npc}`;
     if (e.wing) s += `, wing = ${q(e.wing)}`;
     if (e.note) s += `, note = ${q(e.note)}`;
-    const imm = e.npc && immune.letters.get(e.npc);
+    const imm = launchLetters(r.inst.map, e, e.npc && immune.letters.get(e.npc));
     if (imm) { s += `, imm = "${imm}"`; stats.immune++; }
     if (imm && immune.names.get(e.npc) !== e.name) stats.immuneNamed.push(e.npc + " " + e.name + " / " + immune.names.get(e.npc));
     s += `, loot = "${loot}" },`;
@@ -954,6 +974,8 @@ L.push("-- Data from Efficient Games (https://efficient.games), licensed under C
 L.push("--   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added).");
 L.push(`-- Bosses, rares, trash and chances: ${SOURCE_NAME}, GPL-3.0, credited to the cmangos project.`);
 L.push(`-- What bosses and rares are immune to: the ${immune.sourceName}, GPL-2.0-or-later, credited to the VMaNGOS project.`);
+L.push("--   Changed: bosses of Forever's launch raids have no damage, Bleed or Poison immunity, and Onyxia none to Taunt");
+L.push("--   (Forever's developers, WoW Forever Podcast episode 9, 2026-12-03; Warcraft Tavern's Forever Onyxia guide).");
 L.push("-- The dungeons Forever added, the items it added on classic bosses and trash, and its world drop list: AllTheThings'");
 L.push("-- Forever database (MIT License):");
 for (const l of mit) L.push(l ? "--   " + l : "--");
@@ -1009,4 +1031,5 @@ console.log(`closed: ${results.filter((r) => C.CLOSED_MAPS.has(r.inst.map)).leng
 console.log(`hand entries ${stats.hand}, zone lists ${stats.zone}, world drops tagged ${stats.world}, empty lists skipped ${stats.skippedEmpty}`);
 console.log(`quest items named: ${questOf.size}`);
 console.log(`immunities: ${stats.immune} bosses and rares` + (stats.immuneNamed.length ? "; named otherwise in VMaNGOS: " + stats.immuneNamed.join("; ") : ""));
+console.log(`launch raid bosses, dropped: ${stats.launchDropped.join("; ") || "none"}`);
 console.log(`${results.length} instances, ${sources} loot lists, ${used.size} items -> ${path.relative(REPO, OUT)} (${Math.round(fs.statSync(OUT).size / 1024)} KB)`);

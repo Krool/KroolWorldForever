@@ -250,6 +250,11 @@ do
 	local ony = src(249, 10184)
 	check("Head of Onyxia, Horde version: Horde only", has(ony, 18422) and has(ony, 18422).faction, "Horde")
 	check("Head of Onyxia, Alliance version: Alliance only", has(ony, 18423) and has(ony, 18423).faction, "Alliance")
+	-- Forever's launch raids (0.66.1): their bosses have no damage, Bleed or Poison immunity (Forever's developers),
+	-- and Onyxia none to Taunt; crowd control stays. A raid Forever has not opened keeps VMaNGOS's letters.
+	check("Onyxia: no Fire or Taunt immunity, crowd control kept (0.66.1)", ony and ony.imm, "TFRWZLKXDPSIMNHOC")
+	local rag = src(409, 11502)
+	check("...Ragnaros, not open yet, keeps VMaNGOS's Fire and Bleed", rag and rag.imm and rag.imm:find("f", 1, true) and rag.imm:find("B", 1, true) and true, true)
 	check("Gahz'rilla is spelled right", src(209, 7273) and src(209, 7273).name, "Gahz'rilla")
 	local wings, nWings = {}, 0
 	for _, s in ipairs(ns.Instance(429).list) do

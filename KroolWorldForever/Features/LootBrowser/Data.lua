@@ -6,6 +6,8 @@
 --   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added).
 -- Bosses, rares, trash and chances: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.
 -- What bosses and rares are immune to: the VMaNGOS world database db-89a0aef (github.com/vmangos/core release db_latest), GPL-2.0-or-later, credited to the VMaNGOS project.
+--   Changed: bosses of Forever's launch raids have no damage, Bleed or Poison immunity, and Onyxia none to Taunt
+--   (Forever's developers, WoW Forever Podcast episode 9, 2026-12-03; Warcraft Tavern's Forever Onyxia guide).
 -- The dungeons Forever added, the items it added on classic bosses and trash, and its world drop list: AllTheThings'
 -- Forever database (MIT License):
 --   MIT License
@@ -270,7 +272,7 @@ ns.Data = {
 			{ id = "zone", name = "Zone Drops", kind = "zone", npc = 0, loot = "12527:0.02,12528:0.02,12531:0.02,12532:0.02,12535:0.02,12542:0.02,12546:0.02,12547:0.02,12549:0.02,12550:0.02,12551:0.02,12552:0.02,12555:0.02" },
 		} },
 		{ map = 249, name = "Onyxia's Lair", min = 60, max = 60, raid = true, list = {
-			{ id = 10184, name = "Onyxia", kind = "boss", npc = 10184, imm = "fTFRWZLKXDPSIMGNHOC", loot = "18422:100:sht,18423:100:at,21108:100:q,18705:40,17067:25,17078:25,18205:25,18813:25,16900:21,16908:21,16914:21,16921:21,16929:21,16939:21,16947:21:h,16955:21:a,16963:21,17064:8:s,17068:8,17075:8,17966:100:s" },
+			{ id = 10184, name = "Onyxia", kind = "boss", npc = 10184, imm = "TFRWZLKXDPSIMNHOC", loot = "18422:100:sht,18423:100:at,21108:100:q,18705:40,17067:25,17078:25,18205:25,18813:25,16900:21,16908:21,16914:21,16921:21,16929:21,16939:21,16947:21:h,16955:21:a,16963:21,17064:8:s,17068:8,17075:8,17966:100:s" },
 		} },
 		{ map = 289, name = "Scholomance", min = 58, max = 60, list = {
 			{ id = 10506, name = "Kirtonos the Herald", kind = "boss", npc = 10506, imm = "TFRWZLKXDPSMNHUOC", loot = "13955:11:s,13956:11:s,13957:11:s,13960:11:s,13967:11:s,13969:11:s,13983:11:s,14024:11:s,16734:11:s,5759:0.27:w" },

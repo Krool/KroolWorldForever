@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.66.1
+
+- **Loot Browser: Onyxia is no longer listed as immune to Fire or Taunt.** Forever's developers said no boss in its
+  three launch raids (The Barrow Deeps, Hyjal Summit, Onyxia's Lair) has a damage immunity, so those raids' bosses
+  show no school, bleed or poison immunity, and Forever's Onyxia can be taunted. Her crowd-control immunities stay.
+  Raids Forever has not opened keep Classic's list.
+
 ## 0.66.0
 
 - **Loot Browser: what each boss and rare is immune to.** Hover a boss or rare in the window: its tooltip lists
