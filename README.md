@@ -503,6 +503,7 @@ On by default: yes. Toggle: `/kwf lootbrowser on|off`. Commands: `/kwloot, /loot
 | Show Upgrade Points On Tooltips | On | Gear you could wear shows, on its tooltip, how many points it would add or lose against what you wear in its slot, scored as the Upgrades tab scores (its spec weights or stats, and the hit cap). Hold Shift for each stat's part. |
 | Show World Drops On Bosses | Off | A boss or rare also lists what creatures all over the world drop: random greens, gems and lockboxes at under 1%, and Forever's Waylaid Crates and Sealed Writs. Off leaves those out. The World Drops tab lists the rare and epic ones and the recipes either way. |
 | Show Boss Immunities | On | A boss's or rare's tooltip in the window, and its search page, list what it is immune to (stun, fear, taunt, bleed, poison, a school ...), each with the icon of a spell it stops. From VMaNGOS's Classic creature data, so Forever may differ. |
+| Item Tooltip Width | 360 (240 to 640) | How wide an item's tooltip is when you hover it in the window, at the least. Wider runs its long lines (where it comes from, upgrade points) across instead of down, so the tooltip is shorter. |
 | Minimap Button | On | A Loot Browser button on the minimap's edge: click to open the Loot Browser, right-click for these settings, drag it around the edge to move it. It follows square minimaps too. With LibDBIcon loaded (Questie, BugSack and many other addons bring it), minimap addons and button bars can gather it like any other. |
 <!-- settings:end -->
 
