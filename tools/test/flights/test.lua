@@ -43,7 +43,7 @@ end)
 local db = KroolWorldForeverDB.features.flights
 check("feature slice kept", type(db), "table")
 check("on by default", ns.enabled, true)
-check("data: the build", ns.data.build, "1.60.1.71427")
+check("data: the build", ns.data.build, "1.60.1.71542")
 check("data: Ironforge to Stormwind, in yards", ns.data.paths[6][2], 6352)
 check("data: Stormwind's name", ns.data.nodes[2].name, "Stormwind, Elwynn")
 check("data: Stormwind is Alliance", ns.data.nodes[2].side, 1)

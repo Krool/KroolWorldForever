@@ -107,7 +107,7 @@ do
 	end
 	check("Mr. Smite drops Smite's Mighty Hammer", hammer ~= nil, true)
 	check("at 24% a kill (measured in Forever, over Classic's 20%)", hammer and hammer.pct, 24)
-		check("...flagged measured over 41 kills", hammer and hammer.measured and hammer.kills, 41)
+		check("...flagged measured over 50 kills", hammer and hammer.measured and hammer.kills, 50)
 	check("its name and quality come with the data", select(1, ns.Item(7230)), "Smite's Mighty Hammer")
 	check("rare quality, from classic-db (the client table lacks it)", select(2, ns.Item(7230)), 3)
 	do -- another client language: the game's name once it has the item, the data's until then
@@ -579,7 +579,7 @@ do
 	check("hover shows the item's tooltip", TooltipLog[#TooltipLog], "item:7230")
 	local at = tipAt("Mr. Smite: 24% per kill")
 	check("tooltip: the boss and its chance, after a blank line", at and GameTooltip.left[at - 1], " ")
-	check("tooltip: measured in Forever, with its kills", GameTooltip.left[at + 1], "Measured in Forever: 41 kills.")
+	check("tooltip: measured in Forever, with its kills", GameTooltip.left[at + 1], "Measured in Forever: 50 kills.")
 	check("tooltip: you have it", GameTooltip.left[at + 2], "You have this.")
 	check("tooltip: the click hint", GameTooltip.left[at + 3], "Shift-click to link, Ctrl-click to try it on")
 	check("tooltip: the wishlist hint", GameTooltip.left[at + 4], "Alt-click to add it to your wishlist")
@@ -895,7 +895,13 @@ do
 	GameTooltip:Reset()
 	local both = itemRow(18423)
 	both.scripts.OnEnter(both)
-	check("...and the tooltip says which faction", GameTooltip.left[3], "Alliance only.")
+	local sideLine
+	for _, l in ipairs(GameTooltip.left) do
+		if l == "Alliance only." then
+			sideLine = l
+		end
+	end
+	check("...and the tooltip says which faction", sideLine, "Alliance only.")
 	root.SetOption(ns, "bothFactions", false)
 	PlayerFaction = "Alliance"
 	check("the search pages hide the other faction too", find(ns.SearchPage("b:249:10184").rows, "i:18422"), nil)

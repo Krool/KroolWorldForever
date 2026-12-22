@@ -6,9 +6,9 @@
 --                                   the last band covers every higher item level
 -- Data.items[item] = the 1.12 item's entry (0 = cannot be disenchanted); items not listed use the bands
 -- Data.mats[item] = material name
--- Generated 2026-12-14: 37 tables, 6 band sets, 8733 items (6372 of all 7994 follow their band), 24 materials.
--- Forever: 1.60.1.71427 ItemSparse.csv (19466 items); 31 classic items whose quality or item level Forever changed are left to the bands.
--- Cannot be disenchanted on Forever, listed with 0: 1652 items (1619 flag, 2 not gear, 26 cosmetic, 5 shirt or tabard), classes from Item.csv.
+-- Generated 2026-12-22: 37 tables, 6 band sets, 8733 items (6372 of all 7994 follow their band), 24 materials.
+-- Forever: 1.60.1.71542 ItemSparse.csv (19470 items); 31 classic items whose quality or item level Forever changed are left to the bands.
+-- Cannot be disenchanted on Forever, listed with 0: 1654 items (1619 flag, 2 not gear, 28 cosmetic, 5 shirt or tabard), classes from 1.60.1.71542 Item.csv.
 
 local _, root = ...
 local ns = root.Feature("disenchant")

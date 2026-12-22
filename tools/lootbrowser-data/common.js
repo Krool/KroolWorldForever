@@ -114,10 +114,16 @@ function loadItems(build, allowFetch) {
   // Still nameless: the items ForeverDB lists as new in an update (NewData.lua's `added`, rows
   // { "item", id, "name", n, icon, "Epic Mount · item level 60 · ..." }), many of them encrypted in the client's
   // files until Blizzard ships the key (the Gray Warden Saber Mount, a Watchers reward, at 71427). Quality is the
-  // description's first word.
-  const nd = path.join(SRC, "foreverdb", "ForeverDB", "Data", "NewData.lua");
-  if (fs.existsSync(nd)) {
-    const QUALITY = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
+  // description's first word. NewData.lua lists only the latest update's items, so an item new two updates ago
+  // drops out while the client still hides it (the saber, gone from 0.92.6's): an older ForeverDB kept beside the
+  // current one in cache/ as foreverdb-<version> is read after it, newest first.
+  const older = fs.existsSync(SRC) ? fs.readdirSync(SRC).filter((d) => /^foreverdb-\d+(\.\d+)*$/.test(d)) : [];
+  const ver = (d) => d.slice("foreverdb-".length).split(".").map(Number);
+  older.sort((x, y) => { const a = ver(x), b = ver(y); for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] || 0) !== (b[i] || 0)) return (b[i] || 0) - (a[i] || 0); return 0; });
+  const QUALITY = { Poor: 0, Common: 1, Uncommon: 2, Rare: 3, Epic: 4, Legendary: 5 };
+  for (const dir of ["foreverdb", ...older]) {
+    const nd = path.join(SRC, dir, "ForeverDB", "Data", "NewData.lua");
+    if (!fs.existsSync(nd)) continue;
     let filled = 0;
     for (const m of fs.readFileSync(nd, "utf8").matchAll(/\{"item", (\d+), "((?:[^"\\]|\\.)*)", \d+, \d+, "((?:[^"\\]|\\.)*)"/g)) {
       const e = items.get(+m[1]);
@@ -126,7 +132,7 @@ function loadItems(build, allowFetch) {
       Object.assign(e, { name: luaUnescape(m[2]), quality: q === undefined ? 1 : q });
       filled++;
     }
-    console.log(`${filled} more items named from ForeverDB's new data`);
+    console.log(`${filled} more items named from ${dir === "foreverdb" ? "ForeverDB's" : dir + "'s"} new data`);
   }
   return items;
 }
@@ -198,6 +204,11 @@ const CLOSED_NPCS = new Map([
   [14889, "Emeriss"],
   [14890, "Taerar"],
 ]);
+// Containers only a closed event gives: the Ahn'Qiraj war effort's supplies (ForeverDB 0.92.6 names it as a source,
+// Classic data). Upgrades leaves out a container source here.
+const CLOSED_CONTAINERS = new Map([
+  [21512, "Ahn'Qiraj War Effort Supplies"],
+]);
 // Factions whose rewards need a closed raid: the Zandalar Tribe (Zul'Gurub), the Brood of Nozdormu
 // (Ahn'Qiraj). Their groups are closed, their rewards out of Upgrades.
 const CLOSED_FACTIONS = new Map([
@@ -210,4 +221,4 @@ const CLOSED_NOTE = "Not in Forever yet: Forever has not opened it.";
 // patterns; Upgrades leaves out what they make.
 const FROZEN_RUNE_PATTERNS = new Set([22684, 22685, 22686, 22687, 22692, 22694, 22695, 22696, 22697, 22698, 22703, 22704, 22705]);
 
-module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_FACTIONS, CLOSED_NOTE, FROZEN_RUNE_PATTERNS };
+module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_CONTAINERS, CLOSED_FACTIONS, CLOSED_NOTE, FROZEN_RUNE_PATTERNS };

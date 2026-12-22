@@ -30,7 +30,7 @@
 // - cmangos classic-db: quest rewards GearSources lacks (only items Forever's ItemSparse has), each quest's
 //   class and faction limit and zone, vendors' factions.
 //
-// Left out: content Forever has not opened (common.js CLOSED_MAPS, CLOSED_NPCS; a quest in a closed zone; the
+// Left out: content Forever has not opened (common.js CLOSED_MAPS, CLOSED_NPCS, CLOSED_CONTAINERS; a quest in a closed zone; the
 // Zandalar Tribe and Brood of Nozdormu, whose standing comes only from closed raids; Classic guesses that lead into
 // closed raids another way, and the Frozen Rune crafts: "closed content the lists do not name"), classic honor rank gear
 // (Forever's quartermasters sell only the Premier versions: ATT's .nyi/pvp gear.lua), random-suffix items (the
@@ -56,6 +56,7 @@ const FDB = path.join(SRC, "foreverdb", "ForeverDB", "Data");
 const unq = (s) => s.replace(/\\(.)/g, "$1");
 const CLOSED_MAPS = C.CLOSED_MAPS;
 const CLOSED_NPCS = C.CLOSED_NPCS;
+const CLOSED_CONTAINERS = C.CLOSED_CONTAINERS;
 // Reputations earned only inside a closed raid: Zul'Gurub's Zandalar Tribe, Ahn'Qiraj's Brood of Nozdormu.
 const CLOSED_FACTIONS = new Map([
   [270, "Zandalar Tribe"],
@@ -176,7 +177,7 @@ function Source(p, itemSide, groups) {
       return { kind: "w", side: itemSide, text: "", map: 0, pct: 0, classic: classicOnly(p[3]) };
     case "x":
       if (p.length !== 4) throw new Error("container source shape: " + p.join("^"));
-      return { kind: "x", side: itemSide, text: p[2], map: 0, pct: 0, k: classicOnly(p[3]) };
+      return { kind: "x", side: itemSide, text: p[2], map: 0, pct: 0, k: classicOnly(p[3]), closed: CLOSED_CONTAINERS.has(+p[1]) };
     case "o":
       if (p.length !== 4) throw new Error("object source shape: " + p.join("^"));
       return { kind: "o", side: itemSide, text: p[1] === "an object" ? "" : p[1], map: 0, pct: num(p[2]), k: classicOnly(p[3]) };
@@ -829,6 +830,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     if (s.kind === "w" && s.classic && closedDrop.has(id)) return bump("closedWorldDrop"), false;
     if (s.kind === "c" && frozenCrafts.has(id)) return bump("frozenRuneCraft"), false;
     if (s.kind === "r" && s.closed) return bump("closedReputation"), false;
+    if (s.kind === "x" && s.closed) return bump("closedContainer"), false;
     // Forever sells no honor rank gear: a rank (ForeverDB's guess from the name, or Classic's vendor) is no source.
     if (s.kind === "p" && s.rank) return bump("rankSource"), false;
     if (isRank && s.kind === "V") return bump("rankVendor"), false;

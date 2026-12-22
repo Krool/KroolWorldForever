@@ -135,7 +135,7 @@ do
 	check("factions: Formula: Enchant Chest - Absorption is Friendly with the Commerce Authority, 120 Favor, Alliance", enchant and enchant.col .. "/" .. tostring(enchant.faction), "120 Favor/Alliance")
 	local enchantH = Entry(Find("Durotar Supply and Logistics", "Friendly"), 249510)
 	check("factions: and Friendly with Durotar Supply, Horde", enchantH and tostring(enchantH.faction), "Horde")
-	check("factions: its tip names both sides' enchanting vendors", Tip(249510):find("Alynsia <Enchanter>, Redridge Mountains; Beneris <Enchanting>, The Barrens", 1, true) ~= nil, true)
+	check("factions: its tip names both sides' enchanting vendors", Tip(249510):find("Alynsia <Enchanter>, Redridge Mountains; Beneris <Enchanter>, The Barrens", 1, true) ~= nil, true)
 	check("factions: the trade factions hold the recipes", #(Find("Azeroth Commerce Authority", "Honored") and ns.CatalogItems(Find("Azeroth Commerce Authority", "Honored")) or {}) > 50, true)
 	-- A tier's vendor alone: Aendel Windspear's Forever patterns (no other source named them).
 	check("factions: Pattern: Bileblister Claws is Cenarion Friendly from Aendel Windspear", Entry(Find("Cenarion Circle", "Friendly"), 275586) ~= nil
@@ -185,7 +185,7 @@ do
 	local cc = Find("Cenarion Circle", "Revered")
 	check("factions: a quest reward shows Quest instead of a price", cc and Entry(cc, 20451) and Entry(cc, 20451).col, "Quest")
 	check("factions: and its tip names the quest", table.concat(ns.CatalogTips("factions", 20451), "\n"):find("Quest reward: ", 1, true) ~= nil, true)
-	check("factions: an unsold item with no source says so", table.concat(ns.CatalogTips("factions", 275968), "\n"):find("No seller or source known yet.", 1, true) ~= nil, true)
+	check("factions: an unsold item with no source says so", table.concat(ns.CatalogTips("factions", 275972), "\n"):find("No seller or source known yet.", 1, true) ~= nil, true)
 
 	-- A non-reputation oddity stays out: Argent Dawn's two test items and the Alliance/Horde signposts.
 	check("factions: the test items are left out", d.items[1164] == nil and d.items[4996] == nil, true)

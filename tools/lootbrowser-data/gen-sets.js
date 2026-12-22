@@ -292,7 +292,7 @@ put("ab", [...range(467, 473), ...range(483, 488)]);
 put("craft", [141, 142, 143, 144, 321, 421, 441, 442, 443, 444, 489, 490, 491, 1968, 1972]);
 put("other", [221, 241, 261, 492, 533, 534, 535, 536, 1969, 2071, 2130, 2132]);
 // Forever's own class sets (Manaflare Regalia to Grovekeeper Ferocity): ForeverDB 0.89.0 gave them the kind
-// "forever", 0.91.0 (data of 71346) "other" with level 60, so they are placed by id.
+// "forever", 0.91.0 (data of 71346) "other" with level 60, and 0.92.6 (71542) "forever" again, so they are placed by id.
 put("forever", range(2098, 2115));
 // Sets left out, and why (printed each run).
 const LEFT_OUT = new Map([
@@ -336,7 +336,7 @@ const GROUPS = [
 
 function categoryOf(s) {
 	if (CAT.has(s.id)) {
-		if (KIND[s.kind] && s.kind !== "other") throw new Error("set " + s.id + " has a hand category but kind " + s.kind);
+		if (KIND[s.kind] && KIND[s.kind] !== CAT.get(s.id)) throw new Error("set " + s.id + " has a hand category but kind " + s.kind);
 		return CAT.get(s.id);
 	}
 	if (s.kind === "pvp") {

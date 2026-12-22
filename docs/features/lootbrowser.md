@@ -152,6 +152,16 @@ does; without it the export lacks the items the server sends (6,728 rows against
 lose classic drops (Rethilgore's Rugged Spaulders). The other generators' missing tables (Spell,
 ContentTuning, UiMap, UiTextureAtlasMember) went into killvalue-data's cache from wago.tools.
 
+For 71542 (2026-12-22, owner's OK): ForeverDB 0.92.6 (9.2 MB, the same `downloads/ForeverDB.zip`), whose data is
+71542's own. Measured chances in Data.lua went from 836 to 1,099. The same wago.tools fetches as 71427
+(ItemSearchName and AreaTable with `&useHotfixes`, 12,836 rows; Spell, SpellMisc, SpellAuraOptions, SpellDuration,
+SpellShapeshift, ContentTuning, UiMap, UiTextureAtlasMember). 0.92.6's `NewData.lua` lists only that update's
+items, so the Gray Warden Saber Mount (still encrypted) lost its name: `common.js` now reads the `NewData.lua` of
+any older ForeverDB kept in `cache/` as `foreverdb-<version>` after the current one, newest first. Keep
+`foreverdb-0.91.0` there until the client names the saber. 0.92.6 calls Forever's class sets "forever" again, and
+`gen-sets.js` accepts a ForeverDB kind that agrees with its own placement. 0.92.6 also names the Ahn'Qiraj war effort's supplies (21512, an event ATT's Forever data comments out) as a
+source of the Umbral Crystal: `common.js` CLOSED_CONTAINERS lists that box, and Upgrades leaves the source out.
+
 - Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons.
   32 for 71309 (23 before). Levels are the Forever client's from ForeverDB_Helper (`lvSrc` "f"), else
   Loot.lua's, else classic-db's `instance_template` (Razorfen Kraul 29-38, was 24-40; no instance is

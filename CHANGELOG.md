@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.68.1
+
+- **Reagent Uses: build 71542's cheaper Alchemy.** The game's latest build (1.60.1.71542) cut the reagents of 26
+  Alchemy recipes: the four flasks take 20 of their main herb and 6 of the second (were 30 and 10), Major Mana,
+  Superior Mana and Mighty Rage Potions, Elixir of Shadow Power and Greater Arcane Elixir take one less of each herb, and
+  Forever's own elixirs and potions take fewer herbs, five of them a Crystal Vial in place of an Imbued Vial.
+  Reagent Uses lists the new counts.
+- **Skill-Up Odds: Alchemy's new reagent counts** in what a craft costs, and where recipes drop from
+  ForeverDB's latest release.
+- **Loot Browser: more drop chances measured in Forever.** Its data now comes from ForeverDB 0.92.6, recorded on
+  build 71542: 1,099 drops show a chance measured over 10 or more Forever kills, up from 836.
+- Every data table rebuilt for build 1.60.1.71542. No game API changed.
+
 ## 0.68.0
 
 - **Supplies Check: what a Spirit Healer costs.** Hover a Spirit Healer: its tooltip says what resurrecting there
