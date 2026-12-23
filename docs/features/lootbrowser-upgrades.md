@@ -337,6 +337,8 @@ only from closed raids); honor rank gear (Forever's quartermasters sell only Pre
 RequiredPVPRank, and ForeverDB's rank sources, which are guesses from the name); random-suffix items (the
 client scores the base item, which has no stats); quests marked not in the game; an item left with no source.
 A boss chance from Classic's data on an item ForeverDB calls a world drop becomes a world drop.
+Since 0.69.0 Drop Tables' counts (CC BY-SA 4.0) clear the Classic-data mark on a creature its players saw give the item,
+and give a named creature's chance where no source has one, over 10 or more corpses (`seenOnCreature`).
 
 Closed content the lists do not name (0.50.2; owner, 2026-12-16: "i see a bunch of loot in loot browser i cant
 get like four horseman or aq gear"). ForeverDB's Classic guesses (`k`) reached closed raids other ways: the Four

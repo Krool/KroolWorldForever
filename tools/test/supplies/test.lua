@@ -46,7 +46,19 @@ local function Shown()
 end
 local function CardText()
 	local f = ns.CardFrame()
-	return (f and f.title:GetText() or "") .. " | " .. (f and f.line:GetText() or "")
+	if not f then
+		return ""
+	end
+	local parts = { f.title:GetText() or "", "|" }
+	for _, c in ipairs(f.cells) do
+		if c.text:IsShown() then
+			parts[#parts + 1] = c.text:GetText()
+		end
+	end
+	if f.more:IsShown() then
+		parts[#parts + 1] = f.more:GetText()
+	end
+	return table.concat(parts, " ")
 end
 local function Keys(lines)
 	local out = {}
@@ -425,8 +437,45 @@ local many = {}
 for i = 1, 6 do
 	many[i] = { icon = 1, text = "thing " .. i }
 end
-check("more than four: the rest counted", has(ns.CardLine(many), "and 2 more"), true)
-check("the card's small icons follow the font's height (0.65.2: a 14-pixel one sat low)", has(ns.CardLine(many), "|T1:0:0:0:0:"), true)
+ns.ShowCard("t", many)
+check("more than four: the rest counted", has(CardText(), "thing 4 |cff") and has(CardText(), "and 2 more"), true)
+-- 0.69.0 (owner, 2026-12-22: "why is this icon so hard to line up with the text?"): an icon in the text of a card that
+-- slides is left behind by the slide, so each is a texture of its own.
+check("the card's small icons are textures beside the words, none in the text", type(card.cells[1].icon) == "table" and not has(CardText(), "|T"), true)
+do
+	local widths, points = {}, {}
+	for i, c in ipairs(card.cells) do
+		c.text.GetStringWidth = function(self)
+			return 7 * #tostring(self.text)
+		end
+		c.text.SetWidth = function(_, w)
+			widths[i] = w
+		end
+	end
+	card.more.GetStringWidth = function(self)
+		return 5 * #tostring(self.text)
+	end
+	card.more.SetPoint = function(_, ...)
+		points[#points + 1] = { ... }
+	end
+	local wide = {}
+	for i = 1, 4 do
+		wide[i] = { icon = 1, text = ("wide entry %d "):format(i) .. ("x"):rep(20) } -- 34 letters, 238 wide
+	end
+	ns.ShowCard("t", wide)
+	check("entries that do not fit the card are counted, not run off it", has(CardText(), "wide entry 1") and not has(CardText(), "wide entry 2") and has(CardText(), "and 3 more"), true)
+	check("...right after the last one shown", points[#points][2] == card.cells[1].text, true)
+	ns.ShowCard("t", { { icon = 1, text = ("y"):rep(200) } })
+	check("one entry too long for the card is cut to fit it", widths[1] > 300 and widths[1] < 560, true)
+	ns.ShowCard("t", { { icon = 1, text = "short" } })
+	check("...and the next one gets its own width back", widths[1], 0)
+	check("...with nothing left over from the longer card", CardText(), "t | short")
+	local slides = 0
+	for _, a in ipairs(card.life.anims) do
+		slides = slides + (a.kind == "Translation" and 1 or 0)
+	end
+	check("the card starts low and rises to its place, so hovering does not drop it", slides, 2)
+end
 ns.ShowCard("t", many)
 card.scripts.OnClick(card, "LeftButton")
 check("click hides it", Shown(), false)

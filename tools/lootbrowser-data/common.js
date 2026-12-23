@@ -180,6 +180,15 @@ function col(head, name) {
   return i;
 }
 
+// The Classic drops gen-data.js found nobody has seen in Forever (its GONE): Set(item), from Data.lua's header line.
+function goneItems(build) {
+  const text = fs.readFileSync(path.join(paths(build).FEATURE, "Data.lua"), "utf8");
+  if ((text.match(/build = "([\d.]+)"/) || [])[1] !== build) throw new Error(`Data.lua is not for ${build}: run gen-data.js first`);
+  const m = text.match(/^--   gone: (.*)$/m);
+  if (!m) throw new Error("Data.lua's header has no gone line");
+  return new Set(m[1].split(", ").map((s) => parseInt(s, 10)).filter((n) => n > 0));
+}
+
 const luaString = (s) => '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n") + '"';
 
 // Content Forever has not opened. ForeverDB's raid list (2026-12-09): Forever's first raids are The
@@ -221,4 +230,4 @@ const CLOSED_NOTE = "Not in Forever yet: Forever has not opened it.";
 // patterns; Upgrades leaves out what they make.
 const FROZEN_RUNE_PATTERNS = new Set([22684, 22685, 22686, 22687, 22692, 22694, 22695, 22696, 22697, 22698, 22703, 22704, 22705]);
 
-module.exports = { paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_CONTAINERS, CLOSED_FACTIONS, CLOSED_NOTE, FROZEN_RUNE_PATTERNS };
+module.exports = { goneItems, paths, checkBuild, csv, loadItems, fillFromClassic, col, luaString, CLOSED_MAPS, CLOSED_NPCS, CLOSED_CONTAINERS, CLOSED_FACTIONS, CLOSED_NOTE, FROZEN_RUNE_PATTERNS };

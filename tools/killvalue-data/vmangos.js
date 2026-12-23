@@ -1,6 +1,7 @@
 // Reader for VMaNGOS's world database (github.com/vmangos/core, GPL-2.0-or-later: "either version 2 of the
 // License, or (at your option) any later version", so usable under this repo's GPL-3.0). Used for creature
-// immunities since 0.66.0 (immunities.js): owner, 2026-12-21, "i want to try to capture the proper immyunities
+// immunities since 0.66.0 (immunities.js), and since 0.69.0 for the patch an item first appeared in (Loot Browser's
+// gen-data.js, GONE): owner, 2026-12-21, "i want to try to capture the proper immyunities
 // from a more knowledgeable source". VMaNGOS matched what the owner saw in Forever where cmangos classic-db did
 // not (Skeletal Mage bleed-immune; Shadowfang Keep's Tormented Officer, Haunted Servitor and Wailing Guardsman
 // bleedable), and its immunity fixes cite the spells seen landing on Blizzard's Classic servers.

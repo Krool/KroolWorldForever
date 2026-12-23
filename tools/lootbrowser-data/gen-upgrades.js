@@ -47,6 +47,7 @@ const { load } = require("../killvalue-data/classicdb");
 const C = require("./common");
 const EQUIP = require("./equipstats");
 const PROC = require("./procstats");
+const { readDropTables } = require("./sources");
 
 const build = process.argv[2];
 C.checkBuild(build, "gen-upgrades.js");
@@ -71,6 +72,16 @@ const FACTION_SIDE = new Map([
 const NYI = /<NYI>|<TXT>|\bNYI\b|\[PH\]|DEPRECATED|\bUNUSED\b|<TEST>/i;
 const stats = {};
 const bump = (k, n = 1) => (stats[k] = (stats[k] || 0) + n);
+// Drop Tables' counts (CC BY-SA 4.0): an outdoor creature its players saw give the item is seen in Forever, whatever
+// ForeverDB has (k off). Its rate fills in only where no source gives a chance, over 10 or more corpses (gen-data.js's rule).
+const dt = readDropTables(path.join(SRC, "droptables"));
+function seenOnCreature(id, s) {
+  if ((s.kind !== "m" && s.kind !== "R") || !s.npc) return;
+  const m = dt.mobs.get(s.npc), drops = m && m.items.get(id);
+  if (!drops) return;
+  if (s.k) { s.k = false; bump("creatureSeenByDropTables"); }
+  if (!(s.pct > 0) && s.text && m.n >= 10) { s.pct = (100 * drops) / m.n; bump("creatureRateFromDropTables"); }
+}
 
 // ---------------------------------------------------------------- ForeverDB's quest titles and levels
 // ns.qfQuests (Forever's own: "title|level|min level|..."), ns.qqQuests (QuestieDB's: "title|level|min level|...").
@@ -741,6 +752,7 @@ const attForeverStats = { items: 0, sources: 0, zone: 0, other: 0 };
 const INV =new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 20, 21, 22, 23, 25, 26, 28]);
 const ALL_MASK = 1503; // the nine classes' bits (warrior 1 ... druid 1024): a limit that lists all of them is no limit
 const ORDER = "qVcpdmRxorw";
+const gone = C.goneItems(build); // Classic drops nobody has seen in Forever (gen-data.js GONE)
 const record = new Map();
 const instText = (map) => instName.get(map) || (inst.get(map) || [])[0] || "a dungeon";
 
@@ -811,6 +823,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     if (s.kind === "q") gqs.add(s.quest);
     bump("attForeverSource");
   }
+  for (const s of srcs) seenOnCreature(id, s);
   srcs = srcs.filter((s) => {
     if (s.kind === "q") {
       const q = quests.get(s.quest);
@@ -823,6 +836,7 @@ for (const id of [...ids].sort((a, b) => a - b)) {
       if (!s.min && q) s.min = q.min;
     }
     if (s.kind === "d" && (CLOSED_MAPS.has(s.inst) || s.closed)) return bump("closedBoss"), false;
+    if (gone.has(id) && (("dmR".includes(s.kind) && (s.k || (s.att && !s.added))) || (s.kind === "w" && s.classic))) return bump("goneFromForever"), false;
     if ((s.kind === "m" || s.kind === "R") && CLOSED_NPCS.has(s.npc)) return bump("closedCreature"), false;
     // A creature no spawn row places (a summon: Molten Core's Flamewaker Elite) is closed when the item is a closed drop.
     if ((s.kind === "m" || s.kind === "R") && s.k && (closedCreature(s.npc) || (!spawnMaps.has(s.npc) && closedDrop.has(id)))) return bump("closedCreatureSpawns"), false;
@@ -855,7 +869,9 @@ for (const id of [...ids].sort((a, b) => a - b)) {
           bump("attSameCreature");
           continue;
         }
-        srcs.push({ ...a });
+        const own = { ...a };
+        seenOnCreature(id, own);
+        srcs.push(own);
         bump("attSource");
         if (isNew && attExamples.length < 400) attExamples.push(`${id} ${it.name}: ${a.kind === "R" ? "rare " : ""}${a.text} (${a.map})`);
       }
@@ -872,11 +888,16 @@ for (const id of [...ids].sort((a, b) => a - b)) {
     .map((s, i) => ({ s, i }))
     .sort((a, b) => ORDER.indexOf(a.s.kind) - ORDER.indexOf(b.s.kind) || a.i - b.i)
     .map((e) => e.s);
-  const seen = new Set(), uniq = [];
+  const seen = new Map(), uniq = [];
   for (const s of sorted) {
     const key = s.kind + s.side + s.text;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const same = seen.get(key);
+    if (same) {
+      // One source says Classic data, the other (Data.lua, with Drop Tables' counts) saw it in Forever: the sighting wins.
+      if (same.k && !s.k) { same.k = false; if (s.pct > 0) same.pct = s.pct; bump("seenBySecondSource"); }
+      continue;
+    }
+    seen.set(key, s);
     uniq.push(s);
   }
   const keep = uniq.slice(0, 4);
@@ -941,6 +962,8 @@ out.push("-- Quest titles ForeverDB's own data lacks: QuestieDB (https://github.
 out.push("-- Names, quality, levels, slot, kind, class limit and binding: Forever's ItemSparse and Item tables (wago.tools); items the client lacks: AllTheThings (MIT, below) and cmangos classic-db (GPL-3.0).");
 out.push("-- Quest rewards ForeverDB lacks, quests' class and faction limits, vendors' factions: cmangos classic-db (GPL-3.0).");
 out.push("-- Boss drops, recipes, reputation and PvP gear: Loot Browser's own Data.lua and Tab*.lua (their headers credit their sources).");
+out.push(`-- Which outdoor creatures were seen giving an item in Forever: ${dt.credit} (data of ${dt.built}),`);
+out.push("--   CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), its imports' notices in NOTICE.txt; shared here under GPL-3.0.");
 out.push("-- AllTheThings' item export and zone files (outdoor creature drops), MIT License:");
 for (const l of mit) out.push(l ? "--   " + l : "--");
 out.push("--");
@@ -974,7 +997,7 @@ L.push(`\tcol = "Gain",`);
 L.push(`\tcolTip = "How much better this is than what you wear in the slot, for the stats you picked.",`);
 L.push(`\tsearch = "Search this slot's items",`);
 L.push(`\tnote = "Gear that fits your class, scored on the stats you pick.",`);
-L.push(`\tcredits = { "Gear lists, class rules and quests: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term; QuestieDB (GPL-3.0).", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks. Outdoor creature drops: AllTheThings (MIT).", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
+L.push(`\tcredits = { "Gear lists, class rules and quests: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term; QuestieDB (GPL-3.0).", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks. Outdoor creature drops: AllTheThings (MIT); seen in Forever by Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables (CC BY-SA 4.0).", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
 L.push("\tprof = {");
 for (const c of CLASSES) L.push(`\t\t${c} = { a = ${C.luaString(prof[c].a)}, w = ${C.luaString(prof[c].w)}, dw = ${prof[c].dw} },`);
 L.push("\t},");

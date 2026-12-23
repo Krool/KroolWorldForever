@@ -3,8 +3,8 @@
 -- (/kwloot, the hub card) and the hub's search: an item, a boss or a dungeon by name.
 --
 -- Data.lua is generated (tools/lootbrowser-data/gen-data.js): the instances Forever's dungeon finder
--- lists and the dungeons it added, with Classic's bosses, loot and chances, joined with what ForeverDB.net's
--- players recorded in Forever (measured chances) and AllTheThings' Forever database. Data.lua's header
+-- lists and the dungeons it added, with Classic's bosses, loot and chances, joined with what ForeverDB.net's and
+-- Forever Drop Tables' players recorded in Forever (measured chances) and AllTheThings' Forever database. Data.lua's header
 -- documents the loot string and its flags. Read only: nothing here loots, buys or changes anything.
 
 local _, root = ...
@@ -120,6 +120,7 @@ ns.CREDITS = {
 	"Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0. Changed: joined with other sources.",
 	"AllTheThings (MIT License): the dungeons and items Forever added.",
 	"Classic drops: CMaNGOS classic-db (GPL-3.0).",
+	"Drop counts: Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables (CC BY-SA 4.0). Changed: made into chances, used where they rest on more kills.",
 	"Boss immunities: VMaNGOS (GPL-2.0-or-later).",
 }
 ns.EXTRAS = "Rare Extras" -- the header over drops under 1%

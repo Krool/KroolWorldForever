@@ -133,24 +133,30 @@ for (const [into, from] of [[range, pools], [roughRange, rough]]) {
 const att = S.readAttWorld(path.join(SRC, "att")); // item -> added in Forever (stamped)
 const allOver = S.readAttAllOver(path.join(SRC, "att"), items); // ATT: these drop all over Azeroth (Sealed Writs; the crates are uncommon)
 
-// ---------------------------------------------------------------- ForeverDB: Forever's items seen in several instances
+// ---------------------------------------------------------------- Forever's items players saw in several instances
+// ForeverDB's sightings and Drop Tables' (sources.js seenInstances, as gen-data.js reads them).
 // classic-db items are left out: ForeverDB credits bosses with what creatures and objects nearby give.
 const fdb = S.readForeverDB(path.join(SRC, "foreverdb"));
-const placed = S.attPlaced(S.readAtt(path.join(SRC, "att")));
-const wide = new Map(); // item -> Set(map) where ForeverDB saw it
-for (const [id, maps] of S.fdbSeenIn(fdb)) if (maps.size >= S.SEEN_WIDE && !placed.has(id) && !classic.has(id) && items.get(id)) wide.set(id, maps);
+const dt = S.readDropTables(path.join(SRC, "droptables"));
+const attInst = S.readAtt(path.join(SRC, "att"));
+const placed = S.attPlaced(attInst);
+const wide = new Map(); // item -> Set(map) where players saw it
+for (const [id, maps] of S.seenInstances(fdb, dt, attInst)) if (maps.size >= S.SEEN_WIDE && !placed.has(id) && !classic.has(id) && items.get(id)) wide.set(id, maps);
 const seenIn = (maps) => {
-	const raids = [...maps].filter((m) => fdb.insts.get(m).kind === "raid").length;
+	const raids = [...maps].filter((m) => (fdb.insts.get(m) || {}).kind === "raid").length;
 	return raids ? `${maps.size} dungeons and raids` : `${maps.size} dungeons`;
 };
 
 // ---------------------------------------------------------------- what is listed
 const quality = (id) => (items.get(id) || {}).quality;
 const listed = new Map(); // item -> { forever, att, pool, allOver }
+const gone = C.goneItems(build); // Classic drops nobody has seen in Forever (gen-data.js GONE)
+let goneLeft = 0;
 // Rare and epic items; recipes (class 9) from uncommon up.
 const add = (id, how) => {
 	if (!items.get(id)) throw new Error("item " + id + " is not in Forever's Item table");
 	if (!(quality(id) >= 3 || (quality(id) === 2 && items.get(id).cls === 9))) return;
+	if (gone.has(id)) { if (how === "pool") goneLeft++; return; }
 	const e = listed.get(id) || { forever: false, att: false, pool: false, allOver: false, wide: false };
 	e[how] = true;
 	listed.set(id, e);
@@ -210,7 +216,7 @@ for (const [id, e] of [...listed].sort((a, b) => a[0] - b[0])) {
 	else if (e.allOver) lines.push("Drops from creatures all over Azeroth.");
 	else if (e.att) lines.push("On AllTheThings' world drop list. Creature levels are not in the data.");
 	else lines.push("Creature levels are not in the data.");
-	if (e.wide) lines.push(`ForeverDB saw it drop in ${seenIn(wide.get(id))}.`);
+	if (e.wide) lines.push(`Players saw it drop in ${seenIn(wide.get(id))}.`);
 	if (e.forever) lines.push("Added in Forever.");
 	if (it.cls === 9 && inf.skill > 0 && PROFESSION[it.sub]) lines.push(`Needs ${PROFESSION[it.sub]} ${inf.skill}.`);
 	tips.set(id, lines.join("\n"));
@@ -433,7 +439,7 @@ if (fl.length) groups.push({ name: "Added In Forever", right: String(fl.reduce((
 if (zl.length) groups.push({ name: "Added To Zones", right: String(zoneTotal), tip: "What Forever added to each zone: rares' new drops, quest rewards and trades, from AllTheThings' zone lists. Rare and epic items and recipes only. Hover one for where it comes from.", lists: zl });
 if (dl.length) groups.push({ name: "Added To Dungeons", right: String(otherTotal("d:")), tip: "What Forever added to each dungeon that no boss list has: quest rewards above all, from AllTheThings' dungeon lists. Rare and epic items and recipes only. The bosses' drops are on the Dungeons tab. Hover one for where it comes from.", lists: dl });
 if (el.length) groups.push({ name: "Added Elsewhere", right: String(otherTotal("e:")), tip: "What Forever added outside the zones and dungeons: the Undermine Trader, library books, holidays, battlegrounds and more, from AllTheThings' lists. Rare and epic items and recipes only, none another tab lists. Hover one for where it comes from.", lists: el });
-if (wl.length) groups.push({ name: "Seen In Several Dungeons", right: String(wl.reduce((s, l) => s + l.n, 0)), tip: "Items Forever added that ForeverDB saw drop in 3 or more dungeons, and that AllTheThings puts on no boss: world drops, not boss drops. Hover one for the count.", lists: wl });
+if (wl.length) groups.push({ name: "Seen In Several Dungeons", right: String(wl.reduce((s, l) => s + l.n, 0)), tip: "Items Forever added that players saw drop in 3 or more dungeons, and that AllTheThings puts on no boss: world drops, not boss drops. Hover one for the count.", lists: wl });
 if (!groups.some((g) => g.lists && g.name.startsWith("Level"))) throw new Error("no gear band");
 
 // ---------------------------------------------------------------- the file
@@ -442,16 +448,18 @@ const L = [];
 L.push(`-- Loot Browser's World Drops tab: GENERATED by tools/lootbrowser-data/gen-world.js ${build} - do not edit by hand.`);
 L.push(fdb.line);
 L.push("-- Data from ForeverDB.net (https://foreverdb.net): the Forever items its players saw drop in 3 or more dungeons (GPL-3.0 with an attribution term, NOTICE.txt).");
+L.push(`-- Which dungeons they dropped in, too: ${dt.credit} (data of ${dt.built}), CC BY-SA 4.0`);
+L.push("--   (https://creativecommons.org/licenses/by-sa/4.0/), its imports' notices in NOTICE.txt; shared here under GPL-3.0.");
 L.push("-- World drop pools, creature levels and classic items: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.");
 L.push("-- Item names, quality, kinds and levels: Forever's ItemSparse and Item tables (wago.tools).");
 L.push("-- The world drop list and what Forever added: AllTheThings' Forever database (MIT License):");
 for (const l of mit) L.push(l ? "--   " + l : "--");
 L.push("--");
 L.push("-- Shape: Catalog.lua's contract. Each group is a level band of rare and epic gear (then recipes from uncommon up, cards,");
-L.push("-- what Forever added, what it added to each zone (AllTheThings' zone files), and what ForeverDB saw in several dungeons);");
+L.push("-- what Forever added, what it added to each zone (AllTheThings' zone files), and what players saw in several dungeons);");
 L.push("-- each list a kind of item. An item is \"id:col[:a|h]\": the column is the level you must be (a recipe: its skill).");
 L.push("-- tips[id] holds the creature levels that drop it (\"about\" for the recipe pools' rough levels) and \"Added in Forever.\"");
-L.push("-- where it applies, how many dungeons ForeverDB saw it in, and for a zone's item what gives it there (a rare, a quest,");
+L.push("-- where it applies, how many dungeons players saw it in, and for a zone's item what gives it there (a rare, a quest,");
 L.push("-- a trade: AllTheThings' text). Uncommon items are left out, recipes excepted.");
 L.push("");
 L.push("local _, root = ...");
@@ -471,6 +479,7 @@ L.push("\tcredits = {");
 L.push('\t\t"World drop pools and creature levels: CMaNGOS classic-db (GPL-3.0).",');
 L.push('\t\t"World drop list, the items Forever added and what it added to each zone: AllTheThings (MIT License).",');
 L.push('\t\t"Data from ForeverDB.net (https://foreverdb.net): the Forever items its players saw drop in several dungeons.",');
+L.push('\t\t"The same from Forever Drop Tables contributors (https://github.com/valcheffnet/DropTables), CC BY-SA 4.0.",');
 L.push("\t},");
 L.push("\tgroups = {");
 for (const g of groups) {
@@ -493,6 +502,7 @@ L.push("}");
 fs.writeFileSync(OUT, L.join("\n") + "\n");
 
 console.log(`${OUT}: ${(fs.statSync(OUT).size / 1024).toFixed(1)} KB`);
+console.log(`${goneLeft} left out: nobody has seen them in Forever`);
 console.log(`${listed.size} items: ${stats.gear} gear in ${groups.filter((g) => g.name && g.name.startsWith("Level")).length} bands, ${stats.recipes} recipes, ${stats.other} other; ${stats.pool} from classic-db's pools, ${stats.attOnly} only on ATT's list; ${stats.forever} added in Forever; ${stats.wide} seen in 3+ instances by ForeverDB (${stats.wideOnly} on no other list)`);
 console.log(`pools: ${pools.size} blue and purple (${green} uncommon or lower left out), ${range.size} items; ${creaturesUsing} creatures use them; ${poolsOutsideNames} pools have creatures more than 3 levels outside the name's range`);
 console.log(`recipe and book pools: ${rough.size}, ${roughRange.size} items; ATT's list: ${att.size} items; Forever ids 250000+ with no ATT stamp: ${unstamped}; drops all over Azeroth: ${allOver.size}`);

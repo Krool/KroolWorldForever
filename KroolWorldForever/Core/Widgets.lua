@@ -56,8 +56,9 @@ end
 
 -- Inline art for chat and tooltip text: "|T...|t" for a file or file id, "|A...|a" for an atlas.
 -- size 0 follows the font. An Interface\Icons file has its border trimmed; raw = true shows any
--- other texture (a raid marker) whole. Returns "" for nothing. An icon taller than its font sits low beside
--- its letters (Supplies Check's card, 0.59.1 to 0.65.1): beside small text, use 0.
+-- other texture (a raid marker) whole. Returns "" for nothing. For chat, tooltips and still windows only: on a frame
+-- that slides (a Translation: a card, a toast) it sat out of line with its words at every size, so give the icon a
+-- texture of its own there (Supplies Check's card, 0.69.0).
 function UI.InlineIcon(file, size, raw)
 	if file == nil or file == "" then
 		return ""

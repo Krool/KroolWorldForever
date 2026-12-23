@@ -260,6 +260,9 @@ The 2026-12-08 check was for an AtlasLoot fork (`C:\Users\junk7\KroolWorld\Atlas
 GPLv2-only: it cannot take GPL-3.0 or CC BY-SA data). The owner then chose to build Loot Browser
 into this addon instead and relicensed it GPL-3.0 (2026-12-08, shipped in 0.41.1).
 
+Since 0.69.0 Loot Browser uses Drop Tables' counts and EG Link's `loot.json` (docs/features/lootbrowser.md, "Drop
+Tables, and drops that are gone"). Kill Value still uses neither.
+
 **Usable (licenses checked on GitHub 2026-12-08):**
 - **EG Link output** (github.com/JIVESCORP/eg-link-output-wowf, **CC BY 4.0**, committed daily):
   plain JSON per build. `loot.json` has about 2,500 creatures, 467 objects, 57 containers and 209

@@ -928,20 +928,31 @@ local function Fade(ag, from, to, duration, order)
 	return nil
 end
 
--- Rises into view, holds, fades; a shorter fade after the mouse leaves it.
+-- Rises into view, holds, fades; a shorter fade after the mouse leaves it. It starts RISE pixels low (unseen) and
+-- ends where the player put it, so a mouse over it, which stops the animation, no longer drops it by the rise (0.69.0).
+local RISE = 10
+local function Slide(ag, y, duration, order)
+	local ok, a = pcall(ag.CreateAnimation, ag, "Translation")
+	if ok and type(a) == "table" then
+		a:SetOffset(0, y)
+		a:SetDuration(duration)
+		a:SetOrder(order)
+		return a
+	end
+	return nil
+end
+
 local function BuildAnimations(f)
 	local life = Group(f)
 	if life then
 		Fade(life, 0, 0, ns.FADE_IN_AFTER, 1)
+		local low = Slide(life, -RISE, ns.FADE_IN_AFTER, 1)
 		local fadeIn = Fade(life, 0, 1, 0.4, 2)
 		if fadeIn then
 			fadeIn:SetSmoothing("OUT")
 		end
-		local ok, rise = pcall(life.CreateAnimation, life, "Translation")
-		if ok and type(rise) == "table" then
-			rise:SetOffset(0, 10)
-			rise:SetDuration(0.4)
-			rise:SetOrder(2)
+		local rise = low and Slide(life, RISE, 0.4, 2)
+		if rise then
 			rise:SetSmoothing("OUT")
 		end
 		Fade(life, 1, 1, ns.HOLD, 3)
@@ -997,9 +1008,9 @@ local function Card()
 	f.pulse = UI.Pulse(f.glow, 0.1, 0.55, 1.4)
 	f.title = UI.Text(f, "GameFontNormal")
 	f.title:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -2)
-	f.line = UI.Text(f, "GameFontHighlightSmall")
-	f.line:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 10, 3)
-	f.line:SetWordWrap(false)
+	f.cells = {} -- the entries under the title: { icon, text } each (ns.LayEntries)
+	f.more = UI.Text(f, "GameFontHighlightSmall")
+	f.more:SetWordWrap(false)
 	BuildAnimations(f)
 	f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	f:SetScript("OnClick", function(_, button)
@@ -1053,22 +1064,74 @@ local function Card()
 	return f
 end
 
--- The card's one line: up to SHOWN entries with their icons, then "and N more".
-function ns.CardLine(entries)
-	local UI, parts = root.UI, {}
+-- An entry's icon is a texture of its own, its words centered beside it. Until 0.68.2 the icon was written into the
+-- text (|T...|t) and sat low at every size (owner: "the smaller icon is too low", 2026-12-20; "off center and it bugs
+-- me", 12-21; "why is this icon so hard to line up with the text?", 12-22). It sat about 10 pixels low, the height the
+-- card rises (BuildAnimations): the client looks to move the words of a rising frame and leave an icon inside them behind.
+local CELL_ICON, CELL_GAP, CELL_PAD, CARD_MAX = 14, 4, 12, 560
+local CELLS_AT = 58 -- where the entries start: the card's icon (12 + 36) and the gap after it
+
+local function Cell(f, i)
+	local c = f.cells[i]
+	if not c then
+		c = { icon = f:CreateTexture(nil, "ARTWORK"), text = root.UI.Text(f, "GameFontHighlightSmall") }
+		c.icon:SetSize(CELL_ICON, CELL_ICON)
+		c.text:SetPoint("LEFT", c.icon, "RIGHT", CELL_GAP, 0)
+		c.text:SetWordWrap(false)
+		if i == 1 then
+			c.icon:SetPoint("BOTTOMLEFT", f.icon, "BOTTOMRIGHT", 10, 2)
+		else
+			c.icon:SetPoint("LEFT", f.cells[i - 1].text, "RIGHT", CELL_PAD, 0)
+		end
+		f.cells[i] = c
+	end
+	return c
+end
+
+local function Width(fs)
+	local w = fs.GetStringWidth and fs:GetStringWidth()
+	return type(w) == "number" and w or 0
+end
+
+-- Lays up to SHOWN entries on the card, as many as fit CARD_MAX (one at least, cut short if it must be), then "and N
+-- more". Returns the width they take.
+function ns.LayEntries(f, entries)
+	local room, used, shown = CARD_MAX - CELLS_AT - CELL_PAD, 0, 0
 	for i = 1, math.min(#entries, ns.SHOWN) do
-		local e = entries[i]
-		-- The font's own height (0.65.2). A 14-pixel icon beside GameFontHighlightSmall sat below its words
-		-- (owner, 2026-12-20: "the smaller icon is too low"); raised 2 pixels it still sat about 10 below
-		-- (2026-12-21: "this smaller repair icon is off center and it bugs me"). Size 0 follows the font, as
-		-- the card's tooltip and Kill Value's immunity line do.
-		parts[#parts + 1] = UI.InlineIcon(e.icon, 0) .. " " .. e.text
+		local e, c = entries[i], Cell(f, i)
+		root.UI.SetIcon(c.icon, e.icon)
+		c.text:SetWidth(0)
+		c.text:SetText(e.text)
+		local w = Width(c.text)
+		if i == 1 and w > room - CELL_ICON - CELL_GAP then
+			w = room - CELL_ICON - CELL_GAP
+			c.text:SetWidth(w)
+		end
+		local take = (i > 1 and CELL_PAD or 0) + CELL_ICON + CELL_GAP + w
+		-- What is not on the card yet needs room for "and N more" too.
+		local rest = 0
+		if i < #entries then
+			f.more:SetText("and " .. (#entries - i) .. " more")
+			rest = CELL_PAD + Width(f.more)
+		end
+		if i > 1 and used + take + rest > room then
+			break
+		end
+		used, shown = used + take, i
 	end
-	local line = table.concat(parts, "   ")
-	if #entries > ns.SHOWN then
-		line = line .. "   " .. GREY .. "and " .. (#entries - ns.SHOWN) .. " more|r"
+	for i, c in ipairs(f.cells) do
+		c.icon:SetShown(i <= shown)
+		c.text:SetShown(i <= shown)
 	end
-	return line
+	local left = #entries - shown
+	f.more:SetShown(left > 0)
+	if left > 0 then
+		f.more:SetText(GREY .. "and " .. left .. " more|r")
+		f.more:ClearAllPoints()
+		f.more:SetPoint("LEFT", f.cells[shown].text, "RIGHT", CELL_PAD, 0)
+		used = used + CELL_PAD + Width(f.more)
+	end
+	return used
 end
 
 local SOUND = { chime = "chime", page = "page" }
@@ -1077,16 +1140,13 @@ local SOUND = { chime = "chime", page = "page" }
 function ns.ShowCard(title, entries)
 	local f = Card()
 	f.title:SetText(title)
-	f.line:SetText(ns.CardLine(entries))
+	local w = ns.LayEntries(f, entries)
 	f.all = {}
 	for _, e in ipairs(entries) do
 		f.all[#f.all + 1] = root.UI.InlineIcon(e.icon, 0) .. " " .. e.text
 	end
 	root.UI.SetIcon(f.icon, entries[1] and entries[1].icon or ns.ICON)
-	local w = f.line.GetStringWidth and f.line:GetStringWidth()
-	if type(w) == "number" and w > 0 then
-		f:SetWidth(math.min(math.max(w + 70, 260), 560))
-	end
+	f:SetWidth(math.min(math.max(CELLS_AT + w + CELL_PAD, 260), CARD_MAX))
 	Stop(f.linger)
 	f:Show()
 	if f.life then

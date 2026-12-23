@@ -141,3 +141,8 @@ the window with.
 - Not seen yet: the leaving-town card, the quiet hearth, and a vendor card; the ammo line (0.56.0); pet food,
   poisons, bandages and repairs (0.57.0); the pet's level rule in Forever, a row tooltip's lines through a
   redraw, Shift-click links and the worn pieces' links (0.58.0).
+- The card's small icons sat about 10 pixels low through three tries at their size (owner, 2026-12-20 to 12-22). The
+  card rises 10 pixels as it appears; an icon written into its text (`|T...|t`) looks to stay behind while the words
+  rise. That cause is worked out from the offset and the screenshots, not proved in the client. Since 0.69.0 each
+  icon is a texture of its own, centered on its words (`ns.LayEntries`), and the card starts low and rises into its place, so a
+  mouse over it no longer drops it. Not seen in game yet. Use `UI.InlineIcon` only in chat, tooltips and still windows.

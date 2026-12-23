@@ -19,7 +19,7 @@ Data file: `Features/LootBrowser/TabWorld.lua`, generated, about 93 KB.
   creatures of levels 53 to 61." (a gear pool's creature levels), "Dropped by creatures of about level 26." (a recipe
   pool, whose levels are rough) or "of level 52 and up" (a book pool), "Drops from creatures all over Azeroth." (the
   Sealed Writs, from ATT), or "On AllTheThings' world drop list. Creature levels are not in the data." when classic-db
-  has no pool for it; "ForeverDB saw it drop in 5 dungeons." for the items in Seen In Several Dungeons; "Added in
+  has no pool for it; "Players saw it drop in 5 dungeons." (ForeverDB's and, since 0.69.0, Drop Tables' sightings) for the items in Seen In Several Dungeons; "Added in
   Forever." for Forever's; "Needs Blacksmithing 250." for a recipe. Faction flags `a`/`h`
   come from the item's race limits.
 

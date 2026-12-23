@@ -16,8 +16,8 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 ## Description
 
 - `/kwloot` opens a window: every dungeon and raid on the left, by level; the chosen one's bosses in order, then its rares, its trash and its zone drops; and on the right what each drops, best first, with the chance per kill.
-- Chances are measured in Forever where ForeverDB.net's players recorded 10 or more looted kills of that boss, marked with a green star. Elsewhere the chance is Classic's, which Forever may have changed. An item Forever added to a classic boss says so.
-- Forever's nine new dungeons have their own lists. For five of them no drop chances are known yet.
+- Chances are measured in Forever where ForeverDB.net's or Drop Tables' players recorded 10 or more looted kills of that boss, marked with a green star. Elsewhere the chance is Classic's, which Forever may have changed. An item Forever added to a classic boss says so.
+- Forever's nine new dungeons have their own lists. A drop players have not counted often enough yet shows a ? for its chance.
 - Raids Forever has not opened yet sit last, under Not Open Yet, and say so.
 - Hover a boss or rare for what it is immune to: stun, fear, taunt, bleed, poison, a school and more, each with the icon of a spell it stops. Every one is listed, since a group fights it. From Classic's creature data, so Forever may differ.
 - Hover an item for its tooltip. Shift-click links it in chat, Ctrl-click tries it on. A check mark shows an item you already have.
@@ -39,7 +39,7 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 
 Settings: Esc > Options > AddOns > KW Loot Browser.
 
-Data from [ForeverDB.net](https://foreverdb.net): the drops its players recorded in WoW Forever and their measured chances, vendors, item sets and recipe sources. Data from [Efficient Games](https://efficient.games) (EG Link), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), joined with the other sources. Bosses, trash and Classic's chances from [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0). The dungeons and items Forever added from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT). What bosses are immune to from [VMaNGOS](https://github.com/vmangos/core) (GPL-2.0-or-later). Some quest titles from [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0).
+Data from [ForeverDB.net](https://foreverdb.net): the drops its players recorded in WoW Forever and their measured chances, vendors, item sets and recipe sources. Data from [Efficient Games](https://efficient.games) (EG Link), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), joined with the other sources. Drop counts from [Forever Drop Tables contributors](https://github.com/valcheffnet/DropTables), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), made into chances and used where they rest on more kills. Bosses, trash and Classic's chances from [cmangos classic-db](https://github.com/cmangos/classic-db) (GPL-3.0). The dungeons and items Forever added from [AllTheThings](https://github.com/ATTWoWAddon/AllTheThings) (MIT). What bosses are immune to from [VMaNGOS](https://github.com/vmangos/core) (GPL-2.0-or-later). Some quest titles from [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0).
 
 Part of [Krool World Forever](https://www.curseforge.com/wow/addons/krool-world-ui), the bundle with every KW addon in one. Its page links each of them. Install one or the other: next to the bundle, this copy switches itself off.
 

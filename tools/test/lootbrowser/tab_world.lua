@@ -122,12 +122,12 @@ do
 	-- A classic world drop is not marked as added.
 	check("world: Destiny is not marked Added in Forever", table.concat(ns.CatalogTips("world", 647), " "):find("Added in Forever", 1, true), nil)
 
-	-- Forever items ForeverDB saw in 3 or more dungeons that ATT puts on no boss: world drops (Data.lua flags them w).
+	-- Forever items players saw in 3 or more dungeons that ATT puts on no boss: world drops (Data.lua flags them w).
 	local wide = Find("Seen In Several Dungeons", "Tailoring Recipes")
 	check("world: Seen In Several Dungeons has Tailoring Recipes", type(wide), "table")
 	check("world: Pattern: Filigreed Flame Leggings is in it", wide and Entry(wide, 253942) ~= nil, true)
-	check("world: its tip gives ForeverDB's dungeon count", table.concat(ns.CatalogTips("world", 253942), " "):find("ForeverDB saw it drop in 5 dungeons.", 1, true) ~= nil, true)
-	check("world: credits name ForeverDB", credits:find("ForeverDB", 1, true) ~= nil, true)
+	check("world: its tip gives the dungeon count", table.concat(ns.CatalogTips("world", 253942), " "):find("Players saw it drop in %d+ dungeons%.") ~= nil, true)
+	check("world: credits name ForeverDB and Drop Tables", credits:find("ForeverDB", 1, true) ~= nil and credits:find("Forever Drop Tables contributors", 1, true) ~= nil, true)
 
 	-- What Forever added to the zones, from ATT's zone files (owner, 2026-12-20: "i dont see malignant root anywhere").
 	local wet = Find("Added To Zones", "Wetlands")

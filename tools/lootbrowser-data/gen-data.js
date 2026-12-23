@@ -15,11 +15,15 @@
 //   and Raids.lua (Forever's raids), and AllTheThings' Forever database (MIT: items added on classic bosses and
 //   trash, the loot of the 9 dungeons Forever added, its world drop list), names of those dungeons' bosses from
 //   EG Link (CC BY 4.0).
+// - Drop Tables' shared.json (CC BY-SA 4.0): drop counts per creature. It gives an item's chance where it watched clearly
+//   more looted kills than ForeverDB (sources.js joinRows).
+// - What Forever dropped: an item of Classic's nobody has seen in Forever, over enough corpses that Classic's chance would
+//   have shown it, is left out (GONE below; VMaNGOS says in which patch an item first appeared).
 // - Content Forever has not opened (common.js CLOSED_MAPS): those raids are written with closed = true.
 // - Item names and quality: Forever's own ItemSparse and Item tables (wago.tools, cached in
 //   tools/killvalue-data/cache/<build>). An item Forever's client does not have is left out.
 //
-// The downloads in tools/lootbrowser-data/cache/ (foreverdb/, att/, eglink/) are untrusted text: sources.js
+// The downloads in tools/lootbrowser-data/cache/ (foreverdb/, att/, eglink/, eglink-loot/, droptables/) are untrusted text: sources.js
 // and luatext.js parse them and never execute them.
 "use strict";
 const fs = require("fs");
@@ -332,17 +336,20 @@ const WINGS = {
 for (const id of [34, 36, 38, 32, 44]) {
   if (lfg.get(id - 1) !== WINGS[id]) console.warn(`wing ${id}: Forever's LFGDungeons ${id - 1} is "${lfg.get(id - 1)}", not "${WINGS[id]}"`);
 }
-const FOREVER_NEW = [2959, 2999, 2998, 3065, 2994, 2974, 2970, 3039, 3001]; // the 9 dungeons Forever added (ATT's instance root = map id)
+const FOREVER_NEW = S.FOREVER_NEW;
 
 // ---------------------------------------------------------------- the outside sources
 const fdb = S.readForeverDB(path.join(SRC, "foreverdb"));
 const helper = S.readHelper(path.join(SRC, "foreverdb"));
 const raids = S.readRaids(path.join(SRC, "foreverdb"));
 const eg = S.readEncounters(path.join(SRC, "eglink"));
+const dt = S.readDropTables(path.join(SRC, "droptables"));
+const egLoot = S.readEgLoot(path.join(SRC, "eglink-loot"));
 const att = S.readAtt(path.join(SRC, "att"));
 const attWorld = S.readAttWorld(path.join(SRC, "att")); // item -> added in Forever: ATT's world drop list
 const allOver = S.readAttAllOver(path.join(SRC, "att"), items); // Waylaid Crates and Sealed Writs: ATT says they drop all over Azeroth
 console.log(`ForeverDB ${fdb.build}, ${fdb.insts.size} instances, ${raids.length} raids; EG Link ${eg.size} encounters; ATT ${att.size} instances, ${attWorld.size} world drops, ${allOver.size} drops all over Azeroth`);
+console.log(`Drop Tables of ${dt.built}: ${dt.submissions} submissions, ${dt.mobs.size} creatures; EG Link loot ${egLoot.mobs.size} creatures`);
 // classic-db's own items: ForeverDB never adds one of these to a boss (see the ForeverDB pass below).
 const classicItem = new Set();
 {
@@ -508,20 +515,24 @@ function setChances(e, chances) {
 }
 // Whether a measured rate would mislead: ForeverDB counts every looted kill, but an item that starts a quest
 // drops only for those who have not done it (one at a time), and a quest item only for those on the quest.
+const take = (it, r) => { it.p = r.pct / 100; it.kills = r.kills; it.from = r.from; }; // a measured rate
 const forNeed = (id, it) => it.flags.has("q") || (items.get(id) || {}).startQuest > 0;
 const FLOOR = 0.0005; // 0.05%: the lists leave out anything rarer (Zone Drops excepted)
-// ForeverDB's rate for an item stands only on 10+ looted kills of its own row (not the boss's best-watched row): under
-// that, the item is marked seen and keeps Classic's chance, and an item ForeverDB alone puts on a creature is left out.
-const MIN_KILLS = 10;
+const MIN_KILLS = S.MIN_KILLS;
 const measured = (r) => !!r && r.kills >= MIN_KILLS && r.pct > 0;
+// A quest item (class 12, or one that binds as a quest item): Drop Tables never records one.
+const BONDING = C.col(items.sparseHead, "Bonding");
+const isQuestItem = (id) => { const it = items.get(id); return !!it && (it.cls === QUEST || (!!it.sparse && +it.sparse[BONDING] === 4)); };
+// What Forever's players saw a creature drop: ForeverDB's record of it (or none) and Drop Tables' for its creature ids.
+const liveRows = (rec, npcs) => S.joinRows(rec ? rec.rows : [], npcs.map((n) => dt.mobs.get(n)).filter(Boolean), isQuestItem);
 const isRecipe = (id) => (items.get(id) || {}).cls === RECIPE;
 // A world drop (w): an item ATT says drops all over Azeroth (Waylaid Crates, Sealed Writs), or one under 1% that is no
 // recipe and that creatures outside the dungeons and raids drop (classic-db) or that is on ATT's world drop list.
 const worldTag = (id, it, world) => allOver.has(id) || (!isRecipe(id) && it.p !== null && it.p < 0.01 && !it.fac && (world.has(id) || attWorld.has(id)));
-// Owner's call (2026-12-09): a Forever item ATT places in no instance that ForeverDB saw in 3 or more instances is a
+// Owner's call (2026-12-09): a Forever item ATT places in no instance that players saw in 3 or more instances is a
 // world drop too, whatever its rate (the Scroll of Imbue drops, Forever's Plans and Patterns). gen-world.js lists them.
-const fdbSeen = S.fdbSeenIn(fdb);
-const seenWide = (id) => !attKnown.has(id) && (fdbSeen.get(id) || new Set()).size >= S.SEEN_WIDE;
+const seenInst = S.seenInstances(fdb, dt, att);
+const seenWide = (id) => !attKnown.has(id) && (seenInst.get(id) || new Set()).size >= S.SEEN_WIDE;
 const wideItems = new Set();
 // ForeverDB's row for an item the other sources do not put on this creature: what to list, or a reason to leave it out.
 //   A classic-db item: never (ForeverDB credits a boss with what creatures, objects and disenchants nearby give, and
@@ -537,7 +548,7 @@ function fdbAddition(r, attHere) {
     if ((items.get(r.item) || {}).cls === TRADE && !attWorld.has(r.item) && !allOver.has(r.item)) return "gather";
   }
   const it = { p: null, fac: "", flags: new Set(), kills: 0 };
-  if (measured(r) && !forNeed(r.item, it)) { it.p = r.pct / 100; it.kills = r.kills; } else it.flags.add("s");
+  if (measured(r) && !forNeed(r.item, it)) take(it, r); else it.flags.add("s");
   return it;
 }
 const fdbStats = { classic: 0, elsewhere: 0, few: 0, gather: 0, kept: 0, keptAtt: 0, keptAlone: 0, keptWorld: 0, keptWide: 0 };
@@ -590,7 +601,7 @@ for (const a of att.values()) {
 
 // ---------------------------------------------------------------- the classic instances
 const out = [];
-const stats = { entries: 0, skippedEmpty: 0, fdbMeasured: 0, fdbSeen: 0, attAdded: 0, attTrash: 0, attLost: [], world: 0, zone: 0, hand: 0 };
+const stats = { entries: 0, skippedEmpty: 0, fdbMeasured: 0, fdbSeen: 0, less: 0, trashSeen: 0, attAdded: 0, attTrash: 0, attLost: [], world: 0, zone: 0, hand: 0 };
 const nameOf = (id) => {
   const t = tpl.get(id);
   if (!t) throw new Error("hand table: creature " + id + " is not in classic-db");
@@ -714,19 +725,20 @@ function classicInstance(inst) {
   }
   for (const item of [...trash.items.keys()]) if (world.has(item) || zoneItems.has(item)) trash.items.delete(item);
 
-  // What Forever changed: ForeverDB's drops players recorded, on the bosses it names by creature id.
+  // What Forever changed: the drops ForeverDB's and Drop Tables' players recorded, by creature id. Where the source with more
+  // kills never saw an item the other did (r.less), Classic's chance stays: a drop or two in the smaller count reads high.
+  // So does a sure drop of Classic's that Drop Tables saw as often as its windows would show one.
   const fi = fdb.insts.get(inst.map);
   for (const e of list) {
     if (!e.npc) continue; // a chest
-    const rec = fi && fi.bosses.find((b) => b.npc === e.npc);
-    if (!rec) continue;
-    const rowsF = rec.rows.filter((r) => r.src === "f");
+    const rowsF = liveRows(fi && fi.bosses.find((b) => b.npc === e.npc), [e.npc]);
     const byItem = new Map(rowsF.map((r) => [r.item, r]));
     for (const [item, it] of e.items) {
       const r = byItem.get(item);
       if (!r) continue;
-      if (measured(r) && !forNeed(item, it)) { it.p = r.pct / 100; it.kills = r.kills; stats.fdbMeasured++; }
-      else { it.flags.add("s"); stats.fdbSeen++; }
+      const sure = r.from === "d" && it.p >= 0.95 && S.couldBeSure(r.seen, r.kills);
+      if (measured(r) && !r.less && !sure && !forNeed(item, it)) { take(it, r); stats.fdbMeasured++; }
+      else { it.flags.add("s"); stats.fdbSeen++; if (measured(r) && r.less) stats.less++; }
     }
     const here = attOn.get(e.npc) || new Set();
     for (const r of rowsF) {
@@ -773,7 +785,7 @@ for (const [id, a] of att) {
 }
 const fdbRow = (map, npc, item) => {
   const rec = (fdb.insts.get(map) || { bosses: [] }).bosses.find((b) => b.npc === npc);
-  return rec && rec.rows.find((x) => x.src === "f" && x.item === item);
+  return liveRows(rec, [npc]).find((x) => x.item === item);
 };
 // The classic instance an ATT instance file is about: the one where any of ATT's bosses or rares has an entry.
 const resultOfAtt = (a) => {
@@ -782,7 +794,7 @@ const resultOfAtt = (a) => {
 };
 const toTrash = (r, item, row) => { // an ATT addition the instance's ordinary creatures drop: its Trash list, flagged n
   const it = { p: null, fac: "", flags: new Set(["n"]), kills: 0 };
-  if (measured(row) && !forNeed(item, it)) { it.p = row.pct / 100; it.kills = row.kills; } else if (row) it.flags.add("s");
+  if (measured(row) && !forNeed(item, it)) take(it, row); else if (row) it.flags.add("s");
   r.trash.items.set(item, it);
   stats.attTrash++;
 };
@@ -805,7 +817,7 @@ for (const add of attAdds) {
   if (!it) {
     const row = fdbRow(r.inst.map, e.npc, add.item);
     it = { p: null, fac: "", flags: new Set(), kills: 0 };
-    if (measured(row) && !forNeed(add.item, it)) { it.p = row.pct / 100; it.kills = row.kills; } else if (row) it.flags.add("s");
+    if (measured(row) && !forNeed(add.item, it)) take(it, row); else if (row) it.flags.add("s");
     e.items.set(add.item, it);
   }
   it.flags.add("n");
@@ -826,6 +838,78 @@ for (const [id, a] of att) {
   }
 }
 
+// The Trash and Zone Drops lists keep Classic's chances (no one creature is theirs to measure), but say when a player saw
+// the item drop in that instance: from any creature ForeverDB lists there, or any Drop Tables counts that spawns there.
+for (const r of results) {
+  const fi = fdb.insts.get(r.inst.map);
+  const seen = new Set();
+  if (fi) for (const b of [...fi.bosses, { rows: fi.trash }]) for (const x of b.rows) if (x.src === "f") seen.add(x.item);
+  for (const c of inMap.get(r.inst.map) || []) for (const item of (dt.mobs.get(c) || { items: new Map() }).items.keys()) seen.add(item);
+  for (const e of [r.trash, r.zone]) for (const [item, it] of e.items) if (!it.kills && !it.flags.has("s") && seen.has(item)) { it.flags.add("s"); stats.trashSeen++; }
+}
+
+// Gone from Forever (owner's OK, 2026-12-22): a Classic drop no player has seen anywhere in Forever, though one source alone
+// watched so many corpses of the creatures that drop it in Classic that all of them missing it is under 1 in 1,000: by
+// itself, or with its kind, the items of its class that first appeared in the same patch (VMaNGOS's item_template), when
+// nobody has seen any of them. By itself: the Argent Dawn turn-ins of patch 1.11 (Bone Fragments, Core of Elements...: 634
+// expected over EG Link's corpses, none seen, while other quest items came at 0.87 of Classic's rate). With its kind: the
+// class books patches 1.11 and 1.12 put on dungeon bosses (Book of Ferocious Bite V). A whole patch would be too coarse:
+// players have seen 1.11's idols, totems and librams. Nothing is listed by hand: the first sighting puts an item (and its
+// kind) back at the next run. Left alone: closed raids (nobody has been in), world drops, drops only one faction or a
+// quest's takers get, and anything any source saw.
+const GONE = 0.001;
+const attWorldNew = (i) => attWorld.get(i) === true; // ATT stamps it added in Forever
+const firstPatch = new Map(); // item -> the content patch it first appeared in (VMaNGOS counts from 0, patch 1.2)
+{
+  const v = require("../killvalue-data/vmangos").load();
+  const vi = v.columns("item_template");
+  if (vi.patch === undefined) throw new Error("VMaNGOS's item_template has no patch column");
+  for (const r of v.rows("item_template")) { const i = +r[vi.entry], p = +r[vi.patch]; if (!(firstPatch.get(i) <= p)) firstPatch.set(i, p); }
+}
+const kindOf = (i) => { const e = items.get(i); return e && firstPatch.has(i) ? `1.${firstPatch.get(i) + 2} ${e.cls}.${e.sub}` : ""; };
+const everSeen = S.readForeverSeen(path.join(SRC, "foreverdb"));
+for (const i of fdb.insts.values()) for (const b of [...i.bosses, { rows: i.trash }]) for (const r of b.rows) if (r.src === "f") everSeen.add(r.item);
+for (const m of dt.mobs.values()) for (const i of m.items.keys()) everSeen.add(i);
+for (const i of egLoot.items) everSeen.add(i);
+const fdbMobs = new Map(); // ForeverDB's bosses as the other two: creature -> { n: its best-watched row's kills }
+for (const i of fdb.insts.values()) for (const b of i.bosses) if (b.npc) fdbMobs.set(b.npc, { n: Math.max(0, ...b.rows.filter((r) => r.src === "f").map((r) => r.kills)) });
+const seenKinds = new Set([...everSeen].map(kindOf)); // the kinds with a member someone saw
+// An item's id, or its kind's name -> { log: the best source's log chance of missing it all, expected, source, creatures }
+const missed = new Map();
+for (const [source, mobs] of [["ForeverDB", fdbMobs], ["Drop Tables", dt.mobs], ["EG Link", egLoot.mobs]]) {
+  const here = new Map();
+  for (const [npc, m] of mobs) {
+    if (!m.n) continue;
+    for (const [item, c] of creatureChances(npc, null)) {
+      if (c.quest || c.fac || everSeen.has(item) || (source === "Drop Tables" && isQuestItem(item))) continue;
+      const kind = kindOf(item), p = Math.min(c.p, 0.9999) * (source === "Drop Tables" ? S.DT_KEEP : 1);
+      for (const key of kind && !seenKinds.has(kind) ? [item, kind] : [item]) {
+        const x = here.get(key) || { log: 0, expected: 0, source, creatures: 0 };
+        x.log += m.n * Math.log(1 - p);
+        x.expected += m.n * p;
+        x.creatures++;
+        here.set(key, x);
+      }
+    }
+  }
+  for (const [item, x] of here) if (!missed.has(item) || x.log < missed.get(item).log) missed.set(item, x);
+}
+const isGone = (key) => missed.has(key) && Math.exp(missed.get(key).log) < GONE;
+// Every item the test calls gone, on a list here or not: written to Data.lua's header, which gen-world.js reads.
+const goneAll = [...missed.keys()].filter((k) => typeof k === "number" && worth(k) && !attWorldNew(k) && (isGone(k) || isGone(kindOf(k)))).sort((a, b) => a - b);
+const goneItems = new Map(); // item -> rows taken out
+for (const r of results) {
+  if (C.CLOSED_MAPS.has(r.inst.map)) continue;
+  for (const e of [...r.list, r.trash, r.zone]) {
+    for (const [item, it] of [...e.items]) {
+      if (it.kills || it.p === null || it.fac || ["s", "n", "w", "q"].some((f) => it.flags.has(f)) || everSeen.has(item)) continue;
+      if (!worth(item) || it.p < FLOOR || !(isGone(item) || isGone(kindOf(item)))) continue;
+      e.items.delete(item);
+      goneItems.set(item, (goneItems.get(item) || 0) + 1);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- the 9 dungeons Forever added
 function foreverInstance(map) {
   const a = att.get(map);
@@ -839,17 +923,18 @@ function foreverInstance(map) {
   // Every item ForeverDB saw anywhere in this instance: an ATT item it saw only on another list is still marked seen.
   const seenHere = new Set();
   if (fi) for (const b of [...fi.bosses, { rows: fi.trash }]) for (const r of b.rows) if (r.src === "f") seenHere.add(r.item);
+  for (const c of new Set([...a.bosses.flatMap((b) => [b.npc, ...b.crs]), ...a.rares.map((r) => r.npc)])) for (const item of (dt.mobs.get(c) || { items: new Map() }).items.keys()) seenHere.add(item);
   const noWorld = new Set(); // no classic-db creature outside drops a Forever item: only ATT's world list and allOver tag w here
-  // ATT's items for the entry, at ForeverDB's rate where its row has 10+ looted kills; then ForeverDB's own rows that
-  // ATT lacks (fdbAddition: Forever's items only, 10+ kills, not placed elsewhere by ATT, not gathering loot).
-  const lootOf = (rec, itemList) => {
-    const byItem = new Map(((rec && rec.rows) || []).filter((r) => r.src === "f").map((r) => [r.item, r]));
+  // ATT's items for the entry, at ForeverDB's or Drop Tables' rate where its row has 10+ looted kills; then their own rows
+  // that ATT lacks (fdbAddition: Forever's items only, 10+ kills, not placed elsewhere by ATT, not gathering loot).
+  const lootOf = (rec, npcs, itemList) => {
+    const byItem = new Map(liveRows(rec, npcs).map((r) => [r.item, r]));
     const m = new Map();
     for (const x of itemList) {
       if (m.has(x.id)) continue;
       const r = byItem.get(x.id);
       const it = { p: null, fac: "", flags: new Set(), kills: 0 };
-      if (measured(r) && !forNeed(x.id, it)) { it.p = r.pct / 100; it.kills = r.kills; } else if (r || seenHere.has(x.id)) it.flags.add("s");
+      if (measured(r) && !forNeed(x.id, it)) take(it, r); else if (r || seenHere.has(x.id)) it.flags.add("s");
       m.set(x.id, it);
     }
     for (const r of byItem.values()) {
@@ -874,7 +959,7 @@ function foreverInstance(map) {
     const helperName = hp && hp.enc.get(b.enc);
     const e = entry("boss", b.npc, bossName, b.npc);
     const inside = a.rares.filter((r) => r.enc === b.enc).flatMap((r) => r.items); // creatures ATT lists inside the encounter
-    e.items = lootOf(fdbRec([helperName, bossName, b.name], 0), [...b.items, ...inside, ...commonOf(b.crs)]);
+    e.items = lootOf(fdbRec([helperName, bossName, b.name], 0), [...new Set([b.npc, ...b.crs])], [...b.items, ...inside, ...commonOf(b.crs)]);
     if (ids.has(e.id)) throw new Error(`${name}: creature ${e.id} twice`);
     ids.add(e.id);
     list.push(e);
@@ -887,13 +972,13 @@ function foreverInstance(map) {
     const own = [...r.items, ...commonOf([r.npc])];
     if (!own.length) continue;
     const e = entry(r.loose && !r.rareSpawn ? "boss" : "rare", r.npc, r.name, r.npc);
-    e.items = lootOf(fdbRec([r.name], r.npc), own);
+    e.items = lootOf(fdbRec([r.name], r.npc), [r.npc], own);
     ids.add(r.npc);
     (e.kind === "boss" ? list : rares).push(e);
   }
   list.push(...rares);
   const trash = entry("trash", "trash", "Trash", 0);
-  trash.items = lootOf({ rows: fi ? fi.trash : [] }, a.zone);
+  trash.items = lootOf({ rows: fi ? fi.trash : [] }, [], a.zone);
   const lv = lvOf(map) || a.levels || [a.lvl, 0];
   return { inst: { map, name, raid: false }, min: lv[0], max: lv[1], list, trash, zone: null, isNew: true };
 }
@@ -970,10 +1055,15 @@ L.push(`-- Loot Browser's data: GENERATED by tools/lootbrowser-data/gen-data.js 
 L.push(fdb.line);
 L.push("-- Data from ForeverDB.net (https://foreverdb.net): drops its players recorded in WoW Forever, with measured chances,");
 L.push("--   each instance's levels and Forever's raids (GPL-3.0 with an attribution term, NOTICE.txt).");
+L.push(`-- Drop counts: ${dt.credit} (data of ${dt.built}),`);
+L.push("--   licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), its imports' notices in NOTICE.txt.");
+L.push("--   Changed: turned into chances per looted kill, used only where they rest on clearly more kills than ForeverDB's; shared");
+L.push("--   here under GPL-3.0, a license CC BY-SA 4.0 names as compatible.");
 L.push("-- Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).");
-L.push("--   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added).");
+L.push("--   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added; which items it ever saw).");
 L.push(`-- Bosses, rares, trash and chances: ${SOURCE_NAME}, GPL-3.0, credited to the cmangos project.`);
-L.push(`-- What bosses and rares are immune to: the ${immune.sourceName}, GPL-2.0-or-later, credited to the VMaNGOS project.`);
+L.push(`-- What bosses and rares are immune to, and the patch an item first appeared in: the ${immune.sourceName},`);
+L.push("--   GPL-2.0-or-later, credited to the VMaNGOS project.");
 L.push("--   Changed: bosses of Forever's launch raids have no damage, Bleed or Poison immunity, and Onyxia none to Taunt");
 L.push("--   (Forever's developers, WoW Forever Podcast episode 9, 2026-12-03; Warcraft Tavern's Forever Onyxia guide).");
 L.push("-- The dungeons Forever added, the items it added on classic bosses and trash, and its world drop list: AllTheThings'");
@@ -991,14 +1081,16 @@ L.push("--   (0 for a chest and the trash and zone lists); wing: the wing the bo
 L.push("--   note: shown in the boss's tooltip; imm: what the creature is immune to, a letter each (Core/Immunity.lua).");
 L.push("--   loot = \"item:chance[:flags[:kills]],...\", chance in percent per kill, best quality first, then likeliest;");
 L.push("--     flags (letters): m measured in Forever over 10 or more looted kills of the item's row (the number after),");
-L.push("--     s seen dropping in Forever (the chance is Classic's), n a Forever addition (ATT says so, or ForeverDB saw a");
+L.push("--     s seen dropping in Forever (the chance is Classic's), n a Forever addition (ATT says so, or players saw a");
 L.push("--     Forever item ATT places nowhere else over 10+ looted kills), u no chance known (chance is 0), a Alliance only,");
 L.push("--     h Horde only, w a world drop (an item ATT says drops all over Azeroth, the Waylaid Crates and Sealed Writs; a");
 L.push("--     drop under 1%, never a recipe, that creatures outside dungeons and raids or ATT's world drop list also have; or");
-L.push("--     a Forever item ATT places in no instance that ForeverDB saw in 3 or more instances),");
+L.push("--     a Forever item ATT places in no instance that players saw in 3 or more instances),");
 L.push("--     q drops only while you are on its quest (the chance is for those on it), t starts a quest (drops only for");
 L.push("--     those who have not done it, one at a time). A measured rate is never used for q or t:");
-L.push("--     ForeverDB counts every looted kill, those who did not need it too.");
+L.push("--     the counts take every looted kill, those who did not need it too.");
+L.push("--   Left out: Classic drops nobody has seen in Forever over enough corpses to tell (gen-data.js GONE):");
+L.push("--   gone: " + goneAll.map((i) => `${i} ${items.get(i).name}`).join(", "));
 L.push("-- items[id] = quality .. name (one digit, then the name). quests[id] = the quest a q or t item is for or starts");
 L.push("-- (classic-db's quest_template). newer: Forever's raids with no loot here yet (ForeverDB_Helper's Raids.lua).");
 L.push("");
@@ -1024,7 +1116,15 @@ L.push("}");
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, L.join("\n") + "\n");
 console.log(`conditions: ${condStats.dropped} rows dropped, ${condStats.faction} faction rows kept, ${condStats.quest} quest-in-log rows kept as q`);
-console.log(`ForeverDB: ${stats.fdbMeasured} measured chances, ${stats.fdbSeen} seen; additions kept ${fdbStats.kept} (${fdbStats.keptAtt} on ATT's list, ${fdbStats.keptAlone} ForeverDB alone over 10+ kills, ${fdbStats.keptWorld} world drops, ${fdbStats.keptWide} seen in 3+ instances (${wideItems.size} items) as world drops), left out: ${fdbStats.classic} classic items, ${fdbStats.elsewhere} ATT places elsewhere, ${fdbStats.few} under 10 kills, ${fdbStats.gather} gathering loot`);
+console.log(`Seen in Forever: ${stats.fdbMeasured} Classic drops measured, ${stats.fdbSeen} seen; additions kept ${fdbStats.kept} (${fdbStats.keptAtt} on ATT's list, ${fdbStats.keptAlone} players' counts alone over 10+ kills, ${fdbStats.keptWorld} world drops, ${fdbStats.keptWide} seen in 3+ instances (${wideItems.size} items) as world drops), left out: ${fdbStats.classic} classic items, ${fdbStats.elsewhere} ATT places elsewhere, ${fdbStats.few} under 10 kills, ${fdbStats.gather} gathering loot`);
+{
+  const all = results.flatMap((r) => [...r.list, r.trash, r.zone].filter(Boolean).map((e) => ({ r, e })));
+  const by = { f: 0, d: 0 };
+  for (const { e } of all) for (const it of e.items.values()) if (it.kills) by[it.from]++;
+  console.log(`measured by: ForeverDB ${by.f}, Drop Tables ${by.d}; kept at Classic's chance because the larger count never saw it: ${stats.less}; trash and zone rows marked seen: ${stats.trashSeen}`);
+  if (process.argv.includes("--additions")) for (const { r, e } of all) for (const [id, it] of e.items) if (it.from === "d" && (it.flags.has("n") || it.flags.has("w")) && !(attOn.get(e.npc) || new Set()).has(id)) console.log(`  Drop Tables adds: ${r.inst.name} / ${e.name}: ${id} ${items.get(id).name} ${pct(it.p)}% of ${it.kills} ${[...it.flags].join("")}${attKnown.has(id) ? " (ATT knows it)" : ""}`);
+}
+console.log(`gone (nobody saw it in Forever, under ${GONE}):\n` + (goneAll.map((i) => { const k = isGone(i) ? i : kindOf(i), x = missed.get(k); return `  ${i} ${items.get(i).name}: ${goneItems.get(i) || 0} rows taken out; ${k === i ? "" : `with its kind (patch, class) ${k}: `}${x.source} expected ${x.expected.toFixed(1)} on ${x.creatures} creatures`; }).join("\n") || "  none"));
 console.log(`ATT: ${stats.attAdded} additions on creatures, ${stats.attTrash} on classic trash, ${stats.attLost.length} not placed`);
 if (stats.attLost.length) console.log("  not placed: " + stats.attLost.join("; "));
 console.log(`closed: ${results.filter((r) => C.CLOSED_MAPS.has(r.inst.map)).length} instances (not in the dungeon finder: ${closedAbsent.map((m) => C.CLOSED_MAPS.get(m)).join(", ") || "none"}); newer: ${newer.join(", ") || "none"}`);

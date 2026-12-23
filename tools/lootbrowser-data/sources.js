@@ -7,7 +7,9 @@
 // - Efficient Games' EG Link output (CC BY 4.0): data/wowf/<build>/encounters.json.
 // - AllTheThings' Forever database (MIT): .contrib/.db/forever/dungeons & raids/*.lua, world drops/world drops.lua, the
 //   zone files, and the dungeon, expansion feature, holiday, PvP, secrets and character folders (readAttForever).
-// All three are downloaded by hand into tools/lootbrowser-data/cache/ (git-ignored); see docs/features/lootbrowser.md.
+// - Forever Drop Tables (CC BY-SA 4.0): data/shared.json, drop counts per creature its players and three imports recorded.
+//   Credit: "Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables".
+// All are downloaded by hand into tools/lootbrowser-data/cache/ (git-ignored); see docs/features/lootbrowser.md.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -81,6 +83,98 @@ function readHelper(dir) {
     const wings = [];
     for (const x of (w ? w[1] : "").matchAll(/\{n="((?:[^"\\]|\\.)*)",lv=\{(\d+),(\d+)\}/g)) wings.push({ name: unq(x[1]), lv: [+x[2], +x[3]] });
     out.set(+m[1], { name: unq(m[2]), kind: m[3], enc, lv: lv ? [+lv[1], +lv[2]] : null, lvSrc: lv ? lv[3] : "", wings });
+  }
+  return out;
+}
+
+// ForeverDB's Items.lua: [item]="fact|fact|...", the fact s<drops seen>~<players> on every item its players saw drop
+// anywhere in Forever -> Set(item).
+function readForeverSeen(dir) {
+  const text = read(dir, "ForeverDB", "Data", "Items.lua");
+  if (!/ s<drops seen>~<players>/.test(text.slice(0, 2000).replace(/;/g, " "))) throw new Error("ForeverDB Items.lua: its legend no longer names the s fact");
+  const out = new Set();
+  for (const m of text.matchAll(/\[(\d+)\]="((?:[^"\\]|\\.)*)"/g)) if (m[2].split("|").some((f) => /^s[1-9]\d*~\d+$/.test(f))) out.add(+m[1]);
+  if (out.size < 1000) throw new Error("ForeverDB Items.lua: only " + out.size + " items seen dropping");
+  return out;
+}
+
+// ---------------------------------------------------------------- Forever Drop Tables
+// data/shared.json (its README): mobs[npc].buckets[group size] = { kills, lootable, opened, items: { [item]: { drops, ... } } }.
+// Its counts run low in a party: a drop ForeverDB saw on every kill of a boss is on 96% of the corpses Drop Tables' solo
+// players opened (22 of 23) and on 81% of a party of five's (179 of 220, checked 2026-12-22; an item that goes to a roll
+// may never show in the window). So it stands in for ForeverDB only with clearly more kills (DT_MORE), and never talks a sure
+// drop down (couldBeSure). Quest items are never in it, so their absence says nothing.
+// The imports' notices sit in NOTICE: a new import stops the generator until its notice is added there.
+const DT_CREDIT = "Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables";
+const DT_IMPORTS = ["blackthornes-mit", "eglink", "everloot"];
+const DT_KEEP = 0.81; // the share of a party's drops it records
+const DT_MORE = 1.5; // it replaces a ForeverDB rate only on this many times the kills
+// ForeverDB's rate for an item stands only on 10+ looted kills of its own row (not the boss's best-watched row): under
+// that, the item is marked seen and keeps Classic's chance, and an item players' counts alone put on a creature is left out.
+const MIN_KILLS = 10;
+// Whether a drop that came this often could be on every kill, given what a party's windows miss (two standard errors).
+const couldBeSure = (drops, kills) => drops >= DT_KEEP * kills - 2 * Math.sqrt(DT_KEEP * (1 - DT_KEEP) * kills);
+// -> { credit, built: "2026-12-22", submissions, mobs: Map(npc -> { n: corpses opened, items: Map(item -> corpses it dropped from) }) }
+function readDropTables(dir) {
+  const j = JSON.parse(read(dir, "shared.json"));
+  if (j.attribution !== DT_CREDIT || j.license !== "CC-BY-SA-4.0") throw new Error(`Drop Tables' credit or license changed: ${j.attribution} (${j.license})`);
+  const extra = (j.imports || []).map((i) => i.id).filter((i) => !DT_IMPORTS.includes(i));
+  if (extra.length) throw new Error("Drop Tables has a new import: read its license, add its notice to NOTICE, then name it here: " + extra.join(", "));
+  const mobs = new Map();
+  for (const [npc, m] of Object.entries(j.mobs)) {
+    const o = { n: 0, items: new Map() };
+    for (const b of Object.values(m.buckets)) {
+      if (!(b.opened >= 0) || !b.items) throw new Error("Drop Tables creature " + npc + " not understood");
+      o.n += b.opened;
+      for (const [i, x] of Object.entries(b.items)) if (x.drops > 0) o.items.set(+i, (o.items.get(+i) || 0) + x.drops);
+    }
+    if (o.n > 0) mobs.set(+npc, o);
+  }
+  if (mobs.size < 2000) throw new Error("Drop Tables: only " + mobs.size + " creatures read");
+  return { credit: DT_CREDIT, built: new Date(j.built * 1000).toISOString().slice(0, 10), submissions: j.submissions, mobs };
+}
+
+// EG Link's data/wowf/<build>/loot.json files, kept as loot-<build>.json: sources["npc:<id>|<flags>"] = { windows, items }.
+// Drop Tables already carries its rates; read only for whether an item was ever seen, quest items included.
+// -> { mobs: Map(npc -> { n, items }) for corpses, items: Set(item) seen in any window (objects, containers and rolls too) }
+function readEgLoot(dir) {
+  const mobs = new Map(), all = new Set();
+  const files = fs.readdirSync(dir).filter((f) => /^loot-[\d.]+\.json$/.test(f));
+  for (const f of files) {
+    const j = JSON.parse(read(dir, f));
+    for (const part of [j.sources, j.rolls]) for (const v of Object.values(part || {})) for (const i of Object.keys(v.items || {})) all.add(+i);
+    for (const [k, v] of Object.entries(j.sources || {})) {
+      const m = k.match(/^npc:(\d+)(\|.*)?$/);
+      if (!m || /spell:/.test(k)) continue; // a spell: skinning, pickpocketing
+      const o = mobs.get(+m[1]) || { n: 0, items: new Map() };
+      o.n += v.windows || 0;
+      for (const [i, x] of Object.entries(v.items || {})) o.items.set(+i, (o.items.get(+i) || 0) + (x.drops || 0));
+      mobs.set(+m[1], o);
+    }
+  }
+  if (files.length < 10 || mobs.size < 1000) throw new Error(`EG Link loot: ${files.length} files, ${mobs.size} creatures`);
+  return { mobs, items: all };
+}
+
+// One creature's drops seen in Forever, ForeverDB's rows (src f) and Drop Tables' counts together: per item one source, never
+// their sum (a player who runs both addons is in both). ForeverDB's, unless it has under MIN_KILLS kills and Drop Tables more,
+// or Drop Tables has DT_MORE times as many. mobs: the Drop Tables records of
+// the creatures the entry stands for; isQuest(item): Drop Tables leaves it out, so it saw none by design.
+// -> rows as parseFdbLoot's, plus from ("f" ForeverDB, "d" Drop Tables) and less (the other source would have been taken for
+// its kills, but saw none: the rate reads high).
+function joinRows(rows, mobs, isQuest) {
+  const f = new Map(rows.filter((r) => r.src === "f").map((r) => [r.item, r]));
+  const fKills = Math.max(0, ...[...f.values()].map((r) => r.kills));
+  const dKills = Math.max(0, ...mobs.map((m) => m.n));
+  const d = new Map();
+  for (const m of mobs) for (const [item, drops] of m.items) if (!d.has(item) || m.n > d.get(item).kills) d.set(item, { item, pct: (100 * drops) / m.n, src: "f", h: 0, kills: m.n, seen: drops, from: "d" });
+  const out = [];
+  for (const item of new Set([...f.keys(), ...d.keys()])) {
+    const a = f.get(item), b = d.get(item);
+    const more = (n, m) => n > m && (m < MIN_KILLS || n >= DT_MORE * m); // Drop Tables on n kills over ForeverDB on m
+    const sure = a && b && a.kills >= MIN_KILLS && a.pct >= 95 && couldBeSure(b.seen, b.kills);
+    if (a && (!b || sure || !more(b.kills, a.kills))) out.push({ ...a, from: "f", less: !b && !isQuest(item) && more(dKills, a.kills) });
+    else out.push({ ...b, less: !a && !more(b.kills, fKills) && fKills > 0 });
   }
   return out;
 }
@@ -502,18 +596,21 @@ function readAttAllOver(dir, items) {
   return out;
 }
 
-// Where ForeverDB saw each item drop in Forever (src f, bosses and trash): Map(item -> Set(map)).
-function fdbSeenIn(fdb) {
-  const out = new Map();
+const FOREVER_NEW = [2959, 2999, 2998, 3065, 2994, 2974, 2970, 3039, 3001]; // the 9 dungeons Forever added (ATT's instance root = map id)
+
+// The dungeons and raids players saw each item drop in: ForeverDB's bosses and trash (src f), and Drop Tables' counts on the
+// bosses and rares ForeverDB or (for the dungeons Forever added) ATT place in one: Map(item -> Set(map)).
+function seenInstances(fdb, dt, att) {
+  const out = new Map(), mapOf = new Map();
+  const saw = (item, m) => { if (!out.has(item)) out.set(item, new Set()); out.get(item).add(m); };
   for (const [m, i] of fdb.insts) {
     for (const b of [...i.bosses, { rows: i.trash }]) {
-      for (const r of b.rows) {
-        if (r.src !== "f") continue;
-        if (!out.has(r.item)) out.set(r.item, new Set());
-        out.get(r.item).add(m);
-      }
+      if (b.npc) mapOf.set(b.npc, m);
+      for (const r of b.rows) if (r.src === "f") saw(r.item, m);
     }
   }
+  for (const m of FOREVER_NEW) for (const n of ((a) => (a ? [...a.bosses.flatMap((b) => b.crs), ...a.rares.map((r) => r.npc)] : []))(att.get(m))) mapOf.set(n, m);
+  for (const [npc, m] of mapOf) for (const item of (dt.mobs.get(npc) || { items: new Map() }).items.keys()) saw(item, m);
   return out;
 }
 
@@ -527,8 +624,8 @@ function attPlaced(att) {
   return out;
 }
 
-// Owner's call (2026-12-09): a Forever item ATT places in no instance that ForeverDB saw in this many instances or
+// Owner's call (2026-12-09): a Forever item ATT places in no instance that players saw in this many instances or
 // more is a world drop, not a boss drop (the Scroll of Imbue drops, Forever's Plans and Patterns).
 const SEEN_WIDE = 3;
 
-module.exports = { readForeverDB, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, readAttForever, fdbSeenIn, attPlaced, SEEN_WIDE };
+module.exports = { readForeverDB, readForeverSeen, readDropTables, readEgLoot, joinRows, couldBeSure, MIN_KILLS, DT_KEEP, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, readAttForever, seenInstances, attPlaced, SEEN_WIDE, FOREVER_NEW };

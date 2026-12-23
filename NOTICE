@@ -35,7 +35,8 @@ those headers when you reuse a file.
 3. Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
    (https://creativecommons.org/licenses/by/4.0/)
    EG Link's output (https://github.com/JIVESCORP/eg-link-output-wowf). Changed:
-   joined with other sources (boss names for the dungeons Forever added).
+   joined with other sources (boss names for the dungeons Forever added; whether an
+   item was ever seen to drop).
    File: Features/LootBrowser/Data.lua.
 
 4. AllTheThings (MIT License)
@@ -142,11 +143,59 @@ those headers when you reuse a file.
    project and its contributors, under the GNU General Public License version 2
    "or (at your option) any later version", taken here under version 3. What
    creatures are immune to: Kill Value's enemy tooltips, Loot Browser's bosses
-   and rares.
+   and rares. In which patch an item first appeared: which Classic drops Loot
+   Browser leaves out.
    Files: Features/KillValue/Immune.lua, Features/LootBrowser/Data.lua (each
    boss's imm).
 
-9. The WoW Forever client
+9. Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables
+   (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)
+   Its shared drop counts (data/shared.json): how often each item dropped from
+   each creature its players and its three imports looted in WoW Forever.
+   Changed: added up over group sizes, turned into chances per looted kill, and
+   used only where they rest on clearly more kills than ForeverDB.net's; whether an
+   item was ever seen to drop. Shared here under GPL-3.0, which CC BY-SA 4.0
+   names as a compatible license.
+   Files: Features/LootBrowser/Data.lua, TabWorld.lua and TabUpgrades.lua.
+   Part of the counts reached Drop Tables from:
+
+   a. Blackthornes Farmer, harvested on the WoW Forever beta (MIT License)
+      https://github.com/Blackthornes/Blackthornes_Farmer
+
+      MIT License
+
+      Copyright (c) 2026 Blackthornes
+
+      Permission is hereby granted, free of charge, to any person obtaining a copy
+      of this software and associated documentation files (the "Software"), to deal
+      in the Software without restriction, including without limitation the rights
+      to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+      copies of the Software, and to permit persons to whom the Software is
+      furnished to do so, subject to the following conditions:
+
+      The above copyright notice and this permission notice shall be included in all
+      copies or substantial portions of the Software.
+
+      THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+      IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+      FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+      AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+      LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+      OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+      SOFTWARE.
+
+   b. Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
+      (https://creativecommons.org/licenses/by/4.0/). Drop Tables changed it: only
+      corpses looted solo and corpses skinned without the Bountiful Harvest perk on
+      the live servers, without quest items and items the server doesn't show, summed
+      over the builds and turned into Drop Tables counts.
+
+   c. Data from Everloot (https://everloot.app), CC BY-SA 4.0. Drop Tables changed it:
+      only the loot and skinning windows of creatures, without quest items, counted per
+      install and turned into Drop Tables counts, with names, levels and places from the
+      NPC sightings.
+
+10. The WoW Forever client
    Names and numbers read from the game's own tables through wago.tools
    (https://wago.tools): recipes, items, maps, boat routes, dungeon doors, food
    buffs. These are Blizzard Entertainment's. World of Warcraft and WoW Forever

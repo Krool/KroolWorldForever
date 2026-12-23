@@ -162,6 +162,33 @@ any older ForeverDB kept in `cache/` as `foreverdb-<version>` after the current 
 `gen-sets.js` accepts a ForeverDB kind that agrees with its own placement. 0.92.6 also names the Ahn'Qiraj war effort's supplies (21512, an event ATT's Forever data comments out) as a
 source of the Umbral Crystal: `common.js` CLOSED_CONTAINERS lists that box, and Upgrades leaves the source out.
 
+### Drop Tables, and drops that are gone (0.69.0, 2026-12-22, owner's OK)
+
+- **Downloads** (2026-12-22, owner's OK): `cache/droptables/shared.json` (8.8 MB, data/shared.json of
+  github.com/valcheffnet/DropTables, CC BY-SA 4.0: 249 submissions plus EG Link, Everloot and Blackthornes Farmer,
+  rebuilt daily) and `cache/eglink-loot/loot-<build>.json` (EG Link's 21 per-build `loot.json`, 18.5 MB). The
+  reader stops when Drop Tables' license, credit or list of imports changes: a new import's notice goes in NOTICE first.
+- **Which source gives a chance** (`sources.js` `joinRows`): one source per item, never the sum (a player with both
+  addons is in both). ForeverDB's, unless its row has under 10 kills, or Drop Tables watched 1.5 times as many.
+- **Why 1.5 times:** Drop Tables runs low in a party. Drops ForeverDB saw on every kill of a boss are on 96% of the
+  corpses its solo players opened (22 of 23) but 81% of a party of five's (179 of 220); a rolled item may never show
+  in the window. So a sure drop (95% or more by ForeverDB, or by Classic) stays sure while Drop Tables' count is within
+  what its windows miss (Lich's Index Finger: 100% over 26, not 84% over 62).
+- **When the larger count never saw it** (59 Classic drops), the item keeps Classic's chance and is `s`.
+- **Trash and Zone Drops** keep Classic's chances, but a row a player saw drop in that instance is now `s` (194).
+- **World drops:** "seen in 3 or more instances" counts both sources (`seenInstances`, shared with gen-world.js).
+- **Gone** (`GONE` in gen-data.js): a Classic drop nobody has seen anywhere in Forever, when one source alone watched
+  so many corpses that missing it is under 1 in 1,000. Judged by itself, or with its kind: the items of its class that
+  first appeared in the same patch (VMaNGOS's `item_template.patch`), when nobody has seen any of them. "Seen" reads
+  every source: ForeverDB's boss rows and its Items.lua `s` facts (Formula: Enchant Weapon - Superior Striking is only
+  there), Drop Tables, EG Link's windows and rolls. No list by hand: the first sighting puts an item back at the next run.
+  - Drop Tables never records quest items, so its silence counts for nothing on them; EG Link and ForeverDB do.
+  - 71542: the five Argent Dawn turn-ins of patch 1.11 (51 rows; EG Link's corpses should have given 634, and gave
+    none) and four class books of 1.11 and 1.12. Not the whole patch: players have seen 1.11's idols, totems and librams.
+  - Data.lua's header names every one (`gone:`); gen-world.js and gen-upgrades.js read it and drop the same Classic sources.
+- **Counts for 71542, open instances:** 1,680 measured rows (1,099 before), 705 Classic-only (1,000), 143 with no
+  chance known (266). Scholomance's measured rows rest on 56 kills on average (24 before).
+
 - Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons.
   32 for 71309 (23 before). Levels are the Forever client's from ForeverDB_Helper (`lvSrc` "f"), else
   Loot.lua's, else classic-db's `instance_template` (Razorfen Kraul 29-38, was 24-40; no instance is
@@ -251,17 +278,18 @@ source of the Umbral Crystal: `common.js` CLOSED_CONTAINERS lists that box, and 
   is not the same thing). The other tabs match the game's own item names as well as the English ones. Those load
   through a queue, 50 every 0.2 s (0.68.2, `QueueName`; until 0.68.1 one search asked for all 5,000 at once), and the
   search runs again when it is through. Adding the Dungeons tab's names to that queue is the next step.
-- Chances are measured only where ForeverDB's row has 10 or more looted kills; the rest is Classic data,
+- Chances are measured only where a row has 10 or more looted kills; the rest is Classic data,
   which Forever may have changed. The footer says so. A rate over 10-40 kills can still rest on one or
   two drops (a Forever recipe at 4-11% is usually one drop).
-- ForeverDB has no data for five of the nine new dungeons (Alcaz Prison, Blackmaw Hold, The Drowned City,
-  Krol'dok Stronghold, The Shaper's Terrace): their items are `u`.
+- The nine new dungeons: 109 of 268 rows still have no chance (`u`). ForeverDB 0.92.6 measures none in five of them
+  (Alcaz Prison, Blackmaw Hold, The Drowned City, Krol'dok Stronghold, The Shaper's Terrace); Drop Tables gives 89 of
+  their 173 rows a rate (0.69.0).
 - The Shaper's Terrace shares items between bosses in ATT's data; they are listed as given.
 - Bosses with no known drops stay empty (Deathless Guardians, Mana Wraith).
 - Summoned bosses that no spawn row places in the map are missing unless an encounter or the hand
   table names them. ATT still names one creature with a Forever item that has no entry: Ambassador
   Bloodrage (spawns outside Razorfen Downs).
-- A Forever item ATT places in no instance that ForeverDB saw in only one or two instances stays `n`
+- A Forever item ATT places in no instance that players saw in only one or two instances stays `n`
   on each boss with 10+ kills, though it may be a world drop: most Scroll of Imbue drops (Striking,
   Quickening, Greater Flame...) and a few Plans and Patterns. More ForeverDB data may move them to `w`.
 - Left out by design: condition-dropped rows (above), ForeverDB rows under 10 kills (Dalaran trash's

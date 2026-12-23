@@ -300,13 +300,50 @@ do
 	check("every source has a stable id, unique in its instance", unique, true)
 	check("every loot string parses whole", parsed, true)
 	local hasWorld, hasUnknown, hasSeen, hasNew = false, false, false, false
-	for _, e in ipairs(ns.Loot(src(48, 12902))) do -- Lorgus Jett, Blackfathom Deeps
-		hasWorld = hasWorld or e.world
-		hasUnknown = hasUnknown or e.unknown
-		hasSeen = hasSeen or e.seen
-		hasNew = hasNew or e.new
+	for _, inst in ipairs(ns.Data.instances) do
+		for _, s in ipairs(inst.list) do
+			for _, e in ipairs(ns.Loot(s)) do
+				hasWorld = hasWorld or e.world
+				hasUnknown = hasUnknown or e.unknown
+				hasSeen = hasSeen or e.seen
+				hasNew = hasNew or e.new
+			end
+		end
 	end
 	check("flags parse: world, unknown, seen and new", hasWorld and hasUnknown and hasSeen and hasNew, true)
+	-- Drop Tables' counts and the drops that are gone (0.69.0, owner's OK 2026-12-22).
+	local deep, sure = 0, nil
+	for _, e in ipairs(ns.Loot(src(289, 10508))) do -- Ras Frostwhisper, Scholomance
+		deep = math.max(deep, e.measured and e.kills or 0)
+	end
+	check("Ras Frostwhisper's rates rest on Drop Tables' larger count", deep >= 60, true)
+	for _, e in ipairs(ns.Loot(src(289, 10508))) do
+		if ns.Item(e.id) == "Lich's Index Finger" then
+			sure = e
+		end
+	end
+	check("...but a sure drop stays 100%: its party windows miss some", sure and sure.pct, 100)
+	local GONE = { [22525] = true, [22526] = true, [22527] = true, [22528] = true, [22529] = true, [24101] = true, [24102] = true, [23320] = true, [22897] = true }
+	local left, formula = 0, false
+	for _, inst in ipairs(ns.Data.instances) do
+		for _, s in ipairs(inst.list) do
+			for _, e in ipairs(ns.Loot(s)) do
+				left = left + ((GONE[e.id] and not inst.closed) and 1 or 0)
+				formula = formula or e.id == 16250
+			end
+		end
+	end
+	check("Classic drops nobody has seen in Forever are on no open list", left, 0)
+	check("...Superior Striking, seen by nine players, still is", formula, true)
+	local newRates = 0
+	for _, map in ipairs({ 2994, 2974, 2970, 3039, 3001 }) do -- the five new dungeons ForeverDB has no rates for
+		for _, s in ipairs(ns.Instance(map).list) do
+			for _, e in ipairs(ns.Loot(s)) do
+				newRates = newRates + (e.measured and 1 or 0)
+			end
+		end
+	end
+	check("the five new dungeons ForeverDB has no rates for have some", newRates > 50, true)
 end
 
 -- ---------------------------------------------------------------- helpers
@@ -651,22 +688,33 @@ do
 	rows = rowsOf(f.right)
 	check("Show World Drops: the Rare Extras header", has(headsOf(f.right), "Rare Extras"), true)
 	check("...with the world drop last, under 1%", rows[#rows].entry.item == 1529 and rows[#rows].entry.pct < 1, true)
-	local bfd = ns.Instance(48)
-	ns.Select(bfd, ns.SourceByKey(bfd, 12902))
+	-- A drop players saw but have not counted often enough for a rate: whichever the data has now.
+	local where, at, what
+	for _, inst in ipairs(ns.Instances()) do
+		for n, s in ipairs(inst.list) do
+			for _, e in ipairs((s.kind == "boss" and not where) and ns.Shown(s) or {}) do
+				if e.unknown and e.seen and not e.starts and not e.quest and not where then
+					where, at, what = inst, n, e.id
+				end
+			end
+		end
+	end
+	check("the data has a seen drop with no rate yet", what ~= nil, true)
+	ns.Select(where, at)
 	ns.RefreshWindow()
 	local unknownRow
 	for _, r in ipairs(rowsOf(f.right)) do
-		if r.entry.item == 273841 then
+		if r.entry.item == what then
 			unknownRow = r
 		end
 	end
 	check("a drop with no chance yet shows a dim ?", unknownRow and unknownRow.right.text, "|cffaaaaaa?|r")
 	GameTooltip:Reset()
 	unknownRow.scripts.OnEnter(unknownRow)
-	local lorgus = tipAt("Lorgus Jett: ? per kill")
-	check("...the chance line says ?", lorgus ~= nil, true)
-	check("...its tooltip: seen dropping in Forever", (tipAt("Seen dropping in Forever.") or 0) > (lorgus or 99), true)
-	check("...and no drop rate yet", (tipAt("No drop rate yet.") or 0) > (lorgus or 99), true)
+	local perKill = tipAt(where.list[at].name .. ": ? per kill")
+	check("...the chance line says ?", perKill ~= nil, true)
+	check("...its tooltip: seen dropping in Forever", (tipAt("Seen dropping in Forever.") or 0) > (perKill or 99), true)
+	check("...and no drop rate yet", (tipAt("No drop rate yet.") or 0) > (perKill or 99), true)
 	root.SetOption(ns, "world", false)
 	check("a boss's right column header says Chance", f.right.colHead.text, "Chance")
 	check("the middle one says Items", f.mid.colHead.text, "Items")
@@ -1000,6 +1048,7 @@ do
 	check("...ForeverDB's credit", GameTooltip.left[3]:find("ForeverDB.net (https://foreverdb.net)", 1, true) ~= nil, true)
 	check("...Efficient Games' credit with its change note", GameTooltip.left[4]:find("CC BY 4.0", 1, true) ~= nil and GameTooltip.left[4]:find("Changed: joined with other sources", 1, true) ~= nil, true)
 	check("...AllTheThings and classic-db", GameTooltip.left[5]:find("AllTheThings", 1, true) ~= nil and GameTooltip.left[6]:find("classic-db", 1, true) ~= nil, true)
+	check("...Drop Tables' credit, link and license", GameTooltip.left[7]:find("Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables (CC BY-SA 4.0)", 1, true) ~= nil, true)
 
 	-- A saved choice: by id, else by what older versions saved, else the first entry.
 	local smiteAt
