@@ -573,7 +573,8 @@ would be reasonable". `Route.lua`.
   opens it in the crafting window, or pins the vendor or trainer for one you do not know), Mine from X to Y (Mining
   where no smelt gives a point), "No recipe gives a point" elsewhere. A step ticks itself: a craft once your skill
   passes it, a rank once your cap does, a recipe once you know it, a buy once the bags hold it or the part is done.
-  Others are ticked by hand and kept.
+  Others are ticked by hand and kept. Since 0.68.2 a buy row stays ticked once met (the plan's `got`; it can be
+  unticked when the bags no longer hold it), and what the bags hold goes to the parts before first (`before`).
 - **Saved** per character and profession (`<slice>.routes[CharKey][line]`, with its ticks) until Re-plan, which
   plans again from the skill and prices now and clears the ticks (needs the crafting window open). Opening the
   window again shows the saved plan.
@@ -628,7 +629,9 @@ windows are open when its clicked?" and "when i hover swiftness potion it says i
   the median over the scanned days (0 on a day it was absent), `usual` the median day's average price, which
   also caps gear's auction price (Market Movers has none for gear). Nothing shows it.
 - **The route's prices.** It solves, prices each recipe it used for the crafts it does there, and solves again
-  (twice at most). What it buys is priced along the latest search's listings (`ns.BuyRange`: the units after
+  (`ns.SettleRoute`, `ROUTE_ROUNDS` 5 at most). Only recipes a round used carry their real price, so a later round
+  can move to a worse one not priced yet: since 0.68.2 each round's route is costed at its own prices and the cheapest
+  is kept (three sellable gear recipes had ended on the last tried, 20g where 51g was there). What it buys is priced along the latest search's listings (`ns.BuyRange`: the units after
   those earlier steps took), else at the saved price for every unit (a grey "~" on the row). What comes back
   fades across the whole route (an offset carries the units already sold), at the vendor price at once and the
   gain at auction.
@@ -644,6 +647,18 @@ windows are open when its clicked?" and "when i hover swiftness potion it says i
   API docs, so no addon can copy for the player. Shift-click still links it.
 - **Names not loaded yet**: `ns.ItemName` asks `C_Item.RequestLoadItemDataByID` and `GET_ITEM_INFO_RECEIVED`
   redraws the panel and the route; a craft row saved as "item <id>" reads the name when it shows.
+- **Vendor goods** (0.68.2): a material a merchant sells at a price you have seen is bought unit by unit where it is
+  cheaper: listings under the vendor's price, then the vendor (`ns.BuyRange`'s `vendorPrice`; a row's `vend` counts
+  the vendor's units). Only auction units move the next step up the listings. Before, a second step could pay the
+  listings left at any price.
+- **Results not loaded yet** (0.68.2): `ns.CraftCost` values a result the client has not cached at nothing and names
+  it in `loading`. The plan keeps `loading = true`, the window says so, and `GET_ITEM_INFO_RECEIVED` plans again half
+  a second after the last answer (`ns.OnRouteItem`), or the next opening does. An id is waited for once a session, so
+  an item with no answer cannot loop. A plan with ticks is left alone and says to Re-plan.
+- **Recipes only the other side's vendors sell** (0.68.2, `ns.OtherSideSells`): never bought from a vendor by the
+  route, whatever else teaches them (Kendor Kabonka's 12 Cooking recipes, Tari'qa's Strider Stew). Needs QuestieDB.
+- **Refreshes** (0.68.2): the client's events go through `ns.QueueRoute` (once in 0.2 s), and rows are refilled in place.
+  A row hidden under the mouse loses its click, as the panel's did until 0.34.3.
 - **Unverified in game:** the search box and StartSearch at a real auction house (and beside Auctionator's tabs),
   the record's scan detection, and whether the floors feel right.
 

@@ -159,10 +159,77 @@ end
 
 -- ---------------------------------------------------------------- data
 
+local asked = {} -- [item] = "queued" (below), true once the game was asked, "done" once it answered
+
+-- The names a search needs (0.68.2). A client in another language matches the game's own names, and a search
+-- reads every tab's items: about 5,000 the first time, all asked for in one go until 0.68.1. They are queued
+-- instead and asked for NAME_BATCH at a time; the search matches what is here, the data's English names too,
+-- and runs once more when the queue is through.
+local NAME_BATCH, NAME_WAIT = 50, 0.2
+local queue, queuedTo, loadingNames = {}, 0, false
+local NamesStep
+local function NamesSoon(wait)
+	C_Timer.After(wait, function()
+		root.TryQuiet(ns, "names", NamesStep)
+	end)
+end
+NamesStep = function()
+	if ns.enabled then
+		for _ = 1, NAME_BATCH do
+			local id = queue[queuedTo + 1]
+			if not id then
+				break
+			end
+			queuedTo = queuedTo + 1
+			if asked[id] == "queued" then -- not asked for by a row meanwhile
+				asked[id] = "done"
+				pcall(C_Item.RequestLoadItemDataByID, id)
+			end
+		end
+		if queuedTo < #queue then
+			NamesSoon(NAME_WAIT)
+			return
+		end
+	else
+		for i = queuedTo + 1, #queue do
+			asked[queue[i]] = nil -- switched off: a later search queues them again
+		end
+	end
+	queue, queuedTo = {}, 0
+	C_Timer.After(1, function() -- the last ones' answers
+		if #queue > 0 then
+			return
+		end
+		loadingNames = false
+		if ns.enabled then
+			if ns.RefreshSearching then
+				root.TryQuiet(ns, "search", ns.RefreshSearching)
+			end
+			root.RefreshSearch()
+		end
+	end)
+end
+
+local function QueueName(id)
+	if asked[id] or not (C_Item.RequestLoadItemDataByID and C_Timer and C_Timer.After) then
+		return
+	end
+	asked[id] = "queued"
+	queue[#queue + 1] = id
+	if not loadingNames or (#queue == 1 and queuedTo == 0) then
+		loadingNames = true
+		NamesSoon(0)
+	end
+end
+
+-- Whether names a search asked for are still on their way.
+function ns.NamesLoading()
+	return loadingNames
+end
+
 -- The game's own name and quality for an item no data file names (Forever's tier pieces): nil until the
--- client has it, asked for once (the window refreshes when items load).
-local asked = {}
-local function ClientItem(id)
+-- client has it, asked for once (the window refreshes when items load). search: queued instead (above).
+local function ClientItem(id, search)
 	if not (C_Item and C_Item.GetItemNameByID) then
 		return nil
 	end
@@ -174,7 +241,11 @@ local function ClientItem(id)
 		end
 		return name, q
 	end
-	if not asked[id] and C_Item.RequestLoadItemDataByID then
+	if search then
+		QueueName(id)
+	elseif asked[id] == "done" then
+		asked[id] = true -- a search asked: a row shows it now, so the window refreshes when it comes
+	elseif asked[id] ~= true and C_Item.RequestLoadItemDataByID then
 		asked[id] = true
 		pcall(C_Item.RequestLoadItemDataByID, id)
 	end
@@ -195,20 +266,32 @@ local function EnglishClient()
 	return locale == nil or locale == "enUS" or locale == "enGB"
 end
 
--- name, quality of an item from the data, the dungeons' or any tab's, else the game's ("" and 1 when no
--- one has it yet).
-function ns.Item(id)
+-- An item's line in the data ("3Name": quality, then name), the dungeons' or any tab's, or nil.
+local function DataItem(id)
 	local s = D().items[id]
-	if type(s) ~= "string" then
-		for _, t in pairs(ns.TabData or {}) do
-			s = type(t) == "table" and type(t.items) == "table" and t.items[id] or nil
-			if type(s) == "string" then
-				break
-			end
+	if type(s) == "string" then
+		return s
+	end
+	for _, t in pairs(ns.TabData or {}) do
+		s = type(t) == "table" and type(t.items) == "table" and t.items[id] or nil
+		if type(s) == "string" then
+			return s
 		end
 	end
-	if type(s) ~= "string" then
-		local name, q = ClientItem(id)
+end
+
+-- The data's own name for an item, English whatever the client speaks; nil when it has none.
+function ns.DataName(id)
+	local s = DataItem(id)
+	return s and s:sub(2) or nil
+end
+
+-- name, quality of an item from the data, the dungeons' or any tab's, else the game's ("" and 1 when no
+-- one has it yet). search: only looking for a name to match, not showing it (ClientItem).
+function ns.Item(id, search)
+	local s = DataItem(id)
+	if not s then
+		local name, q = ClientItem(id, search)
 		if name then
 			return name, q
 		end
@@ -216,7 +299,7 @@ function ns.Item(id)
 	end
 	local name = s:sub(2)
 	if not EnglishClient() then
-		name = ClientItem(id) or name -- the game's name in the player's language once it has the item
+		name = ClientItem(id, search) or name -- the game's name in the player's language once it has the item
 	end
 	return name, tonumber(s:sub(1, 1)) or 1
 end
@@ -557,6 +640,40 @@ function ns.Drops(id)
 	return out
 end
 
+-- Whether the window's Dungeons tab lists this source's drop with your options: not when Show Trash Drops
+-- hides the list, nor Hide Unlikely Drops the item in it.
+function ns.Listed(w)
+	if ns.IsPool(w.inst.list[w.n]) and ns.db and ns.db.trash == false then
+		return false
+	end
+	local min = tonumber(ns.db and ns.db.minChance) or 0
+	return min <= 0 or w.e.unknown or w.e.pct >= min
+end
+
+-- The source a click on an item opens (ns.Drops' entry): an open dungeon's or raid's before one Forever has not
+-- opened, one your options show before one they hide (0.68.2), then the likeliest (ns.Drops is sorted so).
+function ns.BestDrop(id)
+	local best, rank
+	for _, w in ipairs(ns.Drops(id)) do
+		local r = (w.inst.closed and 2 or 0) + (ns.Listed(w) and 0 or 1)
+		if not best or r < rank then
+			best, rank = w, r
+		end
+	end
+	return best
+end
+
+-- "Click to open Mr. Smite, Deadmines.", and why the item will not be in the list when your options hide it there.
+function ns.OpenHint(where, w)
+	local hint = "Click to open " .. where .. "."
+	if ns.Listed(w) then
+		return hint
+	elseif ns.IsPool(w.inst.list[w.n]) and ns.db.trash == false then
+		return hint .. " Its list is hidden: Show Trash Drops is off (the gear below)."
+	end
+	return hint .. " The item is not in its list: Hide Unlikely Drops leaves it out (the gear below)."
+end
+
 function ns.SourceName(inst, src)
 	if src.kind == "trash" then
 		return "Trash in " .. inst.name
@@ -757,7 +874,7 @@ local function Words(text)
 end
 
 -- Bosses and rares, and items that drop somewhere, whose names hold every word: { {inst, n}, ... },
--- { {id, inst, n, pct (its likeliest source)}, ... }, each capped at max.
+-- { {id, inst, n, pct, e (the source a click opens, ns.BestDrop)}, ... }, each capped at max.
 function ns.Find(text, max)
 	local words = type(text) == "table" and text or Words(text)
 	local bosses, items = {}, {}
@@ -778,7 +895,7 @@ function ns.Find(text, max)
 			break
 		end
 		if Matches(it.low, words) then
-			local where = ns.Drops(it.id)[1]
+			local where = ns.BestDrop(it.id)
 			if where then
 				items[#items + 1] = { id = it.id, inst = where.inst, n = where.n, pct = where.pct, e = where.e }
 			end
@@ -1050,16 +1167,13 @@ function ns.SearchPage(key)
 		}
 	elseif kind == "i" then
 		local rows = {}
-		local best
 		for _, w in ipairs(ns.Drops(a)) do
 			rows[#rows + 1] = SourceEntry(w.inst, w.n, ns.ChanceText(w.e) .. DIM .. ", " .. w.inst.name .. "|r")
-			if not best or (best.inst.closed and not w.inst.closed) then
-				best = w
-			end
 		end
 		if #rows == 0 then
 			return nil
 		end
+		local best = ns.BestDrop(a)
 		table.insert(rows, 1, OpenRow("dungeons", best.inst, best.n))
 		rows[#rows + 1] = { note = ns.NOTE }
 		return { title = ns.Colored(a), icon = Icon(a), item = a, rows = rows }

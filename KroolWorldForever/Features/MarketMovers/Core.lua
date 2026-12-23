@@ -333,7 +333,8 @@ end
 -- -------------------------------------------------------------------- vendor prices
 
 -- What a vendor pays for each item (0: nothing), learned from the client's item data a few at a
--- time after a scan and kept, since it never changes. done() runs when the pass ends.
+-- time after a scan and kept, since it never changes. Not for weapons and armor: only the movers lists use
+-- it, and they leave gear out (0.68.2). done() runs when the pass ends.
 local CHUNK, PASSES = 60, 3
 function ns.LearnVendor(items, done)
 	if ns.learning or type(items) ~= "table" then
@@ -342,7 +343,7 @@ function ns.LearnVendor(items, done)
 	local known = ns.db.vendor
 	local queue = {}
 	for id in pairs(items) do
-		if known[id] == nil then
+		if known[id] == nil and not ns.IsGear(id) then
 			queue[#queue + 1] = id
 		end
 	end

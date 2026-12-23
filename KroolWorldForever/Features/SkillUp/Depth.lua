@@ -157,8 +157,10 @@ end
 
 -- The same for the units after the first `skip` (Plan Route buys a material for many steps: each
 -- takes the next listings up, owner: "if i need 100 iron, its not 100x lowest price its sum of
--- lowest 100"): { total, each, seen, short, cheapest, at, need }, or nil without a search.
-function ns.BuyRange(id, skip, need, now)
+-- lowest 100"): { total, each, seen, short, cheapest, at, need, vendor }, or nil without a search.
+-- vendorPrice: what a vendor asks for one, when known. Listings that dear or dearer are left, and the
+-- units they would have been (vendor = how many) come from the vendor.
+function ns.BuyRange(id, skip, need, now, vendorPrice)
 	now = now or Now()
 	local b = Book(false)
 	local e = b and Num(id) and b[id]
@@ -167,22 +169,26 @@ function ns.BuyRange(id, skip, need, now)
 	end
 	need = math.max(1, math.ceil(Num(need) or 1))
 	skip = math.max(0, Num(skip) or 0)
-	local left, total, seen = need, 0, 0
+	local left, total, seen, dear = need, 0, 0, false
 	for i, p in ipairs(e.p) do
+		dear = dear or (vendorPrice ~= nil and p >= vendorPrice)
 		local q = Num(e.q[i]) or 0
 		seen = seen + q
 		local past = math.min(skip, q) -- this rung's units the earlier steps took
 		skip = skip - past
 		q = q - past
-		if left > 0 and q > 0 then
+		if left > 0 and q > 0 and not dear then
 			local take = math.min(left, q)
 			total, left = total + take * p, left - take
 		end
 	end
-	if left > 0 then
+	local vendor
+	if left > 0 and vendorPrice and (dear or e.full) then
+		total, vendor, left = total + left * vendorPrice, left, 0
+	elseif left > 0 then
 		total = total + left * e.p[#e.p]
 	end
-	return { total = total, each = total / need, seen = seen, short = (left > 0 and e.full) or nil, cheapest = e.p[1], at = e.at, need = need }
+	return { total = total, each = total / need, seen = seen, short = (left > 0 and e.full) or nil, cheapest = e.p[1], at = e.at, need = need, vendor = vendor }
 end
 
 -- -------------------------------------------------------------------- Check Prices

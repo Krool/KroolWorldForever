@@ -73,7 +73,7 @@ Auctionator calls our `RegisterForDBUpdate` callback (`root.OnAuctionPrices`). T
 - `ah[<faction>].now = { at = time, items = { [itemID] = { p = lowest price, q = units } } }`: the
   latest full scan.
 - `ah[<faction>].size`: about how many results a full scan has (only the no-hook rule reads it).
-- `vendor[itemID]`: what a vendor pays (0: nothing). Learned from `C_Item.GetItemInfo` after a
+- `vendor[itemID]`: what a vendor pays (0: nothing; not for gear since 0.68.2, which no list uses). Learned from `C_Item.GetItemInfo` after a
   scan, 60 items every 0.1s, and kept: it never changes.
 - `pos`: where the owner dragged the window. `tab`: the tab last open.
 

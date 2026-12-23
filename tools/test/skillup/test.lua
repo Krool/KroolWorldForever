@@ -1575,6 +1575,25 @@ do
 	check("...but a recipe that also drops stays", ns.OtherSideOnly(HARNESS, "VD"), false)
 	check("the kit: your side sells it too", ns.OtherSideOnly(KIT, "R"), false)
 	check("a recipe no vendor sells is not hidden on a guess", ns.OtherSideOnly(1, "R"), false)
+	-- Plan Route (0.68.2): one that also drops is still never bought from the other side's vendor.
+	check("only the other side's vendors sell it, whatever else teaches it", ns.OtherSideSells(HARNESS) and not ns.OtherSideSells(KIT), true)
+	local function Offered()
+		OpenLine, Skill[165] = 165, 150
+		ns.ForgetProfession()
+		for _, c in ipairs(ns.RouteCandidates(ns.OpenProfession())) do
+			if c.id == HARNESS then
+				return c.src
+			end
+		end
+	end
+	local wasLine, wasLw, wasSrc = OpenLine, Skill[165], D.recipes[HARNESS][5]
+	D.recipes[HARNESS][5] = "VD"
+	check("route: a recipe only Horde vendors sell is not planned for an Alliance character", Offered(), nil)
+	PlayerFaction = "Horde"
+	check("route: ...and is for a Horde one", Offered(), "V")
+	PlayerFaction = "Alliance"
+	OpenLine, Skill[165], D.recipes[HARNESS][5] = wasLine, wasLw, wasSrc
+	ns.ForgetProfession()
 	local oldLine, oldLw, oldUnknown = OpenLine, Skill[165], ns.db.unknown
 	OpenLine, Skill[165] = 165, 150
 	root.SetOption(ns, "unknown", true)
@@ -2262,6 +2281,224 @@ do
 	ns.ForgetProfession()
 end
 
+-- ---------------------------------------------------------------- the route, reviewed (0.68.2)
+
+do
+	-- Rounds: a recipe not yet priced for its crafts looks better than it is. Three that sell well, each
+	-- fading when a route leans on it: the route kept is the cheapest seen, not the last one tried.
+	local function flat(r, x)
+		return x < r.g and 1 or 0
+	end
+	local A = { name = "A", r = { g = 100 }, net = -100, faded = -50 }
+	local B = { name = "B", r = { g = 100 }, net = -90, faded = -10 }
+	local C = { name = "C", r = { g = 100 }, net = -80, faded = 20 }
+	local cands = { A, B, C, { gap = true } }
+	local prices = 0
+	local pick = ns.SettleRoute(cands, 0, 50, 0, flat, function(c, n)
+		prices = prices + 1
+		c.net = n >= 50 and c.faded or c.net
+	end)
+	check("route rounds: the best route seen is kept, not the last tried", cands[pick[0]].name .. cands[pick[49]].name, "AA")
+	check("route rounds: ...with its recipes priced for its crafts", A.craftsFor == 50 and A.net == -50, true)
+	check("route rounds: each recipe is priced once a count", prices, 3)
+
+	OpenLine, Skill[197], SkillMax, SkillMod = 197, 50, 75, 0
+	ns.ForgetProfession()
+	Prices[BOLT], Prices[THREAD] = 1000, 50
+	ns.db.routes, ns.db.depth = nil, nil
+	local f = ns.RouteFrame()
+	local function Learned(id)
+		for _, p in ipairs(ns.SavedRoute(197).parts) do
+			for _, st in ipairs(p.steps) do
+				if st.kind == "craft" and st.id == id then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	-- A result the client has not loaded counts for nothing: the plan says so, and is made again once
+	-- it is here.
+	local vest = Items[VEST_ITEM]
+	Items[VEST_ITEM] = nil
+	Items[2572], Items[2570] = nil, nil
+	ns.OpenRoute()
+	check("route loading: the plan knows a result was not loaded", ns.SavedRoute(197).loading, true)
+	check("route loading: ...and the window says so", tostring(f.sub:GetText()):find("still loading", 1, true) ~= nil, true)
+	check("route loading: valued at nothing, the vest is no bargain", Learned(VEST), false)
+	Items[VEST_ITEM] = { name = "Brown Linen Vest", sell = 9000, class = 4, stack = 1 }
+	local made, realMake = 0, ns.MakeRoute
+	ns.MakeRoute = function(...)
+		made = made + 1
+		return realMake(...)
+	end
+	FireEvent("GET_ITEM_INFO_RECEIVED", VEST_ITEM, true)
+	FireEvent("GET_ITEM_INFO_RECEIVED", 2572, false) -- the server has no answer for these
+	FireEvent("GET_ITEM_INFO_RECEIVED", 2570, false)
+	RunTimers()
+	check("route loading: planned again once, after the last answer", made, 1)
+	check("route loading: at the vest's real worth", Learned(VEST), true)
+	check("route loading: an item with no answer is not waited for again", ns.SavedRoute(197).loading, nil)
+	check("route loading: and the window says when it planned", tostring(f.sub:GetText()):find("Planned at 50", 1, true) ~= nil, true)
+	FireEvent("GET_ITEM_INFO_RECEIVED", 2572, false)
+	RunTimers()
+	check("route loading: ...so the two do not chase each other", made, 1)
+	-- Never over your ticks.
+	local plan = ns.SavedRoute(197)
+	plan.loading, plan.ticks = true, { ["1:1"] = true }
+	ns.OpenRoute()
+	check("route loading: a plan you ticked is not made again", ns.SavedRoute(197) == plan and made == 1, true)
+	check("route loading: ...its window says to Re-plan", tostring(f.sub:GetText()):find("Re-plan", 1, true) ~= nil, true)
+	plan.ticks = {}
+	ns.OpenRoute()
+	check("route loading: one you did not is, on opening", ns.SavedRoute(197) ~= plan and made == 2, true)
+	ns.MakeRoute = realMake
+	Items[VEST_ITEM] = vest
+
+	-- What a vendor sells is never charged at dearer listings.
+	local function Ladder(id, p, q)
+		ns.db.depth = { [PlayerFaction] = { [id] = { at = Now, p = p, q = q, full = true } } }
+	end
+	Ladder(BOLT, { 100, 900 }, { 40, 10000 })
+	local r = ns.BuyRange(BOLT, 30, 30, nil, 500)
+	check("route vendor: the listings under the vendor's price, then the vendor", r.total == 10 * 100 + 20 * 500 and r.vendor == 20, true)
+	check("route vendor: without a vendor, up the listings", ns.BuyRange(BOLT, 30, 30).total, 10 * 100 + 20 * 900)
+	check("route vendor: listings run out, the vendor has the rest", ns.BuyRange(BOLT, 0, 20000, nil, 5000).short, nil)
+	ns.db.vendor[BOLT] = 500
+	Ladder(BOLT, { 100, 900 }, { 200, 10000 }) -- enough cheap ones for the first steps, not for all
+	local auction, vend, over, rows = 0, 0, false, 0
+	for _, p in ipairs(ns.PlanRoute(nil, 200).parts) do
+		for _, b in ipairs(p.buy) do
+			if b.id == BOLT then
+				rows = rows + 1
+				local v = b.source == "vendor" and b.units or b.vend or 0
+				vend, auction = vend + v, auction + b.units - v
+				over = over or math.abs(b.cost - v * 500 - (b.units - v) * 100) > 0.5
+			end
+		end
+	end
+	check("route vendor: every bolt at the cheap listings or the vendor's price", rows > 0 and vend > 0 and not over, true)
+	check("route vendor: every cheap listing used, none twice", auction, 200)
+	ns.db.vendor[BOLT], ns.db.depth = nil, nil
+
+	-- The end slider: its ends move with the skill, and the client clamps the value. Not the player's move.
+	ns.SetRouteEnd(197, 200)
+	ns.OpenRoute()
+	f.replan:Click()
+	local at = 60
+	f.endSlider.SetMinMaxValues = function(self, lo)
+		if at < lo then
+			at = lo
+			self:GetScript("OnValueChanged")(self, lo)
+		end
+	end
+	Skill[197] = 65
+	ns.ForgetProfession()
+	ns.RefreshRoute()
+	RunTimers()
+	check("route end: the slider's own clamp is not a choice", at == 70 and ns.RouteEnd(197, 65) == 200 and ns.SavedRoute(197).top == 200, true)
+	f.endSlider.SetMinMaxValues = nil
+	Skill[197] = 50
+	ns.ForgetProfession()
+	f.replan:Click()
+
+	-- The list refills in place: the client drops a click whose button is hidden under it.
+	local hides, fills = 0, 0
+	f.rows[1].Hide = function(self)
+		hides = hides + 1
+		self.shown = false
+	end
+	ns.RefreshRoute()
+	check("route window: a refresh hides no row in use", hides == 0 and f.rows[1]:IsShown(), true)
+	f.rows[1].Hide = nil
+	local realText = f.banner.SetText
+	f.banner.SetText = function(self, t)
+		fills = fills + 1
+		return realText(self, t)
+	end
+	for _ = 1, 5 do
+		FireEvent("BAG_UPDATE_DELAYED")
+	end
+	check("route window: a burst of bag updates waits", fills, 0)
+	RunTimers()
+	check("route window: ...then refreshes once", fills, 1)
+	f.banner.SetText = nil
+
+	-- The shopping list: what you hold goes to the first part that needs it, and bought stays bought.
+	local have = 0
+	C_Item.GetItemCount = function(id)
+		return id == BOLT and have or 0
+	end
+	local function BuyRow(n)
+		for _, row in ipairs(f.rows) do
+			if row:IsShown() and row.line and row.line.kind == "buy" and row.line.id == BOLT then
+				n = n - 1
+				if n == 0 then
+					return row
+				end
+			end
+		end
+	end
+	table.insert(ns.SavedRoute(197).parts[2].buy, { id = BOLT, units = 60, cost = 60000, source = "ah", checked = false, own = 0 })
+	ns.RefreshRoute()
+	local one, two = BuyRow(1), BuyRow(2)
+	check("route shopping: two parts buy bolts", one ~= nil and two ~= nil and one.line.part ~= two.line.part, true)
+	have = math.max(one.line.units, two.line.units)
+	ns.RefreshRoute()
+	check("route shopping: enough for one part ticks the first only", BuyRow(1).auto == true and not BuyRow(2).check:GetChecked(), true)
+	have = one.line.units + two.line.units
+	ns.RefreshRoute()
+	check("route shopping: enough for both ticks both", BuyRow(1).auto == true and BuyRow(2).auto == true, true)
+	have = 0
+	ns.RefreshRoute()
+	check("route shopping: used up, the row stays ticked", BuyRow(1).check:GetChecked() == true and BuyRow(1).auto == false, true)
+	BuyRow(1).check:SetChecked(false)
+	BuyRow(1).check:Click()
+	check("route shopping: ...and can be unticked", BuyRow(1).check:GetChecked(), false)
+	C_Item.GetItemCount = nil
+
+	-- Shift-click links the item; one not loaded says so.
+	local linked, asked
+	HandleModifiedItemClick = function(link)
+		linked = link
+	end
+	IsShiftKeyDown = function()
+		return true
+	end
+	BuyRow(1):Click()
+	check("route click: Shift-click links the item", linked, "item:" .. BOLT)
+	check("route click: ...with no copy box", f.copy:IsShown(), false)
+	local bolt = Items[BOLT]
+	Items[BOLT], linked = nil, nil
+	C_Item.RequestLoadItemDataByID = function(id)
+		asked = id
+	end
+	BuyRow(1):Click()
+	check("route click: one not loaded is asked for", linked == nil and asked == BOLT, true)
+	check("route click: ...and says to click again", tostring(root.UI.ToastOf(f).text.text):find("click again", 1, true) ~= nil, true)
+	C_Item.RequestLoadItemDataByID = nil
+	Items[BOLT] = bolt
+	ns.waiting[BOLT] = nil
+	IsShiftKeyDown, HandleModifiedItemClick = nil, nil
+
+	-- A Learn row's message shows on the route's own window: the panel may never have been built.
+	for _, row in ipairs(f.rows) do
+		if row:IsShown() and row.line.kind == "learn" and row.line.src == "T" then
+			root.UI.ToastOf(f).text:SetText("")
+			row:Click()
+			break
+		end
+	end
+	check("route click: a Learn row answers on the route's window", tostring(root.UI.ToastOf(f).text.text):find("you have not learned it", 1, true) ~= nil
+		or tostring(root.UI.ToastOf(f).text.text):find("Map pin on", 1, true) ~= nil, true)
+
+	ns.CloseRoute()
+	ns.db.routes, ns.db.routeLine = nil, nil
+	SkillMax = 75
+	ns.ForgetProfession()
+end
+
 -- ---------------------------------------------------------------- recipes that drop (0.62.0)
 
 do
@@ -2302,11 +2539,14 @@ do
 		pinned = title
 		return true
 	end
+	ns.ShowRecipe(o)
+	check("drops: a click's message names the dropper and the zone", tostring(root.UI.ToastOf(panel).text.text):find("Map pin on Grimtotem Bandit, Thousand Needles: drops", 1, true) ~= nil, true)
 	check("drops: a click pins the dropper", (ns.PinDropper(SSB)), "Grimtotem Bandit")
 	check("drops: ...on the map", pinned, "Grimtotem Bandit")
 	check("drops: never a world drop's", ns.PinDropper(WORLD), nil)
 	root.Map.ZoneAt, root.Map.Pin = realZone, realPin
 	ns.ForgetPlaces()
+	check("drops: forgetting the places leaks no global", rawget(_G, "dropPlaces"), nil)
 end
 
 -- ---------------------------------------------------------------- failures stay inside

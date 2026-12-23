@@ -203,6 +203,7 @@ check("first day: nothing to compare yet", ns.Report().state, "nobase")
 check("hub: first comparison tomorrow", ns.HubStatus():find("tomorrow", 1, true) ~= nil, true)
 check("vendor prices learned after the scan", db.vendor[JUNK], 500)
 check("...and none where a vendor pays nothing", db.vendor[COPPER], 0)
+check("...not for armor, which no list uses (0.68.2)", db.vendor[CHEST], nil)
 
 -- The same results call back again (a price refresh), minutes later: already recorded.
 Now = Now + 600

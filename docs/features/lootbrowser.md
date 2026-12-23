@@ -246,9 +246,11 @@ source of the Umbral Crystal: `common.js` CLOSED_CONTAINERS lists that box, and 
 
 ## Limits and next steps
 
-- Search matches the English names in the generated data, so on a client in another language the
-  instance, boss and item names a player types do not match (0.58.1 folds case in every language, which
-  is not the same thing). Adding the client's own item names to the index at login is the next step.
+- The Dungeons tab's search matches the English names in the generated data, so on a client in another language
+  the instance, boss and item names a player types do not match (0.58.1 folds case in every language, which
+  is not the same thing). The other tabs match the game's own item names as well as the English ones. Those load
+  through a queue, 50 every 0.2 s (0.68.2, `QueueName`; until 0.68.1 one search asked for all 5,000 at once), and the
+  search runs again when it is through. Adding the Dungeons tab's names to that queue is the next step.
 - Chances are measured only where ForeverDB's row has 10 or more looted kills; the rest is Classic data,
   which Forever may have changed. The footer says so. A rate over 10-40 kills can still rest on one or
   two drops (a Forever recipe at 4-11% is usually one drop).

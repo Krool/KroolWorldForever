@@ -220,11 +220,11 @@ function ns.CatalogSub(key, id)
 end
 
 -- An entry's name: an item's, or a spell's (an enchant).
-function ns.EntryName(e)
+function ns.EntryName(e, search)
 	if e.spell then
 		return ns.SpellName(e.id)
 	end
-	return (ns.Item(e.id))
+	return (ns.Item(e.id, search)) -- search: ns.Item's
 end
 
 -- The first group with lists, and the first list in a group (headers and hidden ones skipped; a group or
@@ -329,8 +329,11 @@ function ns.CatalogFind(key, words, max)
 					for _, e in ipairs(ns.CatalogShown(l)) do
 						local k = e.key or e.id
 						if #items < max and not seen[k] then
-							local name = ns.EntryName(e)
-							if name ~= "" and Matches(root.Lower(name), words) then
+							-- In another language the data's English name counts as well: an item found by it
+							-- before its own name loaded must not go once it has.
+							local name = ns.EntryName(e, true)
+							local plain = not e.spell and ns.DataName(e.id) or name
+							if (name ~= "" and Matches(root.Lower(name), words)) or (plain ~= name and Matches(root.Lower(plain), words)) then
 								seen[k] = true
 								items[#items + 1] = { gi = gi, li = li, e = e }
 							end

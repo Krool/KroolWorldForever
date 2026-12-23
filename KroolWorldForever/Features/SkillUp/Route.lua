@@ -23,6 +23,7 @@ local Num, Call = ns.Num, ns.Call
 ns.ROUTE_PART = 75 -- points a part
 ns.ROUTE_TOP = 300 -- Artisan's cap
 ns.ROUTE_CHECK_MAX = 20 -- materials a route's Check Prices searches
+ns.ROUTE_ROUNDS = 5 -- times a route is priced for its own crafts
 local BIG = 1e9 -- copper a point for a recipe with no price: taken only where no priced recipe gives one
 local GAP = 1e12 -- a point no recipe gives (Mining past its smelts): taken only where nothing else does
 local MINING = 186
@@ -176,7 +177,7 @@ local function Candidates(prof)
 				if not src:find("V", 1, true) and ns.HasSellers and ns.HasSellers(id) then
 					src = "V" .. src:gsub("R", "") -- QuestieDB names a vendor (as the panel's tag does)
 				end
-				local sideOnly = src:find("V", 1, true) and ns.OtherSideOnly and ns.OtherSideOnly(id, src) or false
+				local sideOnly = src:find("V", 1, true) and ns.OtherSideSells and ns.OtherSideSells(id) or false
 				local way = LearnWay(id, src, itemsOf, sideOnly)
 				if way then
 					local made = type(rec[4]) == "number" and rec[4] > 0 and rec[4] or nil
@@ -224,12 +225,13 @@ local function Candidates(prof)
 	return list, makes
 end
 
--- The chance a craft gives a point at a skill, as the panel's odds have it.
+-- The chance a craft gives a point at a skill, as the panel's odds have it. Each is worked out once a
+-- plan: the solver asks for every recipe at every point, once a round.
 local function Chancer()
 	local k = ns.Scale().k or 1
 	local o = ns.Odds({ y = 1, g = 2 }, 0, "orange")
 	local orange = Num(o.perCraft) or 1
-	return function(r, x)
+	local function Chance(r, x)
 		local band = ns.Band(x, r)
 		if band == "grey" then
 			return 0
@@ -238,6 +240,18 @@ local function Chancer()
 		end
 		local curve = ns.Curve(x, r)
 		return curve and math.min(1, k * curve) or 0
+	end
+	local known = {}
+	return function(r, x)
+		local at = known[r]
+		if not at then
+			at = {}
+			known[r] = at
+		end
+		if at[x] == nil then
+			at[x] = Chance(r, x)
+		end
+		return at[x]
 	end
 end
 
@@ -295,7 +309,85 @@ function ns.SolveRoute(cands, from, top, off, chance)
 	return pick
 end
 
+-- What a whole pick costs at the prices its recipes have now: each point's net over its chance, and
+-- each recipe's fee once.
+local function PickCost(cands, pick, from, top, off, chance)
+	local cost, paid = 0, {}
+	for s = from, top - 1 do
+		local c = cands[pick[s]]
+		if not c or c.gap then
+			cost = cost + GAP
+		else
+			local p = chance(c.r, s + off)
+			cost = cost + (p and p > 0 and (c.net or BIG) / p or GAP)
+			if not paid[c] then
+				paid[c] = true
+				cost = cost + (c.fee or 0)
+			end
+		end
+	end
+	return cost
+end
+
+-- The crafts a pick gives each of its recipes: candidate -> how many.
+local function PickCrafts(cands, pick, from, top, off, chance)
+	local crafts = {}
+	for s = from, top - 1 do
+		local c = cands[pick[s]]
+		if c and not c.gap then
+			local p = chance(c.r, s + off)
+			if p and p > 0 then
+				crafts[c] = (crafts[c] or 0) + 1 / p
+			end
+		end
+	end
+	for c, n in pairs(crafts) do
+		crafts[c] = math.max(1, math.ceil(n - 1e-6))
+	end
+	return crafts
+end
+
+-- The cheapest way with each recipe priced for the crafts it does (0.68.2). Solve, price each recipe
+-- the route uses for those crafts and solve again: materials for 80 crafts cost more than for 10, and
+-- 80 results sell for less each (Market.lua), so a profitable recipe with poor odds stops looking like
+-- a bargain (owner: "i dont want to craft 80 poignards, it will drive the price down"). Only the
+-- recipes a round used carry their real price, so a later round can move to one that merely has not
+-- been priced yet and is worse: every round's route is costed at its own prices, and the cheapest is
+-- the one kept. reprice(c, crafts) prices a candidate for that many crafts.
+function ns.SettleRoute(cands, from, top, off, chance, reprice)
+	local function Price(crafts)
+		local changed = false
+		for c, n in pairs(crafts) do
+			if c.craftsFor ~= n then
+				c.craftsFor, changed = n, true
+				reprice(c, n)
+			end
+		end
+		return changed
+	end
+	local best, bestCost, bestCrafts
+	local pick = ns.SolveRoute(cands, from, top, off, chance)
+	for round = 1, ns.ROUTE_ROUNDS do
+		local crafts = PickCrafts(cands, pick, from, top, off, chance)
+		local changed = Price(crafts)
+		local cost = PickCost(cands, pick, from, top, off, chance)
+		if not bestCost or cost < bestCost then
+			best, bestCost, bestCrafts = pick, cost, crafts
+		end
+		if not changed or round == ns.ROUTE_ROUNDS then
+			break
+		end
+		pick = ns.SolveRoute(cands, from, top, off, chance)
+	end
+	Price(bestCrafts) -- a later round may have priced its recipes for another count
+	return best
+end
+
 -- -------------------------------------------------------------------- the plan
+
+-- Results a plan valued at nothing because the client had not loaded them (0.68.2): the ids it waits
+-- for, and those the client has answered for this session, so none is waited for twice.
+local waitFor, answered = {}, {}
 
 -- The rank a cap leads to: its name and the lowest level a teacher of it asks.
 local function RankAt(line, cap, profName)
@@ -313,8 +405,9 @@ local function RankAt(line, cap, profName)
 end
 
 -- A plan for the open profession, from your skill to 300 at your saved prices: { line, name, from,
--- top, at, total, unpriced, parts = { { from, to, cost, unpriced, steps, buy } } }. nil and why
--- when there is none.
+-- top, at, total, unpriced, loading (a result was not loaded, so it counts for nothing), parts =
+-- { { from, to, cost, unpriced, steps, buy } } }, nil and the ids not loaded. nil and why when there
+-- is none.
 function ns.PlanRoute(prof, top)
 	prof = prof or ns.OpenProfession()
 	if not (prof and prof.lvl) then
@@ -335,36 +428,18 @@ function ns.PlanRoute(prof, top)
 	cands[#cands + 1] = { gap = true, from = 0 }
 	local chance = Chancer()
 	local off = ns.UnknownSkill(prof) - prof.lvl
-	-- Solve, then price each recipe the route uses for the crafts it does there and solve again:
-	-- materials for 80 crafts cost more than for 10, and 80 results sell for less each (Market.lua),
-	-- so a profitable recipe with poor odds stops looking like a bargain (owner: "i dont want to
-	-- craft 80 poignards, it will drive the price down").
-	local pick = ns.SolveRoute(cands, from, top, off, chance)
-	for round = 1, 3 do
-		local crafts = {}
-		for s = from, top - 1 do
-			local c = cands[pick[s]]
-			if c and not c.gap then
-				local p = chance(c.r, s + off)
-				if p and p > 0 then
-					crafts[c] = (crafts[c] or 0) + 1 / p
-				end
-			end
+	-- Results not loaded yet count for nothing: noted, so the plan is made again once they are here.
+	local loading
+	for _, c in ipairs(cands) do
+		local id = c.craft and c.craft.loading
+		if id and not answered[id] then
+			loading = loading or {}
+			loading[id] = true
 		end
-		local changed = false
-		for c, n in pairs(crafts) do
-			local want = math.max(1, math.ceil(n - 1e-6))
-			if c.craftsFor ~= want then
-				c.craftsFor = want
-				Reprice(c, makes, want)
-				changed = true
-			end
-		end
-		if not changed or round == 3 then
-			break -- the last round prices what the route uses without solving again
-		end
-		pick = ns.SolveRoute(cands, from, top, off, chance)
 	end
+	local pick = ns.SettleRoute(cands, from, top, off, chance, function(c, n)
+		Reprice(c, makes, n)
+	end)
 
 	-- Legs: one recipe over a run of points, cut where a part ends and where a rank must be trained.
 	local cap = Num(prof.max) or 0
@@ -395,7 +470,7 @@ function ns.PlanRoute(prof, top)
 	-- route (owner: "if i need 100 iron, its not 100x lowest price its sum of lowest 100"): the
 	-- latest search's ladder (Depth.lua) where there is one, else the saved price for every unit.
 	local stock = {} -- item -> { { leg, left } }
-	local bought = {} -- item -> units bought so far
+	local bought = {} -- item -> units bought at auction so far (a vendor's never run out)
 	for _, leg in ipairs(legs) do
 		local c, k = leg.c, leg.c.craft
 		if not c.gap then
@@ -417,9 +492,16 @@ function ns.PlanRoute(prof, top)
 				end
 				if need > 0 then
 					local b = { id = rg.id, units = need, source = rg.source }
-					local range = rg.source ~= "vendor" and ns.BuyRange(rg.id, bought[rg.id] or 0, need) or nil
+					local vendorPrice = ns.db.vendor and Num(ns.db.vendor[rg.id]) or nil
+					local range = rg.source ~= "vendor" and ns.BuyRange(rg.id, bought[rg.id] or 0, need, nil, vendorPrice) or nil
 					if range then
 						b.cost, b.checked, b.short, b.at = range.total, true, range.short, range.at
+						b.vend = range.vendor
+						if b.vend == need then
+							b.source, b.checked, b.at = "vendor", nil, nil
+						end
+					elseif rg.source == "vendor" then
+						b.cost, b.vend = need * rg.unit, need
 					else
 						local unit = rg.unit
 						if not unit and makes[rg.id] then
@@ -429,7 +511,7 @@ function ns.PlanRoute(prof, top)
 							b.cost = need * unit
 						end
 					end
-					bought[rg.id] = (bought[rg.id] or 0) + need
+					bought[rg.id] = (bought[rg.id] or 0) + need - (b.vend or 0)
 					leg.buy[#leg.buy + 1] = b
 					if b.cost then
 						leg.spend = leg.spend + b.cost
@@ -564,7 +646,13 @@ function ns.PlanRoute(prof, top)
 				end
 				row.units = row.units + b.units
 				row.cost = row.cost and b.cost and (row.cost + b.cost) or nil
-				row.checked = row.checked and b.checked or false
+				-- Steps that share a material can buy it in different places: the vendor's part is
+				-- counted apart, and the row is a vendor's only when all of it is.
+				if b.source ~= "vendor" then
+					row.source = b.source
+					row.checked = row.checked and b.checked or false
+				end
+				row.vend = b.vend and (row.vend or 0) + b.vend or row.vend
 				row.short = row.short or b.short
 				row.at = b.at or row.at
 			end
@@ -576,6 +664,9 @@ function ns.PlanRoute(prof, top)
 	for _, p in ipairs(plan.parts) do
 		for _, x in ipairs(p.buy) do
 			x.own = p.own[x.id] or 0
+			if x.source == "vendor" then
+				x.checked = false -- no listing was needed
+			end
 		end
 		table.sort(p.buy, function(a, b)
 			local ca, cb = a.cost or 0, b.cost or 0
@@ -589,7 +680,8 @@ function ns.PlanRoute(prof, top)
 		plan.unpriced = plan.unpriced or p.unpriced
 	end
 	plan.net = plan.vendor + plan.ah - plan.spend
-	return plan
+	plan.loading = loading and true or nil
+	return plan, nil, loading
 end
 
 -- -------------------------------------------------------------------- saved plans
@@ -627,10 +719,11 @@ function ns.SetRouteEnd(line, v)
 end
 
 function ns.MakeRoute(prof, top)
-	local plan, why = ns.PlanRoute(prof, top)
+	local plan, why, loading = ns.PlanRoute(prof, top)
 	if not plan then
 		return nil, why
 	end
+	waitFor = loading or {}
 	plan.ticks = {}
 	Routes()[plan.line] = plan
 	ns.db.routeLine = plan.line
@@ -666,7 +759,8 @@ local function BagCount(id)
 end
 
 -- Whether a step is done by itself: a craft once your skill passed it, a rank once your cap did, a
--- recipe once you know it, materials once your bags (and bank) hold them.
+-- recipe once you know it, materials once your bags (and bank) hold them beyond what the parts before
+-- still need (step.before).
 function ns.StepDone(step, skill, max)
 	if step.kind == "craft" or step.kind == "gap" then
 		return skill ~= nil and skill >= step.to
@@ -680,7 +774,7 @@ function ns.StepDone(step, skill, max)
 			return true
 		end
 		local have = BagCount(step.id)
-		return have ~= nil and have >= step.units
+		return have ~= nil and have >= step.units + (step.before or 0)
 	end
 	return false
 end
@@ -834,9 +928,14 @@ local function StepText(step, prof)
 		local tip = {}
 		local each = step.cost and step.units > 0 and step.cost / step.units
 		local rough = step.cost ~= nil and not step.checked and step.source ~= "vendor" and step.source ~= "craft"
+		local mixed = (step.vend or 0) > 0 and step.vend < step.units and step.vend or nil
 		if step.checked and each then
 			local ago = Ago(step.at)
-			tip[1] = ("%s each on average: the cheapest %d listed when you checked%s, then the next dearest."):format(root.Money(each), step.units, ago and (" " .. ago) or "")
+			if mixed then
+				tip[1] = ("%s each on average: %d from the cheapest listed when you checked%s, and %d from a vendor, who asks less than the listings left."):format(root.Money(each), step.units - mixed, ago and (" " .. ago) or "", mixed)
+			else
+				tip[1] = ("%s each on average: the cheapest %d listed when you checked%s, then the next dearest."):format(root.Money(each), step.units, ago and (" " .. ago) or "")
+			end
 			if step.short then
 				tip[#tip + 1] = "|cffff9955Fewer were listed than that:|r the rest are counted at the dearest price seen."
 			end
@@ -964,6 +1063,7 @@ end
 -- The rows: each part's header, its trainer line, its shopping list, then its steps.
 local function Lines(plan, skill)
 	local out = {}
+	local before = {} -- item -> units the parts above still need of it
 	for pi, p in ipairs(plan.parts) do
 		local here = skill and skill >= p.from and skill < p.to
 		out[#out + 1] = { kind = "head", n = pi, part = p, here = here }
@@ -971,7 +1071,12 @@ local function Lines(plan, skill)
 			out[#out + 1] = { kind = "trainers", names = p.trainer, fees = p.fees, where = TrainersFor(plan, pi, p) }
 		end
 		for _, b in ipairs(p.buy) do
-			out[#out + 1] = { kind = "buy", id = b.id, units = b.units, cost = b.cost, checked = b.checked, short = b.short, at = b.at, source = b.source, own = b.own, key = Key(pi, 0, { kind = "buy", id = b.id }), part = pi, partTo = p.to }
+			out[#out + 1] = { kind = "buy", id = b.id, units = b.units, cost = b.cost, checked = b.checked, short = b.short, at = b.at, source = b.source, vend = b.vend, own = b.own, key = Key(pi, 0, { kind = "buy", id = b.id }), part = pi, partTo = p.to, before = before[b.id] }
+		end
+		if not (skill and skill >= p.to) then
+			for _, b in ipairs(p.buy) do
+				before[b.id] = (before[b.id] or 0) + b.units
+			end
 		end
 		for si, s in ipairs(p.steps) do
 			local row = {}
@@ -1030,23 +1135,31 @@ local function SearchFor(id)
 end
 ns.RouteSearchFor = SearchFor
 
+-- Shift-click: the item's link where the game puts one (an open chat box).
+local function LinkItem(id)
+	local ok, _, link = pcall(C_Item and C_Item.GetItemInfo or error, id)
+	if not (ok and type(link) == "string") then
+		ns.ItemName(id) -- asks the server for it
+		UI.Toast(frame, "It has not loaded yet: click again in a moment", "warn")
+		return "loading"
+	end
+	if type(HandleModifiedItemClick) == "function" then
+		pcall(HandleModifiedItemClick, link)
+	end
+	return "link"
+end
+
 local function RowClick(row)
 	local line = row.line
 	if not line then
 		return
 	end
-	if line.kind == "buy" and type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
-		local _, link = C_Item and Call(C_Item.GetItemInfo, line.id)
-		if type(link) == "string" and type(HandleModifiedItemClick) == "function" then
-			pcall(HandleModifiedItemClick, link)
+	local item = line.kind == "buy" and line.id or (line.kind == "learn" and line.src == "A" and line.item)
+	if item then
+		if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() then
+			return LinkItem(item)
 		end
-		return
-	end
-	if line.kind == "buy" then
-		return SearchFor(line.id)
-	end
-	if line.kind == "learn" and line.src == "A" and line.item then
-		return SearchFor(line.item)
+		return SearchFor(item)
 	end
 	if line.kind == "craft" or line.kind == "learn" then
 		local prof = ns.OpenProfession()
@@ -1054,7 +1167,7 @@ local function RowClick(row)
 			UI.Toast(frame, "Open your " .. (frame.plan and frame.plan.name or "profession") .. " window to pick it there.", "warn")
 			return
 		end
-		ns.ShowRecipe({ id = line.id, unknown = not Learned(line.id), name = line.name, src = line.src, learn = line.at })
+		ns.ShowRecipe({ id = line.id, unknown = not Learned(line.id), name = line.name, src = line.src, learn = line.at }, frame)
 	end
 end
 
@@ -1065,6 +1178,7 @@ local function Row(i)
 	end
 	row = CreateFrame("Button", nil, frame.content)
 	row:SetSize(W - 50, ROW_H - 2)
+	row:SetPoint("TOPLEFT", 0, -4 - (i - 1) * ROW_H)
 	row:SetScript("OnClick", UI.Safe(RowClick, ns))
 	UI.Hover(row)
 	row.check = UI.Check(row, 20, function(_, on)
@@ -1072,6 +1186,9 @@ local function Row(i)
 		if plan and line and line.key then
 			plan.ticks = type(plan.ticks) == "table" and plan.ticks or {}
 			plan.ticks[line.key] = on or nil
+			if not on and type(plan.got) == "table" then
+				plan.got[line.key] = nil
+			end
 			Refresh()
 		end
 	end)
@@ -1129,7 +1246,13 @@ local function Fill(row, line, skill, max, ticks)
 	local head = line.kind == "head" or line.kind == "trainers"
 	row.check:SetShown(not head)
 	local auto = not head and ns.StepDone(line, skill, max) or false
-	local done = auto or (not head and ticks[line.key] == true) or false
+	local got = frame.plan and frame.plan.got
+	if auto and line.kind == "buy" and frame.plan then
+		-- Bought is bought: the row stays ticked as the crafts use the materials up. (Yours to untick then.)
+		got = type(got) == "table" and got or {}
+		got[line.key], frame.plan.got = true, got
+	end
+	local done = auto or (not head and (ticks[line.key] == true or (type(got) == "table" and got[line.key] == true))) or false
 	row.auto = auto
 	row.check:SetChecked(done)
 	UI.Enable(row.check, not auto)
@@ -1156,12 +1279,11 @@ local function Fill(row, line, skill, max, ticks)
 	row.net:SetText(net or "")
 end
 
+-- Refills the rows in place, as the panel does (ns.RefreshPanel): the client drops a click whose button
+-- is hidden while the mouse is down, so only rows left unused are hidden.
 Refresh = function()
 	if not (frame and frame:IsShown()) then
 		return
-	end
-	for _, r in ipairs(frame.rows) do
-		r:Hide()
 	end
 	local plan = frame.plan
 	local prof = ns.OpenProfession()
@@ -1174,6 +1296,9 @@ Refresh = function()
 		frame.colSpend:Hide()
 		frame.colNet:Hide()
 		frame.content:SetHeight(10)
+		for _, r in ipairs(frame.rows) do
+			r:Hide()
+		end
 		return
 	end
 	local skill, max = SkillNow(plan.line)
@@ -1182,9 +1307,16 @@ Refresh = function()
 	for i, line in ipairs(lines) do
 		local row = Row(i)
 		Fill(row, line, skill, max, ticks)
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", 0, -4 - (i - 1) * ROW_H)
 		row:Show()
+		if GameTooltip and Call(GameTooltip.IsOwned, GameTooltip, row) == true then
+			local enter = row:GetScript("OnEnter") -- its tooltip is up: the new content
+			if enter then
+				enter(row)
+			end
+		end
+	end
+	for i = #lines + 1, #frame.rows do
+		frame.rows[i]:Hide()
 	end
 	frame.content:SetHeight(#lines * ROW_H + 8)
 	local points = plan.top - plan.from
@@ -1205,12 +1337,34 @@ Refresh = function()
 		#back > 0 and table.concat(back, " + ") or Grey("none counted"),
 		NetText(plan.net, plan.unpriced)
 	))
-	local ago = Ago(plan.at)
-	local now = skill and (" You are at " .. skill .. ".") or ""
-	frame.sub:SetText(Grey(("Planned at %d%s from your saved prices.%s"):format(plan.from, ago and (", " .. ago .. ",") or "", now)))
+	if plan.loading then
+		frame.sub:SetText("|cffff9955" .. (ns.RouteStale(plan) and "Some items are still loading: it plans again when they have." or "Some items had not loaded when this was planned: Re-plan.") .. "|r")
+	else
+		local ago = Ago(plan.at)
+		local now = skill and (" You are at " .. skill .. ".") or ""
+		frame.sub:SetText(Grey(("Planned at %d%s from your saved prices.%s"):format(plan.from, ago and (", " .. ago .. ",") or "", now)))
+	end
 	SyncCheck()
 end
 ns.RefreshRoute = Refresh
+
+-- The same for the client's events (bags, skills, the recipe list, items loading), which come in
+-- bursts: one refresh a moment after the first, and only for a route on screen.
+local queued = false
+function ns.QueueRoute()
+	if queued or not (frame and frame:IsShown()) then
+		return
+	end
+	if not (C_Timer and C_Timer.After) then
+		root.Try(ns, "route", Refresh)
+		return
+	end
+	queued = true
+	C_Timer.After(0.2, function()
+		queued = false
+		root.Try(ns, "route", Refresh)
+	end)
+end
 
 local function Build()
 	frame = UI.Window(root.ID.prefix .. "SkillUpRoute", "Skill-Up Route", W, H, ns.icon)
@@ -1352,7 +1506,7 @@ SyncControls = function()
 	local skill = plan and SkillNow(plan.line) or nil
 	local from = math.max(Num(skill) or 0, plan and plan.from or 0)
 	local lo = math.min(ns.ROUTE_TOP, (math.floor(from / 5) + 1) * 5)
-	frame.endSlider:SetMinMaxValues(lo, ns.ROUTE_TOP)
+	UI.SliderRange(frame.endSlider, lo, ns.ROUTE_TOP)
 	local target = frame.endPending or (plan and plan.top) or ns.ROUTE_TOP
 	UI.SliderSet(frame.endSlider, math.max(lo, target))
 	frame.endText:SetText("End at " .. math.max(lo, target))
@@ -1397,6 +1551,31 @@ local function Settle(fn)
 			root.Try(ns, "route", fn)
 		end
 	end)
+end
+
+-- The client answered for an item a plan waited on: plan again once the answers stop coming. Never a
+-- plan you have ticked anything on (its top line says to Re-plan), and never by asking for the
+-- crafting window: opening the route again plans then.
+local function Loaded()
+	if not (frame and frame:IsShown() and frame.plan and ns.RouteStale(frame.plan)) then
+		return
+	end
+	local prof = ns.OpenProfession()
+	if prof and prof.line == frame.plan.line then
+		Replan()
+	end
+end
+
+function ns.OnRouteItem(id)
+	if waitFor[id] then
+		waitFor[id], answered[id] = nil, true
+		Settle(Loaded)
+	end
+end
+
+-- Whether a plan was made before its results had loaded and may be made again by itself.
+function ns.RouteStale(plan)
+	return plan.loading == true and next(type(plan.ticks) == "table" and plan.ticks or {}) == nil
 end
 
 -- The end slider moved: keep it, and plan again once it has stopped for a moment.
@@ -1526,8 +1705,10 @@ function ns.OpenRoute()
 	local plan, why
 	if prof and ns.Routable(prof.line) then
 		plan = ns.SavedRoute(prof.line)
-		if not plan then
-			plan, why = ns.MakeRoute(prof)
+		if not plan or ns.RouteStale(plan) then
+			local new
+			new, why = ns.MakeRoute(prof)
+			plan = new or plan
 		end
 		ns.db.routeLine = prof.line
 	elseif prof then

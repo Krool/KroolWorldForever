@@ -299,7 +299,7 @@ before writing addon code.
   docs/features/skillup.md.
 - `scripts/` link-addon (dev junction), build, release, publish. `template/HelloForever` minimal skeleton.
 - Format config: `stylua.toml` (tabs, Lua51). No luacheck: the static checks are run.js's syntax
-  pass and the API lint.
+  pass, its Lua slips check (no global written; no `local a, b = x and f()`) and the API lint.
 - The hub (`Core/Hub.lua`) shows as many cards as the screen fits (`root.HubRows`) and scrolls the
   rest, and sets them side by side when widened (`root.HubColumns`: a column per 450-wide card), so a
   new feature needs no hub layout work.

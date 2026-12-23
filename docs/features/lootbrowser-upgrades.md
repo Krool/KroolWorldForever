@@ -50,7 +50,9 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
   "Equip:" lines from the tooltip's data. Its slot and kind come from the data's line when Upgrades lists it
   (its class limit too), else from `GetItemInfoInstant` and its level from `GetItemInfo`; a bag, shirt,
   tabard, ammo or quiver has no line. A one-hander scores in the hand it gains most in ("..., off hand"
-  when that is the off hand, where your class must dual wield). An off-hand item while you wear a
+  when that is the off hand, where your class must dual wield), of the hands you can use now: before your
+  class dual wields it is the main hand, even at a loss (0.68.2). A two-hander against two weapons shows both
+  hands' damage a second, each part at its hand's worth. An off-hand item while you wear a
   two-hander says "Upgrades: you wear a two-handed weapon". Gear your class wears later says "(level 40)".
   No line for the item you wear (its link is worn in that slot), for gear your class cannot wear, or with no
   stat picked. Shift adds "Compared with ..." and each stat's line, as the tab's own tooltip has them.

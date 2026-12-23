@@ -63,6 +63,8 @@ can open gets `Loot value` the same way: kind `O` in `Nodes.lua`, no skill, no n
 * 25 at 71427: the four power crystals (two per pick), Un'Goro Dirt Pile (2.5 soil), supply crates and
   chests with one template, Shellfish Trap, the holiday objects. Herbs, veins and pools still use the
   older quest rule (any Quest-class item), so Incendicite and Indurium veins stay without a line.
+* Outdoors only (0.68.2): some names are a dungeon chest's too (Large Solid Chest, Horde Supply Crate), with other loot.
+  Whether the game lets an addon read an object's name inside an instance has not been checked.
 
 ## Forever's new drops (0.61.0)
 
@@ -74,8 +76,9 @@ Executioner's Guise on the Scarlet Executioner, npc 1841).
   file; read through `tools/lootbrowser-data/sources.js` readAttZones): each outdoor creature's items stamped as added
   in Forever or with Forever's ids, minus what the baseline already drops there. Not a vendor's wares, a quest's
   reward, a trade or an object's. 406 creatures (59 the baseline lacks), 432 drops at 71427.
-- **No chance is known**, so the value leaves them out. The unit tooltip names them under the value lines when Detail
-  is above 0: "Forever adds <item>, <item> (chance not known)". The search finds them by name (an item row, "drops
+- **No chance is known**, so the value leaves them out. The unit tooltip names them under the value lines, whatever
+  Detail is (since 0.63.1): "Forever adds <item>, <item> (chance not known)". One you have looted from the creature is
+  left out (0.68.2): its chance is learned. The search finds them by name (an item row, "drops
   from 1"); the item page lists the creatures under "Added in Forever", "chance not known".
 - **Limits:** open world only (the zone files; an instance's creature ids are secret). ATT's list, not Forever's
   loot tables: an item it files on a creature may drop elsewhere too.

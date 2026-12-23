@@ -109,6 +109,8 @@ local function Place(npc, i, spot)
 	return places[key] or nil
 end
 
+local dropPlaces = {} -- where a dropper stands (DropPlace, below)
+
 function ns.ForgetPlaces()
 	places = {}
 	dropPlaces = {}
@@ -356,7 +358,6 @@ function ns.RecipeBound(item)
 end
 
 -- Where a dropper stands: the instance it is in, else the zone the client names. Cached.
-local dropPlaces = {}
 local function DropPlace(x)
 	if type(x[2]) ~= "number" then
 		return nil

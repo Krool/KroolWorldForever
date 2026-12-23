@@ -292,6 +292,27 @@ do
 	ns.SetArt = realArt
 	check("...a rebuild keeps the pin", PinTitled("Deadmines") == dm, true)
 	check("...and sets no art again", arts, 0)
+	-- Two icons of one place, look and kind (0.68.2): each keeps its own pin, and the sweeps make no more.
+	local realPins = E.MinimapPins
+	E.MinimapPins = function(...)
+		local out = realPins(...)
+		for i = 1, #out do
+			out[#out + 1] = out[i]
+		end
+		return out
+	end
+	for _ = 1, ns.REBUILD + 1 do
+		RunTickers()
+	end
+	local shown, made = #Shown(), #ns.MinimapPinsShown()
+	for _ = 1, 10 do
+		RunTickers()
+	end
+	check("two icons alike: both shown, and no pin is lost a sweep", shown >= 2 and #Shown() == shown and #ns.MinimapPinsShown() == made, true)
+	E.MinimapPins = realPins
+	for _ = 1, ns.REBUILD + 1 do
+		RunTickers()
+	end
 end
 
 -- The player walks 100 yards west of the door instead: it is to the right (east).

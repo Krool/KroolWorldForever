@@ -301,20 +301,12 @@ local function Dressable(id)
 	return yes == true
 end
 
--- Where a plain click on an item takes you from another tab: the boss that drops it, an open dungeon's or
--- raid's before one Forever has not opened, then the likeliest (ns.Drops is sorted so).
+-- Where a plain click on an item takes you from another tab: the boss that drops it (ns.BestDrop).
 local function JumpOf(id)
 	if ns.CurrentTab() == "dungeons" or type(id) ~= "number" then
 		return nil
 	end
-	local first
-	for _, w in ipairs(ns.Drops(id)) do
-		if not w.inst.closed then
-			return w
-		end
-		first = first or w
-	end
-	return first
+	return ns.BestDrop(id)
 end
 
 local function JumpText(w)
@@ -372,7 +364,7 @@ local function RowLines(row)
 	if e and e.hint then
 		GameTooltip:AddLine(e.hint, 0.4, 0.8, 1, true)
 	elseif jump then
-		GameTooltip:AddLine("Click to open " .. JumpText(jump) .. ".", 0.4, 0.8, 1, true)
+		GameTooltip:AddLine(ns.OpenHint(JumpText(jump), jump), 0.4, 0.8, 1, true)
 	end
 	GameTooltip:AddLine(Dressable(row.itemID) and "Shift-click to link, Ctrl-click to try it on" or "Shift-click to link", 0.7, 0.7, 0.7)
 	GameTooltip:AddLine(ns.Wished(row.itemID) and "Alt-click to take it off your wishlist" or "Alt-click to add it to your wishlist", 0.7, 0.7, 0.7)
@@ -603,7 +595,7 @@ local function DungeonMatches(mid, right)
 		local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note, closed = it.inst.closed }
 		local where = (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name
 		local e = ItemRow(it.e, from, where)
-		e.hint = "Click to open " .. where .. "."
+		e.hint = ns.OpenHint(where, it)
 		e.onClick = function(row)
 			if Modified() or AltDown() then
 				ItemClick(row)
@@ -922,7 +914,14 @@ SearchAll = function(current, mid, right)
 	end
 	frame.mid.title:SetText("Matching \"" .. query .. "\"")
 	frame.right.title:SetText("Items matching \"" .. query .. "\"")
-	return "Nothing matches on any tab."
+	return ns.NamesLoading() and "Nothing matches yet: item names are still loading." or "Nothing matches on any tab."
+end
+
+-- The search box's matches again, once the names it asked for are here (ns.NamesLoading).
+function ns.RefreshSearching()
+	if query then
+		ns.RefreshWindow()
+	end
 end
 
 -- Drops section headers with nothing under them (their rows were all hidden).

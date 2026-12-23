@@ -1301,7 +1301,8 @@ end
 
 -- What a candidate must beat: { score, stats, name, room, proc }. The lower of a pair of slots (rings, trinkets); a
 -- two-hander takes the main and off hand together. room: the hit a candidate for the slot can use (HitRoom). proc:
--- the part of the score its chance on hit gives (ProcScore, each hand at its own).
+-- the part of the score its chance on hit gives (ProcScore, each hand at its own). hands: the main and off hand
+-- apart, { { stats, slot, room }, ... }, where stats adds them up.
 local function Base(slot, inv, chosen)
 	if slot.key == "main" and inv == TWO_HAND then
 		local m, o = Worn(16), Worn(17)
@@ -1321,7 +1322,8 @@ local function Base(slot, inv, chosen)
 		local left = room and math.max(0, room - math.min(mHit, room))
 		local score = (m and Score(m.stats, chosen, "main", room) or 0) + Score(o.stats, chosen, "off", left)
 		local proc = (m and ProcScore(m.stats, chosen, "main") or 0) + ProcScore(o.stats, chosen, "off")
-		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room, proc = proc }
+		local hands = { { stats = m and m.stats or {}, slot = "main", room = room }, { stats = o.stats, slot = "off", room = left } }
+		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room, proc = proc, hands = hands }
 	end
 	local best
 	for _, e in ipairs(slot.equip) do
@@ -1711,6 +1713,28 @@ local function StatScore(key, stats, chosen, slotKey, room)
 	return Score({ [key] = stats[key] }, { [key] = chosen[key], dpsOff = chosen.dpsOff, dpsRanged = chosen.dpsRanged }, slotKey, room)
 end
 
+-- The same for what you wear: two hands each at its own worth (an off hand's damage counts for less), so the parts
+-- add up to the gain (0.68.2).
+local function BaseScore(key, base, chosen, slotKey)
+	if not base.hands then
+		return StatScore(key, base.stats, chosen, slotKey, base.room)
+	end
+	local t = 0
+	for _, h in ipairs(base.hands) do
+		t = t + StatScore(key, h.stats, chosen, h.slot, h.room)
+	end
+	return t
+end
+
+-- What you wear of a stat: "40 and 30" for two weapons' damage a second, which do not add up.
+local function BaseText(key, base)
+	local m, o = base.hands and base.hands[1].stats[key], base.hands and base.hands[2].stats[key]
+	if key == "dps" and (m or 0) > 0 and (o or 0) > 0 then
+		return Fmt(m) .. " and " .. Fmt(o)
+	end
+	return Fmt(base.stats and base.stats[key] or 0)
+end
+
 -- Each stat the item or what you wear gives, and its part of the gain, into lines; the hit the cap leaves out; each
 -- school's damage and whether it counts. Item tooltips show these with Shift held (ns.SwapLines).
 local function StatLines(lines, stats, base, W, chosen, slotKey)
@@ -1718,9 +1742,9 @@ local function StatLines(lines, stats, base, W, chosen, slotKey)
 	for _, st in ipairs(STATS) do
 		local v, b = stats[st.key], base.stats and base.stats[st.key]
 		if (v and v ~= 0) or (b and b ~= 0) then
-			local text = ("%s: %s (you have %s)"):format(st.name, Fmt(v or 0), Fmt(b or 0))
+			local text = ("%s: %s (you have %s)"):format(st.name, Fmt(v or 0), BaseText(st.key, base))
 			if chosen[st.key] and st.key ~= "sd" then
-				local part = StatScore(st.key, stats, chosen, slotKey, base.room) - StatScore(st.key, base.stats, chosen, slotKey, base.room)
+				local part = StatScore(st.key, stats, chosen, slotKey, base.room) - BaseScore(st.key, base, chosen, slotKey)
 				if math.abs(part) >= 0.05 then
 					text = text .. (", %s%s"):format(part >= 0 and "+" or "", Fmt(part))
 				end
@@ -2098,8 +2122,11 @@ function ns.SwapLines(id, link, data, shift)
 				end
 				local base = Base(slot, rec.inv, chosen)
 				local gain = Score(stats, chosen, slot.key, base.room) - base.score
-				if not best or gain > best.gain then
-					best = { gain = gain, base = base, slot = slot, wear = math.max(wear, rec.lv) }
+				-- A slot you can use now before one you cannot yet (a one-hander's off hand until you can dual
+				-- wield), else the one you can use first; between two the same, the bigger gain.
+				local from = math.max(wear, rec.lv, ctx.L)
+				if not best or from < best.from or (from == best.from and gain > best.gain) then
+					best = { gain = gain, base = base, slot = slot, wear = math.max(wear, rec.lv), from = from }
 				end
 			end
 		end

@@ -214,7 +214,14 @@ end
 -- Point panel leaves such a recipe out. False without QuestieDB or the player's side, and for a
 -- recipe no vendor sells: nothing is hidden on a guess.
 function ns.OtherSideOnly(spell, src)
-	if tostring(src or ""):find("[TDFQ]") or not Lib() or not Num(spell) then
+	return not tostring(src or ""):find("[TDFQ]") and ns.OtherSideSells(spell)
+end
+
+-- Whether every vendor QuestieDB names for the recipe is the other side's, whatever else teaches it:
+-- Plan Route never buys such a recipe from a vendor (Strider Stew, a drop too, is sold only by a Horde
+-- vendor; 12 Cooking recipes only by Kendor Kabonka of Stormwind).
+function ns.OtherSideSells(spell)
+	if not Lib() or not Num(spell) then
 		return false
 	end
 	local side = ns.PlayerSide and ns.PlayerSide()

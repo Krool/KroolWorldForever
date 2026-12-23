@@ -1236,6 +1236,120 @@ do
 	smiteHammer.scripts.OnEnter(smiteHammer)
 	check("...where the same item offers no jump", tipAt("Click to open Mr. Smite, Deadmines."), nil)
 
+	-- What a click opens (0.68.2): a list your options show, else the hint says why the item is not in it.
+	do
+		local realDrops = ns.Drops
+		local shut = { map = 1, name = "Shut", closed = true, list = { { id = 1, name = "Shut Boss", kind = "boss" } } }
+		local open = { map = 2, name = "Open", list = { { id = "trash", name = "Trash", kind = "trash" }, { id = 3, name = "Low Boss", kind = "boss" }, { id = 4, name = "High Boss", kind = "boss" } } }
+		local all = {
+			{ inst = shut, n = 1, pct = 90, e = { id = 5, pct = 90 } },
+			{ inst = open, n = 1, pct = 20, e = { id = 5, pct = 20 } },
+			{ inst = open, n = 3, pct = 12, e = { id = 5, pct = 12 } },
+			{ inst = open, n = 2, pct = 2, e = { id = 5, pct = 2 } },
+		}
+		ns.Drops = function()
+			return all
+		end
+		check("a click: the likeliest open source", ns.BestDrop(5), all[2])
+		ns.db.trash = false
+		check("...not the trash list when it is hidden", ns.BestDrop(5), all[3])
+		check("...a shown one has a plain hint", ns.OpenHint("X", all[3]), "Click to open X.")
+		check("...a hidden one's says so", ns.OpenHint("X", all[2]):find("Show Trash Drops is off", 1, true) ~= nil, true)
+		ns.db.trash, ns.db.minChance = true, "15"
+		check("...nor one Hide Unlikely Drops leaves out", ns.BestDrop(5), all[2])
+		check("...whose hint says so", ns.OpenHint("X", all[3]):find("Hide Unlikely Drops leaves it out", 1, true) ~= nil, true)
+		ns.db.minChance = "50"
+		check("...all hidden: an open one still, before a closed raid's", ns.BestDrop(5), all[2])
+		ns.db.minChance = "0"
+		ns.Drops = realDrops
+		ns.db.minChance = "50"
+		f.search:SetText("mighty hammer")
+		f.search.scripts.OnTextChanged(f.search)
+		local hit = rowWith(f.right, "Smite's Mighty Hammer")
+		GameTooltip:Reset()
+		hit.scripts.OnEnter(hit)
+		check("a search row for a drop your options hide says so", table.concat(GameTooltip.left, "|"):find("Hide Unlikely Drops leaves it out", 1, true) ~= nil, true)
+		ns.db.minChance = "0"
+		f.search:SetText("")
+		f.search.scripts.OnTextChanged(f.search)
+	end
+
+	-- A search on a client in another language (0.68.2): the names it needs are asked for a few at a time, never
+	-- all at once, and it runs again when they are here.
+	do
+		local savedName, savedReq = C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID
+		local names, asked, timers, burst = {}, {}, {}, 0
+		C_Item.GetItemNameByID = function(id)
+			return names[id]
+		end
+		C_Item.RequestLoadItemDataByID = function(id)
+			asked[#asked + 1] = id
+			burst = burst + 1
+		end
+		C_Timer.After = function(_, fn)
+			timers[#timers + 1] = fn
+		end
+		TestLocale = "deDE"
+		local _, found = ns.CatalogFind("world", { "destiny" })
+		check("deDE search: found by the data's name before the game's is here", #found, 1)
+		check("deDE search: asks for nothing at once", #asked == 0 and #timers == 1 and ns.NamesLoading(), true)
+		ns.CatalogFind("world", { "destiny" })
+		check("deDE search: the same search again adds nothing", #timers, 1)
+		burst = 0
+		table.remove(timers, 1)()
+		check("deDE search: 50 names, then a pause", burst == 50 and #timers == 1, true)
+		names[647] = "Schicksal"
+		_, found = ns.CatalogFind("world", { "schicksal" })
+		check("deDE search: by the game's name once it is here", #found == 1 and found[1].e.id, 647)
+		_, found = ns.CatalogFind("world", { "destiny" })
+		check("deDE search: and still by the data's", #found, 1)
+		f.search:SetText("zzqqxx")
+		f.search.scripts.OnTextChanged(f.search)
+		check("deDE search: an empty result says names are loading", f.empty.text, "Nothing matches yet: item names are still loading.")
+		local most, steps, seen = 0, 0, {}
+		while #timers > 0 and steps < 400 do
+			steps, burst = steps + 1, 0
+			table.remove(timers, 1)()
+			most = math.max(most, burst)
+		end
+		local twice = false
+		for _, id in ipairs(asked) do
+			twice = twice or seen[id] == true
+			seen[id] = true
+		end
+		check("deDE search: never more than 50 at a time", most <= 50 and #asked > 500, true)
+		check("deDE search: each asked for once", twice, false)
+		check("deDE search: done, it searches again and says nothing matches", not ns.NamesLoading() and f.empty.text, "Nothing matches on any tab.")
+		f.search:SetText("")
+		f.search.scripts.OnTextChanged(f.search)
+		TestLocale = "enUS"
+		C_Item.GetItemNameByID, C_Item.RequestLoadItemDataByID, C_Timer.After = savedName, savedReq, nil
+	end
+
+	-- A note the hub's list cuts off (a boss's immunities) shows whole when hovered (0.68.2).
+	do
+		local box = root.SearchFrame().pane
+		local cut = true
+		box.Open(ns, "b:36:646")
+		local noteRow
+		for _, r in ipairs(box.rows) do
+			if r.note and tostring(r.note):find("Immune:", 1, true) then
+				noteRow = r
+			end
+		end
+		check("hub boss page: the immunity line", noteRow ~= nil, true)
+		noteRow.text.IsTruncated = function()
+			return cut
+		end
+		TooltipLog = {}
+		noteRow.scripts.OnEnter(noteRow)
+		check("...cut off, its tooltip has every one", TooltipLog[1] and TooltipLog[1]:find("Fear", 1, true) and TooltipLog[1]:find("Charm", 1, true) and true, true)
+		cut, TooltipLog = false, {}
+		noteRow.scripts.OnEnter(noteRow)
+		check("...whole, none is needed", #TooltipLog, 0)
+		box.SetText("")
+	end
+
 	-- Right-click a dungeon to mark its door (Dungeon Entrances).
 	local E = root.features.entrances
 	local oldMark, wasOn, marked = E.Mark, E.enabled, nil

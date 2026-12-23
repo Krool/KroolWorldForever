@@ -50,17 +50,23 @@ end
 
 -- Forever's new drops on a creature (Added.lua, from AllTheThings): named, not counted, no chance
 -- known. Shown whatever else the tooltip shows (0.63.1): the 59 creatures classic never had, a
--- creature still being learned and one under Minimum Value had lost it.
+-- creature still being learned and one under Minimum Value had lost it. One you have looted from it is
+-- left out (0.68.2): its chance is learned, and the value counts it.
 local function AddedLine(tooltip, npcId, indent)
 	local extra = ns.ADDED and ns.ADDED[npcId]
 	if type(extra) ~= "string" then
 		return
 	end
+	local rec = FKV.GetLearned(npcId)
+	local looted = rec and type(rec.items) == "table" and rec.items or {}
 	local list, loading = {}, 0
 	for id in extra:gmatch("%d+") do
 		id = tonumber(id)
-		local name = LoadedName(id)
-		if name then
+		local got = (tonumber(looted[id]) or 0) > 0
+		local name = not got and LoadedName(id)
+		if got then
+			-- learned: nothing to say
+		elseif name then
 			list[#list + 1] = root.UI.ItemIcon(id, 12) .. name
 		else
 			loading = loading + 1
@@ -310,6 +316,14 @@ local function AddNodeLines(tooltip, data)
 	local acc = name and FKV.ComputeNode(name)
 	if not acc then
 		return
+	end
+	-- Loot objects are the open world's (gen-nodes.js), known by name: a dungeon's Large Solid Chest is another
+	-- chest with other loot (0.68.2). Herbs, veins and pools are the same everywhere.
+	if acc.kind == "O" then
+		local inside = IsInInstance()
+		if Secret(inside) or inside then
+			return
+		end
 	end
 	if not FKV.NodeById(FKV.ParseObjectGUID(data.guid)) then
 		pcall(ProbeNode, data, name) -- matched by its name

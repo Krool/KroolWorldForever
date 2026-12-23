@@ -1387,6 +1387,20 @@ do
 	left, right = Hover(g)
 	check("a creature with Forever's new drops names them, chance not known", has(left, "Forever adds") and has(left, "Item9100003") and has(left, "chance not known"), true)
 	check("...and they leave the value alone", right[1], before)
+	-- One you have looted from it has a learned chance (0.68.2).
+	ns.ADDED = { [9000070] = "9100003,9100002" }
+	local realLearned = ns.db.learned[9000070]
+	ns.db.learned[9000070] = { n = 40, coin = 0, items = { [9100003] = 2 } }
+	left = Hover(g)
+	local added
+	for _, l in ipairs(left) do
+		added = added or (tostring(l):find("Forever adds", 1, true) and tostring(l))
+	end
+	check("a new drop you have looted is not 'chance not known'", added ~= nil and added:find("Item9100002", 1, true) ~= nil and added:find("Item9100003", 1, true) == nil, true)
+	ns.db.learned[9000070].items[9100002] = 1
+	left = Hover(g)
+	check("...and with all of them looted there is no line", has(left, "Forever adds"), false)
+	ns.db.learned[9000070] = realLearned
 	ns.ADDED = realAdded
 	GameTooltip:Reset()
 
@@ -1604,6 +1618,13 @@ do
 	near("loot object: two at 1000 each", FKV.ComputeNode("Test Crystal").total, 2000)
 	check("loot object: its item named", has(left, "Item9100002"), true)
 	check("loot object: no skill asked", has(left, "needs") or FKV.ComputeNode("Test Crystal").canGather ~= nil, false)
+	-- A dungeon's chest can share an outdoor one's name (Large Solid Chest) and hold other loot (0.68.2).
+	InInstance = true
+	check("loot object: nothing in a dungeon", #(HoverObject("Test Crystal")), 0)
+	check("...a vein there still", HoverObject("Test Vein")[1], "Vein value (~3 mines)")
+	InInstance = Secret()
+	check("...nor where the game will not say", #(HoverObject("Test Crystal")), 0)
+	InInstance = false
 	left = HoverObject("|cffffffffTest Vein|r ")
 	check("color codes and spaces stripped", left[1], "Vein value (~3 mines)")
 	left = HoverObject("Filon de cobre", "GameObject-0-1-2-3-9990001-0000ABCD")

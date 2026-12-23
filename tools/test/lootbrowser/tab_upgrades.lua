@@ -1093,7 +1093,28 @@ do
 		UnitAttackPower = nil
 		Worn[16] = 900210
 		check("the proc you wear counts too: the plain sword loses 7.5 in the main hand, so the off hand", (swap(900211)), "Upgrades: +55 points, off hand")
-		Worn[16] = nil
+		-- Before you can dual wield (a warrior at 20) the off hand is no place for it (0.68.2).
+		Units.player.level = 15
+		check("...but not the off hand before you can dual wield: the main hand's loss", (swap(900211)), "Upgrades: -7.5 points, main hand")
+		Units.player.level = 30
+		-- A two-hander against two weapons: each stat's part adds up to the total, the off hand at its own worth (0.68.2).
+		ItemCache[900214] = { equip = "INVTYPE_2HWEAPON", class = 2, sub = 1 }
+		Stats[900214], Loaded[900214] = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 20 }, true
+		Worn[16], Worn[17] = 900211, 900021
+		ns.db.up.weights = "fury"
+		do
+			local line, _, i, all = swap(900214, true)
+			local parts, dps = 0, nil
+			for k = i + 1, #all do
+				local part = tostring(all[k]):match("%), ([%+%-][%d%.]+)$")
+				parts = parts + (tonumber(part) or 0)
+				dps = dps or (tostring(all[k]):find("Weapon Damage Per Second", 1, true) and all[k])
+			end
+			check("two hands: each one's damage a second", tostring(dps):find("(you have 10 and ", 1, true) ~= nil, true)
+			check("two hands: the parts add up to the total", math.abs(parts - tonumber(line:match("([%+%-][%d%.]+) points"))) <= 1.5, true)
+		end
+		ns.db.up.weights = nil
+		Worn[16], Worn[17] = nil, nil
 		ns.db.up.stats = { str = true }
 		check("not counted without Weapon Damage Per Second (+5)", (swap(900210)), "Upgrades: +5 points, main hand")
 		do

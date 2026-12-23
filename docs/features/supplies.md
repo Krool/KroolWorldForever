@@ -93,7 +93,8 @@ them. Shift-click a row links its best item in the bags, or the most worn piece.
   ItemSubClassToDurabilityMultiplierId). `ns.SpiritCost()` sums that before and after for every item with
   durability (GetInventoryItemDurability, C_Container.GetContainerItemDurability, C_Item.GetItemInfo for quality,
   item level, class and subclass); an item the client has not loaded, or a level or column the table lacks, is
-  counted as not priced and left out of the sums. Full price: a vendor's reputation discount comes off it.
+  counted as not priced and left out of the sums. Full price: a vendor's reputation discount comes off it. When
+  everything is broken already the line says that and what is owed (0.68.2; it had said nothing wears down).
   Shown three ways: a line on the Spirit Healer's tooltip (creature 6491, classic-db's npcflag 0x20; the
   battlegrounds' Spirit Guides, 13116 and 13117, cost nothing), a chat line as the game asks to resurrect you
   (CONFIRM_XP_LOSS, under `root.Answer` so quiet chat shows it; none below level 10, where the game's prompt

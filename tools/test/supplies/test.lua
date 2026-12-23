@@ -878,6 +878,24 @@ check("the item it cannot price", r.unpriced, 1)
 check("not free at 55", r.free, nil)
 check("the line", ns.SpiritText(r), "+" .. root.Money(5286) .. " to your repairs (" .. root.Money(21291) .. " in all), 1 item not priced")
 
+-- Everything broken already (0.68.2): nothing more to lose, but repairs are owed.
+do
+	local worn, bags = {}, { BagDurability[0], BagDurability[1] }
+	for slot, d in pairs(Durability) do
+		worn[slot] = d
+	end
+	wipe(Durability)
+	wipe(BagDurability)
+	Durability[7] = { 0, 75 }
+	local b = ns.SpiritCost()
+	check("all broken: no piece loses more", b.pieces == 0 and b.broken, 1)
+	check("...the line says so, and what is owed", ns.SpiritText(b), "nothing more to repair: it is all broken already (" .. root.Money(4125) .. " in all)")
+	for slot, d in pairs(worn) do
+		Durability[slot] = d
+	end
+	BagDurability[0], BagDurability[1] = bags[1], bags[2]
+end
+
 -- The Spirit Healer's tooltip, and chat as you ask it to resurrect you.
 GameTooltip.lines = {}
 ns.OnUnitTooltip(GameTooltip, { guid = "Creature-0-1-0-1-6491-0000ABCD" })

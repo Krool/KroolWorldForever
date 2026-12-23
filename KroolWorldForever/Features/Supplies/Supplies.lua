@@ -329,10 +329,10 @@ local function DurableItems()
 end
 
 -- What resurrecting at a Spirit Healer would do to the repair bill now: { now, after, extra } in copper, pieces
--- (items that would lose durability), unpriced (items the data cannot price, left out of the sums) and free (below
+-- (items that would lose durability), broken (items with none left to lose), unpriced (items the data cannot price, left out of the sums) and free (below
 -- level 10, no penalty).
 function ns.SpiritCost()
-	local r = { now = 0, after = 0, extra = 0, pieces = 0, unpriced = 0 }
+	local r = { now = 0, after = 0, extra = 0, pieces = 0, broken = 0, unpriced = 0 }
 	local level = Plain(Call(UnitLevel, "player"), "number")
 	local consts = Constants and Constants.LevelConstsExposed
 	local floor = consts and Plain(consts.MIN_RES_SICKNESS_LEVEL, "number") or ns.SPIRIT_FREE_BELOW
@@ -345,6 +345,8 @@ function ns.SpiritCost()
 		local loss = it.cur > 0 and math.min(it.cur, math.max(1, math.floor(it.most * ns.SPIRIT_LOSS))) or 0
 		if loss > 0 then
 			r.pieces = r.pieces + 1
+		elseif lost > 0 then
+			r.broken = r.broken + 1
 		end
 		local quality, ilvl, classID, subID = RepairFacts(it.id)
 		local now = quality and ns.RepairCost(lost, ilvl, quality, classID, subID)
@@ -366,7 +368,9 @@ function ns.SpiritText(r)
 		return "free below level " .. ns.SPIRIT_FREE_BELOW
 	end
 	local text
-	if r.pieces == 0 then
+	if r.pieces == 0 and r.broken > 0 then
+		text = "nothing more to repair: it is all broken already" .. (r.after > 0 and (" (" .. root.Money(r.after) .. " in all)") or "")
+	elseif r.pieces == 0 then
 		text = "no repairs: nothing you carry wears down"
 	else
 		text = "+" .. root.Money(r.extra) .. " to your repairs (" .. root.Money(r.after) .. " in all)"

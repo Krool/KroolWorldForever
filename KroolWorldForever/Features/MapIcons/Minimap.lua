@@ -344,14 +344,16 @@ function ns.UpdateMinimap()
 	end
 	-- Keep the pins of icons still held; let the others go; give the new ones a free pin. An icon is known by its
 	-- place, look and kind, not its table: a rebuild makes new tables for the same icons (0.58.1: every pin was let go
-	-- and its art set again each rebuild).
+	-- and its art set again each rebuild). Two icons can share a key: each key lists its pins (0.68.2).
 	local had, hadEdge = {}, {}
 	for _, h in ipairs(held) do
-		if h.edge then
-			hadEdge[Key(h.item)] = h.pin
-		else
-			had[Key(h.item)] = h.pin
-		end
+		local map, key = h.edge and hadEdge or had, Key(h.item)
+		map[key] = map[key] or {}
+		table.insert(map[key], h.pin)
+	end
+	local function Take(map, it)
+		local list = map[Key(it)]
+		return list and table.remove(list) or nil
 	end
 	local nowHeld = {}
 	local function Hold(it, edge, pin)
@@ -374,20 +376,18 @@ function ns.UpdateMinimap()
 		nowHeld[#nowHeld + 1] = { item = it, pin = pin, edge = edge }
 	end
 	for _, it in ipairs(want) do
-		local key = Key(it)
-		Hold(it, false, had[key])
-		had[key] = nil
+		Hold(it, false, Take(had, it))
 	end
 	for _, it in ipairs(wantEdge) do
-		local key = Key(it)
-		Hold(it, true, hadEdge[key])
-		hadEdge[key] = nil
+		Hold(it, true, Take(hadEdge, it))
 	end
-	for _, list in ipairs({ had, hadEdge }) do
-		for _, pin in pairs(list) do
-			pin.item, pin.edge, pin.art = nil, nil, nil
-			pin:Hide()
-			free[#free + 1] = pin
+	for _, map in ipairs({ had, hadEdge }) do
+		for _, list in pairs(map) do
+			for _, pin in ipairs(list) do
+				pin.item, pin.edge, pin.art = nil, nil, nil
+				pin:Hide()
+				free[#free + 1] = pin
+			end
 		end
 	end
 	held = nowHeld

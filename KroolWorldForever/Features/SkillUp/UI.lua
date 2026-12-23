@@ -798,36 +798,43 @@ end
 -- Professions.GenerateCraftingDataProvider turns Unlearned off on every rebuild
 -- (SetShowUnlearned(GetDefaultShowUnlearned()), false), and its filter menu has no Unlearned
 -- entry. So an unknown recipe's click puts the map pin on the nearest vendor of the player's side
--- that sells it (Sellers.lua, 0.36.0), or says how to learn it.
-function ns.ShowRecipe(o)
+-- that sells it (Sellers.lua, 0.36.0), or says how to learn it. on: the window the click was in, for
+-- the message; the panel otherwise (Plan Route opens without the panel ever built).
+function ns.ShowRecipe(o, on)
+	on = on or panel
+	local function Say(text, kind)
+		if on then
+			UI.Toast(on, text, kind)
+		end
+	end
 	if o.unknown then
 		local buy = ns.WhereToBuy(o.id)
 		local s = buy and buy.mine[1]
 		if s and ns.PinSeller(s) then
 			LogClick(o.id, "pinned")
-			UI.Toast(panel, ("Map pin on %s: sells %s."):format(ns.SellerText(s), ns.BookName(s.item) or "its recipe"), "ok")
+			Say(("Map pin on %s: sells %s."):format(ns.SellerText(s), ns.BookName(s.item) or "its recipe"), "ok")
 			return false
 		end
 		local teacher = not s and ns.PinNearestTeacher(o.id)
 		if teacher then
 			LogClick(o.id, "pinned")
-			UI.Toast(panel, ("Map pin on %s: teaches %s."):format(ns.TeacherText(teacher), o.name or "it"), "ok")
+			Say(("Map pin on %s: teaches %s."):format(ns.TeacherText(teacher), o.name or "it"), "ok")
 			return false
 		end
-		local dropper, place = not teacher and ns.PinDropper(o.id)
+		local dropper, place = ns.PinDropper(o.id)
 		if dropper then
 			LogClick(o.id, "pinned")
-			UI.Toast(panel, ("Map pin on %s%s: drops %s."):format(dropper, place and (", " .. place) or "", o.name or "it"), "ok")
+			Say(("Map pin on %s%s: drops %s."):format(dropper, place and (", " .. place) or "", o.name or "it"), "ok")
 			return false
 		end
 		LogClick(o.id, "unknown")
-		UI.Toast(panel, (o.name or "That recipe") .. ": you have not learned it. " .. ns.LearnShort(o), "warn")
+		Say((o.name or "That recipe") .. ": you have not learned it. " .. ns.LearnShort(o), "warn")
 		return false
 	end
 	local node, searched = ListedRecipe(o.id)
 	if searched and not node then
 		LogClick(o.id, "hidden")
-		UI.Toast(panel, (o.name or "That recipe") .. " is not in the list. " .. HiddenWhy(), "warn")
+		Say((o.name or "That recipe") .. " is not in the list. " .. HiddenWhy(), "warn")
 		return false
 	end
 	if node then
@@ -1804,13 +1811,13 @@ function ns.OnLoad()
 		ns.OnSkillChanged()
 		ns.ForgetProfession()
 		ns.QueueRefresh()
-		root.Try(ns, "route", ns.RefreshRoute)
+		ns.QueueRoute()
 	end)
 	ns:RegisterEvent("TRADE_SKILL_LIST_UPDATE", function()
 		ns.OnSkillChanged()
 		ns.ForgetProfession()
 		ns.QueueRefresh()
-		root.Try(ns, "route", ns.RefreshRoute)
+		ns.QueueRoute()
 	end)
 	ns:RegisterEvent("ADDON_LOADED", function(_, name)
 		if name == "Blizzard_Professions" then
@@ -1839,7 +1846,7 @@ function ns.OnLoad()
 		if panel and panel:IsShown() then
 			ns.QueueRefresh()
 		end
-		root.Try(ns, "route", ns.RefreshRoute) -- the shopping list's counts
+		ns.QueueRoute() -- the shopping list's counts
 	end)
 	-- A result the client had not cached was valued at nothing: re-price once it arrives. An item
 	-- the server has no answer for ends the wait without a refresh, or the two would chase each other.
@@ -1847,10 +1854,11 @@ function ns.OnLoad()
 		local id = Num(itemID)
 		if id and ns.waiting and ns.waiting[id] then
 			ns.waiting[id] = nil
+			root.Try(ns, "route", ns.OnRouteItem, id)
 			local secret = issecretvalue ~= nil and issecretvalue(success)
 			if secret or success ~= false then
 				ns.QueueRefresh()
-				root.Try(ns, "route", ns.RefreshRoute) -- a name it showed as "item <id>"
+				ns.QueueRoute() -- a name it showed as "item <id>"
 			end
 		end
 	end)

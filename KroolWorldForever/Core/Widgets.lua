@@ -382,7 +382,7 @@ end
 
 -- A small horizontal slider: Blizzard's MinimalSliderTemplate (Blizzard_SharedXML/Shared/Slider in
 -- the forever branch, the settings panel's). onChange(value) runs when the player drags it or turns
--- the mouse wheel over it (a step a notch), never on UI.SliderSet.
+-- the mouse wheel over it (a step a notch), never on UI.SliderSet or UI.SliderRange.
 function UI.Slider(parent, width, min, max, step, onChange)
 	local sl = CreateFrame("Slider", nil, parent, "MinimalSliderTemplate")
 	sl:SetWidth(width)
@@ -409,6 +409,15 @@ function UI.SliderSet(sl, value)
 	local s = State(sl)
 	s.quiet = true
 	pcall(sl.SetValue, sl, value)
+	s.quiet = nil
+end
+
+-- Changes a UI.Slider's ends without running its onChange: the client moves a value the new ends leave
+-- out, and that move is not the player's.
+function UI.SliderRange(sl, min, max)
+	local s = State(sl)
+	s.quiet = true
+	pcall(sl.SetMinMaxValues, sl, min, max)
 	s.quiet = nil
 end
 

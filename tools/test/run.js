@@ -71,6 +71,34 @@ console.log(`syntax ok: ${files.length} files`);
   console.log("delete guard ok: one DeleteCursorItem call, in DeleteNow");
 }
 
+// Two slips the suites cannot see (0.68.2). A write to a global: every global the addon makes goes through _G and
+// root.ID, so a bare one is a local declared too late or not at all (Skill-Up's dropPlaces). And `local a, b = x and
+// f()`: an operator keeps only the call's first value, so b is always nil (two of Skill-Up's messages).
+{
+  const slips = [];
+  const calls = (n) => !!n && (n.type === "CallExpression" || (n.type === "LogicalExpression" && (calls(n.left) || calls(n.right))));
+  const walk = (node, file) => {
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach((n) => walk(n, file));
+    const at = () => file + ":" + node.loc.start.line;
+    const isGlobal = (n) => n && n.type === "Identifier" && n.isLocal === false;
+    if (node.type === "AssignmentStatement") for (const v of node.variables) if (isGlobal(v)) slips.push(`${at()} writes the global ${v.name}`);
+    if (node.type === "FunctionDeclaration" && isGlobal(node.identifier)) slips.push(`${at()} writes the global function ${node.identifier.name}`);
+    if ((node.type === "LocalStatement" || node.type === "AssignmentStatement") && node.init.length && node.variables.length > node.init.length) {
+      const last = node.init[node.init.length - 1];
+      if (last.type === "LogicalExpression" && calls(last)) slips.push(`${at()} gives several variables one value: and/or keeps only a call's first`);
+    }
+    for (const k of Object.keys(node)) if (k !== "loc") walk(node[k], file);
+  };
+  for (const f of files) walk(luaparse.parse(sources[f], { luaVersion: "5.1", locations: true, scope: true }), f);
+  if (slips.length) {
+    console.log("LUA SLIPS:");
+    for (const s of slips) console.log("  " + s);
+    process.exit(1);
+  }
+  console.log("lua slips ok: no global written, no call's values lost to and/or");
+}
+
 // Loot Browser's tabs: each Features/LootBrowser/Tab<Name>.lua has a lootbrowser/tab_<name>.lua, and test.lua's
 // include list names every one (fengari cannot list a folder, so a new tab's checks could be skipped silently).
 {

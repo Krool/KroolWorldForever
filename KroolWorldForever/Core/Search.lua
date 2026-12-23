@@ -13,7 +13,8 @@
 --   icon: a file or file id; item or spell: the row's tooltip (a shift-click links the item);
 --   tip: { title, lines } for a row with neither
 -- A page: { title, icon, item, spell, rows = { row, ... } }, where a row is an entry (its key opens
--- another page of the same feature), { header = text } or { note = text }.
+-- another page of the same feature), { header = text } or { note = text } (hovering one the list cuts off
+-- shows it whole).
 -- Read only: nothing here buys, crafts or changes anything.
 
 local _, root = ...
@@ -59,7 +60,19 @@ end
 
 local function RowTip(row)
 	local e = row.entry
-	if not (e and GameTooltip) then
+	if not GameTooltip then
+		return
+	end
+	if row.note then
+		local ok, cut = pcall(row.text.IsTruncated, row.text)
+		if not (ok and cut == false) then
+			GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+			GameTooltip:SetText(row.note, 1, 1, 1, 1, true)
+			GameTooltip:Show()
+		end
+		return
+	end
+	if not e then
 		return
 	end
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
@@ -128,7 +141,8 @@ end
 -- One row of the list: an entry, a header or a note.
 local function FillRow(pane, i, r, F)
 	local row = pane.rows[i] or NewRow(pane, i)
-	row.entry, row.F = false, false
+	row.entry, row.F, row.note = false, false, false
+	row.hover:SetShown(not r.note) -- a note has nothing to click
 	row.icon:Hide()
 	row.text:ClearAllPoints()
 	row.right:SetText("")
@@ -141,7 +155,8 @@ local function FillRow(pane, i, r, F)
 		row.text:SetFontObject("GameFontHighlightSmall")
 		row.text:SetPoint("LEFT", 8, 0)
 		row.text:SetText(r.note)
-		row:EnableMouse(false)
+		row.note = r.note
+		row:EnableMouse(true) -- for its tooltip
 	else
 		local indent = r.indent and 12 or 2
 		row.entry, row.F = r, r.F or F

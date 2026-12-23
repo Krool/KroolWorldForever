@@ -786,7 +786,7 @@ end
 -- owner: "just using vendor for gear feels wrong"); resaleGear marks such a result. With the option
 -- off, unsold holds what it would have brought, for the tooltip. A result the client has not cached yet has no stack
 -- size: it is valued at nothing for now and noted in ns.waiting, and GET_ITEM_INFO_RECEIVED
--- re-prices the panel. sch: a schematic to price instead of the client's (recipe profit's fallback).
+-- re-prices the panel (loading names it, for Plan Route). sch: a schematic to price instead of the client's (recipe profit's fallback).
 -- crafts: how many crafts the materials are bought for (ns.BatchCrafts; BATCH_CRAFTS by default).
 -- sold: how many crafts' results are sold, for the fade (Market.lua); none without it. Only Plan
 -- Route gives it, the crafts it makes (owner, 2026-12-20: "dont do it over ten points, only in the
@@ -860,6 +860,7 @@ function ns.CraftCost(id, unknown, sch, crafts, sold)
 			if not cached then
 				ns.waiting = ns.waiting or {}
 				ns.waiting[out] = true
+				res.loading = out -- Plan Route plans again once it is here
 			end
 			local each, src = sell or 0, "vendor"
 			if ns.db.resaleAH and cached then
