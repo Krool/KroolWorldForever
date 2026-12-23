@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.69.0
+
+- **Loot Browser: about half again as many drop chances measured in Forever.** 1,680 drops in open dungeons and raids now
+  have one, up from 1,099. The new counts come from Forever Drop Tables' contributors
+  (https://github.com/valcheffnet/DropTables, CC BY-SA 4.0), used where they rest on more kills than ForeverDB.net's.
+  - Alcaz Prison, Blackmaw Hold, The Drowned City, Krol'dok Stronghold and The Shaper's Terrace had no chances at all.
+    About half of their drops have one now.
+  - The level 55 to 60 dungeons gain the most kills: a measured drop in Scholomance rests on 56 on average, up from 24.
+  - More drops say they were seen in Forever, trash and zone drops too.
+- **Loot Browser: Classic drops that are gone from Forever are off its lists.** Nobody has seen one drop in Forever, over
+  enough kills to tell: the Argent Dawn's Bone Fragments, Core of Elements, Crypt Fiend Parts, Dark Iron Scraps and
+  Savage Frond, and a few class books such as Book of Ferocious Bite V. If a player ever loots one, it comes back with the
+  next data update.
+- **Loot Browser: World Drops** lists 15 more items under Seen In Several Dungeons.
+- **Supplies Check: the small icons on the card line up with their words.** The card also no longer drops a little when
+  you move the mouse over it.
+
 ## 0.68.2
 
 Fixes from a review of the whole addon.
