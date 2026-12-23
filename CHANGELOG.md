@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.68.2
+
+Fixes from a review of the whole addon.
+
+- **Skill-Up Odds, Plan Route: better plans.** If you have a saved route, click Re-plan once to get these.
+  - A crafted item the game had not loaded yet counted as worth nothing, and the plan was kept that way. The route now
+    says when items are still loading, and plans again when they have. It never replaces a plan you have ticked.
+  - With several recipes that sell for a profit, it could end on the last one it tried instead of the best one.
+  - It no longer sends you to learn a recipe only the other faction's vendors sell (QuestieDB needed), even when
+    the recipe can also be learned another way.
+  - A material a vendor sells is never counted at dearer auction listings. When the cheap listings run out, the rest
+    comes from the vendor, and the row's tooltip says how many.
+- **Skill-Up Odds, Plan Route: the window.**
+  - Shift-click on an item to buy links it, as its tooltip said.
+  - An item to buy stays ticked once you have had enough of it, while your crafts use it up. Two parts that need the same
+    item no longer both tick from one part's worth.
+  - Clicking a Learn row always shows its message, and clicks no longer get lost while the list updates.
+  - Opening one profession's route cannot change the End At you picked for another.
+  - The message for a recipe that drops names the zone as well as the creature.
+- **Loot Browser: searching in another language** no longer asks the game for every item's name at once. The names
+  load a few at a time, and the search runs again when they are in. English names match as well.
+- **Loot Browser: the upgrade line on item tooltips** no longer suggests your off hand before you can dual wield. For a
+  two-hander against two weapons, Shift now shows each weapon's damage a second, and the parts add up to the total.
+- **Loot Browser: "Click to open"** picks a boss whose list shows the item with your options. When they hide it
+  everywhere, the tooltip says which option does.
+- **Search (`/kw`):** hover a line that is cut off, like a boss's long list of immunities, to read all of it.
+- **Kill Value:** a chest in a dungeon cannot show the value of an outdoor chest with the same name, and "Forever
+  adds ..." leaves out drops you have already looted.
+- **Supplies Check:** when everything you have is broken, the Spirit Healer line says so and what the repairs cost.
+- **Market Movers:** it no longer looks up vendor prices for weapons and armor, which it never used.
+- **Map Icons:** two identical icons in one place cannot pile up unused minimap pins.
+
 ## 0.68.1
 
 - **Reagent Uses: build 71542's cheaper Alchemy.** The game's latest build (1.60.1.71542) cut the reagents of 26
