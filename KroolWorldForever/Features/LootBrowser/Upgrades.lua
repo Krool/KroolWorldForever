@@ -12,7 +12,8 @@
 -- mana per 5 and the like) are in the data itself (TabUpgrades.lua's `equip`, from its ItemEffect and
 -- SpellEffect tables), so they score in any client language; only an item the data does not cover is read from
 -- its English "Equip:" lines. A weapon's "Chance on hit:" is in the data too (`proc`: what it gives on average,
--- ProcScore). Advice only: nothing is equipped, bought or used from here.
+-- ProcScore). A swap also counts the set bonuses it breaks or completes (`sets`, SetSwap). Advice only: nothing is
+-- equipped, bought or used from here.
 -- docs/features/lootbrowser-upgrades.md.
 
 local _, root = ...
@@ -524,12 +525,7 @@ end
 -- and only for a stat the game's table did not give, like EquipLine. nil when the data does not cover the item.
 -- Percents become rating (PER_PCT); a hunter's ranged stats (rap, rhitp) count for a hunter only.
 local DATA_PCT = { critp = { "crit", PER_PCT.crit }, hitp = { "hit", PER_PCT.hit }, rhitp = { "hit", PER_PCT.hit, true }, dodgep = { "avoid", PER_PCT.dodge }, parryp = { "avoid", PER_PCT.parry }, blockp = { "avoid", PER_PCT.block } }
-local function EquipData(id, have, hunter)
-	local d = D()
-	local s = d and type(d.equip) == "table" and id and d.equip[id]
-	if type(s) ~= "string" then
-		return nil
-	end
+local function ReadStats(s, have, hunter)
 	local into = {}
 	local function add(k, v)
 		if v > 0 and have[k] == nil then
@@ -540,7 +536,8 @@ local function EquipData(id, have, hunter)
 			end
 		end
 	end
-	for k, v in s:gmatch("(%a+)=([%d%.]+)") do
+	-- (%w: "mp5" and "hp5" end in a digit. With %a their items scored nothing for them, until 0.70.0.)
+	for k, v in s:gmatch("(%w+)=([%d%.]+)") do
 		v = tonumber(v)
 		local pct = DATA_PCT[k]
 		if not v then
@@ -558,6 +555,11 @@ local function EquipData(id, have, hunter)
 		end
 	end
 	return into
+end
+local function EquipData(id, have, hunter)
+	local d = D()
+	local s = d and type(d.equip) == "table" and id and d.equip[id]
+	return type(s) == "string" and ReadStats(s, have, hunter) or nil
 end
 
 -- A weapon's "Chance on hit:" (2026-12-17; owner: "we should try to account for proc on hit effects a little
@@ -679,6 +681,159 @@ local function Worn(equip)
 	return w or nil
 end
 
+-- ---- item sets (0.70.0). Owner, 2026-12-24: "it doesnt know about set bonus breaking like taking off my 3 piece
+-- elements set for jumanza grips for healing". The data's sets[id] = { name, "item,item,...", "pieces;stats;text", ... }.
+
+-- The data's sets, by item: S.setOf[item id] = set id. Built once per data table (the tests swap in their own).
+local function SetIndex()
+	local d = D()
+	local src = d and type(d.sets) == "table" and d.sets or false
+	if S.setSrc ~= src then
+		S.setSrc, S.setOf, S.sets, S.setAsked = src, {}, {}, {}
+		for sid, t in pairs(src or {}) do
+			for id in tostring(t[2]):gmatch("%d+") do
+				S.setOf[tonumber(id)] = sid
+			end
+		end
+	end
+	return S.setOf
+end
+
+-- GetItemInfo's set id (its 16th return): false for none, nil while the game has not sent the item.
+local function GameSet(ok, name, ...)
+	if not ok or Secret(name) or name == nil then
+		return nil
+	end
+	local sid = select(15, ...)
+	return not Secret(sid) and type(sid) == "number" and sid > 0 and sid or false
+end
+
+-- The set an item belongs to, or nil: the data's, else what the game says (pieces no table here lists).
+local function SetOf(id)
+	if not id then
+		return nil
+	end
+	local sid = SetIndex()[id]
+	if sid then
+		return sid
+	end
+	sid = S.setAsked[id]
+	if sid == nil and C_Item and C_Item.GetItemInfo then
+		sid = GameSet(pcall(C_Item.GetItemInfo, id))
+		S.setAsked[id] = sid
+	end
+	return sid or nil
+end
+
+-- A set: { name, known, at = { { n = pieces, stats, texts = { { text, scored }, ... } }, ... } }, fewest pieces first.
+-- known: false when no source gives its bonuses (Forever's Dungeon Set 2 pieces).
+local function SetInfo(sid)
+	SetIndex()
+	local set = S.sets[sid]
+	if set then
+		return set
+	end
+	local t = S.setSrc and S.setSrc[sid]
+	local name = type(t) == "table" and t[1] or ""
+	if name == "" and C_Item and C_Item.GetItemSetInfo then
+		local ok, n = pcall(C_Item.GetItemSetInfo, sid)
+		name = ok and not Secret(n) and type(n) == "string" and n or ""
+	end
+	set = { name = name ~= "" and name or "An item set", known = false, at = {} }
+	local byN = {}
+	for i = 3, type(t) == "table" and #t or 0 do
+		local n, stats, text = tostring(t[i]):match("^(%d+);([^;]*);(.*)$")
+		n = tonumber(n)
+		if n then
+			set.known = true
+			local b = byN[n]
+			if not b then
+				b = { n = n, stats = {}, texts = {} }
+				byN[n] = b
+				set.at[#set.at + 1] = b
+			end
+			-- One bonus may give crit twice, for melee and for spells: the larger, as an item's (RawStats).
+			for k, v in pairs(ReadStats(stats, {}, PlayerClass() == "HUNTER")) do
+				b.stats[k] = TAKE_MAX[k] and math.max(b.stats[k] or 0, v) or (b.stats[k] or 0) + v
+			end
+			b.texts[#b.texts + 1] = { text, stats ~= "" }
+		end
+	end
+	table.sort(set.at, function(a, b)
+		return a.n < b.n
+	end)
+	S.sets[sid] = set
+	return set
+end
+
+-- How many pieces of each set you wear: { [set id] = n }. Read once per refresh (S.wornSets, with S.worn).
+local function WornSets()
+	if not S.wornSets then
+		local t = {}
+		for _, e in ipairs(EQUIP_IDS) do
+			local w = Worn(e)
+			local sid = w and SetOf(w.id)
+			if sid then
+				t[sid] = (t[sid] or 0) + 1
+			end
+		end
+		S.wornSets = t
+	end
+	return S.wornSets
+end
+
+-- What taking off the items in these equipment slots, for an item of set sid (nil: of none), does to your set
+-- bonuses: a list of { set, from, to = pieces before and after, dir = -1 lost or 1 gained, at = the bonuses, stats =
+-- what they give together }, or nil when no bonus changes.
+local function SetSwap(equip, sid)
+	local by = {}
+	for _, e in ipairs(equip) do
+		local w = Worn(e)
+		local s = w and SetOf(w.id)
+		if s then
+			by[s] = (by[s] or 0) - 1
+		end
+	end
+	if sid then
+		by[sid] = (by[sid] or 0) + 1
+	end
+	local ids = {}
+	for s, n in pairs(by) do
+		if n ~= 0 then
+			ids[#ids + 1] = s
+		end
+	end
+	table.sort(ids)
+	local out = {}
+	for _, s in ipairs(ids) do
+		local set, from = SetInfo(s), WornSets()[s] or 0
+		local to = from + by[s]
+		local lo, hi = math.min(from, to), math.max(from, to)
+		local e = { set = set, from = from, to = to, dir = to < from and -1 or 1, at = {}, stats = {} }
+		for _, b in ipairs(set.at) do
+			if b.n > lo and b.n <= hi then
+				e.at[#e.at + 1] = b
+				for k, v in pairs(b.stats) do
+					e.stats[k] = (e.stats[k] or 0) + v
+				end
+			end
+		end
+		if #e.at > 0 or (not set.known and hi >= 2) then
+			out[#out + 1] = e
+		end
+	end
+	return #out > 0 and out or nil
+end
+
+-- The hit your swap's lost set bonuses take with them, in rating.
+local function LostHit(swap)
+	local n = 0
+	for _, e in ipairs(swap or {}) do
+		n = n + (e.dir < 0 and e.stats.hit or 0)
+	end
+	return n
+end
+
 -- A number a game function returns, or nil (missing, an error, a secret).
 local function Num(f, ...)
 	if type(f) ~= "function" then
@@ -728,6 +883,11 @@ local function HitState(ctx, W, chosen)
 		for _, e in ipairs(EQUIP_IDS) do
 			local w = Worn(e)
 			n = n + (w and w.stats.hit or 0)
+		end
+		for sid, pieces in pairs(WornSets()) do
+			for _, b in ipairs(SetInfo(sid).at) do
+				n = n + (b.n <= pieces and b.stats.hit or 0)
+			end
 		end
 		pct, per = n / PER_PCT.hit, PER_PCT.hit
 	end
@@ -1299,17 +1459,45 @@ local function WornName(w)
 	return name ~= "" and name or "what you wear"
 end
 
--- What a candidate must beat: { score, stats, name, room, proc }. The lower of a pair of slots (rings, trinkets); a
--- two-hander takes the main and off hand together. room: the hit a candidate for the slot can use (HitRoom). proc:
--- the part of the score its chance on hit gives (ProcScore, each hand at its own). hands: the main and off hand
--- apart, { { stats, slot, room }, ... }, where stats adds them up.
-local function Base(slot, inv, chosen)
+-- The hit still under the cap once an item's hit has taken its part.
+local function RoomLeft(room, hit)
+	return room and math.max(0, room - (hit or 0))
+end
+
+-- What the set bonuses a swap loses (dir -1) or gains (dir 1) are worth. room: the hit left to them. parts: takes each
+-- one's points, signed.
+local function SetPoints(swap, dir, chosen, slotKey, room, parts)
+	local t = 0
+	for _, e in ipairs(swap or {}) do
+		if e.dir == dir then
+			local v = Score(e.stats, chosen, slotKey, room)
+			room = RoomLeft(room, e.stats.hit)
+			t = t + v
+			if parts then
+				parts[e] = dir * v
+			end
+		end
+	end
+	return t
+end
+
+-- What a candidate must beat: { score, stats, name, room, proc, swap, left }. The lower of a pair of slots (rings,
+-- trinkets); a two-hander takes the main and off hand together. room: the hit a candidate for the slot can use
+-- (HitRoom). proc: the part of the score its chance on hit gives (ProcScore, each hand at its own). hands: the main and
+-- off hand apart, { { stats, slot, room }, ... }, where stats adds them up. sid: the candidate's set. swap: the set
+-- bonuses the swap changes (SetSwap); score holds those it loses, and Gain adds those it brings. left: the hit room the
+-- lost ones had.
+local function Base(slot, inv, chosen, sid)
 	if slot.key == "main" and inv == TWO_HAND then
 		local m, o = Worn(16), Worn(17)
+		local swap = SetSwap({ 16, 17 }, sid)
 		local mHit = m and m.stats.hit or 0
+		local room = HitRoom(mHit + (o and o.stats.hit or 0) + LostHit(swap))
+		local left = RoomLeft(room, mHit)
+		local score = m and Score(m.stats, chosen, "main", room) or 0
+		local proc = m and ProcScore(m.stats, chosen, "main") or 0
 		if not o then
-			local room = HitRoom(mHit)
-			return { score = m and Score(m.stats, chosen, "main", room) or 0, stats = m and m.stats, name = m and WornName(m), room = room, proc = m and ProcScore(m.stats, chosen, "main") or 0 }
+			return { score = score + SetPoints(swap, -1, chosen, "main", left), stats = m and m.stats, name = m and WornName(m), room = room, proc = proc, swap = swap, left = left }
 		end
 		local stats = {}
 		for _, w in ipairs({ m or { stats = {} }, o }) do
@@ -1318,23 +1506,42 @@ local function Base(slot, inv, chosen)
 			end
 		end
 		-- Each hand at its own worth: an off-hand weapon's damage counts as off-hand damage. The hands share the room.
-		local room = HitRoom(mHit + (o.stats.hit or 0))
-		local left = room and math.max(0, room - math.min(mHit, room))
-		local score = (m and Score(m.stats, chosen, "main", room) or 0) + Score(o.stats, chosen, "off", left)
-		local proc = (m and ProcScore(m.stats, chosen, "main") or 0) + ProcScore(o.stats, chosen, "off")
 		local hands = { { stats = m and m.stats or {}, slot = "main", room = room }, { stats = o.stats, slot = "off", room = left } }
-		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room, proc = proc, hands = hands }
+		score = score + Score(o.stats, chosen, "off", left)
+		proc = proc + ProcScore(o.stats, chosen, "off")
+		left = RoomLeft(left, o.stats.hit)
+		score = score + SetPoints(swap, -1, chosen, "main", left)
+		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room, proc = proc, hands = hands, swap = swap, left = left }
 	end
-	local best
+	local best, least
 	for _, e in ipairs(slot.equip) do
 		local w = Worn(e)
-		local room = HitRoom(w and w.stats.hit)
-		local sc = w and Score(w.stats, chosen, slot.key, room) or 0
-		if not best or sc < best.score then
-			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room, proc = w and ProcScore(w.stats, chosen, slot.key) or 0 }
+		local swap = SetSwap({ e }, sid)
+		local hit = w and w.stats.hit or 0
+		local room = HitRoom(hit + LostHit(swap))
+		local left = RoomLeft(room, hit)
+		local sc = (w and Score(w.stats, chosen, slot.key, room) or 0) + SetPoints(swap, -1, chosen, slot.key, left)
+		-- Of two rings or trinkets, the one whose place gains the most, its set bonuses counted.
+		local net = sc - SetPoints(swap, 1, chosen, slot.key, room)
+		if not best or net < least then
+			least = net
+			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room, proc = w and ProcScore(w.stats, chosen, slot.key) or 0, swap = swap, left = left }
 		end
 	end
 	return best
+end
+
+-- The Base of a slot's candidate, kept in bases for the others of its kind and set.
+local function BaseFor(bases, slot, rec, chosen)
+	local sid = SetOf(rec.id)
+	local key = rec.inv + (sid or 0) * 100
+	bases[key] = bases[key] or Base(slot, rec.inv, chosen, sid)
+	return bases[key]
+end
+
+-- The points a candidate adds over its Base, the set bonuses it brings counted.
+local function Gain(stats, base, chosen, slotKey)
+	return Score(stats, chosen, slotKey, base.room) - base.score + SetPoints(base.swap, 1, chosen, slotKey, RoomLeft(base.room, stats.hit))
 end
 
 -- ---------------------------------------------------------------- the candidates
@@ -1396,8 +1603,7 @@ local function CountUpgrades(slot, lo, hi, ctx, chosen, budget)
 		local c = ItemStats(rec.id, budget)
 		if c then
 			seen = seen + 1
-			bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
-			if Score(c, chosen, slot.key, bases[rec.inv].room) - bases[rec.inv].score > 0.0001 then
+			if Gain(c, BaseFor(bases, slot, rec, chosen), chosen, slot.key) > 0.0001 then
 				n = n + 1
 			end
 		end
@@ -1788,6 +1994,40 @@ local function StatLines(lines, stats, base, W, chosen, slotKey)
 	return lines
 end
 
+-- The set bonuses a swap loses or gains, and their part of the gain (which holds it already), into lines: "Loses The
+-- Elements 3-piece bonus: -18, included". long: what each bonus says too.
+local function SetLines(lines, stats, base, chosen, slotKey, long)
+	local parts = {}
+	SetPoints(base.swap, -1, chosen, slotKey, base.left, parts)
+	SetPoints(base.swap, 1, chosen, slotKey, RoomLeft(base.room, stats.hit), parts)
+	for _, e in ipairs(base.swap or {}) do
+		if not e.set.known then
+			lines[#lines + 1] = { ("%s, %d to %d pieces: its set bonuses are not known, so not counted"):format(e.set.name, e.from, e.to), 1, 0.82, 0 }
+		else
+			local pieces, scored = {}, false
+			for _, b in ipairs(e.at) do
+				pieces[#pieces + 1] = b.n
+				scored = scored or next(b.stats) ~= nil
+			end
+			local part = parts[e] or 0
+			local worth = not scored and "not counted" or (math.abs(part) < 0.05 and "no points" or ("%s%s, included"):format(part > 0 and "+" or "", Fmt(part)))
+			local r, g, b = 1, 0.82, 0
+			if part >= 0.05 then
+				r, g, b = 0.3, 1, 0.3
+			elseif part <= -0.05 then
+				r, g, b = 1, 0.4, 0.4
+			end
+			lines[#lines + 1] = { ("%s %s %s-piece bonus%s: %s"):format(e.dir < 0 and "Loses" or "Adds", e.set.name, table.concat(pieces, " and "), #pieces > 1 and "es" or "", worth), r, g, b }
+			for _, bonus in ipairs(long and e.at or {}) do
+				for _, t in ipairs(bonus.texts) do
+					lines[#lines + 1] = { ("%d pieces: %s%s"):format(bonus.n, t[1], t[2] and "" or " (not counted)"), 0.8, 0.8, 0.8 }
+				end
+			end
+		end
+	end
+	return lines
+end
+
 local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
 	local lines = {}
 	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
@@ -1795,6 +2035,7 @@ local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
 		lines[#lines + 1] = ("In points of %s, by %s's weights."):format(W.spec.unit, W.spec.name)
 	end
 	lines[#lines + 1] = base.name and ("Compared with " .. base.name .. ".") or "Compared with an empty slot."
+	SetLines(lines, stats, base, chosen, slotKey, true)
 	StatLines(lines, stats, base, W, chosen, slotKey)
 	if rec.lv > 0 then
 		lines[#lines + 1] = ("Needs level %d."):format(rec.lv)
@@ -1838,9 +2079,8 @@ local function RightRows(up, kit, ctx, query, chosen, rows, W)
 			waiting = waiting + 1
 			return
 		end
-		bases[rec.inv] = bases[rec.inv] or Base(slot, rec.inv, chosen)
-		local base = bases[rec.inv]
-		local gain = Score(stats, chosen, slot.key, base.room) - base.score
+		local base = BaseFor(bases, slot, rec, chosen)
+		local gain = Gain(stats, base, chosen, slot.key)
 		if gain > 0.0001 then
 			scored[#scored + 1] = { rec = rec, stats = stats, gain = gain, base = base, wear = math.max(wear, rec.lv) }
 		end
@@ -1952,7 +2192,7 @@ local function OnLoaded(_, id, success)
 end
 
 local function OnWorn()
-	S.worn = nil
+	S.worn, S.wornSets = nil, nil
 	if ns.CurrentTab() == "upgrades" then
 		Later()
 	end
@@ -1986,7 +2226,7 @@ end
 -- Returns up, ctx, W, chosen and the guess's shares and source. keep: write the gear guess into the saved choices,
 -- as the tab does; an item tooltip only reads it. light: Context's.
 local function Prepare(keep, light)
-	S.worn, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil
+	S.worn, S.wornSets, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil, nil
 	local up = Up()
 	local ctx = Context(PlayerLevel(), light)
 	local W = Weights(up, ctx)
@@ -2120,8 +2360,8 @@ function ns.SwapLines(id, link, data, shift)
 						return nil -- the item you wear (or its twin): nothing to swap
 					end
 				end
-				local base = Base(slot, rec.inv, chosen)
-				local gain = Score(stats, chosen, slot.key, base.room) - base.score
+				local base = Base(slot, rec.inv, chosen, SetOf(id))
+				local gain = Gain(stats, base, chosen, slot.key)
 				-- A slot you can use now before one you cannot yet (a one-hander's off hand until you can dual
 				-- wield), else the one you can use first; between two the same, the bigger gain.
 				local from = math.max(wear, rec.lv, ctx.L)
@@ -2153,6 +2393,10 @@ function ns.SwapLines(id, link, data, shift)
 		text = text .. (" (level %d)"):format(best.wear)
 	end
 	local lines = { { text, whose, r, gr, b } }
+	-- A set bonus the swap breaks or completes, with Shift held or not: it is why the points are what they are.
+	for _, l in ipairs(SetLines({}, stats, best.base, chosen, best.slot.key, shift)) do
+		lines[#lines + 1] = { "  " .. l[1], nil, l[2], l[3], l[4], wrap = shift or nil }
+	end
 	if shift then
 		local more = {}
 		more[#more + 1] = best.base.name and ("Compared with " .. best.base.name .. ".") or "Compared with an empty slot."
@@ -2176,7 +2420,7 @@ function ns.RefreshUpgrades(frame, query)
 	frame.left.title:SetText("Slots")
 	frame.mid.title:SetText("Levels And Stats")
 	if not d then
-		S.worn, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil
+		S.worn, S.wornSets, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil, nil
 		frame.right.title:SetText("")
 		return {}, {}, {}, "No upgrade data in this build."
 	end

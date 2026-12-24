@@ -55,7 +55,8 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
   hands' damage a second, each part at its hand's worth. An off-hand item while you wear a
   two-hander says "Upgrades: you wear a two-handed weapon". Gear your class wears later says "(level 40)".
   No line for the item you wear (its link is worn in that slot), for gear your class cannot wear, or with no
-  stat picked. Shift adds "Compared with ..." and each stat's line, as the tab's own tooltip has them.
+  stat picked. Shift adds "Compared with ..." and each stat's line, as the tab's own tooltip has them. A set
+  bonus the swap breaks or completes gets its own line without Shift (Set bonuses, below).
   Setting: Show Upgrade Points On Tooltips (`upTip`, on). It builds no index: a bag full of hovers reads
   only the hovered item.
 
@@ -216,6 +217,34 @@ do it but it seems worth doing".
   Edge), resistances or spell damage taken lowered; heals, mana and rage; summons; hit (its cap is the player's);
   "Equip: chance on hit" auras (Hand of Justice: an equip spell, not a chance-on-hit one).
 - Not checked in game: the rates, and that `UnitAttackPower` answers outside combat.
+
+## Set bonuses (0.70.0)
+
+Owner, 2026-12-24: "in the gear compare score, it doesnt know about set bonus breaking like taking off my 3 piece
+elements set for jumanza grips for healing". The score was the items' own stats: The Elements' 18 healing at 3 pieces
+left with the gauntlets and nothing said so.
+
+- **The swap** (`SetSwap`): the pieces of each set you wear, less what comes off (both hands for a two-hander), plus the
+  new item. Every bonus between the two counts is lost or gained, scored like an item's stats at the same weights. A
+  piece of the same set in the same slot changes nothing. Of two rings or trinkets, the one replaced is the one whose
+  place gains the most with its bonus counted. The tab's lists, order and counts use the same score (`Gain`, `BaseFor`).
+- **Hit** a lost bonus takes with it makes room under the cap for the new item's (`LostHit`). When the game cannot say
+  your hit, the stand-in counts your sets' hit beside your gear's.
+- **The line**, on item tooltips without Shift since it is why the points are what they are: "Loses The Elements 3-piece
+  bonus: -18, included" (red), "Adds ..." (green), "not counted" for a bonus that is no flat stat and "no points" for one
+  in a stat your weights do not count (yellow). Shift and the tab's own tooltip add what each bonus says.
+- **What counts:** 312 of the 677 bonuses are a flat stat you always have (`tools/lootbrowser-data/setbonus.js`, whole
+  wordings only). Resistances, procs, haste, one spell's bonus and "against ..." score nothing, as on an item.
+- **The data:** `sets[id] = { name, "item,item,...", "pieces;stats;text", ... }`, from ForeverDB's `GearSets.lua` and
+  `GearSetBonus.lua` (what the Sets tab shows) and ItemSparse's ItemSet column. An item neither lists asks the game: its
+  set id is `C_Item.GetItemInfo`'s 16th return. No language in it.
+- **Not known:** the bonuses of the nine sets of Forever's Dungeon Set 2 quest pieces (ItemSet 1667, 1669, 1671, 1673,
+  1675, 1676, 1679, 1681 and 1778) and of 1969. A swap that touches two or more pieces of one says "The Five Thunders, 2 to
+  1 pieces: its set bonuses are not known, so not counted" (the name from `C_Item.GetItemSetInfo`). wago.tools'
+  ItemSetSpell table would give them: a download, so ask first.
+- **One swap at a time:** two pieces that only together complete a bonus each score without it.
+- **Mana per 5 from the data** (fixed on the way): the reader's pattern took letters only, so `mp5=` in `equip` never
+  matched and Enriched Seal and Darkspear Voodoo Seal (two versions each) scored nothing for it since 0.50.0.
 
 ## Where the stats come from (read at run time, not shipped)
 
@@ -400,6 +429,9 @@ Not verifiable outside the client (the suite stubs `C_Item`, `C_TooltipInfo`, `C
    the item's English "Equip:" line still counts. `/dump C_Item.GetItemStats(select(2, C_Item.GetItemInfo(277229)))`
    (Enduring Chain Vest) shows it.
 
-Not done: resistances, per-spec weights, set bonuses and enchants on worn gear, unique-equipped limits, and
+9. Set bonuses (0.70.0): that `C_Item.GetItemInfo`'s 16th return is the set id in Forever as in retail, and that the hit
+   functions include a set's hit. `/dump select(16, C_Item.GetItemInfo(16672))` should say 187 (The Elements).
+
+Not done: resistances, enchants on worn gear, unique-equipped limits, and
 the player's honor rank (`UnitPVPRank` is not allowlisted; `GetPVPLifetimeStats` is, but its Forever return
 values are unchecked; nothing needs it now that rank gear is out).

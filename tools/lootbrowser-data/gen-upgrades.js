@@ -9,6 +9,8 @@
 // stats do not depend on the client's language). compare-equipstats.js checks them against the English parser.
 // And `proc`: what each weapon's "Chance on hit:" gives on average over a fight (procstats.js: Forever's ItemEffect,
 // SpellEffect, SpellMisc and SpellDuration; the rate from classic-db's item_template, else 1 a minute).
+// And `sets`: each item set's pieces and bonuses (setbonus.js: ForeverDB's GearSets.lua and GearSetBonus.lua, and
+// ItemSparse's ItemSet column), so a swap can count the set bonuses it breaks or completes.
 //
 // Run it after the other Loot Browser generators: it reads Data.lua and the Tab*.lua files they write.
 //
@@ -47,6 +49,7 @@ const { load } = require("../killvalue-data/classicdb");
 const C = require("./common");
 const EQUIP = require("./equipstats");
 const PROC = require("./procstats");
+const SETS = require("./setbonus");
 const { readDropTables } = require("./sources");
 
 const build = process.argv[2];
@@ -961,6 +964,7 @@ out.push("-- Gear, where it comes from and which classes wear what: ForeverDB.ne
 out.push("-- Quest titles ForeverDB's own data lacks: QuestieDB (https://github.com/Questie/QuestieDB), GPL-3.0, from ForeverDB's QuestQuestie.lua.");
 out.push("-- Names, quality, levels, slot, kind, class limit and binding: Forever's ItemSparse and Item tables (wago.tools); items the client lacks: AllTheThings (MIT, below) and cmangos classic-db (GPL-3.0).");
 out.push("-- Quest rewards ForeverDB lacks, quests' class and faction limits, vendors' factions: cmangos classic-db (GPL-3.0).");
+out.push("-- Item sets and their bonuses: ForeverDB.net's list of the client's sets (GearSets.lua, GearSetBonus.lua), and ItemSparse's ItemSet column.");
 out.push("-- Boss drops, recipes, reputation and PvP gear: Loot Browser's own Data.lua and Tab*.lua (their headers credit their sources).");
 out.push(`-- Which outdoor creatures were seen giving an item in Forever: ${dt.credit} (data of ${dt.built}),`);
 out.push("--   CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), its imports' notices in NOTICE.txt; shared here under GPL-3.0.");
@@ -983,6 +987,9 @@ out.push("--     power, a hunter's), sd, heal, school damage sdArcane..sdShadow,
 out.push("--   proc[id] = \"key=value,...\": what a weapon's \"Chance on hit:\" gives on average over a fight (procstats.js): dps (damage a second), haste");
 out.push("--     (melee haste in percent, extra attacks too), a buff's str, agi, sta, int, spi, ap, rap, sd, heal, sdArcane..sdShadow, critp times its uptime,");
 out.push("--     and ppm, the procs a minute used (classic-db's rate, else 1). Forever's ItemEffect, SpellEffect, SpellMisc and SpellDuration tables.");
+out.push("--   sets[id] = { name, \"item,item,...\", \"pieces;stats;text\", ... }: an item set, its pieces and its bonuses by how many pieces they take. stats:");
+out.push("--     as equip, with sta, str, agi, int, spi, armor, hp5 and bv too; empty when the bonus is not a flat stat (setbonus.js). A set with an");
+out.push("--     empty name is one the client's items name and no source gives a name or bonuses for.");
 out.push("--   prof[CLASS] = { a = \"armor subclass:level,...\", w = \"weapon subclass:level,...\", dw = level it can dual wield (0 never) }.");
 out.push("-- }");
 out.push("");
@@ -1032,6 +1039,43 @@ for (const id of [...proc.procs.keys()].sort((a, b) => a - b)) {
 }
 L.push("\t},");
 console.log("chance on hit:", proc.counts.items, "items,", proc.counts.valued, "with a value; rates", proc.counts.classicRate, "from classic-db,", proc.counts.defaultRate, "at 1 a minute");
+// Item sets: ForeverDB's pieces, and those ItemSparse's ItemSet column adds.
+L.push("\tsets = {");
+{
+  const S = SETS.load(build);
+  const jSet = C.col(items.sparseHead, "ItemSet");
+  const list = new Map(S.sets.map((s) => [s.id, { name: s.name, ids: new Set(s.pieces.map((p) => p.id).filter((id) => id > 0)) }]));
+  const setOf = new Map();
+  for (const [sid, s] of list) for (const id of s.ids) {
+    if (setOf.has(id)) throw new Error(`item ${id} is in sets ${setOf.get(id)} and ${sid}`);
+    setOf.set(id, sid);
+  }
+  for (const [id, it] of items) {
+    const sid = it.sparse ? +it.sparse[jSet] : 0;
+    if (!sid) continue;
+    if (setOf.has(id) && setOf.get(id) !== sid) throw new Error(`item ${id} is in set ${sid} by ItemSparse and ${setOf.get(id)} by ForeverDB`);
+    if (!list.has(sid)) list.set(sid, { name: "", ids: new Set() });
+    list.get(sid).ids.add(id);
+  }
+  const SKEYS = ["str", "agi", "sta", "int", "spi", "armor", "ap", "sd", "heal", "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow", "mp5", "hp5", "bv", "def", "critp", "hitp", "dodgep", "parryp", "blockp"];
+  const count = { sets: 0, pieces: 0, bonuses: 0, scored: 0, noBonuses: [] };
+  for (const [sid, s] of [...list].sort((a, b) => a[0] - b[0])) {
+    if (!s.ids.size) continue;
+    const bonuses = S.bonuses.get(sid) || [];
+    const parts = bonuses.map((b) => {
+      const st = b.stats || {};
+      for (const k of Object.keys(st)) if (!SKEYS.includes(k)) throw new Error(`set ${sid}: Upgrades does not know the stat ${k}`);
+      if (b.stats) count.scored++;
+      return C.luaString(`${b.n};${SKEYS.filter((k) => st[k] > 0).map((k) => `${k}=${st[k]}`).join(",")};${b.text}`);
+    });
+    count.sets++, (count.pieces += s.ids.size), (count.bonuses += bonuses.length);
+    if (!bonuses.length) count.noBonuses.push(`${sid} ${s.name}`.trim());
+    L.push(`\t\t[${sid}] = { ${[C.luaString(s.name), C.luaString([...s.ids].sort((a, b) => a - b).join(",")), ...parts].join(", ")} },`);
+  }
+  if (count.scored < 250) throw new Error("only " + count.scored + " set bonuses read as stats: did ForeverDB's wording change?");
+  console.log("item sets:", count);
+}
+L.push("\t},");
 L.push("\tinfo = {");
 for (const id of ids2) {
   const r = record.get(id);

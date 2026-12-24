@@ -33,49 +33,9 @@ const OUT = path.join(FEATURE, "TabSets.lua");
 const q = C.luaString;
 
 // ---------------------------------------------------------------- ForeverDB's sets
-const setsFile = path.join(SRC, "foreverdb", "ForeverDB", "Data", "GearSets.lua");
-const bonusFile = path.join(SRC, "foreverdb", "ForeverDB", "Data", "GearSetBonus.lua");
-const gs = fs.readFileSync(setsFile, "utf8");
-const gb = fs.readFileSync(bonusFile, "utf8");
-const creditLine = gs.split(/\r?\n/)[0];
-if (!creditLine.startsWith("-- Data: ForeverDB.net (https://foreverdb.net)")) throw new Error("GearSets.lua's first line is not ForeverDB's credit line any more");
-// ForeverDB extracts a build some days after it ships (0.91.0 carried 71346 on the day 71427 went live), so an
-// older export is taken with a warning, as gen-trainers.js takes its Recipes.lua; the file keeps ForeverDB's own
-// credit line, which names the build its sets came from. A newer one means the wrong build was asked for.
-{
-  const fdb = (creditLine.match(/build (\d+(?:\.\d+)*)/) || [])[1];
-  const num = (b) => +String(b).split(".").pop();
-  if (!fdb) throw new Error("GearSets.lua's credit line names no build: " + creditLine);
-  if (num(fdb) > num(build)) throw new Error(`GearSets.lua is for a newer build (${fdb}) than ${build}: ${creditLine}`);
-  if (fdb !== build) console.warn(`ForeverDB's GearSets.lua is for build ${fdb}, not ${build}: its sets are used, and the file says so`);
-}
-const body = gs.slice(gs.indexOf("ns.gearSets="));
-if (body.includes("\\")) throw new Error("GearSets.lua holds an escape this reader does not know");
-const whereAt = body.indexOf(",where={");
-if (whereAt < 0) throw new Error("GearSets.lua has no where list");
-const where = [...body.slice(whereAt).matchAll(/"([^"]*)"/g)].map((m) => m[1]);
-const sets = [];
-for (const m of body.slice(0, whereAt).matchAll(/\{(\d+),"([^"]*)","(\w+)",(\d+),"(\w*)",(\d+),\{([\d,]*)\}\}/g)) {
-  const f = m[7] === "" ? [] : m[7].split(",").map(Number);
-  if (f.length % 3) throw new Error("set " + m[1] + " pieces are not item, slot, source triples");
-  const pieces = [];
-  for (let i = 0; i < f.length; i += 3) pieces.push({ id: f[i], inv: f[i + 1], where: f[i + 2] });
-  sets.push({ id: +m[1], name: m[2], kind: m[3], mask: +m[4], side: m[5], level: +m[6], pieces });
-}
-const opened = (body.slice(0, whereAt).match(/\{\d+,"/g) || []).length;
-if (sets.length !== opened || sets.length < 200) throw new Error(`read ${sets.length} sets of ${opened}`);
-const bonuses = new Map(); // set id -> [{ n, text }]
-for (const m of gb.matchAll(/\[(\d+)\]=\{((?:\{\d+,"(?:[^"\\]|\\.)*"\},?)+)\}/g)) {
-  const list = [];
-  for (const b of m[2].matchAll(/\{(\d+),"((?:[^"\\]|\\.)*)"\}/g)) {
-    // The client leaves a number it computes as "?" ("absorbing ? damage"): say so in words.
-    const text = b[2].replace(/\\(.)/g, "$1").replace(/ \? /g, " an unknown amount of ");
-    if (text.includes("?")) throw new Error(`set ${m[1]}'s bonus holds a "?" this reader does not know: ${text}`);
-    list.push({ n: +b[1], text });
-  }
-  bonuses.set(+m[1], list);
-}
-if (bonuses.size < 150) throw new Error("only " + bonuses.size + " bonus lists read");
+// Each set's id, name, kind, class mask, side, level and pieces, and its bonuses (setbonus.js, which gen-upgrades.js reads
+// too).
+const { creditLine, sets, where, bonuses } = require("./setbonus").load(build);
 
 // ---------------------------------------------------------------- items
 const items = C.loadItems(build);

@@ -136,12 +136,56 @@ do
 	check("...the Flurry Axe's extra attack at Classic's 1.8 a minute", d.proc[871], "haste=4.5,ppm=1.8")
 	check("...the Empyrean Demolisher's 20% haste for 10 sec", d.proc[17112], "haste=3.07,ppm=1")
 
+	-- Item sets and their bonuses (setbonus.js).
+	do
+		local sets, bonuses, scored, badKey, twice, badLine = 0, 0, 0, {}, 0, 0
+		local KEYS = {}
+		for k in ("str agi sta int spi armor ap sd heal sdArcane sdFire sdFrost sdHoly sdNature sdShadow mp5 hp5 bv def critp hitp dodgep parryp blockp"):gmatch("%S+") do
+			KEYS[k] = true
+		end
+		local of = {}
+		for sid, t in pairs(d.sets or {}) do
+			sets = sets + 1
+			for id in t[2]:gmatch("%d+") do
+				twice = twice + (of[id] and 1 or 0)
+				of[id] = sid
+			end
+			for i = 3, #t do
+				local n, stats, text = t[i]:match("^(%d+);([^;]*);(.+)$")
+				bonuses = bonuses + 1
+				if not n then
+					badLine = badLine + 1
+				elseif stats ~= "" then
+					scored = scored + 1
+					for part in stats:gmatch("[^,]+") do
+						local k = part:match("^(%w+)=[%d%.]+$")
+						if not KEYS[k or ""] then
+							badKey[#badKey + 1] = part
+						end
+					end
+				end
+			end
+		end
+		check("item sets: over 200, with hundreds of bonuses", sets > 200 and bonuses > 600, true)
+		check("...over 250 of them flat stats the score can count", scored > 250, true)
+		check("...every bonus has its pieces and its text", badLine, 0)
+		check("...in stats Upgrades knows", table.concat(badKey, ", "), "")
+		check("...and no item is in two sets", twice, 0)
+		local e = d.sets[187]
+		check("The Elements: 3 pieces give 18 damage and healing", e and e[1] .. "|" .. e[4], "The Elements|3;sd=18,heal=18;Increases damage and healing done by magical spells and effects by up to 18.")
+		check("...the resistances of 2 are no stat the score counts", e and e[3], "2;;+8 All Resistances.")
+		check("...and its gauntlets are a piece", of["16672"], 187)
+		check("Jumanza Grips are in no set", of["18083"], nil)
+		check("a set whose bonuses no source gives is listed without any (Forever's Five Thunders)", d.sets[1679] and #d.sets[1679], 2)
+	end
+
 	-- ------------------------------------------------------------ stand-ins for the client
 	-- Our own items replace the data (the real tables go back at the end), before the tab first indexes it.
-	local realItems, realInfo, realSrc, realEquip, realProc = d.items, d.info, d.src, d.equip, d.proc
+	local realItems, realInfo, realSrc, realEquip, realProc, realSets = d.items, d.info, d.src, d.equip, d.proc, d.sets
 	d.items, d.info, d.src = {}, {}, {}
 	d.equip = {} -- the on-equip spell stats (gen-upgrades.js): filled below for the items that have them
 	d.proc = {} -- and the chance on hit
+	d.sets = {} -- and the item sets
 	local function add(id, name, info, src)
 		d.items[id] = name
 		d.src[#d.src + 1] = src
@@ -1136,6 +1180,181 @@ do
 		end
 		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 		ns.db.up.weights = nil
+
+		-- Mana per 5 from the data ("mp5" ends in a digit, which the reader could not match until 0.70.0).
+		ItemCache[900220] = { equip = "INVTYPE_WRIST", class = 4, sub = 1 }
+		Stats[900220], Loaded[900220] = {}, true
+		d.equip[900220] = "mp5=5"
+		Worn = {}
+		ns.db.up.stats = { mp5 = true }
+		check("an on-equip mana per 5 from the data counts (5 x 2 = +10)", (swap(900220)), "Upgrades: +10 points")
+
+		-- ------------------------------------------------------------ set bonuses (0.70.0)
+		-- Owner, 2026-12-24: "in the gear compare score, it doesnt know about set bonus breaking like taking off my 3
+		-- piece elements set for jumanza grips for healing".
+		local function piece(id, equip, stats, sub)
+			ItemCache[id] = { equip = equip, class = 4, sub = sub or 1 }
+			Stats[id], Loaded[id] = stats, true
+		end
+		local HEAL, HIT, CRIT = "ITEM_MOD_SPELL_HEALING_DONE_SHORT", "ITEM_MOD_HIT_RATING_SHORT", "ITEM_MOD_CRIT_RATING_SHORT"
+		piece(900301, "INVTYPE_HAND", { [HEAL] = 5 }) -- the set's gloves
+		piece(900302, "INVTYPE_WAIST", { [HEAL] = 5 })
+		piece(900303, "INVTYPE_WRIST", { [HEAL] = 5 })
+		piece(900304, "INVTYPE_FEET", { [HEAL] = 5 })
+		piece(900310, "INVTYPE_HAND", { [HEAL] = 20 }) -- the grips: 15 better alone
+		piece(900311, "INVTYPE_HAND", { [HEAL] = 30 })
+		piece(900312, "INVTYPE_HAND", { [HEAL] = 9 }) -- other gloves of the set
+		piece(900313, "INVTYPE_FEET", { [HEAL] = 6 })
+		d.sets = { [7] = { "Test Elements", "900301,900302,900303,900304,900312", "2;;+8 All Resistances.", "3;sd=18,heal=18;Increases damage and healing by up to 18.", "4;mp5=8;Restores 8 mana per 5 sec." } }
+		-- The lines under the headline, up to the next feature's.
+		local function under(id, shift)
+			local _, _, i, all = swap(id, shift)
+			local out = {}
+			for k = (i or #all) + 1, #all do
+				if not tostring(all[k]):find("^  ") then
+					break
+				end
+				out[#out + 1] = all[k]:sub(3)
+			end
+			return table.concat(out, "\n")
+		end
+		ns.db.up.stats = { heal = true }
+		Worn = { [10] = 900301, [6] = 900302, [9] = 900303 }
+		check("breaking a 3-piece bonus costs its 18 (20 - 5 - 18 = -3)", (swap(900310)), "Upgrades: -3 points")
+		check("...and the tooltip says so without Shift", under(900310), "Loses Test Elements 3-piece bonus: -18, included")
+		do
+			local text = under(900310, true)
+			check("...Shift says what the bonus is", text:find("3 pieces: Increases damage and healing by up to 18.", 1, true) ~= nil, true)
+			check("...and the stat's own part leaves it out", text:find("Healing: 20 (you have 5), +15", 1, true) ~= nil, true)
+		end
+		check("gloves good enough still win (30 - 5 - 18 = +7)", (swap(900311)), "Upgrades: +7 points")
+		check("another piece of the same set keeps the bonus (9 - 5 = +4)", (swap(900312)), "Upgrades: +4 points")
+		check("...with no set line", under(900312), "")
+		-- The tab lists and counts by the same score.
+		ns.db.up.slot = "hands"
+		add(900310, "3Test Grips", "29;;10;401;0;;", "-wGrips")
+		add(900311, "3Test Better Grips", "29;;10;401;0;;", "-wBetterGrips")
+		add(900312, "3Test Set Gloves", "29;;10;401;0;;", "-wSetGloves")
+		do -- (a new info table: the tab indexes it again)
+			local copy = {}
+			for id, info in pairs(d.info) do
+				copy[id] = info
+			end
+			d.info = copy
+		end
+		ns.RefreshWindow()
+		check("the tab leaves out gloves that lose more than they give", rowWith(f.right, "29 Test Grips"), nil)
+		check("...and lists the better pair at its real gain", plain(rowWith(f.right, "29 Test Better Grips").right.text), "+7")
+		check("...beside another piece of the set, which keeps the bonus", plain(rowWith(f.right, "29 Test Set Gloves").right.text), "+4")
+		check("...the slot counts those two", plain(rowWith(f.left, "Hands").right.text), "2")
+		do
+			local text = flat(rowWith(f.right, "29 Test Better Grips").entry.lines)
+			check("...its tooltip names the bonus lost", text:find("Loses Test Elements 3-piece bonus: -18, included\n3 pieces: Increases damage and healing by up to 18.", 1, true) ~= nil, true)
+		end
+		-- Gaining one: two pieces on, the third in hand.
+		Worn = { [10] = 900301, [6] = 900302 }
+		check("the third piece brings the bonus (5 + 18 = +23)", (swap(900303)), "Upgrades: +23 points")
+		check("...and says so", under(900303), "Adds Test Elements 3-piece bonus: +18, included")
+		check("a bonus that is no stat: said, not counted (20 - 5 = +15)", (swap(900310)) .. "|" .. under(900310), "Upgrades: +15 points|Loses Test Elements 2-piece bonus: not counted")
+		-- A bonus your stats do not count: mana per 5 for Healing alone.
+		Worn = { [10] = 900301, [6] = 900302, [9] = 900303, [8] = 900304 }
+		check("a bonus in a stat you did not pick: no points", (swap(900313)) .. "|" .. under(900313), "Upgrades: +1 points|Loses Test Elements 4-piece bonus: no points")
+		ns.db.up.stats = { heal = true, mp5 = true }
+		check("...picked, its 8 mana per 5 count (6 - 5 - 16 = -15)", (swap(900313)), "Upgrades: -15 points")
+		-- Rings: the one to replace is the one whose place gains the most, its set bonus counted.
+		piece(900320, "INVTYPE_FINGER", { [HEAL] = 3 }, 0) -- the weaker ring, but half of a set
+		piece(900321, "INVTYPE_NECK", { [HEAL] = 3 }, 0)
+		piece(900322, "INVTYPE_FINGER", { [HEAL] = 8 }, 0)
+		piece(900323, "INVTYPE_FINGER", { [HEAL] = 12 }, 0)
+		d.sets = { [8] = { "Test Pair", "900320,900321", "2;heal=20;+20." } }
+		ns.db.up.stats = { heal = true }
+		Worn = { [11] = 900320, [2] = 900321, [12] = 900322 }
+		check("two rings: the set's weaker one stays, the other goes (12 - 8 = +4)", (swap(900323)) .. "|" .. under(900323), "Upgrades: +4 points|")
+		piece(900324, "INVTYPE_FINGER", { [HEAL] = 4 }, 0)
+		d.sets = { [8] = { "Test Pair", "900320,900324", "2;heal=20;+20." } }
+		Worn = { [11] = 900320, [12] = 900322 }
+		check("...the ring that completes the pair goes beside its other half, not over it (4 - 8 + 20 = +16)", (swap(900324)) .. "|" .. under(900324), "Upgrades: +16 points|Adds Test Pair 2-piece bonus: +20, included")
+		-- A two-hander takes both hands: a pair of weapons loses its bonus.
+		ItemCache[900330] = { equip = "INVTYPE_WEAPONMAINHAND", class = 2, sub = 7 }
+		ItemCache[900331] = { equip = "INVTYPE_WEAPONOFFHAND", class = 2, sub = 7 }
+		ItemCache[900332] = { equip = "INVTYPE_2HWEAPON", class = 2, sub = 1 }
+		Stats[900330], Loaded[900330] = { ITEM_MOD_STRENGTH_SHORT = 4 }, true
+		Stats[900331], Loaded[900331] = { ITEM_MOD_STRENGTH_SHORT = 5 }, true
+		Stats[900332], Loaded[900332] = { ITEM_MOD_STRENGTH_SHORT = 40 }, true
+		d.sets = { [9] = { "Test Arms", "900330,900331", "2;ap=50;+50 Attack Power." } }
+		ns.db.up.stats = { str = true, ap = true }
+		Worn = { [16] = 900330, [17] = 900331 }
+		check("a two-hander over a set's two weapons (40 - 9 - 25 = +6)", (swap(900332)) .. "|" .. under(900332), "Upgrades: +6 points|Loses Test Arms 2-piece bonus: -25, included")
+		d.sets = { [9] = { "Test Arms", "900331,900302", "2;ap=50;+50 Attack Power." } }
+		Worn = { [16] = 900330, [17] = 900331, [6] = 900302 }
+		check("...and the bonus only its off hand held (+6)", (swap(900332)) .. "|" .. under(900332), "Upgrades: +6 points|Loses Test Arms 2-piece bonus: -25, included")
+		-- Hit under the cap: a lost hit bonus makes room for the new item's hit.
+		piece(900340, "INVTYPE_HAND", { [CRIT] = 1 })
+		piece(900341, "INVTYPE_WAIST", {})
+		piece(900342, "INVTYPE_HAND", { [HIT] = 30 })
+		d.sets = { [10] = { "Test Hit", "900340,900341", "2;hitp=2;Improves your chance to hit by 2.0%." } }
+		ns.db.up.stats = { hit = true }
+		Worn = { [10] = 900340, [6] = 900341 }
+		CR_HIT_MELEE = 6
+		function GetCombatRatingBonus()
+			return 0
+		end
+		function GetCombatRating()
+			return 0
+		end
+		function GetHitModifier()
+			return 8 -- at the cap, 2% of it the set's
+		end
+		check("at the cap, 30 hit for a lost 2%: 20 count and 20 go (+0)", (swap(900342)) .. "|" .. under(900342), "Upgrades: +0 points|Loses Test Hit 2-piece bonus: -30, included")
+		GetHitModifier, GetCombatRatingBonus, GetCombatRating, CR_HIT_MELEE = nil, nil, nil, nil
+		check("...the game cannot say: your gear's and set's hit stand in, all 30 count (45 - 30 = +15)", (swap(900342)), "Upgrades: +15 points")
+		-- One bonus that gives crit for melee and for spells counts once.
+		piece(900350, "INVTYPE_HAND", {})
+		piece(900351, "INVTYPE_WAIST", {})
+		piece(900352, "INVTYPE_HAND", { [CRIT] = 20 })
+		d.sets = { [11] = { "Test Crit", "900350,900351", "2;critp=1;Melee crit.", "2;critp=1;Spell crit." } }
+		ns.db.up.stats = { crit = true }
+		Worn = { [10] = 900350, [6] = 900351 }
+		check("crit for melee and for spells in one bonus counts once (20 - 14 = +6)", (swap(900352)), "Upgrades: +6 points")
+		-- The owner's case on the real set data: a Restoration Shaman's three pieces of The Elements (item stats made up).
+		piece(16672, "INVTYPE_HAND", { [HEAL] = 4 })
+		piece(16673, "INVTYPE_WAIST", {})
+		piece(16671, "INVTYPE_WRIST", {})
+		piece(18083, "INVTYPE_HAND", { [HEAL] = 15 }) -- Jumanza Grips
+		d.sets = realSets
+		Class[1], Class[2], Class[3] = "Shaman", "SHAMAN", 7
+		ns.db.up.weights = "restoshaman"
+		Worn = { [10] = 16672, [6] = 16673, [9] = 16671 }
+		check("The Elements at 3 pieces against Jumanza Grips (15 - 4 - 18 = -7)", (swap(18083)) .. "|" .. under(18083), "Upgrades: -7 points|Loses The Elements 3-piece bonus: -18, included")
+		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+		ns.db.up.weights = nil
+		Worn = { [10] = 900350, [6] = 900351 }
+		-- Sets the data has no bonuses for, and pieces only the game puts in a set.
+		d.sets = { [12] = { "", "900350,900351" } }
+		C_Item.GetItemSetInfo = function(id)
+			return id == 12 and "Test Thunders" or nil
+		end
+		check("a set with no known bonuses says so", under(900352), "Test Thunders, 2 to 1 pieces: its set bonuses are not known, so not counted")
+		d.sets = { [13] = { "Test Game Set", "900350", "2;critp=1;Crit." } }
+		do
+			local real, sid = C_Item.GetItemInfo, 13
+			C_Item.GetItemInfo = function(id)
+				if id == 900351 then
+					return "Item 900351", link(900351), 2, 12, 1, "", "", 1, "INVTYPE_WAIST", 1, 0, 4, 1, 0, 0, sid
+				end
+				return real(id)
+			end
+			check("a piece only the game knows as one counts (20 - 14 = +6)", (swap(900352)), "Upgrades: +6 points")
+			sid = Secret()
+			d.sets = { [13] = { "Test Game Set", "900350", "2;critp=1;Crit." } }
+			check("...a secret set id is no set (+20)", (swap(900352)), "Upgrades: +20 points")
+			C_Item.GetItemInfo = real
+		end
+		C_Item.GetItemSetInfo = nil
+		d.sets = nil
+		check("without set data the score is the items' own", (swap(900352)), "Upgrades: +20 points")
+		d.sets = {}
+		ns.db.up.slot = "head"
 		Worn = {}
 	end
 
@@ -1162,7 +1381,7 @@ do
 	local a, b, c, e = ns.RefreshUpgrades(f, nil)
 	check("without data the tab says so", e, "No upgrade data in this build.")
 	ns.TabData.upgrades = saved
-	d.items, d.info, d.src, d.equip, d.proc = realItems, realInfo, realSrc, realEquip, realProc
+	d.items, d.info, d.src, d.equip, d.proc, d.sets = realItems, realInfo, realSrc, realEquip, realProc, realSets
 
 	-- ------------------------------------------------------------ off
 	capture(function()

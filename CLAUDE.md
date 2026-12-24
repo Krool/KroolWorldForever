@@ -284,7 +284,8 @@ before writing addon code.
   Entrances; same build check; docs/features/lootbrowser.md); its `gen-<tab>.js <build>` write the other tabs' `Tab*.lua`
   (`gen-upgrades.js` also writes `equip`, the stats of items' on-equip spells, through `equipstats.js`: it needs
   SpellEffect, ItemEffect, ItemXItemEffect, SpellShapeshift and SpellCastingRequirements in killvalue-data's
-  cache; `compare-equipstats.js <build>` checks them against the English tooltip parser)
+  cache; `compare-equipstats.js <build>` checks them against the English tooltip parser; and `sets`, the item sets' pieces and
+  bonuses, through `setbonus.js`, which gen-sets.js reads too)
   (order and inputs: docs/features/lootbrowser.md, "Limits and next steps"); `tools/mapicons-data/gen-zones.js
   <build>` Map Icons' `Zones.lua`, each area's map rectangle for placing QuestieDB's townsfolk (same build
   check and cache), and `probe-questiedb.js`, a dev tool that runs a Lua script against the installed

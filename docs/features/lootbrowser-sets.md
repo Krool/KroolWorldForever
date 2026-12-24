@@ -111,6 +111,9 @@ pieces, 55 sets, 4 groups. (Before this pass: 227 sets, 1268 pieces, 621 with a 
 node tools/lootbrowser-data/gen-sets.js 1.60.1.71309
 ```
 
+`setbonus.js` reads ForeverDB's two set files, for this generator and for gen-upgrades.js (what a swap does to the set
+you wear, docs/features/lootbrowser-upgrades.md, "Set bonuses").
+
 Needs ForeverDB's `GearSets.lua` and `GearSetBonus.lua` (cache/foreverdb), the CSVs in killvalue-data's cache, ATT's
 cache, and Data.lua, TabPvP.lua, TabFactions.lua and TabCrafting.lua for the same build: run gen-data, gen-crafting,
 gen-factions and gen-pvp first. It prints the counts, where the pieces' sources came from, the closed pieces and sets,

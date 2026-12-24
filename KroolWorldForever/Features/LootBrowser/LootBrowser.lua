@@ -62,7 +62,7 @@ ns.options = {
 		key = "upTip",
 		type = "toggle",
 		label = "Show Upgrade Points On Tooltips",
-		tooltip = "Gear you could wear shows, on its tooltip, how many points it would add or lose against what you wear in its slot, scored as the Upgrades tab scores (its spec weights or stats, and the hit cap). Hold Shift for each stat's part.",
+		tooltip = "Gear you could wear shows, on its tooltip, how many points it would add or lose against what you wear in its slot, scored as the Upgrades tab scores (its spec weights or stats, the hit cap, and the set bonuses the swap breaks or completes). Hold Shift for each stat's part.",
 		default = true,
 	},
 	{

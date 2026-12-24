@@ -66,7 +66,7 @@ local function Annotate(tip, id, data)
 			if l[2] then
 				tip:AddDoubleLine(l[1], l[2], l[3], l[4], l[5], 0.6, 0.6, 0.6)
 			else
-				tip:AddLine(l[1], l[3], l[4], l[5])
+				tip:AddLine(l[1], l[3], l[4], l[5], l.wrap)
 			end
 		end
 	end
