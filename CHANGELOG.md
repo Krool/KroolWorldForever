@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.70.0
+
+- **Loot Browser: upgrade points know your set bonuses.** Swapping out a piece of a set you wear now costs the bonus it
+  breaks, and a piece that completes one gets credit for it, on item tooltips and in the Upgrades tab's lists and counts.
+  - The tooltip says which: "Loses The Elements 3-piece bonus: -18, included". Hold Shift for what the bonus does.
+  - Bonuses that are plain stats count: about half of them. Procs, resistances and bonuses to one spell are named but
+    not counted.
+  - Of two rings or trinkets, it compares with the one that is best to replace, set bonus included.
+  - No source has the bonuses of Forever's own Dungeon Set 2 quest pieces yet. The tooltip says so when a swap touches
+    two or more of them.
+- **Loot Browser: Enriched Seal and Darkspear Voodoo Seal** get points for their mana per 5 seconds. They got none since 0.50.0.
+
 ## 0.69.0
 
 - **Loot Browser: about half again as many drop chances measured in Forever.** 1,680 drops in open dungeons and raids now
