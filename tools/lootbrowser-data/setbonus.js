@@ -6,9 +6,15 @@
 //   B.sets                        // [{ id, name, kind, mask, side, level, pieces: [{ id, inv, where }] }]
 //   B.where                       // ForeverDB's list of sources, by a piece's where - 1
 //   B.bonuses                     // Map set id -> [{ n: pieces, text, stats: { sd: 18, heal: 18 } or null }]
+//   B.clientSet(id)               // a set ForeverDB does not list, from the client's tables: { name, bonuses }, or null
+//   B.questSet(name, ids)         // the id of the client's set of that name among ids that ForeverDB does not list
 //
 // Source: ForeverDB (GPL-3.0 with an attribution term), cache/foreverdb/ForeverDB/Data/GearSets.lua and
 // GearSetBonus.lua, "each set's bonuses as the Forever client words them". Read as text, never run.
+// And the client's own ItemSet and ItemSetSpell (wago.tools CSVs in killvalue-data's cache; ItemSetSpell: spell, pieces,
+// set) for the sets ForeverDB leaves out: the nine of Forever's Dungeon Set 2 quest pieces. A bonus there takes the words
+// ForeverDB has for the same spell on another set, else the spell's own description (Spell), its $s1 filled in from
+// SpellEffect. The two sources must agree on how many pieces each bonus takes, or this throws.
 //
 // stats: a bonus that is a flat stat you always have, in TabUpgrades.lua's keys (equipstats.js: percents stay percents,
 // critp, hitp, dodgep, parryp, blockp; Upgrades.lua makes them rating). A wording counts only when the whole line
@@ -95,7 +101,59 @@ function load(build) {
     bonuses.set(+m[1], list);
   }
   if (bonuses.size < 150) throw new Error("only " + bonuses.size + " bonus lists read");
-  return { creditLine, sets, where, bonuses };
+
+  // The client's sets: names, and each one's bonus spells by pieces.
+  const col = (t, n) => C.col(t.head, n);
+  const is = C.csv(build, "ItemSet"), iss = C.csv(build, "ItemSetSpell");
+  const names = new Map(is.rows.map((r) => [+r[col(is, "ID")], r[col(is, "Name_lang")]]));
+  const spells = new Map(); // set id -> [{ n, spell }]
+  for (const r of iss.rows) {
+    const sid = +r[col(iss, "ItemSetID")];
+    if (!spells.has(sid)) spells.set(sid, []);
+    spells.get(sid).push({ n: +r[col(iss, "Threshold")], spell: +r[col(iss, "SpellID")] });
+  }
+  const wordsOf = new Map(); // spell -> ForeverDB's words, where a set has one bonus at that many pieces
+  for (const [sid, list] of bonuses) {
+    const client = spells.get(sid) || [];
+    const at = (l) => l.map((b) => b.n).sort((a, b) => a - b).join(",");
+    // Felheart of the Wicked: ForeverDB leaves out its 8-piece bonus, and the set has no pieces.
+    if (at(list) !== at(client) && sets.some((s) => s.id === sid && s.pieces.some((p) => p.id > 0))) throw new Error(`set ${sid}: ForeverDB has bonuses at ${at(list)} pieces, the client at ${at(client)}`);
+    for (const b of list) {
+      const same = client.filter((x) => x.n === b.n);
+      if (same.length !== 1 || list.filter((x) => x.n === b.n).length !== 1) continue;
+      const have = wordsOf.get(same[0].spell);
+      if (have && have !== b.text) throw new Error(`spell ${same[0].spell} reads two ways: ${have} / ${b.text}`);
+      wordsOf.set(same[0].spell, b.text);
+    }
+  }
+  let spellText = null;
+  const describe = (spell) => {
+    if (!spellText) {
+      const sp = C.csv(build, "Spell"), se = C.csv(build, "SpellEffect");
+      const first = new Map();
+      for (const r of se.rows) if (+r[col(se, "EffectIndex")] === 0 && +r[col(se, "DifficultyID")] === 0) first.set(+r[col(se, "SpellID")], Math.abs(+r[col(se, "EffectBasePointsF")]));
+      const text = new Map(sp.rows.map((r) => [+r[col(sp, "ID")], r[col(sp, "Description_lang")]]));
+      spellText = (id) => (text.get(id) || "").replace(/\$s1\b/g, () => String(first.get(id)));
+    }
+    const t = spellText(spell);
+    if (!t || /[$?]|undefined/.test(t)) throw new Error(`set bonus spell ${spell}: no words for it (${t})`);
+    return t;
+  };
+  const clientSet = (sid) => {
+    if (!names.has(sid)) return null;
+    const list = (spells.get(sid) || []).slice().sort((a, b) => a.n - b.n || a.spell - b.spell);
+    return { name: names.get(sid), bonuses: list.map(({ n, spell }) => {
+      const text = wordsOf.get(spell) || describe(spell);
+      return { n, text, stats: statsOf(text) };
+    }) };
+  };
+  const listed = new Set(sets.map((s) => s.id));
+  const questSet = (name, ids) => {
+    const found = [...ids].filter((id) => !listed.has(id) && names.get(id) === name);
+    if (found.length !== 1) throw new Error(`${name}: ${found.length} client sets of that name (${found.join(", ")}), want 1`);
+    return found[0];
+  };
+  return { creditLine, sets, where, bonuses, clientSet, questSet };
 }
 
 module.exports = { load, statsOf };

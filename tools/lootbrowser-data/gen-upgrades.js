@@ -964,7 +964,8 @@ out.push("-- Gear, where it comes from and which classes wear what: ForeverDB.ne
 out.push("-- Quest titles ForeverDB's own data lacks: QuestieDB (https://github.com/Questie/QuestieDB), GPL-3.0, from ForeverDB's QuestQuestie.lua.");
 out.push("-- Names, quality, levels, slot, kind, class limit and binding: Forever's ItemSparse and Item tables (wago.tools); items the client lacks: AllTheThings (MIT, below) and cmangos classic-db (GPL-3.0).");
 out.push("-- Quest rewards ForeverDB lacks, quests' class and faction limits, vendors' factions: cmangos classic-db (GPL-3.0).");
-out.push("-- Item sets and their bonuses: ForeverDB.net's list of the client's sets (GearSets.lua, GearSetBonus.lua), and ItemSparse's ItemSet column.");
+out.push("-- Item sets and their bonuses: ForeverDB.net's list of the client's sets (GearSets.lua, GearSetBonus.lua), ItemSparse's ItemSet column, and the");
+out.push("--   client's ItemSet and ItemSetSpell tables (wago.tools) for the sets ForeverDB leaves out; which quest pieces those hold: AllTheThings (MIT, below).");
 out.push("-- Boss drops, recipes, reputation and PvP gear: Loot Browser's own Data.lua and Tab*.lua (their headers credit their sources).");
 out.push(`-- Which outdoor creatures were seen giving an item in Forever: ${dt.credit} (data of ${dt.built}),`);
 out.push("--   CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), its imports' notices in NOTICE.txt; shared here under GPL-3.0.");
@@ -988,8 +989,7 @@ out.push("--   proc[id] = \"key=value,...\": what a weapon's \"Chance on hit:\" 
 out.push("--     (melee haste in percent, extra attacks too), a buff's str, agi, sta, int, spi, ap, rap, sd, heal, sdArcane..sdShadow, critp times its uptime,");
 out.push("--     and ppm, the procs a minute used (classic-db's rate, else 1). Forever's ItemEffect, SpellEffect, SpellMisc and SpellDuration tables.");
 out.push("--   sets[id] = { name, \"item,item,...\", \"pieces;stats;text\", ... }: an item set, its pieces and its bonuses by how many pieces they take. stats:");
-out.push("--     as equip, with sta, str, agi, int, spi, armor, hp5 and bv too; empty when the bonus is not a flat stat (setbonus.js). A set with an");
-out.push("--     empty name is one the client's items name and no source gives a name or bonuses for.");
+out.push("--     as equip, with sta, str, agi, int, spi, armor, hp5 and bv too; empty when the bonus is not a flat stat (setbonus.js).");
 out.push("--   prof[CLASS] = { a = \"armor subclass:level,...\", w = \"weapon subclass:level,...\", dw = level it can dual wield (0 never) }.");
 out.push("-- }");
 out.push("");
@@ -1050,18 +1050,40 @@ L.push("\tsets = {");
     if (setOf.has(id)) throw new Error(`item ${id} is in sets ${setOf.get(id)} and ${sid}`);
     setOf.set(id, sid);
   }
+  const sparseSets = new Set();
   for (const [id, it] of items) {
     const sid = it.sparse ? +it.sparse[jSet] : 0;
     if (!sid) continue;
     if (setOf.has(id) && setOf.get(id) !== sid) throw new Error(`item ${id} is in set ${sid} by ItemSparse and ${setOf.get(id)} by ForeverDB`);
+    sparseSets.add(sid);
     if (!list.has(sid)) list.set(sid, { name: "", ids: new Set() });
     list.get(sid).ids.add(id);
   }
+  // Forever's Dungeon Set 2 quest pieces (TabSets.lua, from ATT), which ItemSparse lacks: each class's list goes with the
+  // client's set of its name, as on the Sets tab.
+  let quest = 0;
+  {
+    const tab = fs.readFileSync(path.join(FEATURE, "TabSets.lua"), "utf8");
+    const at = tab.indexOf('{ name = "Forever\'s Dungeon Set 2"');
+    const block = tab.slice(at, tab.indexOf("\n\t\t} },", at));
+    const lists = [...block.matchAll(/^\t\t\t\{ name = "([^"]*)".* items = "([^"]*)" \},$/gm)];
+    if (at < 0 || lists.length !== 9) throw new Error(`TabSets.lua: ${lists.length} lists under Forever's Dungeon Set 2, want 9`);
+    for (const [, name, pieces] of lists) for (const seg of pieces.split(",")) {
+      const id = +seg.split(":")[0];
+      if (setOf.has(id)) throw new Error(`quest piece ${id} is already in set ${setOf.get(id)}`);
+      const sid = S.questSet(name, sparseSets);
+      setOf.set(id, sid);
+      list.get(sid).ids.add(id);
+      quest++;
+    }
+  }
   const SKEYS = ["str", "agi", "sta", "int", "spi", "armor", "ap", "sd", "heal", "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow", "mp5", "hp5", "bv", "def", "critp", "hitp", "dodgep", "parryp", "blockp"];
-  const count = { sets: 0, pieces: 0, bonuses: 0, scored: 0, noBonuses: [] };
+  const count = { sets: 0, pieces: 0, questPieces: quest, bonuses: 0, scored: 0, noBonuses: [] };
   for (const [sid, s] of [...list].sort((a, b) => a[0] - b[0])) {
     if (!s.ids.size) continue;
-    const bonuses = S.bonuses.get(sid) || [];
+    const own = !s.name && S.clientSet(sid);
+    if (own) s.name = own.name;
+    const bonuses = own ? own.bonuses : S.bonuses.get(sid) || [];
     const parts = bonuses.map((b) => {
       const st = b.stats || {};
       for (const k of Object.keys(st)) if (!SKEYS.includes(k)) throw new Error(`set ${sid}: Upgrades does not know the stat ${k}`);

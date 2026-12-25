@@ -233,15 +233,24 @@ left with the gauntlets and nothing said so.
 - **The line**, on item tooltips without Shift since it is why the points are what they are: "Loses The Elements 3-piece
   bonus: -18, included" (red), "Adds ..." (green), "not counted" for a bonus that is no flat stat and "no points" for one
   in a stat your weights do not count (yellow). Shift and the tab's own tooltip add what each bonus says.
-- **What counts:** 312 of the 677 bonuses are a flat stat you always have (`tools/lootbrowser-data/setbonus.js`, whole
+- **What counts:** 331 of the 723 bonuses are a flat stat you always have (`tools/lootbrowser-data/setbonus.js`, whole
   wordings only). Resistances, procs, haste, one spell's bonus and "against ..." score nothing, as on an item.
 - **The data:** `sets[id] = { name, "item,item,...", "pieces;stats;text", ... }`, from ForeverDB's `GearSets.lua` and
   `GearSetBonus.lua` (what the Sets tab shows) and ItemSparse's ItemSet column. An item neither lists asks the game: its
-  set id is `C_Item.GetItemInfo`'s 16th return. No language in it.
-- **Not known:** the bonuses of the nine sets of Forever's Dungeon Set 2 quest pieces (ItemSet 1667, 1669, 1671, 1673,
-  1675, 1676, 1679, 1681 and 1778) and of 1969. A swap that touches two or more pieces of one says "The Five Thunders, 2 to
-  1 pieces: its set bonuses are not known, so not counted" (the name from `C_Item.GetItemSetInfo`). wago.tools'
-  ItemSetSpell table would give them: a download, so ask first.
+  set id is `C_Item.GetItemInfo`'s 16th return (`setID` in the forever branch's ItemDocumentation.lua). No language in it.
+- **Forever's Dungeon Set 2 (0.70.1).** ForeverDB leaves out the nine sets of the quest pieces (ItemSet 1667, 1669, 1671,
+  1673, 1675, 1676, 1679, 1681 and 1778). Their names and bonuses come from the client's ItemSet and ItemSetSpell tables
+  (wago.tools; owner's OK, 2026-12-25), in ForeverDB's words for the same spell on another set, else the spell's own.
+  ItemSparse lacks the 144 pieces, so each class's list on the Sets tab goes with the client's set of its name. The
+  server's records of all 144, in the owner's game cache (`DBCache.bin`: the set id is the 16-bit number 36 bytes from an
+  ItemSparse row's end, right for 643 of 643 known pieces), name those same nine sets.
+- **Checked against the client (71542):** ForeverDB's bonuses take the same number of pieces as ItemSetSpell in every
+  set that has pieces (the generator stops if not). Of the 314 it words as flat stats, 311 match SpellEffect's
+  numbers; two more are ratings that come to the same percent (5 hit is 0.5%, 21 crit 1.5%), and one (set 530's Attack
+  Power for you and your pet) is a script there.
+- **Not known:** a set only the game names, and 1969, which has no bonus in any table. A swap that touches two or more
+  pieces of one says "<set>, 2 to 1 pieces: its set bonuses are not known, so not counted" (the name from
+  `C_Item.GetItemSetInfo`).
 - **One swap at a time:** two pieces that only together complete a bonus each score without it.
 - **Mana per 5 from the data** (fixed on the way): the reader's pattern took letters only, so `mp5=` in `equip` never
   matched and Enriched Seal and Darkspear Voodoo Seal (two versions each) scored nothing for it since 0.50.0.
@@ -429,7 +438,7 @@ Not verifiable outside the client (the suite stubs `C_Item`, `C_TooltipInfo`, `C
    the item's English "Equip:" line still counts. `/dump C_Item.GetItemStats(select(2, C_Item.GetItemInfo(277229)))`
    (Enduring Chain Vest) shows it.
 
-9. Set bonuses (0.70.0): that `C_Item.GetItemInfo`'s 16th return is the set id in Forever as in retail, and that the hit
+9. Set bonuses (0.70.0): that `C_Item.GetItemInfo`'s 16th return is the set id, as documented, and that the hit
    functions include a set's hit. `/dump select(16, C_Item.GetItemInfo(16672))` should say 187 (The Elements).
 
 Not done: resistances, enchants on worn gear, unique-equipped limits, and

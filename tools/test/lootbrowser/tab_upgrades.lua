@@ -176,7 +176,17 @@ do
 		check("...the resistances of 2 are no stat the score counts", e and e[3], "2;;+8 All Resistances.")
 		check("...and its gauntlets are a piece", of["16672"], 187)
 		check("Jumanza Grips are in no set", of["18083"], nil)
-		check("a set whose bonuses no source gives is listed without any (Forever's Five Thunders)", d.sets[1679] and #d.sets[1679], 2)
+		-- Forever's Dungeon Set 2 quest pieces (0.70.1): ForeverDB leaves their sets out, the client's own tables have them.
+		local thunders = d.sets[1679] or {}
+		check("The Five Thunders: 3 pieces give 8 mana per 5, 6 give 23 damage and healing", tostring(thunders[1]) .. "|" .. tostring(thunders[4]):match("^[^;]*;[^;]*") .. "|" .. tostring(thunders[7]):match("^[^;]*;[^;]*"), "The Five Thunders|3;mp5=8|6;sd=23,heal=23")
+		check("...and a quest's piece is in it (Coif of The Five Thunders)", of["227002"], 1679)
+		local none = {}
+		for sid, t in pairs(d.sets) do
+			if #t < 3 then
+				none[#none + 1] = sid
+			end
+		end
+		check("...one set has no bonus in any source (Goliaths' Adaptive Garments)", table.concat(none, ","), "1969")
 	end
 
 	-- ------------------------------------------------------------ stand-ins for the client
@@ -1326,6 +1336,12 @@ do
 		ns.db.up.weights = "restoshaman"
 		Worn = { [10] = 16672, [6] = 16673, [9] = 16671 }
 		check("The Elements at 3 pieces against Jumanza Grips (15 - 4 - 18 = -7)", (swap(18083)) .. "|" .. under(18083), "Upgrades: -7 points|Loses The Elements 3-piece bonus: -18, included")
+		-- Trading it for its upgrade: the third piece of The Five Thunders in, the third of The Elements out.
+		piece(227005, "INVTYPE_HAND", { [HEAL] = 20 })
+		piece(227001, "INVTYPE_CHEST", {})
+		piece(227006, "INVTYPE_FEET", {})
+		Worn = { [10] = 16672, [6] = 16673, [9] = 16671, [5] = 227001, [8] = 227006 }
+		check("a piece of The Five Thunders over one of The Elements: one bonus for the other (20 - 4 - 18 + 0.5 x 8 = +2)", (swap(227005)) .. "|" .. under(227005), "Upgrades: +2 points|Loses The Elements 3-piece bonus: -18, included\nAdds The Five Thunders 3-piece bonus: +4, included")
 		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 		ns.db.up.weights = nil
 		Worn = { [10] = 900350, [6] = 900351 }

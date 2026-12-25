@@ -726,7 +726,7 @@ local function SetOf(id)
 end
 
 -- A set: { name, known, at = { { n = pieces, stats, texts = { { text, scored }, ... } }, ... } }, fewest pieces first.
--- known: false when no source gives its bonuses (Forever's Dungeon Set 2 pieces).
+-- known: false when the data has no bonuses for it (a set only the game knows).
 local function SetInfo(sid)
 	SetIndex()
 	local set = S.sets[sid]

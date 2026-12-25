@@ -123,6 +123,16 @@ do
 		check("sets: the set has eight pieces", #ns.CatalogItems(might), 8)
 		check("sets: the list says Warrior", might.right, "Warrior")
 		check("sets: its tip has the bonuses", might.tip:find("3 pieces: Increases the block value of your shield by 30.", 1, true) ~= nil, true)
+		-- Forever's Dungeon Set 2: the client's own tables have the bonuses (0.70.1).
+		local quest, bare = nil, 0
+		for _, g in ipairs(ns.TabData.sets.groups) do
+			for _, l in ipairs(g.name == "Forever's Dungeon Set 2" and g.lists or {}) do
+				quest = l.name == "The Five Thunders" and l or quest
+				bare = bare + (l.tip:find("\n6 pieces: ", 1, true) and 0 or 1)
+			end
+		end
+		check("sets: The Five Thunders' quest pieces have their bonuses", quest and quest.tip:find("\n3 pieces: Restores 8 mana per 5 sec.", 1, true) ~= nil, true)
+		check("sets: ...and so has every class's", bare, 0)
 		check("sets: Helm of Might's tip says where it drops", (ns.CatalogTips("sets", 16866)[1] or ""):find("Molten Core", 1, true) ~= nil, true)
 		check("sets: its name", ns.Item(16866), "Helm of Might")
 	end

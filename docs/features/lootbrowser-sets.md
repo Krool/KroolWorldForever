@@ -34,8 +34,9 @@ The tab follows `Catalog.lua`'s contract (docs/features/lootbrowser.md, "Tabs").
   under its class (`cl(PALADIN)`) and quest, most in a choice bundle ("Radiant Helm and Chestpiece Set"). One list a
   class, named after its classic set, in slot order; the column is blank (ATT gives no required level). A piece's tip:
   "Quest: Saving the Best for Last (in the Radiant Helm and Chestpiece choice).", "(one of 3 to choose)" for pieces a
-  quest offers in one slot (the bracers), nothing more for pieces a quest gives together (the mage's). No set bonuses
-  are known for them. Classic's Dungeon Set 2 is now closed: its pieces' only source is classic's quest (ForeverDB
+  quest offers in one slot (the bracers), nothing more for pieces a quest gives together (the mage's). Their
+  bonuses are the client's own since 0.70.1 (ItemSet and ItemSetSpell; docs/features/lootbrowser-upgrades.md, "Set
+  bonuses"). Classic's Dungeon Set 2 is now closed: its pieces' only source is classic's quest (ForeverDB
   labels it Classic data, ATT's Forever lists do not have them), and their tip says Forever's quest of that name gives
   the spec pieces.
 
@@ -111,7 +112,8 @@ pieces, 55 sets, 4 groups. (Before this pass: 227 sets, 1268 pieces, 621 with a 
 node tools/lootbrowser-data/gen-sets.js 1.60.1.71309
 ```
 
-`setbonus.js` reads ForeverDB's two set files, for this generator and for gen-upgrades.js (what a swap does to the set
+`setbonus.js` reads ForeverDB's two set files and the client's ItemSet and ItemSetSpell tables (CSVs in killvalue-data's
+cache, needed for each new build), for this generator and for gen-upgrades.js (what a swap does to the set
 you wear, docs/features/lootbrowser-upgrades.md, "Set bonuses").
 
 Needs ForeverDB's `GearSets.lua` and `GearSetBonus.lua` (cache/foreverdb), the CSVs in killvalue-data's cache, ATT's

@@ -285,7 +285,7 @@ before writing addon code.
   (`gen-upgrades.js` also writes `equip`, the stats of items' on-equip spells, through `equipstats.js`: it needs
   SpellEffect, ItemEffect, ItemXItemEffect, SpellShapeshift and SpellCastingRequirements in killvalue-data's
   cache; `compare-equipstats.js <build>` checks them against the English tooltip parser; and `sets`, the item sets' pieces and
-  bonuses, through `setbonus.js`, which gen-sets.js reads too)
+  bonuses, through `setbonus.js`, which gen-sets.js reads too and which needs ItemSet and ItemSetSpell in that cache)
   (order and inputs: docs/features/lootbrowser.md, "Limits and next steps"); `tools/mapicons-data/gen-zones.js
   <build>` Map Icons' `Zones.lua`, each area's map rectangle for placing QuestieDB's townsfolk (same build
   check and cache), and `probe-questiedb.js`, a dev tool that runs a Lua script against the installed
