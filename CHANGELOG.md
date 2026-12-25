@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.70.1
+
+- **Loot Browser: Forever's Dungeon Set 2 bonuses.** The nine class sets the upgrade quests give, such as The Five
+  Thunders and Darkmantle Armor, now have their bonuses, from the game's own tables. The Sets tab lists them, and upgrade
+  points count them when a swap breaks or completes one.
+
 ## 0.70.0
 
 - **Loot Browser: upgrade points know your set bonuses.** Swapping out a piece of a set you wear now costs the bonus it
