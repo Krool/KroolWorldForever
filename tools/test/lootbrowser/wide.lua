@@ -311,6 +311,18 @@ do
 	ns.db.tab = "zzwide"
 	ns.RefreshWindow()
 	check("Buyable on a catalog tab: the list's priced items", table.concat(shown(f.right), ","), "Wide Helm 1")
+	-- The price in the list (owner, 2026-12-26: "if buyable is toggled, show auction value instead of source text").
+	local function tipOf(row)
+		GameTooltip:Reset()
+		row.scripts.OnEnter(row)
+		local out = {}
+		for i, l in ipairs(GameTooltip.left) do
+			out[i] = plain(l)
+		end
+		return "\n" .. table.concat(out, "\n") .. "\n"
+	end
+	check("...with its price where its slot was", plain(rowWith(f.right, "Wide Helm 1").sub.text), "1g 23s 45c")
+	check("...and the tooltip says how old that is", tipOf(rowWith(f.right, "Wide Helm 1")):find("\nAuction house: 1g 23s 45c, seen 5 days ago\n", 1, true) ~= nil, true)
 	check("...the counts follow", rowWith(f.left, "Wide Group").right.text .. "|" .. plain(rowWith(f.mid, "Mixed").right.text) .. "|" .. plain(rowWith(f.mid, "None").right.text), "|cffaaaaaa1|r|1 item|0 items")
 	check("...a list with none stays, dimmed", rowWith(f.mid, "None").text.text, "|cffaaaaaaNone|r")
 	click(f.mid, "None")
@@ -319,6 +331,21 @@ do
 	check("...an enchant is nothing to buy", #shown(f.right), 0)
 	type_("wide helm")
 	check("...the search finds only what has a price", table.concat(shown(f.right), ","), "[Wide Tab],Wide Helm 1")
+	check("...with its price where the list it is in was", plain(rowWith(f.right, "Wide Helm 1").sub.text), "1g 23s 45c")
+	check("...which its tooltip still says", tipOf(rowWith(f.right, "Wide Helm 1")):find("\nClick to open Mixed, Wide Group.\n", 1, true) ~= nil, true)
+	do
+		local w = f.right.width
+		f.right.width = 226 -- the narrowest window, where the column goes
+		ns.RefreshWindow()
+		check("...in the narrowest window too", f.right.subW, 70)
+		ns.db.buyable = false
+		ns.RefreshWindow()
+		check("...where the slot or place has no room", f.right.subW, 0)
+		check("unticked, a search says where again", rowWith(f.right, "Wide Helm 1").entry.sub, "Mixed, Wide Group")
+		check("...and the tooltip has no price of ours", tipOf(rowWith(f.right, "Wide Helm 1")):find("Auction house", 1, true), nil)
+		ns.db.buyable, f.right.width = true, w
+		ns.RefreshWindow()
+	end
 	type_("wide helm 3")
 	check("...and says why it found nothing", f.empty.text, "Nothing with an auction price matches on any tab. Untick Buyable (below) to search everything.")
 	type_("")
@@ -339,6 +366,8 @@ do
 			for _, r in ipairs(f.right.rows) do
 				if r.shown and r.itemID ~= 872 then
 					return "also " .. tostring(r.itemID)
+				elseif r.shown and plain(r.sub.text) ~= "9g 0s 0c" then
+					return "without its price: " .. plain(r.sub.text)
 				end
 			end
 		end

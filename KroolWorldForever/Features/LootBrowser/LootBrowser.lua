@@ -55,7 +55,7 @@ ns.options = {
 		key = "buyable",
 		type = "toggle",
 		label = "Show Only Buyable Items",
-		tooltip = "The window lists only items Auctionator has an auction price for, on every tab: gear, recipes, boss drops. Upgrades then shows each item's price. The Buyable box in the window is the same switch. Without Auctionator it does nothing.",
+		tooltip = "The window lists only items Auctionator has an auction price for, on every tab: gear, recipes, boss drops. Each item's price is beside it in the list. The Buyable box in the window is the same switch. Without Auctionator it does nothing.",
 		default = false,
 	},
 	{

@@ -22,6 +22,7 @@ local COL_LEFT, COL_MID, COL_RIGHT = 40, 44, 54 -- each pane's right column, at 
 local COL_MAX = 120 -- a column grows to its widest text, up to this
 local GROW_LEFT, GROW_MID, PANE_MAX = 0.2, 0.3, 340 -- the share of a wider window the left and middle panes take
 local SUB_W, SUB_WIDE, SUB_MIN_ROW = 96, 150, 300 -- the slot column, and the row width that has room for it
+local SUB_PRICE = 70 -- the same column with Buyable on: a price, shown in the narrowest window too
 local SUB_SHARE = 0.45 -- the slot column grows to its widest text, up to this share of the row
 local MAX_FOUND = 60 -- matches listed per tab
 local HEAD_H = 24 -- a section header's height in a list
@@ -422,6 +423,10 @@ local function RowLines(row)
 			end
 		end
 	end
+	local price = e and e.priced and ns.PriceText(row.itemID)
+	if price then
+		GameTooltip:AddLine("Auction house: " .. price, 1, 0.82, 0)
+	end
 	if e and e.from then
 		GameTooltip:AddLine(" ")
 		local ch = e.drop and e.drop.unknown and "?" or ns.Chance(e.pct)
@@ -590,15 +595,28 @@ local function ItemClick(row, button)
 	end
 end
 
+-- An item row's dim column: its slot, or where it is in search results (sub). With Buyable on, its auction price (owner,
+-- 2026-12-26: "if buyable is toggled, show auction value instead of source text in the list"), and the tooltip adds the
+-- price's age (priced); where a search result is stays in its tooltip, the click's hint. Upgrades' rows do the same.
+local function SubText(id, sub)
+	local price = ns.BuyableOnly() and ns.Price(id)
+	if price then
+		return root.Money(price), true
+	end
+	return sub or ns.Slot(id)
+end
+
 -- One item row. drop is the loot entry (ns.Loot); from = { name, trash, zone, note } is the source the
--- chance belongs to; sub the dim slot column.
+-- chance belongs to; sub the dim column's text in place of the slot.
 local function ItemRow(drop, from, sub)
 	local id, pct = drop.id, drop.pct
 	local owned = ns.Owned(id)
+	local dim, priced = SubText(id, sub)
 	return {
 		icon = ns.ItemIconFile(id),
 		text = ns.Colored(id),
-		sub = sub or ns.Slot(id),
+		sub = dim,
+		priced = priced,
 		right = ns.Marks(id, owned) .. ns.ChanceText(drop),
 		item = id,
 		pct = pct,
@@ -911,10 +929,12 @@ local function CatalogRow(key, e, sub, closed)
 		}, onHover)
 	end
 	local owned = ns.Owned(e.id)
+	local dim, priced = SubText(e.id, sub)
 	return setmetatable({
 		icon = ns.ItemIconFile(e.id),
 		text = ns.Colored(e.id),
-		sub = sub or ns.Slot(e.id),
+		sub = dim,
+		priced = priced,
 		right = ns.Marks(e.id, owned) .. "|cffffd100" .. (e.col or "") .. "|r",
 		item = e.id,
 		owned = owned,
@@ -1196,8 +1216,12 @@ local function Footer(key)
 	return d and d.note or "", d and d.credits or {}
 end
 
--- The items' pane's slot column: wider for search results (they say where), none when the pane is narrow.
+-- The items' pane's dim column: wider for search results (they say where), none when the pane is narrow. Prices
+-- (Buyable) need less, and always show.
 local function SubW()
+	if ns.BuyableOnly() then
+		return SUB_PRICE
+	end
 	return frame.right.width >= SUB_MIN_ROW and (query and SUB_WIDE or SUB_W) or 0
 end
 
@@ -1493,7 +1517,7 @@ local function Build()
 		end
 		return "Show Only Buyable Items", {
 			"List only items with an auction price in Auctionator, on every tab. The same switch as in the settings.",
-			"Upgrades shows each item's price beside it.",
+			"Each item's price is beside it in the list.",
 			"A price is from the last scan that saw the item: it may be gone by now.",
 		}
 	end)

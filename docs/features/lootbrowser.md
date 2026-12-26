@@ -63,6 +63,10 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
   keeps only items `root.AuctionPrice` has a price for (`ns.LeftOut`, `ns.WindowLoot`, the search, Upgrades). A boss, group
   or list with none stays in its place, dimmed, with "0 items". An enchant is no item, so it goes. The hub's search and the
   item tooltips take no notice of it (`ns.Hidden` alone). Without Auctionator the box is grey and the option does nothing.
+  - The dim column is the price in every list (owner, 2026-12-26: "if buyable is toggled, show auction value instead of
+    source text in the list"), in place of the slot, a search result's place or an upgrade's source (`SubText`, Window.lua),
+    in the narrowest window too. The tooltip adds "Auction house: 12g 50s 0c, seen 5 days ago"; a search result's still
+    says where it is, in the click's hint.
   - Prices are kept per item id (`ns.Price`) until Auctionator's next scan (`root.OnAuctionPrices`), since a wide list asks
     for thousands. "No price" is kept only once some item had one, in case Auctionator is still loading.
   - Any price counts, however old: the owner's scans (2026-12-25) hold one for 2,148 of Upgrades' 7,023 items, 892 of
