@@ -133,11 +133,11 @@ function ns.CatalogItems(list)
 	return out
 end
 
--- A list's items with the options applied (Show Both Factions' Items).
+-- A list's items with the options applied (Show Both Factions' Items, Buyable).
 function ns.CatalogShown(list)
 	local out = {}
 	for _, e in ipairs(ns.CatalogItems(list)) do
-		if not ns.Hidden(e) then
+		if not ns.LeftOut(e) then
 			out[#out + 1] = e
 		end
 	end
@@ -145,7 +145,8 @@ function ns.CatalogShown(list)
 end
 
 -- Whether the options hide every item of a list (the other faction's list with Show Both Factions' Items
--- off). Such a list is left out of the panes, not shown empty. A list with no items at all is not hidden.
+-- off). Such a list is left out of the panes, not shown empty. A list with no items at all is not hidden, nor one
+-- Buyable empties: it stays in its place, dimmed, with "0 items".
 function ns.CatalogListHidden(list)
 	local all = ns.CatalogItems(list)
 	if #all == 0 then
@@ -185,7 +186,7 @@ function ns.CatalogGroupCount(g)
 					all[k] = true
 					nAll = nAll + 1
 				end
-				if not shown[k] and not ns.Hidden(e) then
+				if not shown[k] and not ns.LeftOut(e) then
 					shown[k] = true
 					nShown = nShown + 1
 				end
@@ -220,11 +221,11 @@ function ns.CatalogSub(key, id)
 end
 
 -- An entry's name: an item's, or a spell's (an enchant).
-function ns.EntryName(e, search)
+function ns.EntryName(e)
 	if e.spell then
 		return ns.SpellName(e.id)
 	end
-	return (ns.Item(e.id, search)) -- search: ns.Item's
+	return (ns.Item(e.id))
 end
 
 -- The first group with lists, and the first list in a group (headers and hidden ones skipped; a group or
@@ -309,37 +310,76 @@ local function Matches(text, words)
 	return true
 end
 
+-- A catalog's lists and entries in one run each, made on its first search (its groups table -> the run): what a search
+-- reads, where it went through every list again on each letter until 0.71.0. Made a group at a time, so a search the
+-- next letter drops leaves the groups it got through. Three flat arrays, not a table an entry: there are thousands.
+local runs = setmetatable({}, { __mode = "k" })
+local function Run(d)
+	local r = runs[d.groups]
+	if not r then
+		r = { at = 0, lists = {}, e = {}, gi = {}, li = {} }
+		runs[d.groups] = r
+	end
+	while r.at < #d.groups do
+		local gi = r.at + 1
+		local g = d.groups[gi]
+		if not g.head then
+			local gname = tostring(g.name or ""):lower()
+			for li, l in ipairs(g.lists or {}) do
+				if not l.head then
+					r.lists[#r.lists + 1] = { gi = gi, li = li, list = l, low = tostring(l.name or ""):lower() .. " " .. gname }
+					for _, e in ipairs(ns.CatalogItems(l)) do
+						local n = #r.e + 1
+						r.e[n], r.gi[n], r.li[n] = e, gi, li
+					end
+				end
+			end
+		end
+		r.at = gi
+		ns.Breathe()
+	end
+	return r
+end
+
 -- Lists whose name (or their group's) holds every word, and items whose name does, across one catalog:
--- { { gi, li }, ... }, { { gi, li, e }, ... } (an item once, at its first list), each capped at max.
-function ns.CatalogFind(key, words, max)
+-- { { gi, li }, ... }, { { gi, li, e }, ... } (an item once, at its first list shown), each capped at max. out(e):
+-- whether an entry is left out (ns.Hidden, or the window's ns.LeftOut).
+function ns.CatalogFind(key, words, max, out)
 	local d = ns.TabData[key]
 	local lists, items, seen = {}, {}, {}
 	if not (d and d.groups) or #words == 0 then
 		return lists, items
 	end
-	max = max or 1000
-	for gi, g in ipairs(d.groups) do
-		if not g.head then
-			local gname = tostring(g.name or ""):lower()
-			for li, l in ipairs(g.lists or {}) do
-				if not l.head and not ns.CatalogListHidden(l) then
-					if #lists < max and Matches(tostring(l.name or ""):lower() .. " " .. gname, words) then
-						lists[#lists + 1] = { gi = gi, li = li }
-					end
-					for _, e in ipairs(ns.CatalogShown(l)) do
-						local k = e.key or e.id
-						if #items < max and not seen[k] then
-							-- In another language the data's English name counts as well: an item found by it
-							-- before its own name loaded must not go once it has.
-							local name = ns.EntryName(e, true)
-							local plain = not e.spell and ns.DataName(e.id) or name
-							if (name ~= "" and Matches(root.Lower(name), words)) or (plain ~= name and Matches(root.Lower(plain), words)) then
-								seen[k] = true
-								items[#items + 1] = { gi = gi, li = li, e = e }
-							end
-						end
-					end
-				end
+	max, out = max or 1000, out or ns.Hidden
+	local r = Run(d)
+	for _, l in ipairs(r.lists) do
+		if #lists >= max then
+			break
+		end
+		if Matches(l.low, words) and not ns.CatalogListHidden(l.list) then
+			lists[#lists + 1] = { gi = l.gi, li = l.li }
+		end
+	end
+	for n, e in ipairs(r.e) do
+		if #items >= max then
+			break
+		end
+		if n % 50 == 0 then
+			ns.Breathe()
+		end
+		local k = e.key or e.id
+		if not seen[k] then
+			-- In another language the data's English name counts as well: an item found by it before its own name loaded
+			-- must not go once it has.
+			local low, plain
+			if e.spell then
+				low = root.Lower(ns.SpellName(e.id))
+			else
+				low, plain = ns.LowItem(e.id)
+			end
+			if ((low ~= "" and Matches(low, words)) or (plain and Matches(plain, words))) and not out(e) then
+				seen[k] = true
+				items[#items + 1] = { gi = r.gi[n], li = r.li[n], e = e }
 			end
 		end
 	end

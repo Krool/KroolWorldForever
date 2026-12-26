@@ -6,6 +6,8 @@
 -- Tabs along the bottom switch to the other catalogs (Catalog.lua: crafting, factions, PvP, sets, world
 -- drops), shown in the same three panes, and to Upgrades when its code is there.
 -- Built on first open, never at file scope. Read only.
+-- Since 0.71.0 a pane draws only the rows in view (Paint), and a search over every tab runs in slices of a frame
+-- (SearchAll, ns.Work) with a bar under the items saying how far it is (ns.ShowBusy).
 
 local _, root = ...
 local ns = root.Feature("lootbrowser")
@@ -22,6 +24,10 @@ local GROW_LEFT, GROW_MID, PANE_MAX = 0.2, 0.3, 340 -- the share of a wider wind
 local SUB_W, SUB_WIDE, SUB_MIN_ROW = 96, 150, 300 -- the slot column, and the row width that has room for it
 local SUB_SHARE = 0.45 -- the slot column grows to its widest text, up to this share of the row
 local MAX_FOUND = 60 -- matches listed per tab
+local HEAD_H = 24 -- a section header's height in a list
+local OVER = 88 -- rows drawn past each edge of a pane, so a scroll finds them there
+local DRAW_EVERY = 200 -- milliseconds between two drawings of a search still under way
+local BUSY_AFTER = 150 -- a bar for work that takes longer than this; quicker work shows only its result
 local SEARCH_HINT = "Search every tab"
 local DIM = "|cffaaaaaa"
 local frame
@@ -37,9 +43,12 @@ local function Vis(w, on)
 	end
 end
 
+local Paint -- below: draws a pane's rows in view
+
 local function Top(p)
 	if p and p.scroll and p.scroll.SetVerticalScroll then
 		p.scroll:SetVerticalScroll(0)
+		Paint(p)
 	end
 end
 
@@ -58,6 +67,7 @@ local function ScrollTo(p, v)
 		p.scroll:UpdateScrollChildRect() -- the new rows' height first, or the offset is cut to the old range
 	end
 	p.scroll:SetVerticalScroll(v)
+	Paint(p)
 end
 -- What a tab is showing, to tell a return to it from a new choice (Upgrades keeps its own).
 local function ChoiceOf(tab)
@@ -75,6 +85,10 @@ local function Pane(f, colW, colTitle, colTip)
 	scroll:SetScrollChild(content)
 	p.scroll, p.content, p.rows, p.heads, p.width = scroll, content, {}, {}, 100
 	p.colW, p.subW = colW, 0
+	p.entries, p.tops, p.places, p.viewH = {}, {}, {}, false
+	scroll:HookScript("OnVerticalScroll", function()
+		Paint(p)
+	end)
 	p.title = UI.Text(f, "GameFontNormal")
 	p.title:SetPoint("BOTTOMLEFT", p, "TOPLEFT", 6, 4)
 	p.title:SetWordWrap(false)
@@ -120,6 +134,7 @@ local function Row(p, i)
 	end
 	r = CreateFrame("Button", nil, p.content)
 	r.lootRow = true -- the item tooltip's post-call knows its own rows by this
+	r.at = 0 -- the entry it shows
 	if r.RegisterForClicks then
 		r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	end
@@ -168,6 +183,7 @@ local function Head(p, i)
 	local h = p.heads[i]
 	if not h then
 		h = UI.Text(p.content, "GameFontNormal")
+		h.at = 0
 		h.line = UI.Divider(p.content, 100)
 		h.line:SetPoint("TOPLEFT", h, "BOTTOMLEFT", 0, -2)
 		p.heads[i] = h
@@ -175,13 +191,24 @@ local function Head(p, i)
 	return h
 end
 
--- How wide a text draws (nil when the client cannot say).
+-- How wide a text draws (nil when the client cannot say). Kept by text on the pane's measuring string: a list is
+-- measured at every drawing, and mostly holds what it held before.
+local WIDTHS_MAX = 3000
 local function TextWidth(fs, text)
+	local known = fs.widths
+	if type(known) ~= "table" or fs.known > WIDTHS_MAX then
+		known = {}
+		fs.widths, fs.known = known, 0
+	end
+	if known[text] then
+		return known[text]
+	end
 	fs:SetText(text)
 	for _, m in ipairs({ "GetUnboundedStringWidth", "GetStringWidth" }) do
 		if type(fs[m]) == "function" then
 			local ok, w = pcall(fs[m], fs)
 			if ok and type(w) == "number" and not (issecretvalue and issecretvalue(w)) then
+				known[text], fs.known = w, fs.known + 1
 				return w
 			end
 		end
@@ -223,68 +250,134 @@ local function SubWidth(p, entries, colW)
 	return math.max(p.subW, math.min(cap, math.ceil(widest) + 2))
 end
 
+-- A header or a row (entry i of the pane) onto its widget, at its place.
+local function BindHead(p, h, e, i)
+	h.at = i
+	h:ClearAllPoints()
+	h:SetPoint("TOPLEFT", 6, -p.tops[i] - 6)
+	h:SetText(e.head)
+	h.line:SetWidth(p.width - 12)
+	h:Show()
+	h.line:Show()
+end
+
+local function BindRow(p, r, e, i)
+	-- Another item on the row: hidden first, so the mouse leaves it and comes back (the client then asks for the new
+	-- item's tooltip). The same one stays up, and so does its tooltip.
+	if r:IsShown() and not (r.at == i and r.itemID == e.item and r.label == e.text) then
+		r:Hide()
+	end
+	local colW, subW = p.rightW, p.subNow
+	r.at, r.label = i, e.text
+	r:ClearAllPoints()
+	r:SetPoint("TOPLEFT", 0, -p.tops[i])
+	r:SetWidth(p.width)
+	Vis(r.stripe, p.places[i] % 2 == 0)
+	r.right:SetWidth(colW)
+	local hasSub = e.sub ~= nil and e.sub ~= "" and subW > 0
+	r.sub:ClearAllPoints()
+	r.sub:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
+	r.sub:SetWidth(subW)
+	r.sub:SetText(hasSub and e.sub or "")
+	Vis(r.sub, hasSub)
+	r.text:ClearAllPoints()
+	if e.icon then
+		UI.SetIcon(r.icon, e.icon)
+		r.icon:Show()
+		r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+	else
+		r.icon:Hide()
+		r.text:SetPoint("LEFT", 6, 0) -- no icon to follow
+	end
+	r.text:SetPoint("RIGHT", hasSub and r.sub or r.right, "LEFT", -4, 0)
+	r.text:SetText(e.text or "")
+	r.right:SetText(e.right or "")
+	Vis(r.sel, e.selected)
+	r.onClick, r.onEnter, r.itemID, r.entry = e.onClick, e.onEnter, e.item, e
+	r:Show()
+end
+
+-- Draws the entries in view, and OVER past each edge: a list of hundreds costs what the pane holds, and scrolling draws
+-- only what comes in. The nth row goes on widget n (counted round what the pane can hold), so a row keeps its widget
+-- while it is in view. fresh: the entries changed, so every widget is set again. A pane whose height is not known
+-- yet draws them all.
+Paint = function(p, fresh)
+	local entries, tops = p.entries, p.tops
+	local n = #tops
+	local from, to, room = 1, n, n
+	if p.viewH then
+		local at = math.max(0, math.min(ScrollOf(p), p.fullH - p.viewH))
+		while from <= n and tops[from] + ROW_H < at - OVER do
+			from = from + 1
+		end
+		to = from - 1
+		while to < n and tops[to + 1] < at + p.viewH + OVER do
+			to = to + 1
+		end
+		room = math.ceil((p.viewH + 2 * OVER) / ROW_H) + 2
+	end
+	if not fresh and from == p.from and to == p.to then
+		return
+	end
+	p.from, p.to = from, to
+	for i = from, to do
+		local e = entries[i]
+		local k = (p.places[i] - 1) % math.max(1, room) + 1
+		if e.head then
+			local h = Head(p, k)
+			if fresh or h.at ~= i then
+				BindHead(p, h, e, i)
+			end
+		else
+			local r = Row(p, k)
+			if fresh or r.at ~= i then
+				BindRow(p, r, e, i)
+			end
+		end
+	end
+	for _, r in ipairs(p.rows) do
+		if r.at < from or r.at > to or entries[r.at].head then
+			r.at = 0
+			r:Hide()
+		end
+	end
+	for _, h in ipairs(p.heads) do
+		if h.at < from or h.at > to or not entries[h.at].head then
+			h.at = 0
+			h:Hide()
+			h.line:Hide()
+		end
+	end
+end
+
 -- Lays one pane's rows out: entries are { head = text } or a row's fields. Kept, so a resize lays the
 -- same rows out again without building them anew.
 local function Fill(p, entries)
 	p.entries = entries
-	local colW = ColumnWidth(p, entries)
-	local subW = SubWidth(p, entries, colW)
+	p.rightW = ColumnWidth(p, entries)
+	p.subNow = SubWidth(p, entries, p.rightW)
 	if type(p.colBtn) == "table" then
-		p.colBtn:SetWidth(colW + 8)
+		p.colBtn:SetWidth(p.rightW + 8)
 	end
-	for _, r in ipairs(p.rows) do
-		r:Hide()
-	end
-	for _, h in ipairs(p.heads) do
-		h:Hide()
-		h.line:Hide()
-	end
-	local y, nr, nh = -4, 0, 0
-	for _, e in ipairs(entries) do
+	-- Each entry's distance from the top, and which row or which header it is.
+	local tops, places = {}, {}
+	local y, rows, heads = 4, 0, 0
+	for i, e in ipairs(entries) do
+		tops[i] = y
 		if e.head then
-			nh = nh + 1
-			local h = Head(p, nh)
-			h:ClearAllPoints()
-			h:SetPoint("TOPLEFT", 6, y - 6)
-			h:SetText(e.head)
-			h.line:SetWidth(p.width - 12)
-			h:Show()
-			h.line:Show()
-			y = y - 24
+			heads = heads + 1
+			places[i] = heads
+			y = y + HEAD_H
 		else
-			nr = nr + 1
-			local r = Row(p, nr)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", 0, y)
-			r:SetWidth(p.width)
-			Vis(r.stripe, nr % 2 == 0)
-			r.right:SetWidth(colW)
-			local hasSub = e.sub ~= nil and e.sub ~= "" and subW > 0
-			r.sub:ClearAllPoints()
-			r.sub:SetPoint("RIGHT", r.right, "LEFT", -4, 0)
-			r.sub:SetWidth(subW)
-			r.sub:SetText(hasSub and e.sub or "")
-			Vis(r.sub, hasSub)
-			r.text:ClearAllPoints()
-			if e.icon then
-				UI.SetIcon(r.icon, e.icon)
-				r.icon:Show()
-				r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
-			else
-				r.icon:Hide()
-				r.text:SetPoint("LEFT", 6, 0) -- no icon to follow
-			end
-			r.text:SetPoint("RIGHT", hasSub and r.sub or r.right, "LEFT", -4, 0)
-			r.text:SetText(e.text or "")
-			r.right:SetText(e.right or "")
-			Vis(r.sel, e.selected)
-			r.onClick, r.onEnter, r.itemID, r.entry = e.onClick, e.onEnter, e.item, e
-			r:Show()
-			y = y - ROW_H
+			rows = rows + 1
+			places[i] = rows
+			y = y + ROW_H
 		end
 	end
+	p.tops, p.places, p.fullH = tops, places, math.max(10, y + 4)
 	p.content:SetWidth(p.width)
-	p.content:SetHeight(math.max(10, -y + 4))
+	p.content:SetHeight(p.fullH)
+	Paint(p, true)
 end
 
 -- ---------------------------------------------------------------- items
@@ -405,6 +498,8 @@ end
 
 local JumpTo -- below: opens a boss on the Dungeons tab
 local SearchAll -- below: every tab's matches for the search box
+-- What Buyable leaves of a list: nothing, said where the list would be.
+local NOT_BUYABLE = "Nothing here has an auction price in Auctionator. Untick Buyable (below) to see it all."
 
 -- Alt-click: on the wishlist or off it. The rows get their star, and the tooltip under the mouse its line.
 local function Wish(row)
@@ -569,8 +664,9 @@ local function DungeonMatches(mid, right)
 			}
 		end
 	end
-	local bosses, items = ns.Find(query, MAX_FOUND)
+	local bosses, items = ns.Find(query, MAX_FOUND, ns.BuyableOnly())
 	for _, b in ipairs(bosses) do
+		ns.Breathe()
 		local s = b.inst.list[b.n]
 		local count = #ns.WindowLoot(s)
 		mid[#mid + 1] = {
@@ -594,6 +690,7 @@ local function DungeonMatches(mid, right)
 		local s = it.inst.list[it.n]
 		local from = { name = s.name, trash = s.kind == "trash", zone = s.kind == "zone", note = s.note, closed = it.inst.closed }
 		local where = (s.kind == "trash" and "Trash" or s.kind == "zone" and "Zone Drops" or s.name) .. ", " .. it.inst.name
+		ns.Breathe()
 		local e = ItemRow(it.e, from, where)
 		e.hint = ns.OpenHint(where, it)
 		e.onClick = function(row)
@@ -621,7 +718,7 @@ local function DoorOf(inst)
 end
 
 -- The dungeons tab: instances, their bosses, a boss's drops.
-local function RefreshDungeons()
+local function RefreshDungeons(keep)
 	local inst, n, src = Selected()
 	local trashOn = ns.db.trash ~= false
 	local picked = newerPick and not query
@@ -691,10 +788,12 @@ local function RefreshDungeons()
 	Fill(frame.left, left)
 
 	local mid, right = {}, {}
+	local buyable = ns.BuyableOnly()
 	local emptyText = "No drops listed."
 	local trashSel = false
+	local busy, job
 	if query then
-		emptyText = SearchAll("dungeons", mid, right)
+		emptyText, busy, job = SearchAll("dungeons", mid, right, keep)
 	elseif inst then
 		-- Middle: the instance's bosses in order, its rares, its trash.
 		for _, s in ipairs(ns.Sections(inst, trashOn)) do
@@ -710,7 +809,7 @@ local function RefreshDungeons()
 				local isTrash = s.src.kind == "trash"
 				local isZone = s.src.kind == "zone"
 				mid[#mid + 1] = {
-					text = isTrash and "Trash Drops" or isZone and "Zone Drops" or (s.no and (s.no .. ". " .. s.src.name) or s.src.name),
+					text = (count == 0 and buyable and DIM or "") .. (isTrash and "Trash Drops" or isZone and "Zone Drops" or (s.no and (s.no .. ". " .. s.src.name) or s.src.name)) .. (count == 0 and buyable and "|r" or ""),
 					right = (wished > 0 and (UI.InlineIcon(ns.STAR, 12, true) .. " ") or "") .. DIM .. (count == 1 and "1 item" or (count .. " items")) .. "|r",
 					selected = s.n == n,
 					onClick = function()
@@ -758,7 +857,7 @@ local function RefreshDungeons()
 			end
 			frame.right.title:SetText(ns.SourceName(inst, src))
 			if #right == 0 and #ns.Loot(src) > 0 then
-				emptyText = "Your options hide every drop here: Hide Unlikely Drops, Show World Drops On Bosses or Show Both Factions' Items (the gear below)."
+				emptyText = buyable and NOT_BUYABLE or "Your options hide every drop here: Hide Unlikely Drops, Show World Drops On Bosses or Show Both Factions' Items (the gear below)."
 			end
 		else
 			frame.right.title:SetText("")
@@ -773,7 +872,7 @@ local function RefreshDungeons()
 	end
 	frame.trashSel = trashSel
 	frame.left.title:SetText("Dungeons and Raids")
-	return mid, right, emptyText
+	return mid, right, emptyText, busy, job
 end
 
 -- ---------------------------------------------------------------- the other tabs (Catalog.lua)
@@ -854,8 +953,9 @@ local function CatalogMatches(key, mid, right)
 		ns.db.tab = key
 		PickList(key, gi, li)
 	end
-	local lists, items = ns.CatalogFind(key, words, MAX_FOUND)
+	local lists, items = ns.CatalogFind(key, words, MAX_FOUND, ns.LeftOut)
 	for _, m in ipairs(lists) do
+		ns.Breathe()
 		local grp = d.groups[m.gi]
 		local lst = grp.lists[m.li]
 		mid[#mid + 1] = {
@@ -871,6 +971,7 @@ local function CatalogMatches(key, mid, right)
 		local grp = d.groups[m.gi]
 		local lst = grp.lists[m.li]
 		local e = CatalogRow(key, m.e, lst.name .. ", " .. grp.name, grp.closed or lst.closed)
+		ns.Breathe()
 		e.hint = "Click to open " .. lst.name .. ", " .. grp.name .. "."
 		e.onClick = function(row)
 			if Modified() or AltDown() then
@@ -883,38 +984,90 @@ local function CatalogMatches(key, mid, right)
 	end
 end
 
+-- The bar under the items: what is under way and how far it is (0 to 1), or nil to take it away. job: the work
+-- (ns.Work), which gets no bar in its first BUSY_AFTER milliseconds.
+function ns.ShowBusy(text, part, j)
+	local b = frame and frame.busy
+	if not b then
+		return
+	end
+	local now = ns.Now()
+	if not part or (j and now and j.since and now - j.since < BUSY_AFTER) then
+		b:Hide()
+		return
+	end
+	part = math.max(0, math.min(1, part))
+	b.text:SetText(("%s: %d%%"):format(text, math.floor(part * 100)))
+	b.fill:SetWidth(math.max(1, part * math.max(1, frame.right.width)))
+	b:Show()
+end
+
 -- The search box looks in every tab (owner, 2026-12-20: "a meta search option that checks all the tabs"):
 -- the shown tab's matches first, then each other tab's, each under the tab's name. Upgrades filters its
 -- own list instead (Upgrades.lua), and the wishlist is searched only from its own tab: its items are on
--- the other tabs. Returns the right pane's text for no matches.
-SearchAll = function(current, mid, right)
-	local keys = { current }
-	for _, k in ipairs(ns.TabKeys()) do
-		if k ~= current and k ~= "upgrades" and k ~= "wishlist" then
-			keys[#keys + 1] = k
-		end
+-- the other tabs. A tab's matches are listed as soon as it is through, the rest in later slices (0.71.0). keep:
+-- a drawing of the search under way, not a new one. Returns the right pane's text for no matches.
+local search -- { mid, right, label = the tab being read, n and of = tabs, job, drawn, drawnAt }
+local function Searched(j)
+	if not search or search.job ~= j or not query then
+		return
+	elseif j.done or (search.n > search.drawn and (ns.Now() or 0) - search.drawnAt >= DRAW_EVERY) then
+		ns.RefreshWindow(true)
+	else
+		ns.ShowBusy("Searching " .. search.label, search.n / search.of, j)
 	end
-	for _, key in ipairs(keys) do
-		local m, r = {}, {}
-		if key == "dungeons" then
-			DungeonMatches(m, r)
-		elseif type(ns.TabData[key]) == "table" and type(ns.TabData[key].groups) == "table" then
-			CatalogMatches(key, m, r)
-		end
-		local label = ns.TabLabel(key)
-		for _, pair in ipairs({ { mid, m }, { right, r } }) do
-			local pane, found = pair[1], pair[2]
-			if #found > 0 then
-				pane[#pane + 1] = { head = label }
-				for _, e in ipairs(found) do
-					pane[#pane + 1] = e
-				end
+end
+
+SearchAll = function(current, mid, right, keep)
+	if not (keep and search) then
+		local keys = { current }
+		for _, k in ipairs(ns.TabKeys()) do
+			if k ~= current and k ~= "upgrades" and k ~= "wishlist" then
+				keys[#keys + 1] = k
 			end
 		end
+		local s = { mid = {}, right = {}, n = 0, of = #keys, label = ns.TabLabel(current), drawn = 0, drawnAt = ns.Now() or 0 }
+		search = s
+		s.job = ns.Work(s, function()
+			for _, key in ipairs(keys) do
+				local m, r = {}, {}
+				local label = ns.TabLabel(key)
+				s.label = label
+				if key == "dungeons" then
+					DungeonMatches(m, r)
+				elseif type(ns.TabData[key]) == "table" and type(ns.TabData[key].groups) == "table" then
+					CatalogMatches(key, m, r)
+				end
+				for _, pair in ipairs({ { s.mid, m }, { s.right, r } }) do
+					local pane, found = pair[1], pair[2]
+					if #found > 0 then
+						pane[#pane + 1] = { head = label }
+						for _, e in ipairs(found) do
+							pane[#pane + 1] = e
+						end
+					end
+				end
+				s.n = s.n + 1
+			end
+		end, Searched, function()
+			return frame:IsShown() and query ~= nil
+		end)
 	end
+	for i, e in ipairs(search.mid) do
+		mid[i] = e
+	end
+	for i, e in ipairs(search.right) do
+		right[i] = e
+	end
+	search.drawn, search.drawnAt = search.n, ns.Now() or 0
 	frame.mid.title:SetText("Matching \"" .. query .. "\"")
 	frame.right.title:SetText("Items matching \"" .. query .. "\"")
-	return ns.NamesLoading() and "Nothing matches yet: item names are still loading." or "Nothing matches on any tab."
+	if not search.job.done then
+		return "Searching...", search.n / search.of, search.job
+	elseif ns.NamesLoading() then
+		return "Nothing matches yet: item names are still loading."
+	end
+	return ns.BuyableOnly() and "Nothing with an auction price matches on any tab. Untick Buyable (below) to search everything." or "Nothing matches on any tab."
 end
 
 -- The search box's matches again, once the names it asked for are here (ns.NamesLoading).
@@ -936,8 +1089,10 @@ local function Pruned(entries)
 	return out
 end
 
-local function RefreshCatalog(key)
+local function RefreshCatalog(key, keep)
 	local d = ns.TabData[key]
+	local buyable = ns.BuyableOnly()
+	local busy, job
 	local g, gi, l, li = ns.CatalogPick(key)
 	local left, mid, right = {}, {}, {}
 	local emptyText = "Nothing listed."
@@ -979,7 +1134,7 @@ local function RefreshCatalog(key)
 	end
 	left = Pruned(left)
 	if query then
-		emptyText = SearchAll(key, mid, right)
+		emptyText, busy, job = SearchAll(key, mid, right, keep)
 	else
 		for i, lst in ipairs(g and g.lists or {}) do
 			if lst.head then
@@ -987,7 +1142,7 @@ local function RefreshCatalog(key)
 			elseif not ns.CatalogListHidden(lst) then
 				local count = #ns.CatalogShown(lst)
 				mid[#mid + 1] = {
-					text = (g.closed or lst.closed) and (DIM .. lst.name .. "|r") or lst.name,
+					text = (g.closed or lst.closed or (buyable and count == 0)) and (DIM .. lst.name .. "|r") or lst.name,
 					right = DIM .. (lst.right or (count == 1 and "1 item" or (count .. " items"))) .. "|r",
 					selected = i == li,
 					onClick = function()
@@ -1002,7 +1157,7 @@ local function RefreshCatalog(key)
 			right[#right + 1] = CatalogRow(key, e, nil, g.closed or l.closed)
 		end
 		if l and #right == 0 and #ns.CatalogItems(l) > 0 then
-			emptyText = "These are the other faction's items. Show Both Factions' Items lists them."
+			emptyText = buyable and NOT_BUYABLE or "These are the other faction's items. Show Both Factions' Items lists them."
 		end
 		frame.mid.title:SetText(g and g.name or "")
 		frame.right.title:SetText(l and l.name or "")
@@ -1012,7 +1167,7 @@ local function RefreshCatalog(key)
 	end
 	Fill(frame.left, left)
 	frame.left.title:SetText(d.title or d.label or key)
-	return mid, right, emptyText
+	return mid, right, emptyText, busy, job
 end
 
 -- What the right pane's column says on this tab, and its tooltip.
@@ -1049,11 +1204,15 @@ local function MarkTab(key)
 	end
 end
 
-function ns.RefreshWindow()
+-- keep: draws the search under way again, with the tabs it got through since (Searched).
+function ns.RefreshWindow(keep)
 	if not (frame and frame:IsShown()) then
 		return
 	end
 	local key = ns.CurrentTab()
+	if key ~= "upgrades" and not query then
+		ns.StopWork() -- a search cleared, or slots being scored on a tab left behind
+	end
 	MarkTab(key)
 	local restore
 	if frame.shownTab ~= key then
@@ -1081,21 +1240,26 @@ function ns.RefreshWindow()
 	frame.mid.colHead:SetText(key == "dungeons" and "Items" or "")
 	frame.note:SetText((Footer(key)))
 	frame.both:SetChecked(ns.db.bothFactions and true or false)
+	local auctions = root.HasAuctionator()
+	frame.buyable:SetChecked(auctions and ns.db.buyable and true or false)
+	frame.buyable:SetEnabled(auctions)
+	frame.buyableText:SetText(auctions and "Buyable" or (DIM .. "Buyable|r"))
 
-	local mid, right, emptyText
+	local mid, right, emptyText, busy, job
 	frame.right.subW = SubW()
 	if key == "upgrades" then
 		-- Upgrades.lua builds its rows (and sets the pane titles); the window lays them out like any tab's.
-		local ok, left, m, r, e = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
+		local ok, left, m, r, e, part, work = root.Try(ns, "upgrades", ns.RefreshUpgrades, frame, query)
 		if not ok then
 			left, m, r, e = {}, {}, {}, "Upgrades could not be listed: " .. root.cmd .. " errors says why."
 		end
+		busy, job = part, work
 		Fill(frame.left, left or {})
 		mid, right, emptyText = m or {}, r or {}, e or "Nothing listed."
 	elseif key == "dungeons" then
-		mid, right, emptyText = RefreshDungeons()
+		mid, right, emptyText, busy, job = RefreshDungeons(keep)
 	else
-		mid, right, emptyText = RefreshCatalog(key)
+		mid, right, emptyText, busy, job = RefreshCatalog(key, keep)
 	end
 	Fill(frame.mid, mid)
 	Fill(frame.right, right)
@@ -1112,6 +1276,7 @@ function ns.RefreshWindow()
 	frame.empty:SetText(emptyText)
 	Vis(frame.empty, rows == 0)
 	Vis(frame.empty.art, rows == 0)
+	ns.ShowBusy(key == "upgrades" and ns.UPGRADES_BUSY or search and ("Searching " .. search.label) or "", busy, job)
 end
 
 -- Switches the window to a tab (a key ns.TabKeys gives), clearing the search.
@@ -1173,11 +1338,12 @@ local function Layout(f)
 	f.right:SetPoint("TOPLEFT", f.mid, "TOPRIGHT", 8, 0)
 	f.right:SetPoint("BOTTOMRIGHT", -10, BOTTOM)
 	f.left.width, f.mid.width, f.right.width = leftW - 34, midW - 34, rightW - 34
+	local h = f:GetHeight()
+	h = type(h) == "number" and h > 0 and math.max(ROW_H, h + TOP - BOTTOM - 8) or false
+	f.left.viewH, f.mid.viewH, f.right.viewH = h, h, h -- what a pane shows at once (Paint)
 	f.right.subW = SubW()
 	for _, p in ipairs({ f.left, f.mid, f.right }) do
-		if type(p.entries) == "table" then
-			Fill(p, p.entries)
-		end
+		Fill(p, p.entries)
 	end
 end
 
@@ -1264,6 +1430,25 @@ local function Build()
 	end)
 
 	frame.empty = UI.Empty(frame.right, UI.ATLAS.search, 220)
+	-- How far a wide list is (ns.ShowBusy), over the foot of the items' pane.
+	local busy = CreateFrame("Frame", nil, frame.right)
+	busy:SetPoint("BOTTOMLEFT", 4, 4)
+	busy:SetPoint("BOTTOMRIGHT", -26, 4)
+	busy:SetHeight(18)
+	local level = frame.right:GetFrameLevel()
+	busy:SetFrameLevel((type(level) == "number" and level or 1) + 20) -- over the rows
+	local back = busy:CreateTexture(nil, "BACKGROUND")
+	back:SetAllPoints()
+	back:SetColorTexture(0, 0, 0, 0.85)
+	busy.fill = busy:CreateTexture(nil, "ARTWORK")
+	busy.fill:SetPoint("TOPLEFT")
+	busy.fill:SetPoint("BOTTOMLEFT")
+	busy.fill:SetWidth(1)
+	busy.fill:SetColorTexture(0.2, 0.55, 0.25, 0.9)
+	busy.text = UI.Text(busy, "GameFontHighlightSmall", "CENTER")
+	busy.text:SetPoint("CENTER")
+	busy:Hide()
+	frame.busy = busy
 	frame.note = UI.Text(frame, "GameFontDisableSmall")
 	frame.note:SetPoint("BOTTOMLEFT", 14, 10)
 	frame.note:SetWordWrap(false)
@@ -1284,11 +1469,40 @@ local function Build()
 	UI.Tip(frame.both, function()
 		return "Show Both Factions' Items", { "List the other faction's items and lists too. The same switch as in the settings." }
 	end)
+	-- Buyable beside it (owner, 2026-12-25: "a toggle near both factions on loot browser that is Buyable which means it
+	-- has an auction value"). Without Auctionator there is no price to go by: greyed, and its tooltip says so.
+	frame.buyable = UI.Check(frame, 22, function(_, on)
+		root.SetOption(ns, "buyable", on)
+	end)
+	if frame.buyable.SetMotionScriptsWhileDisabled then
+		frame.buyable:SetMotionScriptsWhileDisabled(true)
+	end
+	frame.buyable:SetPoint("RIGHT", frame.both, "LEFT", -52, 0)
+	frame.buyableText = UI.Text(frame, "GameFontHighlightSmall")
+	frame.buyableText:SetPoint("LEFT", frame.buyable, "RIGHT", 0, 1)
+	frame.buyableText:SetText("Buyable")
+	UI.Tip(frame.buyable, function()
+		if not root.HasAuctionator() then
+			return "Show Only Buyable Items", { "Needs the Auctionator addon: its scans of the auction house say what is for sale and for how much." }
+		end
+		return "Show Only Buyable Items", {
+			"List only items with an auction price in Auctionator, on every tab. The same switch as in the settings.",
+			"Upgrades shows each item's price beside it.",
+			"A price is from the last scan that saw the item: it may be gone by now.",
+		}
+	end)
+	-- A scan brings new prices.
+	root.OnAuctionPrices(function()
+		ns.ForgetPrices()
+		if ns.enabled and ns.BuyableOnly() then
+			root.TryQuiet(ns, "prices", ns.RefreshWindow)
+		end
+	end)
 	-- Opacity, so the world shows through while the window is open. 0.44.1 kept it as a setting
 	-- (ns.db.opacity): the window takes that over once.
 	frame.opacity, frame.opacityText = UI.OpacitySlider(frame, ns.db.opacity)
 	ns.db.opacity = nil
-	frame.opacity:SetPoint("RIGHT", frame.both, "LEFT", -12, 0)
+	frame.opacity:SetPoint("RIGHT", frame.buyable, "LEFT", -12, 0)
 	frame.note:SetPoint("RIGHT", frame.opacityText, "LEFT", -10, 0)
 	-- The sources and their credits, as a tooltip on the note.
 	frame.noteTip = CreateFrame("Frame", nil, frame)

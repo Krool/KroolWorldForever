@@ -282,7 +282,7 @@ before writing addon code.
   instances, bosses, rares, trash, zone drops and chances (Dungeon Entrances' list plus classic-db,
   joined with ForeverDB, Drop Tables, EG Link and ATT downloaded by hand into its `cache/`; regenerate after
   Entrances; same build check; docs/features/lootbrowser.md); its `gen-<tab>.js <build>` write the other tabs' `Tab*.lua`
-  (`gen-upgrades.js` also writes `equip`, the stats of items' on-equip spells, through `equipstats.js`: it needs
+  (`gen-upgrades.js` also writes each item's stats from ForeverDB's `Gear.lua` (`info`'s eighth field, 0.71.0), `equip`, the stats of items' on-equip spells, through `equipstats.js`: it needs
   SpellEffect, ItemEffect, ItemXItemEffect, SpellShapeshift and SpellCastingRequirements in killvalue-data's
   cache; `compare-equipstats.js <build>` checks them against the English tooltip parser; and `sets`, the item sets' pieces and
   bonuses, through `setbonus.js`, which gen-sets.js reads too and which needs ItemSet and ItemSetSpell in that cache)

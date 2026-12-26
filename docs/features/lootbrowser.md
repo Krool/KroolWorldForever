@@ -58,6 +58,41 @@ install until 0.43.0 (2026-12-09), when the owner lifted the hold.
 - The footer says "Forever-measured chances where there are enough kills, else Classic data."; its
   tooltip lists the sources' credits.
 
+- **Buyable** (0.71.0; owner, 2026-12-25: "lets add a toggle near both factions on loot browser that is 'Buyable' which
+  means it has an auction value"): the footer's box and Show Only Buyable Items (`buyable`, off). Every list in the window
+  keeps only items `root.AuctionPrice` has a price for (`ns.LeftOut`, `ns.WindowLoot`, the search, Upgrades). A boss, group
+  or list with none stays in its place, dimmed, with "0 items". An enchant is no item, so it goes. The hub's search and the
+  item tooltips take no notice of it (`ns.Hidden` alone). Without Auctionator the box is grey and the option does nothing.
+  - Prices are kept per item id (`ns.Price`) until Auctionator's next scan (`root.OnAuctionPrices`), since a wide list asks
+    for thousands. "No price" is kept only once some item had one, in case Auctionator is still loading.
+  - Any price counts, however old: the owner's scans (2026-12-25) hold one for 2,148 of Upgrades' 7,023 items, 892 of
+    2,733 dungeon drops and 1,295 of 2,000 crafted items. An Upgrades row's tooltip says how long ago it was seen.
+  - Auctionator prices "of the Bear" gear per suffix ("gr:<id>:<n>", 1,608 items there) and Upgrades does not list any
+    random-suffix item, so those are not shown.
+
+## Wide lists (0.71.0)
+
+Owner, 2026-12-25: "consider ways to improve the load times on wide searches", "or make it not lock up and have nice
+feedback".
+
+- **Work in slices** (`ns.Work`, LootBrowser.lua): a coroutine gets 8 ms of a frame, then `C_Timer.After(0)`. Its loops call
+  `ns.Breathe()`, which yields when the slice is used up. Never inside a pcall or a sort: Lua 5.1 cannot yield through
+  those, and the tests (Lua 5.3) would not notice. One job at a time; a new one drops the old, and a dropped job never
+  resumes, so whatever it builds must be whole at each `Breathe`. It stops when the window closes, the tab changes or the
+  feature goes off. Without a clock (`GetTimePreciseSec`) it runs in one go, as in most of the tests.
+- **Who uses it:** the search over every tab (`SearchAll`: a tab's matches are listed when that tab is through) and
+  Upgrades' reading of the slots (docs/features/lootbrowser-upgrades.md).
+- **The bar** (`ns.ShowBusy`): "Scoring gear: 45%" or "Searching Crafting: 40%" over the foot of the items' pane, for work
+  that takes longer than 150 ms.
+- **Rows in view** (Window.lua `Fill` and `Paint`): a pane keeps every entry's place and draws those in view plus four rows
+  past each edge. Row n sits on widget n modulo what the pane holds, so a row keeps its widget, and its tooltip, while it
+  is in view. A pane whose height is not known draws them all (most tests).
+- **Searching a catalog** reads one flat run of its entries (`Run`, Catalog.lua) and lower-case names kept per item
+  (`ns.LowItem`), where each letter typed went through every list and every data file again.
+- Measured under fengari (much slower than the client, so only the ratio counts), Any Level, a level 30 warrior: opening
+  asked the game for item info 5,720 times and now 234; a redraw went from 341 ms to 58, a search of every tab from about
+  500 ms to between 234 and 312, both in slices now. Not timed in game.
+
 ## Tabs (owner, 2026-12-09)
 
 "sounds like for atlas loot we need more tabs like pvp, rep, crafting, sets/world epics, etc." and
@@ -81,7 +116,8 @@ slot and stats you want. could guess based on the stats they are wearing."
   (`tools/lootbrowser-data/gen-<key>.js <build>`). Until one runs, its file is a placeholder that sets no
   tab; run.js checks the build of every one that does.
 - Upgrades (`Upgrades.lua`, `TabUpgrades.lua`, `SpecWeights.lua`) builds its own rows: `ns.RefreshUpgrades(frame, query)`
-  returns left, mid, right and the empty text, and sets the pane titles; the window lays them out.
+  returns left, mid, right, the empty text and, while slots are still being read, how far that is and its job, and sets
+  the pane titles; the window lays them out.
   `ns.WindowKit()` gives the item tooltip and click; `ns.UpgradesVisible(frame, shown)` shows or hides
   any control of its own. Its data sets `ns.TabData.upgrades` without `groups` (not a catalog).
 - Each tab's own notes: docs/features/lootbrowser-<key>.md.

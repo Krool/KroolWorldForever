@@ -52,6 +52,13 @@ ns.options = {
 		default = false,
 	},
 	{
+		key = "buyable",
+		type = "toggle",
+		label = "Show Only Buyable Items",
+		tooltip = "The window lists only items Auctionator has an auction price for, on every tab: gear, recipes, boss drops. Upgrades then shows each item's price. The Buyable box in the window is the same switch. Without Auctionator it does nothing.",
+		default = false,
+	},
+	{
 		key = "whereTip",
 		type = "toggle",
 		label = "Show Where Items Drop On Tooltips",
@@ -154,6 +161,124 @@ local function D()
 	return ns.Data or { instances = {}, items = {}, newer = {} }
 end
 
+-- ---------------------------------------------------------------- long work, a slice of each frame (0.71.0)
+
+-- Owner, 2026-12-25, of wide searches: "make it not lock up and have nice feedback". Reading every slot's gear or
+-- searching every tab goes through thousands of items, so it runs as a coroutine: SLICE milliseconds of a frame, then
+-- the game draws. Small work ends inside its first slice, at once. One job at a time: a new one drops the old.
+-- The body calls ns.Breathe() in its loops, never inside a pcall or a sort (Lua 5.1 cannot yield through those), and
+-- leaves whole results behind it at each call: a dropped job never comes back.
+local SLICE = 8
+local job
+
+local function Now() -- milliseconds, or nil when the client has no clock (the work then runs in one go)
+	if type(GetTimePreciseSec) ~= "function" then
+		return nil
+	end
+	local ok, s = pcall(GetTimePreciseSec)
+	return ok and type(s) == "number" and s * 1000 or nil
+end
+ns.Now = Now
+
+function ns.Breathe()
+	if job and job.running and job.til and Now() > job.til then
+		coroutine.yield()
+	end
+end
+
+local Slice
+local function Soon(j)
+	C_Timer.After(0, function()
+		if job ~= j then
+			return
+		elseif not ns.enabled or (j.alive and not j.alive()) then
+			job = nil -- switched off, or its window closed: the next refresh starts it again
+			return
+		end
+		Slice(j)
+		if j.tell then
+			root.TryQuiet(ns, "work", j.tell, j)
+		end
+	end)
+end
+
+Slice = function(j)
+	local now = C_Timer and C_Timer.After and Now()
+	j.til = now and now + SLICE or nil
+	j.running = true
+	local ok, err = coroutine.resume(j.co)
+	j.running = false
+	if not ok then
+		root.Report(ns, "work", err)
+	end
+	if not ok or coroutine.status(j.co) == "dead" then
+		j.done, j.failed = true, not ok
+		if job == j then
+			job = nil
+		end
+	else
+		Soon(j)
+	end
+end
+
+-- Runs body in slices, the first one now. key: a job under the same key goes on instead. tell(job) runs after each
+-- later slice; alive() says whether anyone still wants it. Returns the job: done when it ended in the first slice.
+function ns.Work(key, body, tell, alive)
+	if job and job.key == key then
+		return job
+	end
+	local j = { key = key, co = coroutine.create(body), tell = tell, alive = alive, since = Now() }
+	job = j
+	Slice(j)
+	return j
+end
+
+-- Drops the job under key, or whichever there is.
+function ns.StopWork(key)
+	if key == nil or (job and job.key == key) then
+		job = nil
+	end
+end
+
+-- ---------------------------------------------------------------- auction prices (Buyable, 0.71.0)
+
+-- Auctionator's prices by item id, kept until its next scan (Window.lua clears them then): a wide list asks for
+-- thousands. "No price" is kept only once some item had one: before that, Auctionator may still be loading.
+local prices, anyPrice = {}, false
+ns.priceScan = 0 -- counts the scans, so a list made with the old prices is made again
+
+function ns.Price(id)
+	local p = prices[id]
+	if p == nil then
+		p = root.AuctionPrice(id) or false
+		anyPrice = anyPrice or p ~= false
+		if anyPrice then
+			prices[id] = p
+		end
+	end
+	return p or nil
+end
+
+function ns.ForgetPrices()
+	prices, anyPrice = {}, false
+	ns.priceScan = ns.priceScan + 1
+end
+
+-- Whether the window lists only what has an auction price: Show Only Buyable Items, with Auctionator there to say.
+function ns.BuyableOnly()
+	return ns.db ~= nil and ns.db.buyable == true and root.HasAuctionator()
+end
+
+-- "12g 50s 0c, seen 5 days ago" for an item with an auction price, or nil.
+function ns.PriceText(id)
+	local p = ns.Price(id)
+	if not p then
+		return nil
+	end
+	local seen = root.SeenText(root.AuctionAge(id))
+	return root.Money(p) .. (seen and (", " .. seen) or "")
+end
+
 local function Plural(n, one, many)
 	return ("%d %s"):format(n, n == 1 and one or many)
 end
@@ -229,7 +354,8 @@ function ns.NamesLoading()
 end
 
 -- The game's own name and quality for an item no data file names (Forever's tier pieces): nil until the
--- client has it, asked for once (the window refreshes when items load). search: queued instead (above).
+-- client has it, asked for once (the window refreshes when items load). search: only a name to match (ns.LowItem),
+-- so queued instead (above).
 local function ClientItem(id, search)
 	if not (C_Item and C_Item.GetItemNameByID) then
 		return nil
@@ -288,11 +414,11 @@ function ns.DataName(id)
 end
 
 -- name, quality of an item from the data, the dungeons' or any tab's, else the game's ("" and 1 when no
--- one has it yet). search: only looking for a name to match, not showing it (ClientItem).
-function ns.Item(id, search)
+-- one has it yet).
+function ns.Item(id)
 	local s = DataItem(id)
 	if not s then
-		local name, q = ClientItem(id, search)
+		local name, q = ClientItem(id)
 		if name then
 			return name, q
 		end
@@ -300,9 +426,35 @@ function ns.Item(id, search)
 	end
 	local name = s:sub(2)
 	if not EnglishClient() then
-		name = ClientItem(id, search) or name -- the game's name in the player's language once it has the item
+		name = ClientItem(id) or name -- the game's name in the player's language once it has the item
 	end
 	return name, tonumber(s:sub(1, 1)) or 1
+end
+
+-- What a search matches an item by: its name in lower case, and in another language the data's English name too (nil
+-- in English). Kept once it cannot change: the data's name on an English client, the game's own on any other.
+local lows, plains, lowsFor = {}, {}, nil
+function ns.LowItem(id)
+	local locale = GetLocale and GetLocale() or "enUS"
+	if lowsFor ~= locale then
+		lows, plains, lowsFor = {}, {}, locale
+	end
+	if lows[id] then
+		return lows[id], plains[id]
+	end
+	local data = ns.DataName(id)
+	if data and EnglishClient() then
+		lows[id] = root.Lower(data)
+		return lows[id]
+	end
+	if data and not plains[id] then
+		plains[id] = root.Lower(data)
+	end
+	local name = ClientItem(id, true)
+	if name then
+		lows[id] = root.Lower(name)
+	end
+	return lows[id] or plains[id] or "", plains[id]
 end
 
 -- A spell's name (a Crafting tab enchant): the game's, else the data's ("" when neither has it).
@@ -451,16 +603,23 @@ function ns.Shown(src)
 	return out
 end
 
--- The drops the window lists: the options applied, and Hide Unlikely Drops (a drop with no chance known stays).
+-- Whether the window leaves an entry (a drop, or a catalog's) out: ns.Hidden, or Buyable is on and it has no auction
+-- price. The hub's search and the item tooltips go by ns.Hidden alone: Buyable is the window's.
+function ns.LeftOut(e)
+	return ns.Hidden(e) or (ns.BuyableOnly() and (e.spell or not ns.Price(e.id))) or false
+end
+
+-- The drops the window lists: the options applied, Buyable, and Hide Unlikely Drops (a drop with no chance known stays).
 function ns.WindowLoot(src)
 	local all = ns.Shown(src)
 	local min = tonumber(ns.db and ns.db.minChance) or 0
-	if min <= 0 then
+	local buyable = ns.BuyableOnly()
+	if min <= 0 and not buyable then
 		return all
 	end
 	local out = {}
 	for _, e in ipairs(all) do
-		if e.unknown or e.pct >= min then
+		if (e.unknown or e.pct >= min) and not (buyable and not ns.Price(e.id)) then
 			out[#out + 1] = e
 		end
 	end
@@ -615,23 +774,30 @@ end
 -- item -> { { inst, n (the source's index), pct, e (the drop) }, ... }, built on the first search; the
 -- options (world drops, the other faction's items) are applied when asked.
 local drops
-function ns.Drops(id)
-	if not drops then
-		drops = {}
-		for _, inst in ipairs(D().instances) do
-			for n, src in ipairs(inst.list or {}) do
-				for _, e in ipairs(ns.Loot(src)) do
-					drops[e.id] = drops[e.id] or {}
-					table.insert(drops[e.id], { inst = inst, n = n, pct = e.pct, e = e })
-				end
+-- Builds that table: a search in the window in slices, whoever else comes first in one go.
+local function WarmDrops()
+	if drops then
+		return
+	end
+	local all = {}
+	for _, inst in ipairs(D().instances) do
+		for n, src in ipairs(inst.list or {}) do
+			for _, e in ipairs(ns.Loot(src)) do
+				all[e.id] = all[e.id] or {}
+				table.insert(all[e.id], { inst = inst, n = n, pct = e.pct, e = e })
 			end
-		end
-		for _, list in pairs(drops) do
-			table.sort(list, function(a, b)
-				return a.pct > b.pct
-			end)
+			ns.Breathe()
 		end
 	end
+	for _, list in pairs(all) do
+		table.sort(list, function(a, b)
+			return a.pct > b.pct
+		end)
+	end
+	drops = all
+end
+function ns.Drops(id)
+	WarmDrops()
 	local out = {}
 	for _, w in ipairs(drops[id] or {}) do
 		if not ns.Hidden(w.e) then
@@ -642,9 +808,12 @@ function ns.Drops(id)
 end
 
 -- Whether the window's Dungeons tab lists this source's drop with your options: not when Show Trash Drops
--- hides the list, nor Hide Unlikely Drops the item in it.
+-- hides the list, nor Hide Unlikely Drops or Buyable the item in it.
 function ns.Listed(w)
 	if ns.IsPool(w.inst.list[w.n]) and ns.db and ns.db.trash == false then
+		return false
+	end
+	if ns.BuyableOnly() and not ns.Price(w.e.id) then
 		return false
 	end
 	local min = tonumber(ns.db and ns.db.minChance) or 0
@@ -671,6 +840,8 @@ function ns.OpenHint(where, w)
 		return hint
 	elseif ns.IsPool(w.inst.list[w.n]) and ns.db.trash == false then
 		return hint .. " Its list is hidden: Show Trash Drops is off (the gear below)."
+	elseif ns.BuyableOnly() and not ns.Price(w.e.id) then
+		return hint .. " The item is not in its list: Buyable is on (below), and it has no auction price."
 	end
 	return hint .. " The item is not in its list: Hide Unlikely Drops leaves it out (the gear below)."
 end
@@ -875,13 +1046,15 @@ local function Words(text)
 end
 
 -- Bosses and rares, and items that drop somewhere, whose names hold every word: { {inst, n}, ... },
--- { {id, inst, n, pct, e (the source a click opens, ns.BestDrop)}, ... }, each capped at max.
-function ns.Find(text, max)
+-- { {id, inst, n, pct, e (the source a click opens, ns.BestDrop)}, ... }, each capped at max. buyable: only items with
+-- an auction price (the window's Buyable).
+function ns.Find(text, max, buyable)
 	local words = type(text) == "table" and text or Words(text)
 	local bosses, items = {}, {}
 	if #words == 0 then
 		return bosses, items
 	end
+	WarmDrops()
 	local ix = Index()
 	for _, b in ipairs(ix.bosses) do
 		if #bosses >= (max or 1000) then
@@ -895,11 +1068,12 @@ function ns.Find(text, max)
 		if #items >= (max or 1000) then
 			break
 		end
-		if Matches(it.low, words) then
+		if Matches(it.low, words) and (not buyable or ns.Price(it.id)) then
 			local where = ns.BestDrop(it.id)
 			if where then
 				items[#items + 1] = { id = it.id, inst = where.inst, n = where.n, pct = where.pct, e = where.e }
 			end
+			ns.Breathe()
 		end
 	end
 	return bosses, items

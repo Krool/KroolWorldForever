@@ -10,12 +10,13 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
 
 ## What it shows
 
-- **Left, Slots**: Head, Neck, Shoulder, Back, Chest, Wrist, Hands, Waist, Legs, Feet, Finger, Trinket,
+- **Left, Slots**: All (0.71.0; owner, 2026-12-25: "lets add an All category for gear filter. only load the top ones from
+  other categories"): the best 5 of every slot (`EACH`) under the slot's name, the slot with the biggest gain first, with a
+  last row ("12 more for Head...") that opens the slot; its count is the slots' together. Then Head, Neck, Shoulder, Back, Chest, Wrist, Hands, Waist, Legs, Feet, Finger, Trinket,
   Main Hand (one-handers, main-hand-only and two-handers), Off Hand (one-handers and off-hand-only weapons
   when the class dual wields, shields, held items), Ranged (bows, guns, crossbows, thrown, wands, relics).
-  The right text is how many items in the band beat what you wear for your stats, counted over the items
-  the game has sent so far (green; a dim 0 when none do; blank before any has arrived; a dim dash on Off Hand
-  while you wear a two-hander). The tooltip names what you wear there with its item level.
+  The right text is how many items in the band beat what you wear for your stats (green; a dim 0 when none do; blank
+  when there is nothing to count; "..." until the slot is read; a dim dash on Off Hand while you wear a two-hander). The tooltip names what you wear there with its item level.
 - **Middle, Levels and Stats**:
   - Levels: Your Level (L-5 to L), Next 3 Levels (L-5 to L+3, the default), Next 5, Next 10, Any Level.
     L is `UnitLevel("player")` (1 when the game answers with a secret). A band is kept within 1 and 60:
@@ -33,7 +34,9 @@ Files: `Features/LootBrowser/Upgrades.lua` (the tab), `TabUpgrades.lua` (generat
   Zephras Isle"). A source only Classic's data has is grey with
   "(Classic data, not seen in Forever yet)". A plain click opens the item's boss on the Dungeons tab when one
   drops it (Window.lua).
-  Items the game has not sent yet are one dim row, "Loading N more items from the game...".
+  Items the data has no stats for and the game has not sent yet are one dim row, "Loading N more items from the game...".
+  With Buyable on (docs/features/lootbrowser.md) the dim column is the auction price instead of the source, an item counts
+  whatever its sources (the auction house is one), and the tooltip adds the price and when it was seen.
 - An empty list says why: no stat picked; nothing matches the search; nothing in the band (and which wider
   band has items, with the count); nothing better among N items; or a two-hander fills the off hand.
 - The search box filters the right pane by name (all words).
@@ -255,7 +258,27 @@ left with the gauntlets and nothing said so.
 - **Mana per 5 from the data** (fixed on the way): the reader's pattern took letters only, so `mp5=` in `equip` never
   matched and Enriched Seal and Darkspear Voodoo Seal (two versions each) scored nothing for it since 0.50.0.
 
-## Where the stats come from (read at run time, not shipped)
+## Reading the slots (0.71.0)
+
+Until 0.70.1 the game gave every candidate's stats. Any Level is over 3,700 items for a warrior: each pass asked for 70,
+each batch that came scored all fifteen slots again, and each pass asked `GetItemInfo` about every item still missing,
+which has the client fetch it. That is what froze the game, by the counts (docs/features/lootbrowser.md, Wide lists); it
+was not profiled in game.
+
+- **The data's stats first.** `info`'s eighth field holds what each item gives, from ForeverDB's `Data/Gear.lua`
+  (`ns.gear`: ItemSparse stat ids, damage a second times ten, armor): 6,908 of 7,023 items (31 of them have none of our
+  stats). An item whose slot or kind differs between ForeverDB and Forever's tables is left without (12). `DataStats` adds
+  `equip` and `proc`. Checked against classic-db (71542): 2,998 of 4,212 classic items have the same primary stats, and the
+  differences looked at are Forever's own changes (caster weapons with spell power and less weapon damage).
+- **Then the game's, for the rows shown** (`View`): only those are asked for, 40 at a time, best first. Its numbers replace
+  the data's, and a row they move or drop lets another up. In All that is at most 75 items.
+- **A run** (`RunFor`) is one reading of all slots, in slices (`ReadAll`, `ns.Work`), the slot shown first. It is kept while
+  its signature holds: gear, band, level, class, stats or weights, hit, attack power, professions, faction option, Buyable
+  and its scan. A wish, an arrival or a click on another slot draws from it and scores nothing again.
+- **A set's pieces** come from the data for an item the data knows, never from the game (`SetOf`'s `known`), for the same
+  reason: `GetItemInfo` on thousands of items is what must not happen.
+
+## Where the stats come from
 
 1. `C_Item.GetItemStats(link, table)` on the item's link (`C_Item.GetItemInfo(id)` gives it once the client
    has the item). `ITEM_MOD_*_SHORT` names for the primary stats, attack power, spell damage, healing, spell
@@ -298,7 +321,9 @@ left with the gauntlets and nothing said so.
    `compare-equipstats.js <build>` checks them against the English parser: 23 of 29 items agree; the data counts the
    base of "+30 Attack Power, doubled against Mechanical units" (the parser rejects the comma), "Increases spell damage and healing by up to 18" (a wording the parser lacks) and ranged hit, which shares its table shape with one off-hand hit item (278264), counted for hunters. Andonisus (22736) has
    no stat in its spell (aura 89) and stays on the English line.
-3. Unsent items: `C_Item.RequestLoadItemDataByID`, at most 40 per pass, each id once. A run of
+   **Then the data's line** (0.71.0, `Collect`): a stat neither the table nor an "Equip:" line named, which is one
+   school's damage (stats 84 to 89) on a client that does not speak English.
+3. Unsent items (the rows shown, and those the data does not know): `C_Item.RequestLoadItemDataByID`, at most 40 per pass, each id once. A run of
    `GET_ITEM_INFO_RECEIVED` / `ITEM_DATA_LOAD_RESULT` makes one `C_Timer.After(0.3)` refresh, which asks for
    the next 40. A load that fails (`success == false`) is asked for once more on the next pass, then
    dropped from the lists. `PLAYER_EQUIPMENT_CHANGED` and `PLAYER_LEVEL_UP` refresh the same way. No ticker.
@@ -333,7 +358,7 @@ Run it after the other Loot Browser generators: it reads their files. Local file
 read as text, never run:
 
 - ForeverDB's `Data/GearSources.lua` (`id(base 36)|name|groups|flags|side|twin|limit|sources`; sources `~`,
-  fields `^`; labels `s` seen, `f` Forever client, `c` clue, `k` Classic data), `Data/Gear.lua`'s `ns.prof`,
+  fields `^`; labels `s` seen, `f` Forever client, `c` clue, `k` Classic data), `Data/Gear.lua`'s `ns.prof` and `ns.gear`,
   `Data/QuestForever.lua` (quest titles and levels, creature names) and `Data/QuestQuestie.lua` (QuestieDB:
   titles and creature names the others leave as "Quest 97169" or "NPC 258042").
 - Forever's Item and ItemSparse tables: name, quality, RequiredLevel, ItemLevel, InventoryType,

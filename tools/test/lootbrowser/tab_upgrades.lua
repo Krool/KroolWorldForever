@@ -19,7 +19,8 @@ do
 	local n, bad, nameless, noInfo, low, badLevel, badBand, noSource, badSource = 0, 0, 0, 0, 0, 0, 0, 0, 0
 	for id, info in pairs(d.info) do
 		n = n + 1
-		local lv, band, inv, kind, mask, flags, list = tostring(info):match("^(%d+);(%d*);(%d+);(%d+);(%d+);(%a*);([%d,]*)$")
+		local lv, band, inv, kind, mask, flags, list, more = tostring(info):match("^(%d+);(%d*);(%d+);(%d+);(%d+);(%a*);([%d,]*)(.*)$")
+		lv = (more == "" or tostring(more):match("^;[%w=%.,%-]*$")) and lv or nil -- (its stats: wide.lua)
 		if not lv then
 			bad = bad + 1
 		else
@@ -415,8 +416,8 @@ do
 	check("the right column says Gain", f.right.colHead.text, "Gain")
 
 	-- ------------------------------------------------------------ the slots
-	local want = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand", "Off Hand", "Ranged" }
-	check("fifteen slots, in order", table.concat(names(f.left), ","), table.concat(want, ","))
+	local want = { "All", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand", "Off Hand", "Ranged" }
+	check("All, then the fifteen slots, in order", table.concat(names(f.left), ","), table.concat(want, ","))
 	check("a slot shows how many upgrades the game has sent so far", plain(rowWith(f.left, "Head").right.text), "5")
 	check("a slot with nothing to count shows nothing", plain(rowWith(f.left, "Neck").right.text), "")
 	-- Slots not opened yet are counted too (the window opened on Head), and a new band recounts them all.

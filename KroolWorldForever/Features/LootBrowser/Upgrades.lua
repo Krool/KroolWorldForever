@@ -5,15 +5,15 @@
 -- the band that your class can use, scored on those stats against what you wear, best first.
 --
 -- Data: TabUpgrades.lua (tools/lootbrowser-data/gen-upgrades.js): each candidate's level, the level it is
--- listed at, slot, kind, class limit, binding and sources, and the classes' armor and weapon rules. Its
--- stats are NOT in the data: the game says them (C_Item.GetItemStats on the item's link, asked for with
--- C_Item.RequestLoadItemDataByID and refreshed once when they arrive), plus the "Equip:" lines of the item's
--- tooltip for what the stat table leaves out. Forever's on-equip spells (attack power, spell damage, healing,
--- mana per 5 and the like) are in the data itself (TabUpgrades.lua's `equip`, from its ItemEffect and
--- SpellEffect tables), so they score in any client language; only an item the data does not cover is read from
--- its English "Equip:" lines. A weapon's "Chance on hit:" is in the data too (`proc`: what it gives on average,
--- ProcScore). A swap also counts the set bonuses it breaks or completes (`sets`, SetSwap). Advice only: nothing is
--- equipped, bought or used from here.
+-- listed at, slot, kind, class limit, binding, sources and stats, and the classes' armor and weapon rules. The data's
+-- stats (0.71.0) score every slot at once, in slices of a frame (ReadAll, ns.Work); then the game's own numbers
+-- (C_Item.GetItemStats on the item's link, asked for with C_Item.RequestLoadItemDataByID) take their place for the
+-- rows shown, and only those are asked for (View). Until 0.70.1 every item in the band was, and every arrival read all
+-- fifteen slots again. Forever's on-equip spells (attack power, spell damage, healing, mana per 5 and the like) are in
+-- the data too (`equip`, from its ItemEffect and SpellEffect tables), so they score in any client language; only an
+-- item the data does not cover is read from its English "Equip:" lines. A weapon's "Chance on hit:" as well (`proc`:
+-- what it gives on average, ProcScore). A swap also counts the set bonuses it breaks or completes (`sets`, SetSwap).
+-- Advice only: nothing is equipped, bought or used from here.
 -- docs/features/lootbrowser-upgrades.md.
 
 local _, root = ...
@@ -22,7 +22,10 @@ local UI = root.UI
 
 local FETCH_MAX = 40 -- item loads asked for in one pass (each arrival's refresh asks for more)
 local COUNT_FETCH = 30 -- and for the other slots' counts, after the chosen slot's own
+local READ_MAX = 40 -- loaded items whose stats and tooltip are read in one pass (the next pass reads more)
 local SHOW_MAX = 150 -- rows listed on the right
+local EACH = 5 -- and for each slot under All
+local DRAW_EVERY = 250 -- milliseconds between two drawings of the lists while the slots are read
 local MIN_SHARE = 0.12 -- a stat carries your gear from this share of what it gives
 local GUESS_MAX = 5
 local LEVEL_MAX = 60 -- the bands stop at the level cap
@@ -52,7 +55,10 @@ local SLOTS = {
 	{ key = "off", name = "Off Hand", inv = { 13, 22, 14, 23 }, equip = { 17 } }, -- one-handers and off-hand only (dual wield), shields, held
 	{ key = "ranged", name = "Ranged", inv = { 15, 25, 26, 28 }, equip = { 18 } }, -- bows, thrown, guns and wands, relics
 }
-local SLOT_BY_KEY = {}
+-- Above them (owner, 2026-12-25: "lets add an All category for gear filter. only load the top ones from other
+-- categories"): the best EACH of every slot, the slot with the biggest gain first.
+local ALL = { key = "all", name = "All" }
+local SLOT_BY_KEY = { all = ALL }
 for _, s in ipairs(SLOTS) do
 	SLOT_BY_KEY[s.key] = s
 end
@@ -592,8 +598,50 @@ local function ProcData(id, hunter)
 	return into.p_ppm and into or nil
 end
 
+-- The stats in the data's line for an item (info's eighth field: "sta=4,int=10,armor=218,sp=6"), or nil when it does not
+-- know them. Reads only this item's line.
+local function StatText(id)
+	local d = D()
+	local info = d and id and d.info[id]
+	return type(info) == "string" and info:match("^[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;(.*)$") or nil
+end
+
+-- That text in our stats: what RawStats gives for the item, as ForeverDB read it. sp: spell power, both.
+local function InfoStats(text, hunter)
+	local out = {}
+	for k, v in text:gmatch("(%w+)=(%-?[%d%.]+)") do
+		v = tonumber(v)
+		if k == "rap" then
+			k = hunter and "ap" or nil
+		end
+		if not v or not k then
+			-- not a number, or a hunter's stat
+		elseif k == "sp" then
+			out.sd, out.heal = (out.sd or 0) + v, (out.heal or 0) + v
+		elseif TAKE_MAX[k] then
+			out[k] = math.max(out[k] or 0, v)
+		else
+			out[k] = (out[k] or 0) + v
+		end
+	end
+	return out
+end
+
+-- Everything the data says an item gives: its stats, its on-equip spells and its chance on hit.
+local function DataStats(id, text, hunter)
+	local stats = InfoStats(text, hunter)
+	for k, v in pairs(EquipData(id, stats, hunter) or {}) do
+		stats[k] = v
+	end
+	for k, v in pairs(ProcData(id, hunter) or {}) do
+		stats[k] = v
+	end
+	return stats
+end
+
 -- Everything the game says an item gives: the stat table plus the equip effects. The data first (no language
--- in it); an item it does not cover is read from its tooltip's "Equip:" lines. tip: returns the tooltip data.
+-- in it); an item it does not cover is read from its tooltip's "Equip:" lines. tip: returns the tooltip data. Then the
+-- data's own line, for a stat neither named (one school's damage on a client that does not speak English).
 local function Collect(link, tip)
 	local stats = RawStats(link)
 	local hunter = PlayerClass() == "HUNTER"
@@ -605,14 +653,21 @@ local function Collect(link, tip)
 	for k, v in pairs(more) do
 		stats[k] = v
 	end
+	local text = StatText(ItemId(link))
+	for k, v in pairs(text and InfoStats(text, hunter) or {}) do
+		if stats[k] == nil then
+			stats[k] = v
+		end
+	end
 	for k, v in pairs(ProcData(ItemId(link), hunter) or {}) do
 		stats[k] = v
 	end
 	return stats
 end
 
--- A candidate's stats, or nil while the game has not sent the item (a load is asked for while budget lasts;
--- one that fails is asked for once more, then dropped: OnLoaded).
+-- A candidate's stats as the game gives them, or nil while it has not sent the item (a load is asked for while budget.n
+-- lasts; one that fails is asked for once more, then dropped: OnLoaded) or this pass has read enough of them
+-- (budget.read; budget.more then says another pass is due).
 local function ItemStats(id, budget)
 	local c = S.cache[id]
 	if c then
@@ -628,6 +683,11 @@ local function ItemStats(id, budget)
 		end
 		return nil
 	end
+	if budget.read <= 0 then
+		budget.more = true
+		return nil
+	end
+	budget.read = budget.read - 1
 	c = Collect(link, function()
 		return C_TooltipInfo.GetItemByID(id)
 	end)
@@ -708,13 +768,14 @@ local function GameSet(ok, name, ...)
 	return not Secret(sid) and type(sid) == "number" and sid > 0 and sid or false
 end
 
--- The set an item belongs to, or nil: the data's, else what the game says (pieces no table here lists).
-local function SetOf(id)
+-- The set an item belongs to, or nil: the data's, else what the game says (pieces no table here lists). known: the data
+-- knows the item, so its answer stands (asking the game about thousands of items would have it send them all).
+local function SetOf(id, known)
 	if not id then
 		return nil
 	end
 	local sid = SetIndex()[id]
-	if sid then
+	if sid or known then
 		return sid
 	end
 	sid = S.setAsked[id]
@@ -1104,19 +1165,23 @@ local function Source(s)
 	return { side = s:sub(1, 1), kind = s:sub(2, 2), text = text or "", map = tonumber(map) or 0, pct = tonumber(pct), k = k == "k" }
 end
 
--- Item records, parsed once per data table (the tests swap in their own): S.byInv[inventory type] = { rec, ... },
--- S.byId[id] = rec; rec = { id, lv, band, inv, cls, sub, mask, bop, srcs = { source, ... } }.
+-- Item records, parsed once per data table (the tests swap in their own): S.byInv[inventory type] = { rec, ... }; rec =
+-- { id, lv, band, inv, cls, sub, mask, bop, srcs = { source, ... }, text = its stats (StatText's) or nil }. Thousands of
+-- lines: a job gives the frame back between them, and where a dropped one left off the next goes on (S.at).
 local function Index()
 	local d = D()
-	if S.byInv and S.info == (d and d.info) then
+	local info = d and d.info
+	if S.info ~= info or not S.byInv then
+		S.info, S.byInv, S.sources = info, {}, {}
+		S.at, S.indexed, S.indexedAll = nil, 0, false
+	end
+	if S.indexedAll then
 		return S.byInv
 	end
-	S.info = d and d.info
-	S.byInv, S.byId = {}, {}
 	local strings = d and type(d.src) == "table" and d.src or {}
-	local parsed = {}
-	for id, info in pairs(d and d.info or {}) do
-		local lv, band, inv, kind, mask, flags, list = tostring(info):match("^(%d+);(%d*);(%d+);(%d+);(%d+);(%a*);([%d,]*)$")
+	local parsed = S.sources
+	for id, line in next, info or {}, S.at do
+		local lv, band, inv, kind, mask, flags, list, more, text = tostring(line):match("^(%d+);(%d*);(%d+);(%d+);(%d+);(%a*);([%d,]*)(;?)(.*)$")
 		if lv then
 			local srcs = {}
 			for n in list:gmatch("%d+") do
@@ -1130,7 +1195,9 @@ local function Index()
 				end
 			end
 			lv, inv, kind = tonumber(lv), tonumber(inv), tonumber(kind)
-			local rec = {
+			local list2 = S.byInv[inv] or {}
+			S.byInv[inv] = list2
+			list2[#list2 + 1] = {
 				id = id,
 				lv = lv,
 				band = math.max(1, tonumber(band) or lv),
@@ -1140,13 +1207,15 @@ local function Index()
 				mask = tonumber(mask),
 				bop = flags:find("b", 1, true) ~= nil,
 				srcs = srcs,
+				text = more == ";" and text or nil,
 			}
-			local list2 = S.byInv[inv] or {}
-			S.byInv[inv] = list2
-			list2[#list2 + 1] = rec
-			S.byId[id] = rec
+		end
+		S.at, S.indexed = id, S.indexed + 1
+		if S.indexed % 20 == 0 then
+			ns.Breathe()
 		end
 	end
+	S.indexedAll = true
 	return S.byInv
 end
 
@@ -1267,7 +1336,7 @@ end
 function ns.GearSources(id)
 	local d = D()
 	local info = d and d.info[id]
-	local list = type(info) == "string" and info:match(";([%d,]*)$")
+	local list = type(info) == "string" and info:match("^[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;([%d,]*)")
 	if not list then
 		return nil
 	end
@@ -1301,9 +1370,10 @@ local function TwoHanded(w)
 	if not (w and w.id) then
 		return false
 	end
-	local rec = S.byId and S.byId[w.id]
-	if rec then
-		return rec.inv == TWO_HAND
+	local d = D()
+	local inv = d and tostring(d.info[w.id]):match("^%d+;%d*;(%d+);")
+	if inv then
+		return tonumber(inv) == TWO_HAND
 	end
 	if C_Item and C_Item.GetItemInfoInstant then
 		local ok, _, _, _, loc = pcall(C_Item.GetItemInfoInstant, w.id)
@@ -1533,7 +1603,7 @@ end
 
 -- The Base of a slot's candidate, kept in bases for the others of its kind and set.
 local function BaseFor(bases, slot, rec, chosen)
-	local sid = SetOf(rec.id)
+	local sid = SetOf(rec.id, rec.text ~= nil)
 	local key = rec.inv + (sid or 0) * 100
 	bases[key] = bases[key] or Base(slot, rec.inv, chosen, sid)
 	return bases[key]
@@ -1562,8 +1632,7 @@ local function RangeText(lo, hi)
 end
 
 -- What every pass needs to know about you: { token, classId, rules, L, worn = { [item id] = true }, twoHand }.
--- light: leave the index alone (an item tooltip reads one item, never the whole tab's list).
-local function Context(L, light)
+local function Context(L)
 	local token, classId = PlayerClass()
 	local ctx = { token = token, classId = classId, rules = Rules(token), L = L, worn = {} }
 	for _, e in ipairs(EQUIP_IDS) do
@@ -1572,43 +1641,315 @@ local function Context(L, light)
 			ctx.worn[w.id] = true
 		end
 	end
-	if not light then
-		Index()
-	end
 	ctx.twoHand = TwoHanded(Worn(16))
 	return ctx
 end
 
 -- Calls fn(rec, wear) for each of the slot's items listed in lo..hi that your class can use by the band's
--- end, from a source you can use, that you do not wear already and that the game has not refused to send.
-local function Each(slot, lo, hi, ctx, fn)
+-- end, that you do not wear already and that the game has not refused to send: from a source you can use, or with
+-- Buyable on, whatever has an auction price (the auction house is the source then). run: counts what it goes through.
+local function Each(slot, lo, hi, ctx, fn, run)
+	local buyable, n = ns.BuyableOnly(), 0
 	for _, inv in ipairs(slot.inv) do
 		for _, rec in ipairs(Index()[inv] or {}) do
 			if rec.band >= lo and rec.band <= hi and not ctx.worn[rec.id] and not S.dead[rec.id] then
 				local wear = CanUse(rec, ctx.token, ctx.classId, ctx.rules, slot)
-				if wear and wear <= math.max(hi, ctx.L) and HasSource(rec) then
-					fn(rec, wear)
+				if wear and wear <= math.max(hi, ctx.L) then
+					local from
+					if buyable then
+						from = ns.Price(rec.id) ~= nil
+					else
+						from = HasSource(rec)
+					end
+					if from then
+						fn(rec, wear)
+					end
 				end
+			end
+			n = n + 1
+			if run then
+				run.n = run.n + 1
+			end
+			if n % 20 == 0 then
+				ns.Breathe()
 			end
 		end
 	end
 end
 
--- How many of the slot's items beat what you wear, among those the game has sent so far (nil: none yet).
--- Reads (and asks the game for) every item in the band, not only those a visit to the slot has read, so a
--- new band or stat counts at once and fills in as items arrive.
-local function CountUpgrades(slot, lo, hi, ctx, chosen, budget)
-	local n, seen, bases = 0, 0, {}
-	Each(slot, lo, hi, ctx, function(rec)
-		local c = ItemStats(rec.id, budget)
-		if c then
-			seen = seen + 1
-			if Gain(c, BaseFor(bases, slot, rec, chosen), chosen, slot.key) > 0.0001 then
-				n = n + 1
+-- ---------------------------------------------------------------- reading the slots (0.71.0)
+
+-- A run is one reading of every slot for what counts now, kept while its signature holds (S.run): a wish, an item's
+-- arrival or a click on another slot draws from it and scores nothing again. { sig, ctx, chosen, lo, hi, any = a stat is
+-- chosen, slots = { [slot key] = reading }, n and of = items gone through and to go through (before: at the slot's
+-- start), read = slots done, want = the slot shown, first = it reads the item records too, done }.
+-- A reading: { slot, items = every candidate, list = those that beat what you wear, best first, waiting = those neither
+-- the data nor the game has stats for yet, bases }. An entry of list: { rec, stats, gain, base, wear, exact = the stats
+-- are the game's }.
+
+local function Keys(t)
+	local keys = {}
+	for k in pairs(t) do
+		keys[#keys + 1] = k
+	end
+	table.sort(keys)
+	return keys
+end
+
+-- Everything a score or a list depends on, as one string.
+local function Signature(ctx, chosen, lo, hi)
+	local d = D()
+	local p = {}
+	local function add(v)
+		p[#p + 1] = tostring(v)
+	end
+	for _, v in ipairs({ d.info, d.equip or 0, d.proc or 0, d.sets or 0, lo, hi, ctx.L, ctx.token or "-", ctx.classId or "-" }) do
+		add(v)
+	end
+	for _, e in ipairs(EQUIP_IDS) do
+		local w = Worn(e)
+		add(w and w.link or "-")
+	end
+	for _, k in ipairs(Keys(chosen)) do
+		add(k .. "=" .. tostring(chosen[k]))
+	end
+	add(table.concat(Keys(S.schools or {}), ","))
+	local h = S.hit
+	add(h and ("%s %.2f %.2f"):format(h.kind, h.cap, h.now) or "-")
+	add(math.floor(AttackPower(false)) .. " " .. math.floor(AttackPower(true)))
+	for _, name in ipairs(Keys(PROF_LINES)) do
+		add(ProfSkill(name))
+	end
+	add(ns.Hidden({ faction = "Alliance" }))
+	add(ns.Hidden({ faction = "Horde" }))
+	add(ns.BuyableOnly() and ns.priceScan or "-")
+	return table.concat(p, "|")
+end
+
+-- Best first; of two the same, the higher level.
+local function Rank(list)
+	table.sort(list, function(a, b)
+		if a.gain ~= b.gain then
+			return a.gain > b.gain
+		end
+		if a.rec.band ~= b.rec.band then
+			return a.rec.band > b.rec.band
+		end
+		return a.rec.id < b.rec.id
+	end)
+end
+
+-- Scores an item into a slot's reading: kept when it beats what you wear.
+local function Put(run, r, rec, wear, stats, exact)
+	local base = BaseFor(r.bases, r.slot, rec, run.chosen)
+	local gain = Gain(stats, base, run.chosen, r.slot.key)
+	if gain > 0.0001 then
+		r.list[#r.list + 1] = { rec = rec, stats = stats, gain = gain, base = base, wear = math.max(wear, rec.lv), exact = exact }
+	end
+end
+
+local function ReadSlot(run, slot)
+	local r = { slot = slot, items = {}, list = {}, waiting = {}, bases = {} }
+	if not (slot.key == "off" and run.ctx.twoHand) then
+		local hunter = run.ctx.token == "HUNTER"
+		Each(slot, run.lo, run.hi, run.ctx, function(rec, wear)
+			r.items[#r.items + 1] = rec
+			if run.any then
+				local stats = S.cache[rec.id]
+				if stats then
+					Put(run, r, rec, wear, stats, true)
+				elseif rec.text then
+					Put(run, r, rec, wear, DataStats(rec.id, rec.text, hunter), false)
+				else
+					r.waiting[#r.waiting + 1] = { rec = rec, wear = wear }
+				end
+			end
+		end, run)
+	end
+	Rank(r.list)
+	run.slots[slot.key] = r
+end
+
+-- The slot to read next: the one shown, then the others in order.
+local function NextSlot(run)
+	local want = SLOT_BY_KEY[run.want]
+	if want and want ~= ALL and not run.slots[want.key] then
+		return want
+	end
+	for _, slot in ipairs(SLOTS) do
+		if not run.slots[slot.key] then
+			return slot
+		end
+	end
+end
+
+-- A run's work (ns.Work): the item records first, then slot after slot. A slot a dropped job was in is read again.
+local function ReadAll(run)
+	run.first = run.first or not (S.indexedAll and S.info == D().info)
+	local byInv = Index()
+	run.of = 0
+	for _, slot in ipairs(SLOTS) do
+		for _, inv in ipairs(slot.inv) do
+			run.of = run.of + #(byInv[inv] or {})
+		end
+	end
+	local slot = NextSlot(run)
+	while slot do
+		run.n = run.before
+		ReadSlot(run, slot)
+		run.before, run.read = run.n, run.read + 1
+		slot = NextSlot(run)
+	end
+	run.done = true
+end
+
+-- How far a run is, 0 to 1. The first of a session starts with the item records: its first half.
+local function Progress(run)
+	if not S.indexedAll then
+		local count = tonumber((D() or {}).count) or 0
+		return count > 0 and math.min(0.5, 0.5 * (S.indexed or 0) / count) or 0
+	end
+	local f = run.of and run.of > 0 and run.n / run.of or 0
+	return run.first and 0.5 + f / 2 or f
+end
+
+-- After each later slice: the bar moves, and the lists are drawn once the slot shown is read, then every DRAW_EVERY
+-- while others are, and at the end.
+local function Told(j)
+	local run = S.run
+	if not run or j.key ~= run then
+		return
+	elseif ns.CurrentTab() ~= "upgrades" then
+		ns.StopWork(run)
+		return
+	end
+	local shown = run.slots[run.want] ~= nil and run.drew ~= run.want
+	if j.done or shown or (run.read > run.drawn and (ns.Now() or 0) - run.drawnAt >= DRAW_EVERY) then
+		ns.RefreshWindow()
+	elseif ns.ShowBusy then
+		ns.ShowBusy(ns.UPGRADES_BUSY, Progress(run), j)
+	end
+end
+
+local function Alive()
+	local f = ns.WindowFrame and ns.WindowFrame()
+	return f ~= nil and f:IsShown()
+end
+
+-- The run for what counts now, the one there is or a new one, its work going on or started.
+local function RunFor(up, ctx, chosen, lo, hi)
+	local sig = Signature(ctx, chosen, lo, hi)
+	local run = S.run
+	if not run or run.sig ~= sig then
+		local copy = {} -- (the chosen stats are the saved table: a click changes it)
+		for k, v in pairs(chosen) do
+			copy[k] = v
+		end
+		run = { sig = sig, ctx = ctx, chosen = copy, lo = lo, hi = hi, any = next(copy) ~= nil, slots = {}, n = 0, before = 0, read = 0 }
+		S.run = run
+	end
+	run.want = up.slot
+	if not run.done then
+		run.job = ns.Work(run, function()
+			ReadAll(run)
+		end, Told, Alive)
+		if run.job.failed then
+			run.done = true -- (the error is in the log: a short list, not the same error at every refresh)
+		end
+	end
+	run.drawn, run.drawnAt = run.read, ns.Now() or 0
+	run.drew = run.slots[run.want] and run.want or nil
+	return run
+end
+
+-- Items the data has no stats for, once the game has sent them: into the slot's list. One it refused twice is dropped.
+local function Arrivals(run, r, budget)
+	if #r.waiting == 0 then
+		return
+	end
+	local still, lost, got = {}, false, false
+	for _, w in ipairs(r.waiting) do
+		local id = w.rec.id
+		local stats = not S.dead[id] and ItemStats(id, budget)
+		if stats then
+			Put(run, r, w.rec, w.wear, stats, true)
+			got = true
+		elseif S.dead[id] then
+			lost = true
+		else
+			still[#still + 1] = w
+		end
+	end
+	r.waiting = still
+	if got then
+		Rank(r.list)
+	end
+	if lost then
+		local items = {}
+		for _, rec in ipairs(r.items) do
+			if not S.dead[rec.id] then
+				items[#items + 1] = rec
 			end
 		end
-	end)
-	return seen > 0 and n or nil
+		r.items = items
+	end
+end
+
+-- Whether an item's name holds every word (its English name too, in another language).
+local function Named(id, words)
+	local low, plain = ns.LowItem(id)
+	local function Has(text)
+		for _, w in ipairs(words) do
+			if not text:find(w, 1, true) then
+				return false
+			end
+		end
+		return true
+	end
+	return Has(low) or (plain ~= nil and Has(plain))
+end
+
+-- The entries of a slot's list whose names hold every word, best first, the first n of them with the game's own numbers
+-- (the data's until it has sent the item). A row those numbers move or drop lets another up: that one's too.
+local function View(run, r, words, n, budget)
+	local view
+	for _ = 1, 4 do
+		view = r.list
+		if #words > 0 then
+			view = {}
+			for _, e in ipairs(r.list) do
+				if Named(e.rec.id, words) then
+					view[#view + 1] = e
+				end
+			end
+		end
+		local moved = false
+		for i = 1, math.min(n, #view) do
+			local e = view[i]
+			if not e.exact then
+				local stats = ItemStats(e.rec.id, budget)
+				if stats then
+					local gain = Gain(stats, e.base, run.chosen, r.slot.key)
+					moved = moved or math.abs(gain - e.gain) > 0.0001
+					e.stats, e.gain, e.exact = stats, gain, true
+				elseif S.dead[e.rec.id] then
+					e.gain, moved = 0, true
+				end
+			end
+		end
+		if not moved then
+			break
+		end
+		local list = {}
+		for _, e in ipairs(r.list) do
+			if e.gain > 0.0001 then
+				list[#list + 1] = e
+			end
+		end
+		Rank(list)
+		r.list = list
+	end
+	return view
 end
 
 -- ---------------------------------------------------------------- the panes
@@ -1636,10 +1977,40 @@ local function Choose(fn)
 	end
 end
 
-local function LeftRows(up, kit, ctx, lo, hi, chosen)
+-- "7 upgrades in this band for your stats.", and how many items could still add to it.
+local function CountText(n, waiting)
+	local text = n > 0 and ("%d upgrade%s in this band for your stats"):format(n, n == 1 and "" or "s") or "No upgrade in this band for your stats"
+	if waiting > 0 then
+		return text .. (", with %d item%s still loading from the game."):format(waiting, waiting == 1 and "" or "s")
+	end
+	return text .. "."
+end
+
+local function CountMark(kit, n)
+	return n > 0 and (GREEN .. n .. "|r") or (kit.DIM .. "0|r")
+end
+
+-- All, then the slots, each with how many upgrades it has. Returns the budget its reading had, too (ItemStats).
+local function LeftRows(up, kit, run)
 	local rows = {}
-	local anyStat = next(chosen) ~= nil
-	local budget = { n = COUNT_FETCH }
+	local budget = { n = COUNT_FETCH, read = READ_MAX }
+	local function Add(slot, mark, lines)
+		local key = slot.key
+		local row = {
+			text = slot.name,
+			right = mark,
+			selected = up.slot == key,
+			onClick = Choose(function()
+				up.slot = key
+			end),
+			onEnter = Tip(slot.name, lines),
+		}
+		rows[#rows + 1] = row
+		return row
+	end
+	local allLines = { ("The best %d for each slot, the slot with the biggest gain first."):format(EACH) }
+	local all = Add(ALL, "", allLines)
+	local sum, waiting, counted = 0, 0, false
 	for _, slot in ipairs(SLOTS) do
 		local lines = {}
 		for _, e in ipairs(slot.equip) do
@@ -1651,35 +2022,30 @@ local function LeftRows(up, kit, ctx, lo, hi, chosen)
 		if #lines == 0 then
 			lines[1] = "Nothing worn here."
 		end
-		local n -- false: a two-hander fills it; nil: nothing to count yet
-		if slot.key == "off" and ctx.twoHand then
-			n = false
-		elseif anyStat then
-			n = CountUpgrades(slot, lo, hi, ctx, chosen, budget)
-		end
-		local mark = ""
-		if n == false then
+		local mark = "" -- no stat picked, or nothing to count yet
+		local r = run.slots[slot.key]
+		if slot.key == "off" and run.ctx.twoHand then
 			mark = kit.DIM .. "-|r"
 			lines[#lines + 1] = "Your two-handed weapon takes this hand."
-		elseif n and n > 0 then
-			mark = GREEN .. n .. "|r"
-			lines[#lines + 1] = ("%d upgrade%s in this band for your stats, among the items the game has sent so far."):format(n, n == 1 and "" or "s")
-		elseif n == 0 then
-			mark = kit.DIM .. "0|r"
-			lines[#lines + 1] = "No upgrade in this band for your stats, among the items the game has sent so far."
+		elseif run.any and not r then
+			mark = kit.DIM .. "...|r"
+			lines[#lines + 1] = "Still being scored."
+		elseif run.any then
+			Arrivals(run, r, budget)
+			waiting = waiting + #r.waiting
+			if #r.items > #r.waiting then
+				counted, sum = true, sum + #r.list
+				mark = CountMark(kit, #r.list)
+				lines[#lines + 1] = CountText(#r.list, #r.waiting)
+			end
 		end
-		local key = slot.key
-		rows[#rows + 1] = {
-			text = slot.name,
-			right = mark,
-			selected = up.slot == key,
-			onClick = Choose(function()
-				up.slot = key
-			end),
-			onEnter = Tip(slot.name, lines),
-		}
+		Add(slot, mark, lines)
 	end
-	return rows
+	if counted then
+		all.right = CountMark(kit, sum)
+		allLines[#allLines + 1] = CountText(sum, waiting)
+	end
+	return rows, budget
 end
 
 -- A weight for reading: 16.71, 2.2, 0.04.
@@ -2048,83 +2414,108 @@ local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
 	return lines
 end
 
--- The right pane's rows. Returns how many score above what you wear, how many wait for the game, how many
--- the band has, and the slot and band.
-local function RightRows(up, kit, ctx, query, chosen, rows, W)
-	local slot = SLOT_BY_KEY[up.slot]
-	local band = BANDS[up.band]
-	if slot.key == "off" and ctx.twoHand then
-		return 0, 0, 0, slot, band
+-- An upgrade's row. Its tooltip's lines are written when they are asked for (a hover), not for every row at every
+-- drawing. With Buyable on, the column beside the name is the price; the sources are in the tooltip either way.
+local function UpRow(e, slot, chosen, W, kit, buyable)
+	local rec = e.rec
+	local id = rec.id
+	local owned = ns.Owned(id)
+	local sub
+	if buyable then
+		sub = root.Money(ns.Price(id))
+	else
+		local srcs = SourceLines(rec)
+		sub = srcs[1] and srcs[1].short or ""
 	end
-	local lo, hi = Range(band, ctx.L)
+	return setmetatable({
+		icon = ns.ItemIconFile(id),
+		text = kit.DIM .. (rec.lv > 0 and rec.lv or rec.band) .. "|r " .. ns.Colored(id),
+		sub = sub,
+		right = ns.Marks(id, owned) .. GREEN .. "+" .. Fmt(e.gain) .. "|r",
+		item = id,
+		owned = owned,
+		onEnter = kit.ItemTip,
+		onClick = kit.ItemClick,
+	}, {
+		__index = function(row, k)
+			if k ~= "lines" then
+				return nil
+			end
+			local all = ItemLines(rec, e.stats, e.base, e.gain, e.wear, W, chosen, slot.key)
+			all[#all + 1] = "From:"
+			local price = buyable and ns.PriceText(id)
+			if price then
+				all[#all + 1] = { "Auction house: " .. price, 1, 0.82, 0 }
+			end
+			for _, s in ipairs(SourceLines(rec)) do
+				if s.k then
+					all[#all + 1] = { s.full .. " (Classic data, not seen in Forever yet)", 0.7, 0.7, 0.7 }
+				else
+					all[#all + 1] = { s.full, 1, 0.82, 0 }
+				end
+				if s.note then
+					all[#all + 1] = { s.note, 0.7, 0.7, 0.7 }
+				end
+			end
+			rawset(row, "lines", all)
+			return all
+		end,
+	})
+end
+
+-- The right pane's rows. Returns how many score above what you wear, how many wait for the game, and how many the band
+-- has (with a search: of that name). All: each slot's best EACH under its name, and a row that opens the rest.
+local function RightRows(up, kit, run, query, rows, W, budget)
 	local words = query and Words(query) or {}
-	local budget = { n = FETCH_MAX }
-	local anyStat = next(chosen) ~= nil
-	local bases = {}
-
-	local scored, waiting, total = {}, 0, 0
-	Each(slot, lo, hi, ctx, function(rec, wear)
-		local name = ns.Item(rec.id)
-		for _, w in ipairs(words) do
-			if not root.Lower(name):find(w, 1, true) then
-				return
-			end
-		end
-		total = total + 1
-		local stats = {}
-		if anyStat then
-			stats = ItemStats(rec.id, budget) -- nil until the game has the item
-		end
-		if not stats then
-			waiting = waiting + 1
-			return
-		end
-		local base = BaseFor(bases, slot, rec, chosen)
-		local gain = Gain(stats, base, chosen, slot.key)
-		if gain > 0.0001 then
-			scored[#scored + 1] = { rec = rec, stats = stats, gain = gain, base = base, wear = math.max(wear, rec.lv) }
-		end
-	end)
-	table.sort(scored, function(a, b)
-		if a.gain ~= b.gain then
-			return a.gain > b.gain
-		end
-		if a.rec.band ~= b.rec.band then
-			return a.rec.band > b.rec.band
-		end
-		return a.rec.id < b.rec.id
-	end)
-
-	for i, e in ipairs(scored) do
-		if i > SHOW_MAX then
-			break
-		end
-		local id = e.rec.id
-		local owned = ns.Owned(id)
-		local srcs = SourceLines(e.rec)
-		local all = ItemLines(e.rec, e.stats, e.base, e.gain, e.wear, W, chosen, slot.key)
-		all[#all + 1] = "From:"
-		for _, s in ipairs(srcs) do
-			if s.k then
-				all[#all + 1] = { s.full .. " (Classic data, not seen in Forever yet)", 0.7, 0.7, 0.7 }
+	local buyable = ns.BuyableOnly()
+	local all = up.slot == "all"
+	local good, waiting, total = 0, 0, 0
+	local sections = {}
+	for i, slot in ipairs(all and SLOTS or { SLOT_BY_KEY[up.slot] }) do
+		local r = run.slots[slot.key]
+		if r then
+			Arrivals(run, r, budget)
+			local view = View(run, r, words, all and EACH or SHOW_MAX, budget)
+			good = good + #view
+			if #words == 0 then
+				total, waiting = total + #r.items, waiting + #r.waiting
 			else
-				all[#all + 1] = { s.full, 1, 0.82, 0 }
+				for _, rec in ipairs(r.items) do
+					total = total + (Named(rec.id, words) and 1 or 0)
+				end
+				for _, w in ipairs(r.waiting) do
+					waiting = waiting + (Named(w.rec.id, words) and 1 or 0)
+				end
 			end
-			if s.note then
-				all[#all + 1] = { s.note, 0.7, 0.7, 0.7 }
+			if #view > 0 then
+				sections[#sections + 1] = { slot = slot, view = view, at = i }
 			end
 		end
-		rows[#rows + 1] = {
-			icon = ns.ItemIconFile(id),
-			text = kit.DIM .. (e.rec.lv > 0 and e.rec.lv or e.rec.band) .. "|r " .. ns.Colored(id),
-			sub = srcs[1] and srcs[1].short or "",
-			right = ns.Marks(id, owned) .. GREEN .. "+" .. Fmt(e.gain) .. "|r",
-			item = id,
-			owned = owned,
-			lines = all,
-			onEnter = kit.ItemTip,
-			onClick = kit.ItemClick,
-		}
+	end
+	table.sort(sections, function(a, b)
+		if a.view[1].gain ~= b.view[1].gain then
+			return a.view[1].gain > b.view[1].gain
+		end
+		return a.at < b.at
+	end)
+	for _, sec in ipairs(sections) do
+		local n = #sec.view
+		if all then
+			rows[#rows + 1] = { head = sec.slot.name }
+		end
+		for i = 1, math.min(n, all and EACH or SHOW_MAX) do
+			rows[#rows + 1] = UpRow(sec.view[i], sec.slot, run.chosen, W, kit, buyable)
+		end
+		if all and n > EACH then
+			local key = sec.slot.key
+			rows[#rows + 1] = {
+				text = kit.DIM .. ("%d more for %s...|r"):format(n - EACH, sec.slot.name),
+				onClick = Choose(function()
+					up.slot = key
+				end),
+				onEnter = Tip(sec.slot.name, { "Click to list them all." }),
+			}
+		end
 	end
 	if waiting > 0 then
 		rows[#rows + 1] = {
@@ -2132,11 +2523,16 @@ local function RightRows(up, kit, ctx, query, chosen, rows, W)
 			onEnter = Tip("Loading", { "The game sends an item's stats when asked. The list fills in as they arrive." }),
 		}
 	end
-	return #scored, waiting, total, slot, band
+	return good, waiting, total
 end
 
 -- What to say when the band has nothing for the slot: the next band that has something, if one does.
 local function NothingText(up, ctx, slot)
+	if ns.BuyableOnly() then
+		return "Nothing your class can use here has an auction price in Auctionator. Untick Buyable (below) to see the rest, or pick a wider band under Levels."
+	elseif slot == ALL then
+		return "Nothing your class can use here. Pick a wider band under Levels."
+	end
 	local lo, hi = Range(BANDS[up.band], ctx.L)
 	for i = up.band + 1, #BANDS do
 		local blo, bhi = Range(BANDS[i], ctx.L)
@@ -2193,6 +2589,10 @@ end
 
 local function OnWorn()
 	S.worn, S.wornSets = nil, nil
+	if S.run then
+		ns.StopWork(S.run)
+		S.run = nil
+	end
 	if ns.CurrentTab() == "upgrades" then
 		Later()
 	end
@@ -2224,11 +2624,11 @@ end
 
 -- What scoring needs, read fresh: your gear, talents and hit (S.worn, S.tree, S.hit, S.schools) and the choices.
 -- Returns up, ctx, W, chosen and the guess's shares and source. keep: write the gear guess into the saved choices,
--- as the tab does; an item tooltip only reads it. light: Context's.
-local function Prepare(keep, light)
+-- as the tab does; an item tooltip only reads it.
+local function Prepare(keep)
 	S.worn, S.wornSets, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil, nil
 	local up = Up()
-	local ctx = Context(PlayerLevel(), light)
+	local ctx = Context(PlayerLevel())
 	local W = Weights(up, ctx)
 	S.schools = MySchools(ctx, W) -- (before the guess: your spells' school damage is spell damage)
 	local guessed, shares, source = Guess()
@@ -2317,7 +2717,7 @@ function ns.SwapLines(id, link, data, shift)
 			return nil
 		end
 	end
-	local _, ctx, W, chosen = Prepare(false, true)
+	local _, ctx, W, chosen = Prepare(false)
 	if next(chosen) == nil then
 		return nil
 	end
@@ -2412,37 +2812,50 @@ function ns.SwapLines(id, link, data, shift)
 	return lines
 end
 
--- The tab's three lists and what to say when the right one is empty (Window.lua lays them out).
+-- What the window says while the slots are read.
+ns.UPGRADES_BUSY = "Scoring gear"
+
+-- The tab's three lists, what to say when the right one is empty (Window.lua lays them out), and while slots are still
+-- being read, how far that is (0 to 1) and its job.
 function ns.RefreshUpgrades(frame, query)
 	Watch()
 	local kit = ns.WindowKit()
-	local d = D()
 	frame.left.title:SetText("Slots")
 	frame.mid.title:SetText("Levels And Stats")
-	if not d then
-		S.worn, S.wornSets, S.profs, S.hide, S.tree, S.hit, S.ap = nil, nil, nil, nil, nil, nil, nil
+	if not D() then
+		S.worn, S.wornSets, S.profs, S.hide, S.tree, S.hit, S.ap, S.run = nil, nil, nil, nil, nil, nil, nil, nil
 		frame.right.title:SetText("")
 		return {}, {}, {}, "No upgrade data in this build."
 	end
 	local up, ctx, W, chosen, shares, source = Prepare(true)
-	local L = ctx.L
+	local slot, band = SLOT_BY_KEY[up.slot], BANDS[up.band]
+	local lo, hi = Range(band, ctx.L)
+	local run = RunFor(up, ctx, chosen, lo, hi)
 	local right = {}
-	local good, waiting, total, slot, band = RightRows(up, kit, ctx, query, chosen, right, W)
-	frame.right.title:SetText(("%s, %s"):format(slot.name, band.name:lower()))
-	local empty
+	local budget = { n = FETCH_MAX, read = READ_MAX }
+	local good, waiting, total = RightRows(up, kit, run, query, right, W, budget)
+	local left, others = LeftRows(up, kit, run)
+	if budget.more or others.more then
+		Later() -- loaded items this pass had no time to read
+	end
+	frame.right.title:SetText(("%s, %s"):format(slot == ALL and "All Slots" or slot.name, band.name:lower()))
+	local empty = ""
 	if slot.key == "off" and ctx.twoHand then
 		empty = "You wear a two-handed weapon. An off-hand item needs a one-handed weapon in your main hand."
 	elseif next(chosen) == nil then
 		empty = "Pick at least one stat."
+	elseif not run.done and not run.slots[slot.key] then
+		empty = ns.UPGRADES_BUSY .. "..."
 	elseif total == 0 then
 		empty = query and "No item here matches that name." or NothingText(up, ctx, slot)
 	elseif good == 0 and waiting == 0 then
-		empty = ("%d item%s in this band, none better than what you wear for these stats. Try more stats or a wider band."):format(total, total == 1 and "" or "s")
-	else
-		empty = ""
+		empty = ("%d item%s in this band%s, none better than what you wear for these stats. Try more stats or a wider band."):format(total, total == 1 and "" or "s", ns.BuyableOnly() and " with an auction price" or "")
 	end
-	local lo, hi = Range(band, L)
-	return LeftRows(up, kit, ctx, lo, hi, chosen), MidRows(up, kit, L, source, shares, ctx, W, chosen), right, empty
+	local mid = MidRows(up, kit, ctx.L, source, shares, ctx, W, chosen)
+	if run.done then
+		return left, mid, right, empty
+	end
+	return left, mid, right, empty, Progress(run), run.job
 end
 
 ns.UPGRADES_NOTE = (D() and ns.TabData.upgrades.note) or "Gear that fits your class, scored on the stats you pick."

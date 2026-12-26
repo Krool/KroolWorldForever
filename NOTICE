@@ -11,7 +11,7 @@ those headers when you reuse a file.
    (C) 2026 ForeverDB.net: what ForeverDB players recorded in WoW Forever (drops
    and their measured chances, vendors, prices and standings, trainer fees, how
    recipes are learned) and ForeverDB.net's own work (item sets, its gear
-   finder's sources).
+   finder's sources, its table of item stats).
    Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/SkillUp/Trainers.lua,
    Features/Entrances/Data.lua (each instance's levels, as the Forever client gives them).
    The term asks anyone who copies or conveys these files, or data taken from

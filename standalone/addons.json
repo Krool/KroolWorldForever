@@ -238,8 +238,8 @@
       "category": "Interface Enhancements",
       "features": ["LootBrowser"],
       "embedded": [],
-      "optionalDeps": [],
-      "relations": [],
+      "optionalDeps": ["Auctionator"],
+      "relations": [{ "slug": "auctionator", "type": "optionalDependency" }],
       "curseId": "1864507"
     },
     {

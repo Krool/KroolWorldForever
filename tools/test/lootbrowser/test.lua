@@ -906,7 +906,7 @@ do
 
 	-- The footer.
 	check("footer note", f.note.text, "Forever-measured chances where there are enough kills, else Classic data.")
-	-- Left to right: the note, Opacity and its slider, Both Factions, the gear.
+	-- Left to right: the note, Opacity and its slider, Buyable, Both Factions, the gear.
 	local function rightOn(region, other)
 		for _, p in ipairs(region.points) do
 			if p[1] == "RIGHT" and p[2] == other then
@@ -917,7 +917,8 @@ do
 	end
 	check("the footer's note ends at the Opacity label", rightOn(f.note, f.opacityText), true)
 	check("the Opacity label is left of its slider", rightOn(f.opacityText, f.opacity), true)
-	check("the slider is left of the Both Factions box", rightOn(f.opacity, f.both), true)
+	check("the slider is left of the Buyable box", rightOn(f.opacity, f.buyable), true)
+	check("the Buyable box is left of the Both Factions box", rightOn(f.buyable, f.both), true)
 	check("the Both Factions box is left of the gear", rightOn(f.both, f.gear), true)
 
 	-- Factions, world drops, zone drops, notes, flags, credits.
@@ -1571,6 +1572,7 @@ LB = { check = check, ns = ns, root = root, plain = plain, capture = capture }
 for _, key in ipairs({ "crafting", "factions", "pvp", "sets", "world", "upgrades" }) do
 	__include("lootbrowser/tab_" .. key .. ".lua")
 end
+__include("lootbrowser/wide.lua") -- the All slot, Buyable, work in slices, rows drawn in view
 __include("lootbrowser/wishlist.lua") -- the wishlist and the item tooltips' lines
 __include("lootbrowser/opacity.lua") -- Window Opacity and its slider
 
