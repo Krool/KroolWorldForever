@@ -111,7 +111,8 @@ slot and stats you want. could guess based on the stats they are wearing."
   60 lists and 60 items a tab; a click opens the match on its tab. Upgrades filters its own list instead, and the
   wishlist is searched only from its own tab. The data's per-tab `search` hint is unused since. Show Both Factions' Items applies (`a`, `h`). An entry
   `s<spell>` is a recipe that makes no item (Crafting's enchants, 0.46.0): the window shows the spell's name, icon
-  and tooltip, and `subs` gives the dim text after a name.
+  and tooltip, and `subs` gives the dim text after a name. A tip's line "@item:count,..." is what a craft uses, written out
+  with what it costs as the row is hovered (0.71.0, docs/features/lootbrowser-crafting.md).
 - Data files are `Features/LootBrowser/Tab<Name>.lua`, one generator each
   (`tools/lootbrowser-data/gen-<key>.js <build>`). Until one runs, its file is a placeholder that sets no
   tab; run.js checks the build of every one that does.

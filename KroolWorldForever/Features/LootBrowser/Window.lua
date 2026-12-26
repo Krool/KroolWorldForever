@@ -411,9 +411,10 @@ end
 -- Our lines under a row's item tooltip: its own (cost, standing, source, gain), the chance, the clicks.
 local function RowLines(row)
 	local e = row.entry
-	if e and e.lines and #e.lines > 0 then
+	local lines = e and e.lines -- once: a catalog's row and an upgrade's make them here
+	if lines and #lines > 0 then
 		GameTooltip:AddLine(" ")
-		for _, l in ipairs(e.lines) do
+		for _, l in ipairs(lines) do
 			if type(l) == "table" then
 				GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
 			else
@@ -513,7 +514,7 @@ local function Wish(row)
 	end
 end
 
--- An enchant's row (Crafting): the spell's own tooltip, then our lines (how it is learned, what it uses). Not
+-- An enchant's row (Crafting): the spell's own tooltip, then our lines (how it is learned, what it uses and costs). Not
 -- RowLines: an enchant has no wishlist, no boss to open and nothing to try on.
 local function SpellTip(row)
 	local e = row.entry
@@ -527,9 +528,10 @@ local function SpellTip(row)
 	if e.what then
 		GameTooltip:AddLine(e.what, 0.2, 1, 0.2, true)
 	end
-	if e.lines and #e.lines > 0 then
+	local lines = e.lines
+	if lines and #lines > 0 then
 		GameTooltip:AddLine(" ")
-		for _, l in ipairs(e.lines) do
+		for _, l in ipairs(lines) do
 			if type(l) == "table" then
 				GameTooltip:AddLine(l[1], l[2], l[3], l[4], true)
 			else
@@ -880,42 +882,46 @@ end
 -- One item row of a catalog. Its tooltip carries the item's own lines; the list's (a set's bonuses, the
 -- standing a faction's list needs) are on the list's row, not repeated under every item.
 local function CatalogRow(key, e, sub, closed)
-	local lines = {}
-	for _, l in ipairs(ns.CatalogTips(key, e.key or e.id)) do
-		lines[#lines + 1] = l
-	end
-	if e.faction then
-		lines[#lines + 1] = { e.faction .. " only.", 0.7, 0.7, 0.7 }
-	end
+	-- Its lines are made as it is hovered and never kept: a craft's materials at the prices of now.
+	local onHover = {
+		__index = function(_, k)
+			if k ~= "lines" then
+				return nil
+			end
+			local lines = ns.CatalogTips(key, e.key or e.id)
+			if e.faction then
+				lines[#lines + 1] = { e.faction .. " only.", 0.7, 0.7, 0.7 }
+			end
+			return lines
+		end,
+	}
 	if e.spell then
 		-- An enchant (Crafting): the spell, what it does after its name, no wishlist or "you have this".
 		local what = ns.CatalogSub(key, e.key)
-		return {
+		return setmetatable({
 			icon = ns.SpellIconFile(e.id),
 			text = ns.SpellName(e.id),
 			sub = sub or what,
 			right = "|cffffd100" .. (e.col or "") .. "|r",
 			spell = e.id,
 			what = sub and what or nil, -- in search results the column says where: the tooltip says what
-			lines = lines,
 			closed = closed or e.closed,
 			onEnter = SpellTip,
 			onClick = ItemClick,
-		}
+		}, onHover)
 	end
 	local owned = ns.Owned(e.id)
-	return {
+	return setmetatable({
 		icon = ns.ItemIconFile(e.id),
 		text = ns.Colored(e.id),
 		sub = sub or ns.Slot(e.id),
 		right = ns.Marks(e.id, owned) .. "|cffffd100" .. (e.col or "") .. "|r",
 		item = e.id,
-		lines = lines,
 		owned = owned,
 		closed = closed or e.closed,
 		onEnter = ItemTip,
 		onClick = ItemClick,
-	}
+	}, onHover)
 end
 
 local function TipOf(name, tip, extra, closed)

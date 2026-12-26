@@ -431,6 +431,15 @@ function ns.Item(id)
 	return name, tonumber(s:sub(1, 1)) or 1
 end
 
+-- A crafting material's name, given the data's: that on an English client, else the game's once it has the item.
+function ns.MatName(id, name)
+	name = name ~= "" and name or nil
+	if name and EnglishClient() then
+		return name
+	end
+	return ClientItem(id) or name or ("Item " .. tostring(id))
+end
+
 -- What a search matches an item by: its name in lower case, and in another language the data's English name too (nil
 -- in English). Kept once it cannot change: the data's name on an English client, the game's own on any other.
 local lows, plains, lowsFor = {}, {}, nil

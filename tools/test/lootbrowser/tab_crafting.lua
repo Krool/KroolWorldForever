@@ -2,7 +2,7 @@
 -- The data is generated (tools/lootbrowser-data/gen-crafting.js); these check its contract and the sentinels
 -- verified in Forever's tables when it was written.
 do
-	local check, ns = LB.check, LB.ns
+	local check, ns, root, plain = LB.check, LB.ns, LB.root, LB.plain
 	local d = ns.TabData.crafting
 
 	check("crafting: the data file loaded", type(d), "table")
@@ -235,6 +235,94 @@ do
 	check("crafting: ...and the potions of the same name beside it", #both_ == potions + 1 and potions >= 6, true)
 	local l2 = ns.CatalogFind("crafting", { "plate", "hands" }, 10)
 	check("crafting: search finds the Plate Hands list", #l2 >= 1, true)
+
+	-- What a craft uses and costs (owner, 2026-12-26: "i wish i could see mat cost when hovering enchant in loot browser").
+	do
+		local unnamed, crafts, sold = 0, 0, 0
+		for _, tip in pairs(d.tips) do
+			for spec in tip:gmatch("@([%d:,]+)") do
+				crafts = crafts + 1
+				for id in spec:gmatch("(%d+):%d+") do
+					if not (d.mats[tonumber(id)] or ""):match("^[^;]+") then
+						unnamed = unnamed + 1
+					end
+				end
+			end
+		end
+		for _, m in pairs(d.mats) do
+			sold = sold + (m:match(";[%d%.]+$") and 1 or 0)
+		end
+		check("crafting: every craft names its materials", crafts > 2000 and unnamed, 0)
+		check("crafting: a vendor's price only for some materials", sold > 40 and sold < 100, true)
+		check("crafting: ...for one, where vendors sell five at a time", d.mats[3371], "Empty Vial;4")
+		check("crafting: ...from the vendors Forever added too", d.mats[247786], "Mote of Magic;10")
+		check("crafting: ...not for a limited supply", d.mats[10940], "Strange Dust")
+		check("crafting: ...nor one vendor's 50 gold a Black Lotus", d.mats[13468], "Black Lotus")
+
+		local oldAuctionator, oldLocale, oldName = Auctionator, GetLocale, C_Item.GetItemNameByID
+		local prices, ages = {}, {}
+		local function auctions(on)
+			Auctionator = on and { API = { v1 = {
+				GetAuctionPriceByItemID = function(_, id)
+					return prices[id]
+				end,
+				GetAuctionAgeByItemID = function(_, id)
+					return ages[id]
+				end,
+			} } } or nil
+			ns.ForgetPrices()
+		end
+		-- The lines from "Uses" on, plain.
+		local function Cost(id)
+			local out, on = {}, false
+			for _, l in ipairs(ns.CatalogTips("crafting", id)) do
+				on = on or l:find("^Uses ") ~= nil
+				if on then
+					out[#out + 1] = plain(l)
+				end
+			end
+			return table.concat(out, " / ")
+		end
+		auctions(false)
+		check("cost: without Auctionator, only what it uses", Cost("s13380"), "Uses 3 Strange Dust, 1 Lesser Astral Essence")
+		check("cost: ...a craft vendors sell everything for still has one", Cost("s7418"), "Uses 1 Mote of Magic (10c, vendor) / Materials cost 10c")
+		check("cost: ...a thread's price alone is not the craft's", Cost(2300), "Uses 8 Light Leather, 4 Coarse Thread")
+		auctions(true)
+		check("cost: no price for any of them says so", Cost("s13380"), "Uses 3 Strange Dust, 1 Lesser Astral Essence / No auction price for its materials yet.")
+		prices[10940], ages[10940] = 800, 0
+		auctions(true)
+		check("cost: a material without a price is marked, the total a floor", Cost("s13380"),
+			"Uses 3 Strange Dust (24s 0c), 1 Lesser Astral Essence (no price) / Materials cost at least 24s 0c")
+		prices[10998], ages[10998] = 850, 5
+		auctions(true)
+		check("cost: every material and the total, with the oldest price's age", Cost("s13380"),
+			"Uses 3 Strange Dust (24s 0c), 1 Lesser Astral Essence (8s 50c) / Materials cost 32s 50c (oldest price seen 5 days ago)")
+		ages[10998] = 3
+		auctions(true)
+		check("cost: ...said only once it is old", Cost("s13380"):match("Materials.*"), "Materials cost 32s 50c")
+		prices[2318], prices[2320] = 100, 500
+		auctions(true)
+		check("cost: a vendor's price where the auction house asks more, for one craft", Cost(2300),
+			"Uses 8 Light Leather (8s 0c), 4 Coarse Thread (40c, vendor) / Materials cost 8s 40c a craft")
+		prices[2320], ages[2320] = 5, 0
+		auctions(true)
+		check("cost: ...the auction house's where it asks less", Cost(2300),
+			"Uses 8 Light Leather (8s 0c), 4 Coarse Thread (20c) / Materials cost 8s 20c a craft")
+		ages[2320] = 30
+		auctions(true)
+		check("cost: ...but not an old one", Cost(2300), "Uses 8 Light Leather (8s 0c), 4 Coarse Thread (40c, vendor) / Materials cost 8s 40c a craft")
+		C_Item.GetItemNameByID = function(id)
+			return id == 10940 and "Seltsamer Staub" or nil
+		end
+		check("cost: an English client's names come from the data, without asking the game", Cost("s13380"):match("^Uses 3 ([%a ]+)"), "Strange Dust ")
+		function GetLocale()
+			return "deDE"
+		end
+		check("cost: another language gets the game's names, the data's until they come", Cost("s13380"):match("^[^/]*"),
+			"Uses 3 Seltsamer Staub (24s 0c), 1 Lesser Astral Essence (8s 50c) ")
+		GetLocale, C_Item.GetItemNameByID, Auctionator = oldLocale, oldName, oldAuctionator
+		ns.ForgetPrices()
+	end
 
 	-- Off: the feature's own switch silences the window (the suite's other checks cover it); the data stays read only.
 	check("crafting: the tab keeps no saved data of its own", ns.db and ns.db.crafting, nil)

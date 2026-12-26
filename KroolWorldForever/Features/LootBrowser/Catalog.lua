@@ -21,7 +21,9 @@
 --       } },
 --     },
 --     items = { [id] = "<quality digit><name>" }, -- names for items the client has not loaded yet
---     tips = { [id] = "line\nline" },  -- extra tooltip lines for an item (what it costs, who sells it, ...)
+--     tips = { [id] = "line\nline" },  -- extra tooltip lines for an item (what it costs, who sells it, ...); a line
+--                                      -- "@item:count,..." is what a craft uses: ns.MatLines writes it out
+--     mats = { [item] = "name;copper" }, -- those materials: the name, and what a vendor with an endless supply asks
 --     subs = { [id] = "short text" },  -- optional: the dim text after an entry's name (what an enchant does)
 --   }
 -- An item is "id:col[:flags]": col is the right column's short text (no "," or ":", may be empty); flags
@@ -207,10 +209,65 @@ function ns.TipLines(s)
 	return out
 end
 
--- A catalog's extra tooltip lines for an entry (its key: an item id, or "s<spell>"): { "line", ... }.
+-- What a craft uses and what that costs now (0.71.0, owner: "i wish i could see mat cost when hovering enchant in loot
+-- browser"), from a tip's "@item:count,..." line: { "Uses 3 Strange Dust (24s 0c), ...", "Materials cost ..." }. Each
+-- material at the cheaper of its vendor and Auctionator prices, as in Skill-Up Odds: an old auction price never beats a
+-- vendor's. No costs without a price for any; without Auctionator, only for a craft vendors sell everything for. craft:
+-- the recipe makes items, maybe several at once, so the total says it is for one craft.
+function ns.MatLines(d, spec, craft)
+	local mats = type(d.mats) == "table" and d.mats or {}
+	local list, sum, missing, oldest = {}, 0, false, nil
+	for id, n in spec:gmatch("(%d+):(%d+)") do
+		id, n = tonumber(id), tonumber(n)
+		local name, vendor = tostring(mats[id] or ""):match("^([^;]*);?(.*)$")
+		vendor = tonumber(vendor)
+		local each = ns.Price(id)
+		local age = each and root.AuctionAge(id)
+		local sold = vendor ~= nil and (not each or vendor <= each or root.AuctionStale(age))
+		if sold then
+			each = vendor
+		elseif root.AuctionStale(age) and (not oldest or age > oldest) then
+			oldest = age
+		end
+		if each then
+			sum = sum + each * n
+		else
+			missing = true
+		end
+		list[#list + 1] = { text = n .. " " .. ns.MatName(id, name), cost = each and each * n, sold = sold }
+	end
+	local auctions = root.HasAuctionator()
+	local costs = sum > 0 and (auctions or not missing)
+	local parts = {}
+	for i, m in ipairs(list) do
+		local cost = m.cost and root.Money(m.cost) .. (m.sold and ", vendor" or "") or "no price"
+		parts[i] = m.text .. (costs and " (" .. cost .. ")" or "")
+	end
+	local out = { "Uses " .. table.concat(parts, ", ") }
+	if costs then
+		out[2] = "|cffffffffMaterials cost " .. (missing and "at least " or "") .. "|r" .. root.Money(sum) .. (craft and "|cffffffff a craft|r" or "")
+			.. (oldest and "|cffb3b3b3 (oldest price " .. root.SeenText(oldest) .. ")|r" or "")
+	elseif auctions and #list > 0 then
+		out[2] = "|cffb3b3b3No auction price for its materials yet.|r"
+	end
+	return out
+end
+
+-- A catalog's extra tooltip lines for an entry (its key: an item id, or "s<spell>"): { "line", ... }. Made on hover:
+-- a craft's materials are priced as it is asked.
 function ns.CatalogTips(key, id)
 	local d = ns.TabData[key]
-	return ns.TipLines(d and type(d.tips) == "table" and d.tips[id] or nil)
+	local out = {}
+	for _, line in ipairs(ns.TipLines(d and type(d.tips) == "table" and d.tips[id] or nil)) do
+		if line:sub(1, 1) == "@" then
+			for _, l in ipairs(ns.MatLines(d, line, type(id) == "number")) do
+				out[#out + 1] = l
+			end
+		else
+			out[#out + 1] = line
+		end
+	end
+	return out
 end
 
 -- A catalog's short text after an entry's name (what an enchant does), or nil.

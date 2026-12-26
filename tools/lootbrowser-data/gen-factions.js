@@ -400,12 +400,12 @@ function readFdb(P) {
   for (const m of facts(npcText, "npcs").matchAll(/\[(\d+)\]=\{"((?:[^"\\]|\\.)*)","((?:[^"\\]|\\.)*)",(\d+),[\d.]+,[\d.]+,"([AH]?)",(\d)\}/g)) {
     npcs.set(+m[1], { name: m[2].replace(/\\(.)/g, "$1"), title: m[3].replace(/\\(.)/g, "$1"), map: +m[4], side: m[5].toLowerCase(), seen: +m[6] });
   }
-  const sold = new Map(); // item -> [{ npc, price, stack }]
+  const sold = new Map(); // item -> [{ npc, price, stack, stock }]: stock 0 is an endless supply
   for (const m of facts(npcText, "sold").matchAll(/\[(\d+)\]=\{([\d,]*)\}/g)) {
     const a = m[2].split(",").map(Number);
     if (a.length % 4) throw new Error("ForeverDB ns.sold row not in fours: " + m[1]);
     const list = [];
-    for (let i = 0; i < a.length; i += 4) list.push({ npc: a[i], price: a[i + 1], stack: a[i + 2] || 1 });
+    for (let i = 0; i < a.length; i += 4) list.push({ npc: a[i], price: a[i + 1], stack: a[i + 2] || 1, stock: a[i + 3] });
     sold.set(+m[1], list);
   }
   if (!npcs.size || !sold.size || !rep.size) throw new Error("ForeverDB: Items.lua or NPCs.lua has a shape this reader does not know");

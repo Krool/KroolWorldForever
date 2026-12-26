@@ -1444,8 +1444,35 @@ do
 	TooltipLog = {}
 	blastRow.scripts.OnEnter(blastRow)
 	check("...its tooltip is the spell's", TooltipLog[1], "spell:1219580")
-	check("...then how it is learned and what it uses", tipAt("Uses 6 Purple Lotus, 1 Blood of Heroes, 24 Illusion Dust") ~= nil and tipAt("Learned from its Formula") ~= nil, true)
+	check("...then how it is learned and what it uses", tipAt("Uses 6 Purple Lotus, 1 Blood of Heroes, 24 Illusion Dust, 3 Nexus Crystal") ~= nil and tipAt("Learned from its Formula") ~= nil, true)
 	check("...with the link click and no wishlist line", tipAt("Shift-click to link") ~= nil and tipAt("Alt-click to add it to your wishlist") == nil, true)
+	-- What its materials cost (owner, 2026-12-26), at the prices of the hover: the row is not drawn again between these.
+	local function tipHas(s)
+		for _, l in ipairs(GameTooltip.left) do
+			if plain(l):find(s, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	check("...and no cost without Auctionator", tipHas("Materials cost"), false)
+	local oldAuctionator = Auctionator
+	local matPrices = { [8831] = 100, [12938] = 20000, [16204] = 50, [20725] = 10000 }
+	Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id)
+		return matPrices[id]
+	end } } }
+	ns.ForgetPrices()
+	GameTooltip:Reset()
+	blastRow.scripts.OnEnter(blastRow)
+	check("hovering an enchant says what each material costs", tipHas("Uses 6 Purple Lotus (6s 0c), 1 Blood of Heroes (2g 0s 0c), 24 Illusion Dust (12s 0c), 3 Nexus Crystal (3g 0s 0c)"), true)
+	check("...and all of them together", tipHas("Materials cost 5g 18s 0c"), true)
+	matPrices[8831] = 200
+	ns.ForgetPrices() -- what a scan does
+	GameTooltip:Reset()
+	blastRow.scripts.OnEnter(blastRow)
+	check("...at the new prices after a scan", tipHas("Materials cost 5g 24s 0c"), true)
+	Auctionator = oldAuctionator
+	ns.ForgetPrices()
 	local oldShift, oldAlt = IsShiftKeyDown, IsAltKeyDown
 	ModifiedClicks = {}
 	IsShiftKeyDown = function()

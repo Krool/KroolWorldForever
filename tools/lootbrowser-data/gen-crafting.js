@@ -116,6 +116,7 @@ for (const sp of new Set(specOf.values())) if (!specs.has(sp)) throw new Error("
 const items = C.loadItems(build);
 const jAbility = C.col(items.sparseHead, "RequiredAbility"), jRank = C.col(items.sparseHead, "RequiredSkillRank");
 const jMinFaction = C.col(items.sparseHead, "MinFactionID"), jMinRep = C.col(items.sparseHead, "MinReputation");
+const jBuy = C.col(items.sparseHead, "BuyPrice"), jPer = C.col(items.sparseHead, "VendorStackCount");
 const itemTab = C.csv(build, "Item");
 const jInv = C.col(itemTab.head, "InventoryType"), jId = C.col(itemTab.head, "ID");
 for (const r of itemTab.rows) {
@@ -743,16 +744,35 @@ function recipeLines(rec, withProf) {
   if (f && f.fo && !["Anvil", "Forge", "Cooking Fire"].includes(f.fo)) L.push("Station: " + f.fo); // the everyday ones go unsaid
   if (f && f.fewest && f.most && f.fewest !== f.most) L.push(`Makes ${f.fewest} to ${f.most}.`);
   else if (f && f.count > 1) L.push(`Makes ${Number.isInteger(f.count) ? f.count : f.count.toFixed(1)}.`);
-  // Reagents.
+  // Reagents: "@item:count,...", which the window writes out with what each costs now (Catalog.lua, ns.MatLines).
   const rg = reagentsOf.get(rec.spell) || [];
   if (rg.length) {
-    const parts = rg.map(([i, n]) => `${n} ${iname(i) || "item " + i}`);
-    for (let i = 0; i < parts.length; i += 3) L.push((i === 0 ? "Uses " : "") + parts.slice(i, i + 3).join(", "));
+    for (const [i] of rg) materials.add(i);
+    L.push("@" + rg.map(([i, n]) => i + ":" + n).join(","));
   }
   return { lines: L, ways };
 }
 
+// What a vendor asks for one of a material, in copper (0 when none sells it freely): Forever's own price (ItemSparse
+// BuyPrice, for VendorStackCount of them) where a vendor has an endless supply: one classic-db puts out in the open
+// world, or two that ForeverDB's players saw in Forever at that very price (Mote of Magic). One vendor with a few in
+// stock (Strange Dust) does not set what a craft costs, nor one that asks more (the Black Market's Black Lotus).
+const fdbShops = G.readFdb({ SRC });
+function vendorPrice(id) {
+  const r = sparseOf(id);
+  if (!r || !(num(r[jBuy]) > 0)) return 0;
+  const each = num(r[jBuy]) / Math.max(1, num(r[jPer]));
+  const classic = sellers.get(id) || [];
+  if (!classic.some((s) => !s.limited && spawnMaps.has(s.npc) && !closedCreature(s.npc))) {
+    // ForeverDB writes 0 for a limited supply that was sold out too: any count seen, or classic's word, says limited.
+    const shops = (fdbShops.sold.get(id) || []).filter((s) => (fdbShops.npcs.get(s.npc) || {}).seen);
+    if (classic.length || shops.length < 2 || shops.some((s) => s.stock !== 0 || s.price / s.stack !== each)) return 0;
+  }
+  return Math.round(each * 100) / 100;
+}
+
 // ---------------------------------------------------------------- assemble the groups
+const materials = new Set(); // every item a listed recipe uses (recipeLines adds them)
 const itemNames = new Map(); // id (or "s<spell>") -> "<q><name>"
 const tips = new Map();
 const subs = new Map(); // "s<spell>" -> what the enchant does
@@ -847,7 +867,7 @@ for (const p of PROFS) {
     if (c.cat.sec !== sec) { sec = c.cat.sec; lists.push({ head: sec }); }
     const seen = new Set();
     const segs = c.recs.filter((r) => !seen.has(r.key) && seen.add(r.key)).map(itemSeg);
-    lists.push({ name: c.cat.name, ...listOut(segs), tip: c.cat.sec === "Enchants" ? "Hover an enchant for what it does, how it is learned and what it uses." : "" });
+    lists.push({ name: c.cat.name, ...listOut(segs), tip: c.cat.sec === "Enchants" ? "Hover an enchant for what it does, how it is learned and what its materials cost." : "" });
     counts.lists++;
     counts.items += segs.length;
   }
@@ -906,15 +926,16 @@ out += "-- Recipe sellers, drops and trainers: cmangos classic-db Full_DB/Classi
 out += "-- The recipes and items Forever added: AllTheThings' Forever database (MIT License, Copyright (c) 2026 AllTheThings WoW Addon; the full notice is in Data.lua's header).\n";
 out += "-- Shape: groups are professions, their lists categories (enchants by slot, armor by type and slot, weapons by kind, consumables...), items \"id:skill[*][:flags]\"\n";
 out += "-- sorted by the skill the recipe is learned at (~ an estimate; * needs a specialization; ? the skill is not recorded; flags a/h one side only,\n";
-out += "-- x only from content Forever has not opened). An enchant is \"s<recipe spell>\": it makes no item. tips[id] says how it is learned and what it uses;\n";
-out += "-- subs[id] what an enchant does, from its spell's description.\n\n";
+out += "-- x only from content Forever has not opened). An enchant is \"s<recipe spell>\": it makes no item. tips[id] says how it is learned and, in a line\n";
+out += "-- \"@item:count,...\", what it uses; mats[item] is a material's \"name\" or \"name;copper\", what a vendor with an endless supply asks for one\n";
+out += "-- (Forever's ItemSparse price; classic-db's vendors, and ForeverDB's); subs[id] what an enchant does, from its spell's description.\n\n";
 out += "local _, root = ...\nlocal ns = root.Feature(\"lootbrowser\")\n\nns.TabData = ns.TabData or {}\n\n";
 out += "ns.TabData.crafting = {\n";
 out += `\tbuild = ${lua(build)},\n`;
 out += `\tlabel = "Crafting",\n\ttitle = "Professions",\n\tcol = "Skill",\n`;
 out += `\tcolTip = ${lua("The profession skill the recipe is learned at, then what it makes. ~ means an estimate, * a specialization is needed.")},\n`;
 out += `\tsearch = "Search professions, items and enchants",\n`;
-out += `\tnote = ${lua("Hover an item or enchant for how its recipe is learned and what it uses.")},\n`;
+out += `\tnote = ${lua("Hover an item or enchant for how its recipe is learned and what its materials cost.")},\n`;
 out += "\tcredits = {\n" + credits.map((c) => "\t\t" + lua(c) + ",\n").join("") + "\t},\n";
 out += "\tgroups = {\n";
 for (const g of groups) {
@@ -935,6 +956,15 @@ out += "\t},\n\ttips = {\n";
 for (const [id, t] of [...tips].sort(byKey)) out += `\t\t[${keyLua(id)}]=${lua(t)},\n`;
 out += "\t},\n\tsubs = {\n";
 for (const [id, t] of [...subs].sort(byKey)) out += `\t\t[${keyLua(id)}]=${lua(t)},\n`;
+out += "\t},\n\tmats = {\n";
+let vendorMats = 0;
+for (const id of [...materials].sort((a, b) => a - b)) {
+  const v = vendorPrice(id);
+  if (v) vendorMats++;
+  const n = iname(id) || "Item " + id;
+  if (/;/.test(n)) throw new Error("a material's name has a semicolon: " + n);
+  out += `\t\t[${id}]=${lua(n + (v ? ";" + v : ""))},\n`;
+}
 out += "\t},\n}\n";
 if (/[^\x09\x0a\x20-\x7e]/.test(out)) {
   const bad = out.match(/[^\x09\x0a\x20-\x7e]+/g).slice(0, 5);
@@ -943,6 +973,7 @@ if (/[^\x09\x0a\x20-\x7e]/.test(out)) {
 fs.writeFileSync(OUT, out);
 
 console.log(`TabCrafting.lua: ${(out.length / 1024).toFixed(0)} KB, ${counts.groups} professions, ${counts.lists} lists (${counts.closedLists} closed), ${counts.items} list entries, ${itemNames.size} distinct items (${multi.items} made by 2+ recipes)`);
+console.log(`  materials: ${materials.size}, ${vendorMats} with a vendor's price`);
 console.log("recipes kept " + stats.recipes + "; skipped with no created item " + stats.noResult + " (" + JSON.stringify(noResultBy) + "), with an unnamed item " + stats.unnamed);
 console.log(`  enchants listed: ${stats.enchants} (${subs.size} with what they do); made item the server sends (class sets): ${stats.fromServer.length} (${stats.fromServer.join("; ")})`);
 console.log(`  made item taken from ForeverDB: ${stats.fromFdbResult}; its item not in Forever's ItemSparse: ${JSON.stringify(stats.notInClient)}`);

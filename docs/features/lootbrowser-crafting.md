@@ -46,7 +46,19 @@ The tab shows when `KroolWorldForever/Features/LootBrowser/TabCrafting.lua` load
   the fee; known from the start; learned from its Plans/Pattern/Recipe/Schematic, with the standing it needs, who
   sells it and "(limited supply)" when every seller has few; Merchant's Favor and how many Forever vendors players
   saw; what drops it; the lockbox or container it is found in; fished up; the quest); "Station:" for a station other
-  than an anvil, forge or cooking fire; "Makes 5." when a craft makes more than one; then "Uses" and the reagents.
+  than an anvil, forge or cooking fire; "Makes 5." when a craft makes more than one; then "Uses", the reagents and what they cost.
+- **What the materials cost** (0.71.0; owner, 2026-12-26: "i wish i could see mat cost when hovering enchant in loot
+  browser"), on every craft, not only enchants: "Uses 3 Strange Dust (24s 0c), 1 Lesser Astral Essence (8s 50c)", then
+  "Materials cost 32s 50c" ("a craft" after it when the recipe makes items).
+  - The tip's line is "@item:count,..." and `mats` has each material's name and vendor price; `ns.MatLines` (Catalog.lua)
+    writes it out as the row is hovered, so a scan's new prices need no redraw.
+  - Each material counts at the cheaper of its auction price (`ns.Price`) and its vendor price, except that an auction
+    price more than 3 days old never beats a vendor's (Skill-Up Odds' rule). It takes the listing as it is: Skill-Up's
+    checks for bait and for too few listed are for a grind of many crafts.
+  - No price for one: "(no price)", and the total is "at least". For none: "No auction price for its materials yet."
+    Without Auctionator only a craft vendors sell everything for has a cost (29 crafts, mostly poisons).
+  - The rod an enchant needs is a tool, not used up, so it is not counted.
+  - Checked against the owner's scans (2026-12-26): 166 of 170 enchants and 1,921 of 2,006 other crafts priced in full.
 
 ## Where each piece comes from
 
@@ -59,6 +71,7 @@ The tab shows when `KroolWorldForever/Features/LootBrowser/TabCrafting.lua` load
 | Recipe item, drops (names), quests, trainer fee and trainers per side (`tn`), Merchant's Favor (`fav`), Forever vendors seen (`vf`), recipe item not in the client (`mi`), station (`fo`), yield, what Forever changed, "new in Forever" | ForeverDB.net's `Data/Recipes.lua` (GPL-3.0 with an attribution term; its credit line is copied into the file header). ForeverDB's recipe item wins over Reagent Uses' list, which keeps retired copies. |
 | Standing a recipe item needs | Forever's ItemSparse (`MinFactionID`, `MinReputation`), then classic-db `item_template`. Names: gen-factions.js `FACTION_IDS` plus the city factions. |
 | Who sells a recipe item, how many, which side | cmangos classic-db (`npc_vendor`, `npc_vendor_template` with `maxcount`; the seller's FactionTemplate `EnemyGroup` in Forever's table gives its side) |
+| What a vendor asks for a material (62 of 530) | Forever's ItemSparse `BuyPrice` over `VendorStackCount`, where a vendor has an endless supply: a classic-db vendor in the open world (59), or, for an item classic-db has no seller of, two or more vendors ForeverDB's players saw, all at that price and never with a count (Mote of Magic, Simple Flour, Thick Logs). ForeverDB's `ns.sold` has all 62 at the same price. A limited supply (Strange Dust) and a lone vendor asking more (Mister Graphed's Black Lotus, 50 gold) are left out. |
 | Drops, containers, fishing; trainers | classic-db loot tables (reference tables followed), `creature` spawns for closed maps, `npc_trainer` and `npc_trainer_template` |
 | One side only | Forever's SkillLineAbility `RaceMasks`; else the sides of every way to learn it (sellers, ForeverDB's trainers per side, the quests' `RequiredRaces` in classic-db) |
 | Added in Forever | ForeverDB's flag when it has the recipe; else AllTheThings' `crafted items/01 - Forever Release.lua` (items) or `ADDED_1_60_1` recipes in `professions/*.lua`, or a recipe spell classic-db does not have. "Moved from" when ForeverDB names Classic's profession (`wp`) or Classic Era's SkillLineAbility had another profession make the item. |
@@ -87,7 +100,7 @@ footer tooltip. Nothing is downloaded: the generator throws when a cached file i
   Forever, 12 moved from another profession.
 - 143 tips still name no way to learn the recipe (584 before this pass): the recipe item has no seller, drop or quest
   in any local source (the Lunar Festival rockets, Stormcloth, Icebane and Obsidian plans).
-- File size about 440 KB. Item strings `id:skill[*][:flags]`, not tables.
+- File size 436 KB at 71542 (501 KB before the reagents became ids, 0.71.0). Item strings `id:skill[*][:flags]`, not tables.
 
 ## Limits and decisions
 

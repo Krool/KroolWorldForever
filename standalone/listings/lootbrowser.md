@@ -22,7 +22,7 @@ What every dungeon and raid boss in WoW Forever drops, with chances measured in 
 - Hover a boss or rare for what it is immune to: stun, fear, taunt, bleed, poison, a school and more, each with the icon of a spell it stops. Every one is listed, since a group fights it. From Classic's creature data, so Forever may differ.
 - Hover an item for its tooltip. Shift-click links it in chat, Ctrl-click tries it on. A check mark shows an item you already have.
 - More tabs under the window:
-  - **Crafting:** what each profession makes, every enchant by the slot it goes on with what it does, and how each recipe is learned and what it uses.
+  - **Crafting:** what each profession makes, every enchant by the slot it goes on with what it does, how each recipe is learned, and what its materials cost: Auctionator's prices, or the vendor's where that is cheaper.
   - **Factions:** what each reputation's vendors sell, by standing.
   - **PvP:** battleground reputation gear, gear bought with Marks of Honor, and rank gear.
   - **Sets:** every item set, its bonuses, and where each piece comes from, with Forever's Tier 0.5 spec pieces and the quests that give them.
