@@ -28,7 +28,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { load, SOURCE_NAME } = require("../killvalue-data/classicdb");
+const { load, SOURCE_NAME, CREDIT } = require("../killvalue-data/checked");
 const S = require("./sources");
 const IMM = require("../killvalue-data/immunities");
 const C = require("./common");
@@ -69,7 +69,7 @@ const lfg = new Map(); // LFGDungeons ID -> Name_lang
 }
 
 // ---------------------------------------------------------------- classic-db
-const { columns, rows } = load();
+const { columns, rows, raw } = load();
 C.fillFromClassic(items, columns, rows);
 // Quest names, for the items that start a quest or drop only for one (classic-db's quest_template).
 const questTitle = new Map(); // quest -> title
@@ -361,6 +361,7 @@ const classicItem = new Set();
 // A pool is an instance's own when most of the creatures that use it spawn in that one map (a world pool's
 // users are mostly outside, a dungeon's own pool has the odd user that also spawns outside). A pool named
 // "<instance> - Zone Drop" belongs to that instance by name and is listed as its Zone Drops, not under any creature.
+// Counted over classic-db as it is, not as checked.js leaves it: taking a pool off a creature must not move the pool.
 const refHome = new Map(); // ref -> map id, or 0 when no instance owns it
 const refZone = new Set(); // refs that are an instance's Zone Drops
 const instanceMaps = new Set(instances.map((i) => i.map));
@@ -378,7 +379,14 @@ const instanceMaps = new Set(instances.map((i) => i.map));
       }
     }
   };
-  for (const [id, t] of tpl) if (t.loot && creatureLoot.has(t.loot)) note(id, creatureLoot.get(t.loot), new Set());
+  const pools = new Map(); // creature loot template -> the pools it rolls on
+  const ci = columns("creature_loot_template");
+  for (const r of raw.rows("creature_loot_template")) {
+    if (+r[ci.mincountorref] >= 0) continue;
+    if (!pools.has(+r[ci.entry])) pools.set(+r[ci.entry], []);
+    pools.get(+r[ci.entry]).push({ minOrRef: +r[ci.mincountorref] });
+  }
+  for (const [id, t] of tpl) if (t.loot && pools.has(t.loot)) note(id, pools.get(t.loot), new Set());
   for (const [ref, set] of users) {
     const count = new Map();
     let total = 0;
@@ -1062,6 +1070,7 @@ L.push("--   here under GPL-3.0, a license CC BY-SA 4.0 names as compatible.");
 L.push("-- Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).");
 L.push("--   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added; which items it ever saw).");
 L.push(`-- Bosses, rares, trash and chances: ${SOURCE_NAME}, GPL-3.0, credited to the cmangos project.`);
+L.push(...CREDIT);
 L.push(`-- What bosses and rares are immune to, and the patch an item first appeared in: the ${immune.sourceName},`);
 L.push("--   GPL-2.0-or-later, credited to the VMaNGOS project.");
 L.push("--   Changed: bosses of Forever's launch raids have no damage, Bleed or Poison immunity, and Onyxia none to Taunt");

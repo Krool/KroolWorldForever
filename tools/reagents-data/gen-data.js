@@ -19,7 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
-const classicdb = require("../killvalue-data/classicdb.js"); // its sqlcache/ is shared with the Kill Value generators
+const classicdb = require("../killvalue-data/checked.js"); // its sqlcache/ is shared with the Kill Value generators
 
 const build = process.argv[2];
 if (!/^\d+\.\d+\.\d+\.\d+$/.test(build || "")) {

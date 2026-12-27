@@ -83,8 +83,12 @@ function parse(SQL) {
     }
   }
 
-  // entry -> [{item, chance, group, minOrRef, max}] for a *_loot_template table.
-  function loadLoot(table) {
+  return { columns, rows, loadLoot: lootReader(columns, rows) };
+}
+
+// entry -> [{item, chance, group, minOrRef, max}] for a *_loot_template table. (checked.js reads a filtered table through it too.)
+function lootReader(columns, rows) {
+  return function loadLoot(table) {
     const idx = columns(table);
     const tpl = new Map();
     for (const r of rows(table)) {
@@ -97,9 +101,7 @@ function parse(SQL) {
       tpl.get(e).push(row);
     }
     return tpl;
-  }
-
-  return { columns, rows, loadLoot };
+  };
 }
 
-module.exports = { load, parse, SOURCE_NAME };
+module.exports = { load, parse, lootReader, SOURCE_NAME };

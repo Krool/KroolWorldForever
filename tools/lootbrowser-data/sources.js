@@ -156,6 +156,24 @@ function readEgLoot(dir) {
   return { mobs, items: all };
 }
 
+// EG Link's windows on objects (herbs, veins, crates, chests), over every build: Map(object -> { n: opens, items: Map(item ->
+// opens that gave it) }). A vein's every mine is an open.
+function readEgObjects(dir) {
+  const out = new Map();
+  for (const f of fs.readdirSync(dir).filter((x) => /^loot-[\d.]+\.json$/.test(x))) {
+    for (const [k, v] of Object.entries(JSON.parse(read(dir, f)).sources || {})) {
+      const m = k.match(/^object:(\d+)(\||$)/);
+      if (!m) continue;
+      if (!out.has(+m[1])) out.set(+m[1], { n: 0, items: new Map() });
+      const o = out.get(+m[1]);
+      o.n += v.windows || 0;
+      for (const [i, x] of Object.entries(v.items || {})) o.items.set(+i, (o.items.get(+i) || 0) + (x.drops || 0));
+    }
+  }
+  if (out.size < 200) throw new Error("EG Link loot: only " + out.size + " objects read");
+  return out;
+}
+
 // One creature's drops seen in Forever, ForeverDB's rows (src f) and Drop Tables' counts together: per item one source, never
 // their sum (a player who runs both addons is in both). ForeverDB's, unless it has under MIN_KILLS kills and Drop Tables more,
 // or Drop Tables has DT_MORE times as many. mobs: the Drop Tables records of
@@ -450,6 +468,31 @@ function readAttZones(dir) {
   return { zones, names };
 }
 
+// What ATT says each gathering node gives in Forever: Map(object -> Set(item)), from the gather(...) list on an o() node of
+// the profession files (herbs, veins, fishing pools) and Zul'Gurub's (Hakkari veins).
+function readAttGather(dir) {
+  const files = fs.readdirSync(path.join(dir, "professions")).filter((f) => f.endsWith(".lua")).map((f) => ["professions", f]);
+  files.push(["dungeons & raids", "zul'gurub.lua"]);
+  const out = new Map();
+  const walk = (v) => {
+    if (!v || typeof v !== "object") return;
+    for (const x of v.arr || []) walk(x);
+    if (v.map) for (const x of Object.values(v.map)) walk(x);
+    if (!v.fn) return;
+    if (v.fn === "o" && typeof v.args[0] === "number") {
+      const t = [...v.args].reverse().find((a) => a && a.map), sym = t && t.map.sym;
+      if (sym && sym.fn === "gather") {
+        if (!out.has(v.args[0])) out.set(v.args[0], new Set());
+        for (const i of sym.args) if (typeof i === "number") out.get(v.args[0]).add(i);
+      }
+    }
+    for (const a of v.args) walk(a);
+  };
+  for (const f of files) for (const x of parse(read(dir, ...f))) walk(x);
+  if (out.size < 80) throw new Error("ATT: only " + out.size + " gathering nodes read");
+  return out;
+}
+
 // What Forever added outside the zone files (0.61.0; owner, 2026-12-20: "Do it all" after the sweep of what Loot Browser
 // missed): ATT's dungeon, expansion feature, holiday, PvP, secrets and character folders. -> { items, names }:
 //   items: [{ id, added (stamped TIMELINE.ADDED_1_60_1 on the item or a node above it: a battleground or a vendor Forever
@@ -628,4 +671,4 @@ function attPlaced(att) {
 // more is a world drop, not a boss drop (the Scroll of Imbue drops, Forever's Plans and Patterns).
 const SEEN_WIDE = 3;
 
-module.exports = { readForeverDB, readForeverSeen, readDropTables, readEgLoot, joinRows, couldBeSure, MIN_KILLS, DT_KEEP, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, readAttForever, seenInstances, attPlaced, SEEN_WIDE, FOREVER_NEW };
+module.exports = { readForeverDB, readForeverSeen, readDropTables, readEgLoot, readEgObjects, joinRows, couldBeSure, MIN_KILLS, DT_KEEP, readHelper, levelsOf, readRaids, readEncounters, readAtt, readAttWorld, readAttAllOver, readAttZones, readAttGather, readAttForever, seenInstances, attPlaced, SEEN_WIDE, FOREVER_NEW };

@@ -2125,6 +2125,25 @@ do
 	end
 	check("every real node parses and computes", okNodes, true)
 
+	-- Classic drops nothing else backs are gone (tools/killvalue-data/checked.js). Owner, 2026-12-27: "small thor shows
+	-- an arcane crystal chance is that right", then "if its not there dont show it".
+	local function nodeHas(name, item)
+		return ("," .. (ns.Nodes.node[name] or ""):match("|(.*)$") .. ","):find("," .. item .. ":", 1, true) ~= nil
+	end
+	check("Small Thorium Vein: no Arcane Crystal", nodeHas("Small Thorium Vein", 12363), false)
+	check("...nor in the Ooze Covered one", nodeHas("Ooze Covered Thorium Vein", 12363), false)
+	check("...its ore, stone and gems stay", nodeHas("Small Thorium Vein", 10620) and nodeHas("Small Thorium Vein", 12365) and nodeHas("Small Thorium Vein", 12800), true)
+	check("...Rich Thorium Vein keeps the crystal", nodeHas("Rich Thorium Vein", 12363) and nodeHas("Ooze Covered Rich Thorium Vein", 12363), true)
+	check("Horde Supply Crate: its food was never seen in 16 opens", ns.Nodes.node["Horde Supply Crate"], nil)
+	local function mobHas(id, item)
+		return ("," .. (ns.Data.mob[id]:match("^[^|]*|([^|]*)") or "") .. ","):find("," .. item .. ":", 1, true) ~= nil
+	end
+	check("Pyrewood Armorer drops no vendor's chainmail", mobHas(3528, 847) or mobHas(3528, 1202), false)
+	check("...but keeps its cloth", mobHas(3528, 2589), true)
+	check("Broken Tooth, a cat, drops no potions", mobHas(2850, 1710) or mobHas(2850, 929), false)
+	check("Smolderthorn Berserker: no Superior Striking", mobHas(9268, 16250), false)
+	check("a drop players saw stays though VMaNGOS lacks it: Drywhisker Digger's Thundering Charm", mobHas(2574, 4480), true)
+
 	-- launch data (2026-11-05): beasts skinned before looting had leather learned as loot.
 	-- 1128 lists Light Leather (2318) and Ruined Leather Scraps (2934) as skinning yield; 705
 	-- (Ragged Young Wolf) has no skinning list, yet Forever skins it for scraps.

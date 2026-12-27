@@ -227,7 +227,13 @@ source of the Umbral Crystal: `common.js` CLOSED_CONTAINERS lists that box, and 
   - 71542: the five Argent Dawn turn-ins of patch 1.11 (51 rows; EG Link's corpses should have given 634, and gave
     none) and four class books of 1.11 and 1.12. Not the whole patch: players have seen 1.11's idols, totems and librams.
   - Data.lua's header names every one (`gone:`); gen-world.js and gen-upgrades.js read it and drop the same Classic sources.
-- **Counts for 71542, open instances:** 1,680 measured rows (1,099 before), 705 Classic-only (1,000), 143 with no
+- **Backed by something else** (0.71.0, owner 2026-12-27: "if its not there dont show it"): classic-db's loot comes through
+  `tools/killvalue-data/checked.js`, which takes out what VMaNGOS, ATT and every Forever log lack
+  (docs/features/killvalue.md, "Classic drops nothing else backs"). 84 rows went here, none of them seen by a player:
+  Superior Striking on 17 Blackrock Spire bosses and rares (VMaNGOS and ForeverDB both name Spirestone Warlord), Pet
+  Bombling and Lil' Smoky on Gnomeregan's (they come in the engineers' renewal gifts), class books on Sunken Temple's.
+  Which instance a pool belongs to is still counted over the whole of classic-db.
+- **Counts for 71542, open instances, before that:** 1,680 measured rows (1,099 before), 705 Classic-only (1,000), 143 with no
   chance known (266). Scholomance's measured rows rest on 56 kills on average (24 before).
 
 - Instances: Dungeon Entrances' Data.lua (Forever's dungeon finder), plus its 9 `missing` dungeons.

@@ -2514,7 +2514,7 @@ do
 	local lines = ns.DropLines(SSB)
 	check("drops: who and where", lines[1], "Drops from Grimtotem Bandit (Thousand Needles).")
 	check("drops: bound, said", tostring(lines[2]):find("Binds when picked up", 1, true) ~= nil, true)
-	check("drops: a world drop is summed up", ns.DropLines(WORLD)[1], "A world drop: any of 526 kinds of creature, levels 10 to 37.")
+	check("drops: a world drop is summed up", ns.DropLines(WORLD)[1], "A world drop: any of 525 kinds of creature, levels 10 to 29.")
 	local mid
 	for id, x in pairs(ns.Trainers.drops) do
 		if not x.world and x.n >= 4 and #x >= 3 and type(x[1][2]) == "number" then

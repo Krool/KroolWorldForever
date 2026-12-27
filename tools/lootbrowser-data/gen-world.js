@@ -28,7 +28,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { load } = require("../killvalue-data/classicdb");
+const { load } = require("../killvalue-data/checked");
 const S = require("./sources");
 const C = require("./common");
 

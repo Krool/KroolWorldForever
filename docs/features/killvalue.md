@@ -36,7 +36,8 @@ Hover a herb, a mining vein or a fishing pool: its world tooltip gets `Herb valu
   by its catches. The label says the count.
 * **One name, several templates.** Copper Vein has five. They are averaged, weighted by their
   spawns in the world database (evenly when a name has none, as for most pools). Quest-only
-  gatherables (Doom Weed) are left out. 28 herbs, 22 veins, 13 pools.
+  gatherables (Doom Weed) are left out. 28 herbs, 20 veins, 12 pools.
+* **Only what something else backs** (0.71.0): "Classic drops nothing else backs", below.
 * **Lookup.** By the GameObject GUID's 6th field when the tooltip data carries a GUID (any client
   language; not seen in game yet), else by the first line's text, the way Camp Guide reads object
   tooltips. A secret line gives nothing.
@@ -60,10 +61,11 @@ can open gets `Loot value` the same way: kind `O` in `Nodes.lua`, no skill, no n
   it is bound. Un'Goro's power crystals and soil are Quest-class and unbound in Forever's ItemSparse, so
   they count; Ritual Candle (bind on pickup, no vendor price) does not. An object that gives something
   sellable less than 1 time in 20 (Death Cap, Iron Coral: quest objects) is left out.
-* 25 at 71427: the four power crystals (two per pick), Un'Goro Dirt Pile (2.5 soil), supply crates and
+* 24 at 71542: the four power crystals (two per pick), Un'Goro Dirt Pile (2.5 soil), supply crates and
   chests with one template, Shellfish Trap, the holiday objects. Herbs, veins and pools still use the
   older quest rule (any Quest-class item), so Incendicite and Indurium veins stay without a line.
-* Outdoors only (0.68.2): some names are a dungeon chest's too (Large Solid Chest, Horde Supply Crate), with other loot.
+* Horde Supply Crate went in 0.71.0: 16 opens in EG Link's logs gave its quest item and none of its food.
+* Outdoors only (0.68.2): some names are a dungeon chest's too (Large Solid Chest), with other loot.
   Whether the game lets an addon read an object's name inside an instance has not been checked.
 
 ## Forever's new drops (0.61.0)
@@ -202,6 +204,42 @@ Two corrections from the player's own data, both built or applied at load:
   x0.44, Copper Ore x0.12.
 - **School of Fish (game object 180184)** is left out of Nodes.lua: cmangos points the pool at
   Peacebloom's loot (1415), so it read Peacebloom x20.
+
+## Classic drops nothing else backs (0.71.0)
+
+Owner, 2026-12-27: "small thor shows an arcane crystal chance is that right", then "if its not there dont show it. may
+want to look for other issues from that db". It was not right: classic-db gives Small Thorium Vein the crystal at 2.6% a
+mine; VMaNGOS and ATT's Forever list do not, and EG Link's logs have none in 73 mines.
+
+`tools/killvalue-data/checked.js` loads classic-db with such drops taken out, and every generator that reads creature or
+object loot loads it through there: Kill Value's two, Loot Browser's, Reagent Uses' and Skill-Up's trainers. The rule is in
+its header; `node tools\killvalue-data\checked.js` prints every drop it takes.
+
+**What the check rests on** (2026-12-27, Drop Tables and EG Link, 171,673 corpses):
+
+| Drops on a creature | Expected at Classic's chance | Seen |
+|---|---|---|
+| Only classic-db lists it | 2,150 | 155 |
+| Both list it, 0.1% to 1% | 3,750 | 3,340 |
+| Both list it, classic-db's chance over twice VMaNGOS's (0.1% to 1%) | 5,838 (VMaNGOS 2,072) | 6,072 |
+
+So a drop only classic-db lists is nearly always wrong, but classic-db's chances are the better ones: VMaNGOS only takes
+drops away and never sets a chance.
+
+- **Taken out:** 2,965 creature loot rows and 15 object rows. 1,322 creatures lose something. The logs should have shown
+  667 of those drops and show none (what they do show is kept, by rule).
+- **A pool goes only whole.** A pool VMaNGOS backs in part stays: cutting single items left creatures worth too little,
+  because they stand in for the drops of the level range next to it.
+- **Any patch counts for VMaNGOS.** It ended some drops before 1.12 (Wildheart Gloves on Blackrock Spire's orcs). Forever's
+  logs are split on those (45 seen of about 100 expected), so they stay.
+- **Checked and fine:** skinning (Light Leather 2,360 logged, 2,489 expected; where the two databases differ the logs side
+  with classic-db), clams and other containers, disenchanting.
+- **Not fixed: drops classic-db lacks.** VMaNGOS lists drops it has not (mostly world gear and scrolls); the logs show
+  about a third of the count VMaNGOS expects. In a trial, adding them brought the total vendor value of the logged gear and
+  recipes to about 1% over what players looted; without them it reads about 10% low.
+- **Not checked:** coins. The two differ by a quarter or more on 1,410 of 7,420 creatures and the logs carry no coins.
+- **High-level herbs** give 3 to 4 a pick in EG Link's logs (Icecap 4.0 over 17, Dreamfoil 3.4 over 22) where both databases
+  say 2. Nearly all of it is one build's log, so it may be one player's gathering bonus. Left at 2.
 
 ## Gathering on creatures (0.33.0)
 
@@ -443,13 +481,14 @@ Public API: `KroolWorldForever.KillValue.GetKillValue(npcId)` returns copper per
     node tools\killvalue-data\gen-data.js
 
 downloads the classic-db dump into `tools\killvalue-data\sqlcache` (gitignored) on first run and rewrites
-`KroolWorldForever\Features\KillValue\Data.lua`. Current output: 4963 creatures, 462 reference pools, 6645 items, skinning guesses for 14 kinds, about 2.8 MB.
+`KroolWorldForever\Features\KillValue\Data.lua`. Current output: 4958 creatures, 459 reference pools, 6565 items, skinning guesses for 14 kinds, about 2.7 MB.
+It needs Loot Browser's caches and VMaNGOS's zip too (checked.js).
 
     node tools\killvalue-data\gen-nodes.js 1.60.1.70959
 
 rewrites `KroolWorldForever\Features\KillValue\Nodes.lua` from the same dump plus Forever's Lock
-table for that build (cached in `tools\killvalue-data\cache`, gitignored): 28 herbs, 22 veins, 13
-pools, 90 items, about 10 KB. run.js has no build check for it: lock skills have not moved since
+table for that build (cached in `tools\killvalue-data\cache`, gitignored): 28 herbs, 20 veins, 12
+pools, 24 loot objects, 1348 items, about 59 KB. run.js has no build check for it: lock skills have not moved since
 vanilla, so rerun it only when a build changes gathering.
 
     cd tools\test

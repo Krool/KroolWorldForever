@@ -189,7 +189,7 @@ const eraYellow = new Map(), eraLine = new Map(); // Classic Era's yellow skill 
 }
 
 // ---------------------------------------------------------------- classic-db
-const { load } = require("../killvalue-data/classicdb");
+const { load } = require("../killvalue-data/checked");
 const db = load();
 C.fillFromClassic(items, db.columns, db.rows);
 const spellsInClassic = new Set();

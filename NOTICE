@@ -31,6 +31,9 @@ those headers when you reuse a file.
    Reagent Uses' trainer levels and recipe sources; Quest Trash's repeatable
    quests; Loot Browser's bosses, rares, trash, Classic chances, sellers and
    quest rewards; Market Movers' list of random-stat weapons and armor.
+   Changed: drops that none of the sources in 1, 3, 4, 8 and 9 back are left out of
+   Kill Value's, Loot Browser's, Reagent Uses' and Skill-Up Odds' files. Nothing
+   is copied from those sources for that.
 
 3. Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
    (https://creativecommons.org/licenses/by/4.0/)

@@ -253,7 +253,8 @@ before writing addon code.
 - `KroolWorldForever/` shipped addon: `Core/` registry, settings, widgets, hub, lifecycle; `Features/`
   one folder each; `Bindings.xml` (Rare Alert's and One-Button Fishing's keys, loads by itself, not in the TOC).
 - `tools/test/` test runner + suites; `tools/forever-api/` lint; `tools/killvalue-data/` the cmangos
-  classic-db generators (`classicdb.js` reader; `gen-data.js` Kill Value loot, `gen-nodes.js <build>`
+  classic-db generators (`classicdb.js` reader; `checked.js` the same reader less the drops nothing else backs, which every
+  generator that reads loot must load instead (0.71.0; docs/features/killvalue.md); `gen-data.js` Kill Value loot, `gen-nodes.js <build>`
   Kill Value's herbs, veins, fishing pools and loot objects (power crystals) with Forever's Lock skills, `gen-disenchant.js`
   Disenchant Value tables, `gen-immune.js` Kill Value's `Immune.lua`, creature immunities (since 0.66.0 from VMaNGOS's
   world db, not classic-db: `vmangos.js` reads the zip downloaded by hand into `cache/vmangos/`, `immunities.js` builds

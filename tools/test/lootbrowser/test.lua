@@ -264,7 +264,7 @@ do
 	end
 	check("Dire Maul is in three wings", nWings, 3)
 	local theradras = src(349, 12201)
-	check("Theradras' random greens are tagged world drops", has(theradras, 5758) and has(theradras, 5758).world, true)
+	check("Theradras' random greens are tagged world drops", has(theradras, 7517) and has(theradras, 7517).world, true)
 	check("...her own loot is not", has(theradras, 17714) and has(theradras, 17714).world, false)
 	local rag = src(409, 11502)
 	local legs = has(rag, 16901)
@@ -335,6 +335,18 @@ do
 	end
 	check("Classic drops nobody has seen in Forever are on no open list", left, 0)
 	check("...Superior Striking, seen by nine players, still is", formula, true)
+	-- Classic drops only classic-db lists, that nobody saw (tools/killvalue-data/checked.js; owner, 2026-12-27: "if its
+	-- not there dont show it"). VMaNGOS and ForeverDB both have the formula on Spirestone Warlord, not on the bosses.
+	local onBoss = 0
+	for _, s in ipairs(ns.Instance(229).list) do
+		onBoss = onBoss + ((s.kind ~= "trash" and has(s, 16250)) and 1 or 0)
+	end
+	check("Superior Striking is on no Blackrock Spire boss or rare", onBoss, 0)
+	check("...it is Trash loot there", has(src(229, "trash"), 16250) and true, true)
+	check("Pet Bombling is not Thermaplugg's: an engineer's gift holds it", has(src(90, 7800), 11828), nil)
+	check("...his own loot stays", has(src(90, 7800), 9492) and true, true)
+	check("a drop players saw stays: Mooncloth Bag on Ras Frostwhisper", has(src(289, 10508), 14499) and has(src(289, 10508), 14499).measured, true)
+	check("a drop from the dungeon's chest stays: Jarien's Legplates of Vigilance", has(src(329, 16101), 22327) and true, true)
 	local newRates = 0
 	for _, map in ipairs({ 2994, 2974, 2970, 3039, 3001 }) do -- the five new dungeons ForeverDB has no rates for
 		for _, s in ipairs(ns.Instance(map).list) do
@@ -416,12 +428,13 @@ do
 	page = ns.SearchPage("b:36:trash")
 	check("trash page names the instance once", plain(page.title), "Trash, Deadmines")
 
-	-- A boss's own drops (1% or more) first, then Rare Extras (world drops are an option: Kam's is one).
+	-- A boss's own drops (1% or more) first, then Rare Extras (world drops are an option: Dextren Ward's Lesser Moonstone is one).
 	local stock = ns.Instance(34)
 	page = ns.SearchPage("b:34:1666")
 	check("boss page: Open in Loot Browser, what it is immune to, then its own drops", page.rows[1].text == "Open in Loot Browser" and page.rows[3].key, "i:273808")
 	check("...Kam Deepfury: fear and horror (0.66.0)", page.rows[2].note, "|cffff8040Immune:|r Fear  Horror")
-	check("boss page: a world drop is left out by default", find(page.rows, "i:1529"), nil)
+	page = ns.SearchPage("b:34:1663")
+	check("boss page: a world drop is left out by default", find(page.rows, "i:1705"), nil)
 	check("boss page: no Rare Extras without it", #page.rows == 0 or (function()
 		for _, r in ipairs(page.rows) do
 			if r.header then
@@ -431,7 +444,8 @@ do
 		return true
 	end)(), true)
 	ns.db.world = true
-	page = ns.SearchPage("b:34:1666")
+	page = ns.SearchPage("b:34:1663")
+	check("...and there with Show World Drops", find(page.rows, "i:1705") ~= nil, true)
 	local hdr
 	for i, r in ipairs(page.rows) do
 		if r.header == "Rare Extras" then
@@ -677,17 +691,17 @@ do
 
 	-- Order: own drops (1% or more) first, then Rare Extras (a world drop shows only with its option).
 	local stock = ns.Instance(34)
-	local kam = ns.SourceByKey(stock, 1666)
-	check("a source is found by its key", kam ~= nil and stock.list[kam].name, "Kam Deepfury")
-	ns.Select(stock, kam)
+	local ward = ns.SourceByKey(stock, 1663)
+	check("a source is found by its key", ward ~= nil and stock.list[ward].name, "Dextren Ward")
+	ns.Select(stock, ward)
 	ns.RefreshWindow()
 	local rows = rowsOf(f.right)
-	check("own drop first (best quality)", rows[1].entry.item, 273808)
+	check("own drop first (best quality)", rows[1].entry.item, 273817)
 	check("no Rare Extras while world drops are hidden", has(headsOf(f.right), "Rare Extras"), false)
 	root.SetOption(ns, "world", true)
 	rows = rowsOf(f.right)
 	check("Show World Drops: the Rare Extras header", has(headsOf(f.right), "Rare Extras"), true)
-	check("...with the world drop last, under 1%", rows[#rows].entry.item == 1529 and rows[#rows].entry.pct < 1, true)
+	check("...with the world drop last, under 1%", rows[#rows].entry.item == 1705 and rows[#rows].entry.pct < 1, true)
 	-- A drop players saw but have not counted often enough for a rate: whichever the data has now.
 	local where, at, what
 	for _, inst in ipairs(ns.Instances()) do
@@ -740,7 +754,7 @@ do
 	root.SetOption(ns, "minChance", "0")
 	check("Off lists them again", #rowsOf(f.right) > 0, true)
 	check("the empty state goes with its picture", f.empty.shown == false and f.empty.art.shown == false, true)
-	ns.Select(stock, kam)
+	ns.Select(stock, ward)
 	root.SetOption(ns, "minChance", "5")
 	local keep = true
 	for _, r in ipairs(rowsOf(f.right)) do
