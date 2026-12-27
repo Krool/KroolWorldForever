@@ -18,6 +18,9 @@
 //    skill. A chest whose lock says neither is not a node (lockboxes, quest objects).
 //  * Several templates share one name (Copper Vein has five). They are averaged, weighted by
 //    their spawns in the world database; a name with no spawns averages its templates evenly.
+//  * What Forever added to herbs and veins (0.71.0; Pyrite, Frilled Lichen, herb seeds): AllTheThings' gathering lists say
+//    which node gives it, EG Link's logs how many a pick or a mine, over every node ATT lists the item on (one node alone
+//    has few logs, and the ones with many agree). Logged under SEEN times: named in Nodes.added, no chance, not valued.
 //  * Nodes whose loot is only quest items are dropped (quest gatherables such as Doom Weed).
 //  * Loot objects (kind O): a chest-type object in the open world (Eastern Kingdoms or Kalimdor) that
 //    anyone can open, its lock only Open-type slots with no skill (or no lock at all): no Lockpicking,
@@ -29,6 +32,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { load, SOURCE_NAME, CREDIT } = require("./checked");
+const S = require("../lootbrowser-data/sources");
 
 const build = process.argv[2];
 if (!/^\d+\.\d+\.\d+\.\d+$/.test(build || "")) {
@@ -114,12 +118,12 @@ function foreverSparse() {
   }
   const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean);
   const head = csvFields(lines.shift());
-  const iId = head.indexOf("ID"), iB = head.indexOf("Bonding"), iS = head.indexOf("SellPrice");
-  if (iId < 0 || iB < 0 || iS < 0) throw new Error("ItemSparse.csv: unexpected header (wrong build?)");
+  const iId = head.indexOf("ID"), iB = head.indexOf("Bonding"), iS = head.indexOf("SellPrice"), iQ = head.indexOf("OverallQualityID");
+  if (iId < 0 || iB < 0 || iS < 0 || iQ < 0) throw new Error("ItemSparse.csv: unexpected header (wrong build?)");
   const out = new Map();
   for (const line of lines) {
     const f = csvFields(line);
-    out.set(+f[iId], { bond: +f[iB], sell: +f[iS] });
+    out.set(+f[iId], { bond: +f[iB], sell: +f[iS], quality: +f[iQ] });
   }
   return out;
 }
@@ -282,13 +286,37 @@ for (const [name, templates] of objects) {
   byName.set(name, { kind: "O", skill: 0, templates });
 }
 
+// ---- what Forever added to herbs and veins (0.71.0) ----------------------------------------------
+// Owner, 2026-12-27: "Yea fix those first", on "herb and vein tooltips don't show" Forever's new gathering items.
+const SEEN = 3; // times an item must be in the logs before it gets a chance
+const ATT_CACHE = path.join(__dirname, "..", "lootbrowser-data", "cache");
+const attNode = S.readAttGather(path.join(ATT_CACHE, "att")), opened = S.readEgObjects(path.join(ATT_CACHE, "eglink-loot"));
+const isNew = (id) => !itemRows.has(id) && sparse.has(id) && !foreverQuest.has(id) && sparse.get(id).bond !== 4;
+const rates = new Map(); // item -> { opens, times, amount } over every node ATT lists it on
+for (const [object, list] of attNode) {
+  const o = opened.get(object);
+  for (const id of list) {
+    if (!isNew(id)) continue;
+    if (!rates.has(id)) rates.set(id, { opens: 0, times: 0, amount: 0 });
+    if (!o) continue;
+    const r = rates.get(id);
+    r.opens += o.n; r.times += o.items.get(id) || 0; r.amount += o.amount.get(id) || 0;
+  }
+}
+const newOn = (n) => { // the new items of a node, its templates' lists together
+  const out = new Set();
+  if (n.kind === "H" || n.kind === "M") for (const t of n.templates) for (const id of attNode.get(t.entry) || []) if (isNew(id)) out.add(id);
+  return [...out].sort((a, b) => a - b);
+};
+
 // ---- assemble ----------------------------------------------------------------
 function fmt(n) {
   if (n >= 1) return String(Math.round(n * 10000) / 10000);
   return n.toPrecision(4).replace(/\.?0+$/, "").replace(/e-(\d)$/, "e-0$1");
 }
 const MIN_Q = 1e-6;
-const nodeLines = [], idLines = [];
+const nodeLines = [], idLines = [], addedLines = [];
+const newItems = new Set();
 const usedItems = new Set();
 const counts = { H: 0, M: 0, F: 0, O: 0 };
 const lua = (s) => '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
@@ -303,9 +331,17 @@ for (const [name, n] of [...byName].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     opens += w * t.opens;
     for (const [id, q] of t.items) qty.set(id, (qty.get(id) || 0) + w * q * t.opens);
   }
+  const unknown = [];
+  for (const id of newOn(n)) {
+    const r = rates.get(id);
+    if (r.times < SEEN) { unknown.push(id); continue; }
+    qty.set(id, (r.amount / r.opens) * opens);
+    newItems.add(id);
+  }
+  if (unknown.length) addedLines.push("[" + lua(name) + "]=\"" + unknown.join(",") + "\",");
   const parts = [];
   for (const [id, q] of [...qty].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
-    if (q >= MIN_Q && keeps(n.kind)(id)) { parts.push(id + ":" + fmt(q)); usedItems.add(id); }
+    if (q >= MIN_Q && (newItems.has(id) || keeps(n.kind)(id))) { parts.push(id + ":" + fmt(q)); usedItems.add(id); }
   }
   counts[n.kind]++;
   nodeLines.push("[" + lua(name) + "]=\"" + n.kind + ":" + n.skill + ":" + fmt(opens) + "|" + parts.join(",") + "\",");
@@ -314,10 +350,10 @@ for (const [name, n] of [...byName].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
 
 const sellLines = [], metaLines = [];
 for (const id of [...usedItems].sort((a, b) => a - b)) {
-  const r = itemRows.get(id);
-  const sell = +r[iti.sellprice];
+  const r = itemRows.get(id), sp = sparse.get(id); // (an item Forever added is in its own table only)
+  const sell = r ? +r[iti.sellprice] : sp.sell;
   if (sell) sellLines.push("[" + id + "]=" + sell + ",");
-  metaLines.push("[" + id + "]=" + (+r[iti.quality] * 16 + +r[iti.bonding]) + ",");
+  metaLines.push("[" + id + "]=" + (r ? +r[iti.quality] * 16 + +r[iti.bonding] : sp.quality * 16 + sp.bond) + ",");
 }
 
 const header = [
@@ -330,6 +366,10 @@ const header = [
   "--   pools by their catches); expQty = expected quantity per node, all opens counted.",
   "-- Nodes.id[gameobjectEntry] = name, for a GameObject GUID's 6th field.",
   "-- Nodes.sell / Nodes.meta: vendor price and quality * 16 + bonding for every node item.",
+  "-- Nodes.added[name] = \"item,...\": what Forever added to the node and too few logs show to give it a chance.",
+  "-- What Forever added: AllTheThings' gathering lists (MIT License, Copyright (c) 2026 AllTheThings WoW Addon: NOTICE.txt)",
+  "--   say where, EG Link's logs how often. Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0",
+  "--   (https://creativecommons.org/licenses/by/4.0/). Changed: added up into a chance per item over the nodes that give it.",
   "-- " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " + counts.O + " loot objects, " +
     usedItems.size + " items.",
   "",
@@ -342,8 +382,12 @@ const out = header.join("\n") +
   "local id = {\n" + idLines.join("\n") + "\n}\n" +
   "local sell = {\n" + sellLines.join("\n") + "\n}\n" +
   "local meta = {\n" + metaLines.join("\n") + "\n}\n" +
-  "ns.Nodes = { node = node, id = id, sell = sell, meta = meta, build = \"" + build + "\", herbs = " + counts.H +
+  "local added = {\n" + addedLines.join("\n") + "\n}\n" +
+  "ns.Nodes = { node = node, id = id, sell = sell, meta = meta, added = added, build = \"" + build + "\", herbs = " + counts.H +
   ", veins = " + counts.M + ", pools = " + counts.F + ", objects = " + counts.O + " }\n";
+if (newItems.size < 5 || !newItems.has(249391)) throw new Error("Forever's gathering items not understood: " + [...newItems]);
+console.log("Forever's gathering items, a pick or mine: " + [...rates].filter(([id]) => newItems.has(id)).map(([id, r]) => `${id} ${(100 * r.amount / r.opens).toFixed(1)}% (${r.times} in ${r.opens})`).join(", ") +
+  "; no chance yet on " + addedLines.length + " nodes");
 fs.writeFileSync(OUT, out);
 console.log("wrote " + OUT + ": " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " + counts.O +
   " loot objects, " + usedItems.size + " items (" + skipped + " quest-only templates skipped, " + mixed +

@@ -34,7 +34,7 @@ local ICON_CREATURE = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
 local ICON_ZONE = "Interface\\Icons\\INV_Misc_Map_01"
 local UNKNOWN_ICON = 134400
 local LIMIT = 200 -- results handed to the list
-local WORLD = 40 -- a pool of more creatures than this is a world drop
+local WORLD = 40 -- an item whose pools reach more creatures than this is a world drop
 local WORLD_SHOW = 5 -- creatures shown for the world pools
 local ROW_CAP = 40 -- creature rows on an item page
 local LOOT_CAP = 60 -- item rows on a creature page
@@ -598,20 +598,20 @@ local function ItemPage(item)
 	local lib = Lib()
 	local indexed = direct[item] ~= nil or viaRef[item] ~= nil
 	local own, world = {}, {}
-	local worldPools = 0
 	local FKV = ns.FKV
 	for i = 1, direct[item] and #direct[item] or 0, 2 do
 		local npc = direct[item][i]
 		own[npc] = (own[npc] or 0) + direct[item][i + 1] * FKV.ItemFactor(item)
 	end
-	local r = viaRef[item]
+	-- One world drop can sit in many pools, some small (Data.lua's one-item pools, 0.71.0): judged together.
+	local r, reach = viaRef[item], 0
+	for i = 1, r and #r or 0, 2 do
+		reach = reach + #(refUsers[r[i]] or {}) / 2
+	end
 	for i = 1, r and #r or 0, 2 do
 		local users = refUsers[r[i]]
 		if users then
-			local target = (#users / 2 > WORLD) and world or own
-			if target == world then
-				worldPools = worldPools + 1
-			end
+			local target = reach > WORLD and world or own
 			local f = FKV.PoolFactor(r[i])
 			for j = 1, #users, 2 do
 				target[users[j]] = (target[users[j]] or 0) + users[j + 1] * r[i + 1] * f

@@ -32,22 +32,24 @@ those headers when you reuse a file.
    quests; Loot Browser's bosses, rares, trash, Classic chances, sellers and
    quest rewards; Market Movers' list of random-stat weapons and armor.
    Changed: drops that none of the sources in 1, 3, 4, 8 and 9 back are left out of
-   Kill Value's, Loot Browser's, Reagent Uses' and Skill-Up Odds' files. Nothing
-   is copied from those sources for that.
+   Kill Value's, Loot Browser's, Reagent Uses' and Skill-Up Odds' files.
 
 3. Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0
    (https://creativecommons.org/licenses/by/4.0/)
    EG Link's output (https://github.com/JIVESCORP/eg-link-output-wowf). Changed:
    joined with other sources (boss names for the dungeons Forever added; whether an
-   item was ever seen to drop).
-   File: Features/LootBrowser/Data.lua.
+   item was ever seen to drop); its loot windows on herbs and veins added up into the
+   chance of each herb, ore and seed Forever added, and on creatures used to leave out
+   drops that never came.
+   Files: Features/LootBrowser/Data.lua, Features/KillValue/Nodes.lua and Data.lua.
 
 4. AllTheThings (MIT License)
    https://github.com/ATTWoWAddon/AllTheThings, its WoW Forever database: the
    dungeons, items, vendors and costs Forever added, and outdoor drops.
    Files: Features/LootBrowser/Data.lua and Tab*.lua, Features/Entrances/Data.lua (the
    levels Blizzard lists for five of Forever's new dungeons), Features/KillValue/Added.lua
-   (the drops Forever added to outdoor creatures).
+   (the drops Forever added to outdoor creatures) and Nodes.lua (which herbs and
+   veins give the items Forever added).
 
    MIT License
 
@@ -147,9 +149,10 @@ those headers when you reuse a file.
    "or (at your option) any later version", taken here under version 3. What
    creatures are immune to: Kill Value's enemy tooltips, Loot Browser's bosses
    and rares. In which patch an item first appeared: which Classic drops Loot
-   Browser leaves out.
-   Files: Features/KillValue/Immune.lua, Features/LootBrowser/Data.lua (each
-   boss's imm).
+   Browser leaves out. The coins creatures carry and the drops classic-db lacks:
+   Kill Value's baseline.
+   Files: Features/KillValue/Immune.lua and Data.lua, Features/LootBrowser/Data.lua
+   (each boss's imm).
 
 9. Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables
    (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/)

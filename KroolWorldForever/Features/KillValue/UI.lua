@@ -52,13 +52,8 @@ end
 -- known. Shown whatever else the tooltip shows (0.63.1): the 59 creatures classic never had, a
 -- creature still being learned and one under Minimum Value had lost it. One you have looted from it is
 -- left out (0.68.2): its chance is learned, and the value counts it.
-local function AddedLine(tooltip, npcId, indent)
-	local extra = ns.ADDED and ns.ADDED[npcId]
-	if type(extra) ~= "string" then
-		return
-	end
-	local rec = FKV.GetLearned(npcId)
-	local looted = rec and type(rec.items) == "table" and rec.items or {}
+-- A herb's or vein's (Nodes.added, 0.71.0) read the same.
+local function AddedNames(extra, looted)
 	local list, loading = {}, 0
 	for id in extra:gmatch("%d+") do
 		id = tonumber(id)
@@ -75,9 +70,25 @@ local function AddedLine(tooltip, npcId, indent)
 	if loading > 0 then
 		list[#list + 1] = ("%d more loading"):format(loading)
 	end
-	if #list > 0 then
-		tooltip:AddLine((indent and "  " or "") .. "Forever adds " .. table.concat(list, ", ") .. " |cff888888(chance not known)|r", 0.7, 0.7, 0.7, true)
+	return #list > 0 and "Forever adds " .. table.concat(list, ", ") .. " |cff888888(chance not known)|r" or nil
+end
+
+local function AddedLine(tooltip, npcId, indent)
+	local extra = ns.ADDED and ns.ADDED[npcId]
+	if type(extra) ~= "string" then
+		return
 	end
+	local rec = FKV.GetLearned(npcId)
+	local text = AddedNames(extra, rec and type(rec.items) == "table" and rec.items or {})
+	if text then
+		tooltip:AddLine((indent and "  " or "") .. text, 0.7, 0.7, 0.7, true)
+	end
+end
+
+-- What Forever added to a node with no chance known, or nil.
+local function NodeAdded(name)
+	local extra = ns.Nodes and ns.Nodes.added and ns.Nodes.added[name]
+	return type(extra) == "string" and AddedNames(extra, {}) or nil
 end
 
 -- -------------------------------------------------------------------- tooltip
@@ -352,6 +363,10 @@ local function AddNodeLines(tooltip, data)
 		)
 		n = n + 1
 	end
+	local extra = NodeAdded(name)
+	if extra then
+		tooltip:AddLine("  " .. extra, 0.7, 0.7, 0.7, true)
+	end
 	local need = NodeNeed(acc)
 	if need then
 		tooltip:AddLine("  " .. need, 1, 0.6, 0.33)
@@ -532,6 +547,10 @@ local function ReportNode(name)
 		Print("  " .. ItemName(c.id) .. " " .. FmtQty(c.qty) .. SrcTag(c) .. ": " .. Money(c.value))
 		n = n + 1
 	end
+	local extra = NodeAdded(name)
+	if extra then
+		Print("  " .. extra)
+	end
 	local need = NodeNeed(acc)
 	if need then
 		Print("  " .. need)
@@ -633,7 +652,7 @@ ns.options = {
 	{ key = "gather", type = "toggle", label = "Add My Skinning To The Total", tooltip = "When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total.", default = FKV.DEFAULTS.gather },
 	{ key = "skin", type = "toggle", label = "Show Skinning Value", tooltip = "Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it.", default = FKV.DEFAULTS.skin },
 	{ key = "friendly", type = "toggle", label = "Show On Friendly Creatures", tooltip = "Also adds the line to creatures you cannot attack.", default = FKV.DEFAULTS.friendly },
-	{ key = "nodes", type = "toggle", label = "Show On Herbs, Veins, Pools And Objects", tooltip = "Adds the expected value of a herb, mining vein, fishing pool or a thing anyone can click to pick up (Un'Goro's power crystals and dirt piles, supply crates) to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low.", default = FKV.DEFAULTS.nodes },
+	{ key = "nodes", type = "toggle", label = "Show On Herbs, Veins, Pools And Objects", tooltip = "Adds the expected value of a herb, mining vein, fishing pool or a thing anyone can click to pick up (Un'Goro's power crystals and dirt piles) to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low.", default = FKV.DEFAULTS.nodes },
 	{ key = "creatures", type = "toggle", label = "Show On Creatures", tooltip = "Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein, pool and object lines and the drop search without a line on every creature.", default = FKV.DEFAULTS.creatures },
 	{ key = "minvalue", type = "range", label = "Minimum Value (Silver)", tooltip = "Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line.", default = FKV.DEFAULTS.minvalue, min = 0, max = 200, step = 5 },
 	{
@@ -814,9 +833,29 @@ end
 
 -- The tooltip hook cannot be removed, so it is registered once and checks ns.enabled itself.
 local hooked, greeted = false, false
+-- Forever's new herbs, ores and seeds have no name in the client until something asks (LoadedName): ask once, so the
+-- first herb or vein you hover can name them (0.71.0; about a dozen items).
+local function AskNodeNames()
+	local N = ns.Nodes
+	if not N then
+		return
+	end
+	for id in pairs(N.meta or {}) do
+		if id >= 200000 then
+			LoadedName(id)
+		end
+	end
+	for _, extra in pairs(N.added or {}) do
+		for id in extra:gmatch("%d+") do
+			LoadedName(tonumber(id))
+		end
+	end
+end
+
 function ns.OnEnable()
 	if not hooked then
 		hooked = true
+		root.TryQuiet(ns, "node names", AskNodeNames)
 		local kinds = Enum.TooltipDataType
 		TooltipDataProcessor.AddTooltipPostCall(kinds.Unit, OnUnitTooltip)
 		if kinds.Object then

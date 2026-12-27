@@ -93,7 +93,7 @@ do
 	check("Copper Vein: a vein, skill 1, about 3 mines", N.node["Copper Vein"]:match("^M:1:3|") ~= nil, true)
 	check("Mithril Deposit needs 175 (Forever lock)", N.node["Mithril Deposit"]:match("^M:175:") ~= nil, true)
 	check("Black Lotus needs Herbalism 300", N.node["Black Lotus"]:match("^H:300:1|") ~= nil, true)
-	check("Peacebloom: two per pick", N.node["Peacebloom"], "H:1:1|2447:2")
+	check("Peacebloom: two per pick", N.node["Peacebloom"]:match("^H:1:1|2447:2,") ~= nil, true)
 	check("template 1731 is a Copper Vein", N.id[1731], "Copper Vein")
 -- Incendicite Ore is a quest item on Forever (Item, 71139): its vein yields nothing to price.
 check("a vein whose only ore Forever made a quest item has no line", N.node["Incendicite Mineral Vein"], nil)
@@ -1610,6 +1610,16 @@ do
 	check("herb label", left[1], "Herb value")
 	check("skill 1 herb: needs Herbalism, no number", has(left, "needs Herbalism"), true)
 	check("skill 1 herb: no 1 shown", has(left, "Herbalism 1"), false)
+	ns.Nodes.added["Test Herb"] = "9100003"
+	ItemCache[9100003] = { name = "Test Moss", quality = 2 }
+	left = HoverObject("Test Herb")
+	check("herb: what Forever added is named, chance not known", has(left, "Forever adds") and has(left, "Test Moss") and has(left, "chance not known"), true)
+	ItemCache[9100003] = nil
+	LoadRequests = {}
+	left = HoverObject("Test Herb")
+	check("...one the client has not loaded is asked for", has(left, "1 more loading") and LoadRequests[1] == 9100003, true)
+	ns.Nodes.added["Test Herb"] = nil
+	check("...no line without one", has(HoverObject("Test Herb"), "Forever adds"), false)
 	left = HoverObject("Test Pool")
 	check("pool label counts catches", left[1], "Pool value (~4 catches)")
 	check("pool: no needs line", has(left, "needs"), false)
@@ -2143,6 +2153,39 @@ do
 	check("Broken Tooth, a cat, drops no potions", mobHas(2850, 1710) or mobHas(2850, 929), false)
 	check("Smolderthorn Berserker: no Superior Striking", mobHas(9268, 16250), false)
 	check("a drop players saw stays though VMaNGOS lacks it: Drywhisker Digger's Thundering Charm", mobHas(2574, 4480), true)
+
+	-- What the baseline lacked comes from VMaNGOS, and the logs have the last word (owner, 2026-12-27: "Yea fix those
+	-- first"; gen-data.js).
+	local function coinOf(id)
+		local lo, hi = ns.Data.mob[id]:match("^(%d+):(%d+)|")
+		return lo and (lo + hi) / 2 or 0
+	end
+	check("coins are near what falls: Naga Explorer, 232 a corpse over 41 (was 92)", math.abs(coinOf(1907) - 232) < 40, true)
+	local function perKill(id, item) -- expected a kill, own drops and pools together
+		local own, refs = ns.Data.mob[id]:match("^[^|]*|([^|]*)|([^|]*)|")
+		local q = tonumber(("," .. own):match("," .. item .. ":([^,]+)") or 0)
+		for ref, times in refs:gmatch("(%d+):([^,]+)") do
+			q = q + tonumber(times) * tonumber(("," .. ns.Data.ref[tonumber(ref)]):match("," .. item .. ":([^,]+)") or 0)
+		end
+		return q
+	end
+	check("Princess Theradras has her own loot, once", perKill(12201, 17715) > 0.2 and perKill(12201, 17715) < 0.35, true)
+	local pools, single = 0, true
+	for id, s in pairs(ns.Data.ref) do
+		if id >= 2000000 and id < 3000000 then
+			pools = pools + 1
+			single = single and s == (id - 2000000) .. ":1"
+		end
+	end
+	check("a world drop written out by creature is a pool of its own", pools > 100 and single, true)
+	check("Dark Iron Scraps, on none of 1,324 corpses, are on no creature", perKill(5840, 22528), 0)
+	check("...Evil Bat Eye, a quest item the bigger log skips, stays", mobHas(8600, 11404), true)
+
+	-- Forever's own gathering items.
+	check("Copper Vein: Pyrite, a few in a hundred", nodeHas("Copper Vein", 249391), true)
+	check("Briarthorn: Frilled Lichen", nodeHas("Briarthorn", 249399), true)
+	check("...with a vendor price and a quality", (ns.Nodes.sell[249399] or 0) > 0 and (ns.Nodes.meta[249399] or 0) > 0, true)
+	check("Small Thorium Vein: Pitchblende, named without a chance", ns.Nodes.added["Small Thorium Vein"] == "249426" and not nodeHas("Small Thorium Vein", 249426), true)
 
 	-- launch data (2026-11-05): beasts skinned before looting had leather learned as loot.
 	-- 1128 lists Light Leather (2318) and Ruined Leather Scraps (2934) as skinning yield; 705

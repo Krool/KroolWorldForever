@@ -26,10 +26,10 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { load, SOURCE_NAME, CREDIT } = require("./checked");
+const { load, SURE, SOURCE_NAME, VMANGOS_NAME, CREDIT } = require("./checked");
 
 const OUT = path.join(__dirname, "..", "..", "KroolWorldForever", "Features", "KillValue", "Data.lua");
-const { columns, rows, loadLoot } = load();
+const { columns, rows, loadLoot, logged, whole, seenOn, vmangos } = load();
 
 // ---- loot templates --------------------------------------------------------
 const creatureLoot = loadLoot("creature_loot_template");
@@ -40,7 +40,7 @@ console.log("loot templates: creature", creatureLoot.size, "reference", refLoot.
 // Expected quantity per item for one processing of a template.
 // Returns Map(item -> expected count) plus Map(ref -> expected times) when flattenRefs is
 // false (creature templates keep refs as pointers so shared world-drop pools are stored once).
-function expand(entries, flattenRefs, depth) {
+function expand(entries, flattenRefs, depth, pools = refLoot) {
   const items = new Map();
   const refs = new Map();
   const add = (map, k, v) => map.set(k, (map.get(k) || 0) + v);
@@ -50,9 +50,9 @@ function expand(entries, flattenRefs, depth) {
       const ref = -row.minOrRef;
       const times = Math.max(1, row.max);
       if (flattenRefs) {
-        const sub = refLoot.get(ref);
+        const sub = pools.get(ref);
         if (!sub || depth > 8) return;
-        const r = expand(sub, true, depth + 1);
+        const r = expand(sub, true, depth + 1, pools);
         for (const [it, q] of r.items) add(items, it, p * times * q);
       } else {
         add(refs, ref, p * times);
@@ -142,6 +142,156 @@ function gatherPrefix(items) {
   return "";
 }
 
+// ---- what classic-db lacks (0.71.0) ----------------------------------------
+// Owner, 2026-12-27: "Yea fix those first", on the drops and coins below. Both from VMaNGOS as of the last patch, for
+// every creature it knows (docs/features/killvalue.md, "Coins and missing drops from VMaNGOS": how they were checked).
+//  * Coins: VMaNGOS's. Over the owner's 341 creatures with 5+ corpses they are within 2% to 14% of what fell at every
+//    level; classic-db's were 2.3 to 2.6 times too low from level 40 on.
+//  * Pools: one of classic-db's that VMaNGOS backs less than BACKED of (by expected drops) gives way, and one of VMaNGOS's
+//    comes in when less than BACKED of it is covered by what the creature has left. A pool goes whole and comes without
+//    what the creature already has: Princess Theradras' whole pool beside the classic-db part of it counted her loot twice.
+//  * Own drops VMaNGOS lists and nothing here gives, at its chance, unless the logs rule one out (below).
+//  * A drop players logged on the creature stays when its pool gives way, at classic-db's chance.
+//  * VMaNGOS writes many world drops out creature by creature. One under WORLD that some pool holds too goes in as a pool of
+//    its own (WORLD_POOL + item), so the drop search says "World drop" and does not list every creature it is on.
+const BACKED = 0.75;
+const FLOOR = 0.0005; // an own drop under 0.05% is not added: 15,000 rows that move no value
+const VM_POOL = 1000000; // a VMaNGOS pool's id here, unless classic-db has the same pool under the same id
+const WORLD_POOL = 2000000, WORLD = 0.01;
+const filled = { coins: 0, poolsOut: 0, poolsIn: 0, own: 0, world: 0, logged: 0, creatures: 0 };
+const vmPools = new Map(); // pool id in Data.ref -> Map(item -> expected quantity)
+{
+  const qi = columns("item_template"), known = new Map(); // item -> whether it is a quest item
+  for (const r of rows("item_template")) known.set(+r[qi.entry], +r[qi.class] === 12 || +r[qi.bonding] === 4);
+  const counts = (id) => known.get(id) === false; // a real item and no quest item
+  const flat = new Map(), vmFlat = new Map();
+  const poolOf = (ref) => { if (!flat.has(ref)) flat.set(ref, expand(refLoot.get(ref) || [], true, 0).items); return flat.get(ref); };
+  const vmPoolOf = (ref) => {
+    if (!vmFlat.has(ref)) vmFlat.set(ref, new Map([...expand(vmangos.reference.get(ref) || [], true, 0, vmangos.reference).items].filter(([id]) => counts(id))));
+    return vmFlat.get(ref);
+  };
+  const same = (a, b) => a.size === b.size && [...a].every(([id, q]) => Math.abs((b.get(id) || 0) - q) <= 1e-9 + q * 1e-6);
+  const cuts = new Map(); // "pool|items left" -> its id here
+  const poolId = (ref, items) => {
+    const whole = items.size === vmPoolOf(ref).size;
+    if (whole && refLoot.has(ref) && same(poolOf(ref), items)) return ref;
+    const key = ref + "|" + (whole ? "" : [...items.keys()].join());
+    if (!cuts.has(key)) {
+      const id = VM_POOL + cuts.size + 1;
+      cuts.set(key, id);
+      vmPools.set(id, items);
+    }
+    return cuts.get(key);
+  };
+  const share = (pool, has) => { // how much of a pool's drops `has` covers
+    let all = 0, hit = 0;
+    for (const [id, q] of pool) if (counts(id)) { all += q; if (has(id)) hit += q; }
+    return all ? hit / all : 1;
+  };
+  const pooled = new Set(); // every item some pool holds
+  for (const ref of refLoot.keys()) for (const id of poolOf(ref).keys()) pooled.add(id);
+  for (const ref of vmangos.reference.keys()) for (const id of vmPoolOf(ref).keys()) pooled.add(id);
+  const give = (loot, id, q) => {
+    if (q >= WORLD || !pooled.has(id)) { loot.items.set(id, q); filled.own++; return; }
+    vmPools.set(WORLD_POOL + id, new Map([[id, 1]]));
+    loot.refs.set(WORLD_POOL + id, q);
+    filled.world++;
+  };
+  for (const [entry, m] of mobs) {
+    const v = vmangos.creatures.get(entry);
+    if (!v) continue;
+    if (v.coin[0] !== m.gmin || v.coin[1] !== m.gmax) { [m.gmin, m.gmax] = v.coin; filled.coins++; }
+    if (!vmangos.creature.has(v.loot)) continue;
+    const mine = expand((m.lootId && creatureLoot.get(m.lootId)) || [], false, 0);
+    const theirs = expand(vmangos.creature.get(v.loot), false, 0, vmangos.reference);
+    const listed = new Set([...theirs.items.keys()]);
+    for (const ref of theirs.refs.keys()) for (const id of vmPoolOf(ref).keys()) listed.add(id);
+    const out = [];
+    for (const ref of [...mine.refs.keys()]) if (refLoot.has(ref) && share(poolOf(ref), (id) => listed.has(id)) < BACKED) { out.push([ref, mine.refs.get(ref)]); mine.refs.delete(ref); }
+    const has = new Set(mine.items.keys());
+    for (const ref of mine.refs.keys()) for (const id of poolOf(ref).keys()) has.add(id);
+    const come = [...theirs.refs].filter(([ref]) => vmPoolOf(ref).size && share(vmPoolOf(ref), (id) => has.has(id)) < BACKED);
+    const before = new Set(has); // two of VMaNGOS's pools may share an item: both count
+    for (const [ref, times] of come) {
+      const id = poolId(ref, new Map([...vmPoolOf(ref)].filter(([item]) => !before.has(item))));
+      mine.refs.set(id, (mine.refs.get(id) || 0) + times);
+      for (const item of vmPoolOf(ref).keys()) has.add(item);
+    }
+    const log = logged.get(entry);
+    let more = 0;
+    for (const [id, q] of theirs.items) {
+      if (!counts(id) || has.has(id) || q < FLOOR) continue;
+      give(mine, id, q);
+      has.add(id);
+      more++;
+    }
+    if (log) for (const [ref, times] of out) for (const [id, q] of poolOf(ref)) if (log.items.has(id) && counts(id) && !has.has(id)) { give(mine, id, q * times); has.add(id); filled.logged++; }
+    filled.poolsOut += out.length; filled.poolsIn += come.length;
+    if (out.length || come.length || more) filled.creatures++;
+    m.loot = mine;
+  }
+}
+console.log("from VMaNGOS: " + filled.coins + " creatures' coins; " + filled.creatures + " creatures' loot (" + filled.own + " own drops and " + filled.world + " world drops added; " + filled.poolsOut + " pools out, " + filled.poolsIn + " in; " + filled.logged + " logged drops kept)");
+
+// ---- what the logs rule out (0.71.0) -----------------------------------------
+// Both databases can be wrong about Forever: Dark Iron Scraps on Blackrock Depths' dwarves (18%, 0 in 1,324 corpses), the
+// Broken Arrow and Extinguished Torch slimes gave. A creature's own drop goes when nobody saw it there and missing it is under 1 in 1,000
+// (SURE): on this creature's corpses alone, or, for an item no corpse of any creature ever gave, on all its creatures'
+// together. Judged by the chance, never by the quantity (a 30% drop in stacks of 3 is not 90%: 0.30.2's mistake), on EG
+// Link's corpses only, which hold every item: Drop Tables skips quest items, and Forever made many drops quest items (Evil
+// Bat Eye: 0 in its 418 corpses, 6 in EG Link's 18). Pools stay: one item of a pool says nothing about the rest.
+const ruled = { rows: 0, creatures: 0, items: new Set() };
+{
+  const chances = (list) => { // item -> the chance of at least one, own rows only
+    const out = new Map(), groups = new Map();
+    const add = (id, p) => out.set(id, 1 - (1 - (out.get(id) || 0)) * (1 - p));
+    for (const r of list || []) {
+      if (r.minOrRef < 0 || r.chance < 0) continue;
+      if (r.group === 0) { if (r.chance > 0) add(r.item, Math.min(r.chance, 100) / 100); continue; }
+      if (!groups.has(r.group)) groups.set(r.group, []);
+      groups.get(r.group).push(r);
+    }
+    for (const g of groups.values()) {
+      let used = 0;
+      const equal = g.filter((r) => !(r.chance > 0));
+      for (const r of g) if (r.chance > 0) { const p = Math.min(r.chance / 100, Math.max(0, 1 - used)); used += p; add(r.item, p); }
+      if (used < 1) for (const r of equal) add(r.item, (1 - used) / equal.length);
+    }
+    return out;
+  };
+  const everSeen = new Set(); // on any corpse, in any log
+  for (const list of seenOn.values()) for (const id of list) everSeen.add(id);
+  const missed = new Map(); // item -> the log chance of all its creatures' corpses missing it
+  const own = []; // [creature, item, that log chance on its own corpses]
+  for (const [entry, m] of mobs) {
+    const log = whole.get(entry);
+    if (!m.loot && m.lootId && creatureLoot.has(m.lootId)) m.loot = expand(creatureLoot.get(m.lootId), false, 0);
+    if (!m.loot || !log || !log.n) continue;
+    const mine = chances(creatureLoot.get(m.lootId)), v = vmangos.creatures.get(entry), theirs = v ? chances(vmangos.creature.get(v.loot)) : new Map();
+    for (const id of m.loot.items.keys()) {
+      if ((seenOn.get(entry) || new Set()).has(id)) continue;
+      const p = Math.min(mine.has(id) ? mine.get(id) : theirs.get(id) || 0, 0.9999);
+      const none = log.n * Math.log(1 - p);
+      own.push([entry, id, none]);
+      if (!everSeen.has(id)) missed.set(id, (missed.get(id) || 0) + none);
+    }
+  }
+  const never = new Set([...missed].filter(([, none]) => Math.exp(none) < SURE).map(([id]) => id));
+  const hit = new Set();
+  for (const [entry, id, none] of own) if (!never.has(id) && Math.exp(none) < SURE) { mobs.get(entry).loot.items.delete(id); ruled.rows++; hit.add(entry); ruled.items.add(id); }
+  for (const [entry, m] of mobs) if (m.loot) for (const id of never) if (m.loot.items.delete(id)) { ruled.rows++; hit.add(entry); ruled.items.add(id); }
+  ruled.creatures = hit.size;
+  ruled.never = never;
+  if (never.size > 200 || ruled.rows > 5000) throw new Error("the logs rule out too much: " + never.size + " items, " + ruled.rows + " drops");
+}
+console.log("ruled out by the logs: " + ruled.rows + " drops on " + ruled.creatures + " creatures, " + ruled.never.size + " items on every creature");
+if (process.argv.includes("--ruled")) {
+  const nameOf = new Map(), ii = columns("item_template");
+  for (const r of rows("item_template")) nameOf.set(+r[ii.entry], r[ii.name]);
+  console.log("  everywhere: " + [...ruled.never].map((id) => id + " " + nameOf.get(id)).join(", "));
+  console.log("  on some: " + [...ruled.items].filter((id) => !ruled.never.has(id)).map((id) => id + " " + nameOf.get(id)).join(", "));
+}
+
 // ---- assemble --------------------------------------------------------------
 function fmt(n) {
   if (n >= 1) return String(Math.round(n * 10000) / 10000);
@@ -162,13 +312,13 @@ const mobLines = [];
 let mobsWithData = 0;
 for (const [entry, m] of [...mobs].sort((a, b) => a[0] - b[0])) {
   let drops = "", refs = "", skin = "";
-  if (m.lootId && creatureLoot.has(m.lootId)) {
-    const ex = expand(creatureLoot.get(m.lootId), false, 0);
+  if (m.loot || (m.lootId && creatureLoot.has(m.lootId))) {
+    const ex = m.loot || expand(creatureLoot.get(m.lootId), false, 0);
     drops = encodeItems(ex.items, MIN_Q);
     for (const it of ex.items.keys()) usedItems.add(it);
     const rp = [];
     for (const [ref, t] of [...ex.refs].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
-      if (t >= MIN_Q && refLoot.has(ref)) { rp.push(ref + ":" + fmt(t)); usedRefs.add(ref); }
+      if (t >= MIN_Q && (refLoot.has(ref) || vmPools.has(ref))) { rp.push(ref + ":" + fmt(t)); usedRefs.add(ref); }
     }
     refs = rp.join(",");
   }
@@ -186,9 +336,9 @@ for (const [entry, m] of [...mobs].sort((a, b) => a[0] - b[0])) {
 
 const refLines = [];
 for (const ref of [...usedRefs].sort((a, b) => a - b)) {
-  const ex = expand(refLoot.get(ref), true, 0);
-  for (const it of ex.items.keys()) usedItems.add(it);
-  refLines.push("[" + ref + "]=\"" + encodeItems(ex.items, MIN_Q) + "\",");
+  const items = vmPools.get(ref) || expand(refLoot.get(ref), true, 0).items;
+  for (const it of items.keys()) usedItems.add(it);
+  refLines.push("[" + ref + "]=\"" + encodeItems(items, MIN_Q) + "\",");
 }
 
 // ---- containers (0.49.4) ----------------------------------------------------
@@ -295,6 +445,8 @@ for (const id of [...usedItems].sort((a, b) => a - b)) {
 const header = [
   "-- Kill Value baseline: GENERATED by tools/killvalue-data/gen-data.js - do not edit by hand.",
   "-- Source: " + SOURCE_NAME + ".",
+  "-- Coins, and the drops classic-db lacks (pools numbered from " + VM_POOL + " up; from " + WORLD_POOL + " up, one world drop each): " + VMANGOS_NAME() + ",",
+  "--   GPL-2.0-or-later, credited to the VMaNGOS project (NOTICE.txt).",
   ...CREDIT,
   "-- This is the \"Era baseline\": WoW Forever may have rebalanced loot or added creatures.",
   "-- Data.mob[creatureEntry] = \"coinMin:coinMax|item:expQty,...|refId:expTimes,...|skinItem:expQty,...|level:rank:maxHealth\"",

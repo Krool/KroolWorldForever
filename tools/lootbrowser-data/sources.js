@@ -157,17 +157,20 @@ function readEgLoot(dir) {
 }
 
 // EG Link's windows on objects (herbs, veins, crates, chests), over every build: Map(object -> { n: opens, items: Map(item ->
-// opens that gave it) }). A vein's every mine is an open.
+// opens that gave it), amount: Map(item -> how many they gave) }). A vein's every mine is an open.
 function readEgObjects(dir) {
   const out = new Map();
   for (const f of fs.readdirSync(dir).filter((x) => /^loot-[\d.]+\.json$/.test(x))) {
     for (const [k, v] of Object.entries(JSON.parse(read(dir, f)).sources || {})) {
       const m = k.match(/^object:(\d+)(\||$)/);
       if (!m) continue;
-      if (!out.has(+m[1])) out.set(+m[1], { n: 0, items: new Map() });
+      if (!out.has(+m[1])) out.set(+m[1], { n: 0, items: new Map(), amount: new Map() });
       const o = out.get(+m[1]);
       o.n += v.windows || 0;
-      for (const [i, x] of Object.entries(v.items || {})) o.items.set(+i, (o.items.get(+i) || 0) + (x.drops || 0));
+      for (const [i, x] of Object.entries(v.items || {})) {
+        o.items.set(+i, (o.items.get(+i) || 0) + (x.drops || 0));
+        o.amount.set(+i, (o.amount.get(+i) || 0) + (x.quantity || 0));
+      }
     }
   }
   if (out.size < 200) throw new Error("EG Link loot: only " + out.size + " objects read");

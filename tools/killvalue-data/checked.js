@@ -4,7 +4,8 @@
 //
 // The check that settled the rule (2026-12-27, 171,673 corpses in Drop Tables and EG Link): drops classic-db alone puts on a
 // creature came 155 times where 2,150 were expected; drops VMaNGOS lists too came at about Classic's rate. Swapping the
-// databases would be wrong: where both list a drop, the logs fit classic-db's chance better. So VMaNGOS only takes away.
+// databases would be wrong: where both list a drop, the logs fit classic-db's chance better. So here VMaNGOS only takes
+// away; Kill Value's gen-data.js adds what classic-db lacks from it (lastPatch below).
 //
 // Taken out:
 //  * A creature's own drop: VMaNGOS has loot for the creature and never names the item there, in any patch.
@@ -89,6 +90,37 @@ const mapsOf = (db, table) => {
   return out;
 };
 
+// VMaNGOS's loot as of the last patch, in loadLoot's shape: entry -> [{ item, chance, group, minOrRef, max }]. A row with a
+// condition (a faction, a quest, an event) gives nothing here: a grouped one keeps its slice of the roll, as item 0.
+const LAST_PATCH = 10; // 1.12: VMaNGOS counts from 0, patch 1.2
+function lastPatch(vm, table) {
+  const c = vm.columns(table), out = new Map();
+  if (c.patch_min === undefined || c.patch_max === undefined) throw new Error(table + ": VMaNGOS's patch columns are gone");
+  for (const r of vm.rows(table)) {
+    if (+r[c.patch_min] > LAST_PATCH || +r[c.patch_max] < LAST_PATCH) continue;
+    const row = { item: +r[c.item], chance: +r[c.chanceorquestchance], group: +r[c.groupid], minOrRef: +r[c.mincountorref], max: +r[c.maxcount] };
+    if (+r[c.condition_id]) {
+      if (row.minOrRef < 0 || row.group === 0) continue;
+      Object.assign(row, { item: 0, minOrRef: 1, max: 1 });
+    }
+    if (!out.has(+r[c.entry])) out.set(+r[c.entry], []);
+    out.get(+r[c.entry]).push(row);
+  }
+  return out;
+}
+// creature -> { loot, coin: [min, max] }, its row of the last patch.
+function lastCreatures(vm) {
+  const c = vm.columns("creature_template"), out = new Map(), at = new Map();
+  if (c.gold_min === undefined || c.gold_max === undefined || c.loot_id === undefined) throw new Error("VMaNGOS's creature_template columns changed");
+  for (const r of vm.rows("creature_template")) {
+    const e = +r[c.entry], p = +r[c.patch];
+    if (p > LAST_PATCH || at.get(e) > p) continue;
+    at.set(e, p);
+    out.set(e, { loot: +r[c.loot_id], coin: [+r[c.gold_min], +r[c.gold_max]] });
+  }
+  return out;
+}
+
 function evidence() {
   const dt = S.readDropTables(path.join(CACHE, "droptables")), eg = S.readEgLoot(path.join(CACHE, "eglink-loot"));
   const seenOn = new Map(); // creature -> Set(item)
@@ -103,14 +135,16 @@ function evidence() {
     for (const g of a.common) for (const npc of g.crs) for (const it of g.items) put(attOn, npc, it.id);
   }
   for (const z of S.readAttZones(path.join(CACHE, "att")).zones) for (const it of z.items) if (it.npc && !it.vendor) put(attOn, it.npc, it.id);
-  return { seenOn, attOn, attNode: S.readAttGather(path.join(CACHE, "att")), opened: S.readEgObjects(path.join(CACHE, "eglink-loot")) };
+  const logged = new Map(dt.mobs); // creature -> { n: corpses, items: Map(item -> corpses it was on) }, the larger log
+  for (const [npc, m] of eg.mobs) if (!logged.has(npc) || m.n > logged.get(npc).n) logged.set(npc, m);
+  return { logged, whole: eg.mobs, seenOn, attOn, attNode: S.readAttGather(path.join(CACHE, "att")), opened: S.readEgObjects(path.join(CACHE, "eglink-loot")) };
 }
 
 function check(db) {
   const vm = vmangos.load();
   const V = mentions(vm), C = mentions(db);
   const vmCreature = lootIds(vm, "creature"), vmObject = lootIds(vm, "object");
-  const { seenOn, attOn, attNode, opened } = evidence();
+  const { logged, whole, seenOn, attOn, attNode, opened } = evidence();
   const ci = db.columns("item_template"), quest = new Set(), names = new Map();
   for (const r of db.rows("item_template")) {
     names.set(+r[ci.entry], r[ci.name]);
@@ -189,14 +223,14 @@ function check(db) {
       report.push({ kind, template, owners: [...owners.object.get(template)], ref: 0, items: list.flatMap((x) => x.items), chance: 0, why: `none in ${opens} opens` });
     }
   }
-  return { gone, report, names };
+  return { gone, report, names, logged, whole, seenOn, vm };
 }
 
 let done = null;
 function load() {
   if (done) return done;
   const db = classicdb.load();
-  const { gone, report, names } = check(db);
+  const { gone, report, names, logged, whole, seenOn, vm } = check(db);
   function* rows(table) {
     const out = gone[table];
     if (!out) { yield* db.rows(table); return; }
@@ -206,19 +240,22 @@ function load() {
   const taken = { creature: report.filter((x) => x.kind === "creature"), object: report.filter((x) => x.kind === "object") };
   if (!taken.creature.length || !taken.object.length) throw new Error("the check took nothing out of classic-db: a source changed its layout");
   console.log(`classic-db checked: ${gone.creature_loot_template.size} creature loot rows and ${gone.gameobject_loot_template.size} object loot rows nothing else backs, left out`);
-  done = { columns: db.columns, rows, loadLoot: classicdb.lootReader(db.columns, rows), report, names, raw: db }; // raw: unchecked
+  done = { columns: db.columns, rows, loadLoot: classicdb.lootReader(db.columns, rows), report, names, raw: db, // raw: unchecked
+    logged, seenOn, // creature -> what players saw on it, any log
+    whole, // EG Link's corpses alone: its windows are whole, quest items too (Drop Tables leaves those out)
+    vmangos: { creatures: lastCreatures(vm), creature: lastPatch(vm, "creature_loot_template"), reference: lastPatch(vm, "reference_loot_template") } };
   return done;
 }
 
 // For the header of every file made from it.
 const CREDIT = [
-  "-- Left out: Classic drops nothing else backs (tools/killvalue-data/checked.js). What was checked against, none of it copied",
-  "--   here: the VMaNGOS world database (github.com/vmangos/core, GPL-2.0-or-later); AllTheThings' Forever database (MIT);",
+  "-- Left out: Classic drops nothing else backs (tools/killvalue-data/checked.js), checked against the VMaNGOS world",
+  "--   database (github.com/vmangos/core, GPL-2.0-or-later); AllTheThings' Forever database (MIT);",
   "--   Data from ForeverDB.net (https://foreverdb.net); Forever Drop Tables contributors,",
   "--   https://github.com/valcheffnet/DropTables (CC BY-SA 4.0); Data from Efficient Games (https://efficient.games, CC BY 4.0).",
   "--   Their terms: NOTICE.txt.",
 ];
-module.exports = { load, SOURCE_NAME: classicdb.SOURCE_NAME, CREDIT };
+module.exports = { load, SURE, SOURCE_NAME: classicdb.SOURCE_NAME, VMANGOS_NAME: vmangos.sourceName, CREDIT };
 
 if (require.main === module) {
   const { report, names, rows, columns } = load();

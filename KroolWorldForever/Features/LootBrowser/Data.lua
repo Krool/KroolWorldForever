@@ -9,8 +9,8 @@
 -- Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
 --   Changed: joined with other sources (EG Link's boss names for the dungeons Forever added; which items it ever saw).
 -- Bosses, rares, trash and chances: cmangos classic-db Full_DB/ClassicDB_1_12_1_z2815 (vanilla 1.12 world db), GPL-3.0, credited to the cmangos project.
--- Left out: Classic drops nothing else backs (tools/killvalue-data/checked.js). What was checked against, none of it copied
---   here: the VMaNGOS world database (github.com/vmangos/core, GPL-2.0-or-later); AllTheThings' Forever database (MIT);
+-- Left out: Classic drops nothing else backs (tools/killvalue-data/checked.js), checked against the VMaNGOS world
+--   database (github.com/vmangos/core, GPL-2.0-or-later); AllTheThings' Forever database (MIT);
 --   Data from ForeverDB.net (https://foreverdb.net); Forever Drop Tables contributors,
 --   https://github.com/valcheffnet/DropTables (CC BY-SA 4.0); Data from Efficient Games (https://efficient.games, CC BY 4.0).
 --   Their terms: NOTICE.txt.

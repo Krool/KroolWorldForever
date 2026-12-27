@@ -236,7 +236,7 @@ On by default: yes. Toggle: `/kwf killvalue on|off`. Commands: `/fkv, /killvalue
 | Add My Skinning To The Total | On | When you know Skinning (or Herbalism or Mining, for creatures gathered that way) with enough skill for the creature, its skinning value is part of the total. |
 | Show Skinning Value | Off | Also shows the skinning value of creatures you cannot skin (not part of the total). A creature the 1.12 tables lack shows a guess from its kind (dragonkin, wolf, cat ...) at its level, marked (guess), until you have skinned it. |
 | Show On Friendly Creatures | Off | Also adds the line to creatures you cannot attack. |
-| Show On Herbs, Veins, Pools And Objects | On | Adds the expected value of a herb, mining vein, fishing pool or a thing anyone can click to pick up (Un'Goro's power crystals and dirt piles, supply crates) to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
+| Show On Herbs, Veins, Pools And Objects | On | Adds the expected value of a herb, mining vein, fishing pool or a thing anyone can click to pick up (Un'Goro's power crystals and dirt piles) to its tooltip: everything it yields at vendor or Auctionator prices. A vein counts all its mines (2 to 4), a pool all its catches. Says so when your Herbalism or Mining is too low. |
 | Show On Creatures | On | Adds the kill value line to creature tooltips. Turn it off to keep the herb, vein, pool and object lines and the drop search without a line on every creature. |
 | Minimum Value (Silver) | 0 (0 to 200) | Leaves out the creature line when the estimated kill is worth less than this many silver (100 silver = 1 gold). 0 shows every creature. A creature still being learned has no total yet, so it keeps its line. |
 | Show Immunities | Ones My Class Uses (one of Ones My Class Uses, All, Off) | Adds what an enemy is immune to under its name, each with the icon of a spell it stops: a school (Nature, Fire, Frost ...) or an effect (stun, fear, root, slow, bleed ...). Ones My Class Uses leaves out what your class has no spell for. From VMaNGOS's Classic creature data, so Forever may differ. In dungeons and raids the game hides which creature it is, so no line shows there. |
@@ -598,7 +598,7 @@ cd tools\test; npm install; npm test                                       # all
 - `tools/forever-api/` holds the API allowlist lint. It checks every `C_*` call, event and `Enum`
   against Forever's API docs.
 - `tools/killvalue-data/` holds the Kill Value generators (cmangos classic-db: loot and gathering nodes;
-  VMaNGOS: immunities) and Disenchant Value's tables.
+  VMaNGOS: coins, missing drops and immunities) and Disenchant Value's tables.
 - `tools/skillup-data/`, `tools/reagents-data/`, `tools/transports-data/`, `tools/food-data/`,
   `tools/entrances-data/`, `tools/questtrash-data/`, `tools/mapicons-data/`, `tools/supplies-data/` and
   `tools/lootbrowser-data/` regenerate the Skill-Up Odds, Reagent Uses, Boats And Zeppelins, Food
@@ -636,7 +636,10 @@ cmangos project: Kill Value's loot, herb, vein and fishing pool baseline, Disenc
 Skill-Up's trainers and recipe sellers, Reagent Uses' trainer levels and recipe sources, and Quest
 Trash's repeatable quest list. Data from [VMaNGOS](https://github.com/vmangos/core)'s world database
 (GPL-2.0-or-later, taken under GPL-3.0), credited to the VMaNGOS project: what creatures are immune to, on
-Kill Value's enemy tooltips and Loot Browser's bosses and rares. Recipe, material and map data come from WoW: Forever's own client
+Kill Value's enemy tooltips and Loot Browser's bosses and rares, and the coins and missing drops in Kill Value's
+baseline. Which herbs and veins give the items Forever added comes from AllTheThings (MIT License; its notice is in
+`NOTICE.txt`); how often, Data from [Efficient Games](https://efficient.games) (EG Link), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: added up per item. Recipe, material and map data come from WoW: Forever's own client
 tables ([wago.tools](https://wago.tools)). Skill-Up's trainer fees are Data from
 [ForeverDB.net](https://foreverdb.net) (GPL-3.0 with an attribution term): what its players saw
 Forever's trainers ask. Quest data is read at runtime from [QuestieDB](https://github.com/Questie/QuestieDB), which is not bundled.

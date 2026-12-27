@@ -61,7 +61,7 @@ can open gets `Loot value` the same way: kind `O` in `Nodes.lua`, no skill, no n
   it is bound. Un'Goro's power crystals and soil are Quest-class and unbound in Forever's ItemSparse, so
   they count; Ritual Candle (bind on pickup, no vendor price) does not. An object that gives something
   sellable less than 1 time in 20 (Death Cap, Iron Coral: quest objects) is left out.
-* 24 at 71542: the four power crystals (two per pick), Un'Goro Dirt Pile (2.5 soil), supply crates and
+* 24 at 71542: the four power crystals (two per pick), Un'Goro Dirt Pile (2.5 soil), Box of Assorted Parts and
   chests with one template, Shellfish Trap, the holiday objects. Herbs, veins and pools still use the
   older quest rule (any Quest-class item), so Incendicite and Indurium veins stay without a line.
 * Horde Supply Crate went in 0.71.0: 16 opens in EG Link's logs gave its quest item and none of its food.
@@ -224,7 +224,7 @@ its header; `node tools\killvalue-data\checked.js` prints every drop it takes.
 | Both list it, classic-db's chance over twice VMaNGOS's (0.1% to 1%) | 5,838 (VMaNGOS 2,072) | 6,072 |
 
 So a drop only classic-db lists is nearly always wrong, but classic-db's chances are the better ones: VMaNGOS only takes
-drops away and never sets a chance.
+drops away here and never sets a chance where classic-db has one.
 
 - **Taken out:** 2,965 creature loot rows and 15 object rows. 1,322 creatures lose something. The logs should have shown
   667 of those drops and show none (what they do show is kept, by rule).
@@ -234,12 +234,49 @@ drops away and never sets a chance.
   logs are split on those (45 seen of about 100 expected), so they stay.
 - **Checked and fine:** skinning (Light Leather 2,360 logged, 2,489 expected; where the two databases differ the logs side
   with classic-db), clams and other containers, disenchanting.
-- **Not fixed: drops classic-db lacks.** VMaNGOS lists drops it has not (mostly world gear and scrolls); the logs show
-  about a third of the count VMaNGOS expects. In a trial, adding them brought the total vendor value of the logged gear and
-  recipes to about 1% over what players looted; without them it reads about 10% low.
-- **Not checked:** coins. The two differ by a quarter or more on 1,410 of 7,420 creatures and the logs carry no coins.
 - **High-level herbs** give 3 to 4 a pick in EG Link's logs (Icecap 4.0 over 17, Dreamfoil 3.4 over 22) where both databases
   say 2. Nearly all of it is one build's log, so it may be one player's gathering bonus. Left at 2.
+
+### Coins and missing drops from VMaNGOS, and what the logs rule out (0.71.0)
+
+Owner, 2026-12-27, on what that check found and left: "Yea fix those first". In `gen-data.js`, Kill Value only.
+
+- **Coins are VMaNGOS's.** Checked on the owner's own log (341 creatures with 5+ corpses): what fell over VMaNGOS's coins is
+  0.86 to 0.98 at every level band; over classic-db's it was 0.71 at levels 1 to 9 and 2.3 to 2.6 from 40 on. Creatures only
+  classic-db gave coins to (Silithid Swarm, Lar'korwi Mate) dropped none. `FKV.BuildCoinFactors` still learns on top.
+- **Pools:** a classic-db pool VMaNGOS backs less than three quarters of gives way; a VMaNGOS pool less than three quarters
+  covered comes in, without what the creature already has (whole, it counted Princess Theradras' loot twice). The gain is
+  flat from half to nine tenths, so the line is not a tuned number.
+- **Own drops** VMaNGOS lists and nothing else gave, from 0.05%. It writes many world drops out creature by creature: one
+  under 1% that some pool holds too becomes a pool of its own (`2000000 + item`), and the drop search judges a world drop by
+  the item (all its pools together reach over 40 creatures), not pool by pool.
+- **What the logs rule out:** a creature's own drop goes when nobody saw it there and missing it is under 1 in 1,000, on that
+  creature's corpses or (an item no corpse ever gave) on all its creatures' together: 829 drops on 739 creatures, 16 items
+  everywhere (Dark Iron Scraps, Broken Arrow, Extinguished Torch, the Argent Dawn turn-ins). `--ruled` lists them. By the
+  chance, not the quantity: that was the mistake of 0.30.2's rule on the player's own loot, taken out in 0.30.3.
+  Only EG Link's corpses count: **Drop Tables leaves out quest items, and Forever made many drops quest items** (Evil Bat
+  Eye: 0 in its 418 corpses, 6 in EG Link's 18; Dark Iron Residue 0 in 2,519, 92 in 663).
+- **How close it is now** (vendor value, no learned factors):
+
+| | Looted | 0.70.1 | 0.71.0 |
+|---|---|---|---|
+| The owner's 8,100 corpses, all of it | 444g | 383g | 450g |
+| ...their coins | 83g | 53g | 93g |
+| ...gear, recipes, bags and scrolls | 291g | 249g | 278g |
+| The shared logs' 147,780 corpses, gear and the like | 11,515g | 10,126g | 11,297g |
+
+  Bosses classic-db had no table for read right: Grand Crusader Dathrohan 0 to 2.07 blue or better a kill (1.88 seen), Princess
+  Theradras 0.51 to 2.01 (1.79), Ras Frostwhisper 1.03 to 2.02 (1.76), Jandice Barov 0.18 to 1.04 (0.96).
+- **Still off by kind**, on both logs: greens 1.2 to 1.4 times as often as listed, recipes and bags 0.35 to 0.45 times. The
+  player's own factors correct those.
+
+### Forever's gathering items (0.71.0)
+
+Pyrite, Bauxite, Pitchblende, Frilled Lichen, Rosecap, Stranglevine and the four Herb Seeds. AllTheThings' `gather()` lists say
+which node gives each; EG Link's logs how many a pick or a mine, pooled over every node ATT lists the item on (Frilled Lichen 12%
+of 429 picks, Pyrite 1.5% of 815 mines). Every one logged was on a node ATT lists it for. Under 3 sightings (Pitchblende,
+Unusual Herb Seeds) it goes in `Nodes.added`: the tooltip names it, chance not known. The addon asks for their names once
+when the feature starts, since the client has none until asked. The nodes Forever added (Heavy Thorium Vein: 3 mines logged) still have no line.
 
 ## Gathering on creatures (0.33.0)
 
@@ -481,14 +518,14 @@ Public API: `KroolWorldForever.KillValue.GetKillValue(npcId)` returns copper per
     node tools\killvalue-data\gen-data.js
 
 downloads the classic-db dump into `tools\killvalue-data\sqlcache` (gitignored) on first run and rewrites
-`KroolWorldForever\Features\KillValue\Data.lua`. Current output: 4958 creatures, 459 reference pools, 6565 items, skinning guesses for 14 kinds, about 2.7 MB.
+`KroolWorldForever\Features\KillValue\Data.lua`. Current output: 4546 creatures, 1382 reference pools, 6831 items, skinning guesses for 14 kinds, about 3.2 MB.
 It needs Loot Browser's caches and VMaNGOS's zip too (checked.js).
 
     node tools\killvalue-data\gen-nodes.js 1.60.1.70959
 
 rewrites `KroolWorldForever\Features\KillValue\Nodes.lua` from the same dump plus Forever's Lock
 table for that build (cached in `tools\killvalue-data\cache`, gitignored): 28 herbs, 20 veins, 12
-pools, 24 loot objects, 1348 items, about 59 KB. run.js has no build check for it: lock skills have not moved since
+pools, 24 loot objects, 1356 items, about 61 KB. run.js has no build check for it: lock skills have not moved since
 vanilla, so rerun it only when a build changes gathering.
 
     cd tools\test
