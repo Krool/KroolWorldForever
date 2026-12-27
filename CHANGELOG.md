@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.71.0
+
+- **Loot Browser: wide searches no longer freeze the game.** Upgrades with Any Level picked had the game send every item
+  in the list, thousands of them, and scored all fifteen slots again as each batch came in.
+  - Item stats now come with the addon, so a list is there at once. Only the rows on screen are asked of the game, and
+    its numbers replace the addon's as they arrive.
+  - Long work is spread over many frames. A bar under the list says how far it is, and the slot you are looking at comes
+    first. The search over every tab works the same way, a tab at a time.
+  - Long lists draw only the rows in view, so scrolling and resizing are quicker too.
+- **Loot Browser: an All slot in Upgrades.** It lists the best 5 upgrades for every slot, the slot with the biggest gain
+  first. Click the last row under a slot to see the rest of it.
+- **Loot Browser: a Buyable box** beside Both Factions, on every tab. Ticked, the window lists only items with an auction
+  price in Auctionator, with that price beside it where the list says the item's slot or source otherwise. Without
+  Auctionator the box is grey.
+  - A price is from the last scan that saw the item, so it may be gone by now. The item's tooltip says how long ago that was.
+  - Upgrades still leaves out gear with random stats ("of the Bear").
+- **Loot Browser: what a craft's materials cost.** Hover an enchant or anything else on the Crafting tab: each material
+  has its price beside it, then the total. Prices are Auctionator's, or the vendor's for what vendors always stock, such as
+  thread and vials, when that is cheaper.
+  - A material without a price is marked and the total says "at least". Auction prices more than 3 days old say how old.
+- **Kill Value: drops that aren't there are gone.** Small Thorium Veins showed an Arcane Crystal chance, which at
+  recent prices was more than half their value. The Classic database behind the numbers lists it, but a second one and
+  AllTheThings' Forever data do not. All of its loot is now checked against those and against what players looted in Forever.
+  - Small and Ooze Covered Thorium Veins lose the crystal. Rich Thorium Veins keep it.
+  - About 1,300 creatures lose drops nobody has logged on them. Pyrewood Armorers no longer carry a vendor's stock of chainmail.
+  - The Horde Supply Crate has no value line: every logged one gave only its quest item.
+- **Kill Value: coins that match what falls.** From level 40 on, creatures drop 2 to 3 times the coins the addon expected.
+  The amounts now come from VMaNGOS, a second Classic database, and are close at every level.
+- **Kill Value: drops it did not know.** World gear, scrolls and some bosses' own loot were missing. Grand Crusader Dathrohan
+  had none at all. Over 8,100 logged kills worth 444g, the addon expected 383g before and 450g now.
+- **Kill Value: what Forever added to herbs and veins** counts too: Frilled Lichen, Rosecap, Stranglevine, Pyrite, Bauxite
+  and herb seeds, at the chance players logged. Pitchblende and Unusual Herb Seeds are named without one for now.
+- **Kill Value's drop search** says "World drop" for an item that drops all over, however its creatures are listed.
+- **Loot Browser: the same check on boss and rare drops.** 84 rows are gone, among them Formula: Enchant Weapon - Superior
+  Striking on 17 Blackrock Spire bosses and rares. No drop players have logged on a boss was removed.
+- **Skill-Up Odds:** a recipe's "world drop" line counts only the creatures that drop it, by the same check.
+- **Loot Browser: one school's spell damage** counts in upgrade points in every client language. It was read from the
+  English tooltip.
+
 ## 0.70.1
 
 - **Loot Browser: Forever's Dungeon Set 2 bonuses.** The nine class sets the upgrade quests give, such as The Five
