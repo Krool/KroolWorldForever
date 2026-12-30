@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.72.0
+
+- **Loot Browser: upgrades with and without the hit cap.** When the hit cap changes what an item is worth to you, you see both
+  numbers: "+29 (+44)" in the list, and "+29 points (+44 without the hit cap)" on an item's tooltip. The list is still sorted by
+  the first.
+- **Loot Browser: slow weapons count for Enhancement shamans.** Stormstrike hits for the weapon's damage every 8 seconds
+  whatever its speed, and can set off Windfury Weapon, so a slow main hand is worth more once you know it. Hold Shift on a
+  weapon to see its speed, yours, and what the difference is worth. The value is worked out from the spells' own numbers.
+- **Kill Value: Heavy Thorium Veins have a value.** So do Poor Copper Veins, Wilted Peacebloom and Stunted Silverleaf, which
+  only Forever has. A vein's is for each mine, since how many it takes is not known yet. Heavy Thorium's rests on few logs.
+- **Supplies Check: knows Reagent Economy.** With that Legacy talent, reagents that vendors sell, such as Ankhs, read "not
+  needed" and no longer set off a warning. Fish Oil, Shiny Fish Scales and Light Feathers are not sold by vendors, so they still do.
+
 ## 0.71.0
 
 - **Loot Browser: wide searches no longer freeze the game.** Upgrades with Any Level picked had the game send every item

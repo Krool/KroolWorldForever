@@ -129,6 +129,20 @@ for (const r of table("SkillLineAbility", ["SkillLine", "Spell", "ClassMask"])) 
   }
 }
 const reagents = [...groups.values()].sort((a, b) => (a.cls + a.name).localeCompare(b.cls + b.name));
+// The reagents a vendor sells (0.72.0): the Legacy talent Reagent Economy (spell 1225503, "Your class abilities no longer require
+// reagents purchaseable from vendors.") frees those. Classic-db's vendor lists, of creatures that stand in the world: its one
+// seller of Soul Shards is a test creature nobody can meet. Fish Oil, Shiny Fish Scales and Light Feathers have no vendor.
+const sold = new Set();
+{
+  const { columns, rows } = require("../killvalue-data/classicdb").load();
+  const cr = columns("creature"), nv = columns("npc_vendor"), used = new Set();
+  for (const g of reagents) for (const item of g.ranks.values()) used.add(item);
+  const spawned = new Set();
+  for (const r of rows("creature")) spawned.add(+r[cr.id]);
+  for (const r of rows("npc_vendor")) if (used.has(+r[nv.item]) && spawned.has(+r[nv.entry])) sold.add(+r[nv.item]);
+  if (!sold.has(17030) || sold.has(6265)) throw new Error("vendor reagents not understood: " + [...sold]);
+}
+if (spellName.get(1225503) !== "Reagent Economy") throw new Error("spell 1225503 is " + spellName.get(1225503) + ", not Reagent Economy");
 const names = new Map();
 for (const g of reagents) for (const item of g.ranks.values()) names.set(item, itemName(item));
 
@@ -334,6 +348,8 @@ const costCols = [...Array(WEAPON_COLS).keys()].map((i) => "WeaponSubClassCost_"
 const durCosts = table("DurabilityCosts", ["ID", ...costCols]).map((r) => [+r.ID, costCols.map((c) => +r[c] || 0)]).sort((a, b) => a[0] - b[0]);
 const durQuality = new Map(table("DurabilityQuality", ["ID", "Data"]).map((r) => [+r.ID, r.Data]));
 if (durCosts.length < 60) throw new Error("DurabilityCosts has " + durCosts.length + " item levels: its shape changed");
+out += "\t-- The reagents a vendor sells (cmangos classic-db, GPL-3.0): Reagent Economy, a Legacy talent, frees them.\n";
+out += "\tSOLD = { " + [...sold].sort((a, b) => a - b).map((id) => `[${id}] = true`).join(", ") + " },\n";
 out += "\t-- Repairs: per item level, the copper a point of durability costs before quality, weapon subclasses 0-20 then\n";
 out += "\t-- armor subclasses 0-7 (DurabilityCosts); per item quality, the multiplier (DurabilityQuality row (quality + 1) * 2).\n";
 out += "\tREPAIR_COSTS = {\n";

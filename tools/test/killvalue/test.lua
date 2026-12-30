@@ -2185,6 +2185,13 @@ do
 	check("Copper Vein: Pyrite, a few in a hundred", nodeHas("Copper Vein", 249391), true)
 	check("Briarthorn: Frilled Lichen", nodeHas("Briarthorn", 249399), true)
 	check("...with a vendor price and a quality", (ns.Nodes.sell[249399] or 0) > 0 and (ns.Nodes.meta[249399] or 0) > 0, true)
+	-- Nodes only Forever has (owner, 2026-12-30: "didnt see a expected value on heavy thorium veins").
+	check("Heavy Thorium Vein: Thorium and Heavy Thorium Ore", nodeHas("Heavy Thorium Vein", 10620) and nodeHas("Heavy Thorium Vein", 248815), true)
+	local heavy = FKV.ComputeNode("Heavy Thorium Vein")
+	check("...it has a value, for one mine", heavy ~= nil and heavy.total > 0 and heavy.opens == 0, true)
+	check("...and its label says so", HoverObject("Heavy Thorium Vein")[1], "Vein value (each mine)")
+	check("...what too few logs show is named, not valued", ns.Nodes.added["Heavy Thorium Vein"]:find("12365", 1, true) ~= nil and not nodeHas("Heavy Thorium Vein", 12365), true)
+	check("Forever's second Peacebloom object is Peacebloom", ns.Nodes.id[657382], "Peacebloom")
 	check("Small Thorium Vein: Pitchblende, named without a chance", ns.Nodes.added["Small Thorium Vein"] == "249426" and not nodeHas("Small Thorium Vein", 249426), true)
 
 	-- launch data (2026-11-05): beasts skinned before looting had leather learned as loot.

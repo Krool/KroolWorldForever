@@ -148,6 +148,43 @@ check("hub: a blurb", type(ns.blurb), "string")
 Reset()
 local lines = ns.Lines()
 check("shaman 55: Ankh, Fish Oil, water, buff food", Keys(lines), "i:17030,i:17058,water,buff")
+
+-- Reagent Economy (0.72.0; owner, 2026-12-30: "i have the legacy talent to not need reagents sold by vendor").
+do
+	local function Free(list)
+		local out = {}
+		for _, l in ipairs(list) do
+			if l.free then
+				out[#out + 1] = l.key
+			end
+		end
+		return table.concat(out, ",")
+	end
+	check("data: vendors sell Ankhs, not Fish Oil, Fish Scales or Soul Shards", D.SOLD[ANKH] == true and not D.SOLD[FISH_OIL] and not D.SOLD[SCALES] and not D.SOLD[SOUL_SHARD], true)
+	check("without the talent nothing is free", Free(ns.Lines()), "")
+	check("...and the Ankh is short", has(Keys(ns.Short()), "i:17030"), true)
+	Known[1225503] = true
+	check("Reagent Economy: the Ankh is not needed, Fish Oil (no vendor) still is", Free(ns.Lines()), "i:17030")
+	check("...so only the Fish Oil is short", has(Keys(ns.Short()), "i:17030") == false and has(Keys(ns.Short()), "i:17058"), true)
+	check("...the list says so", ns.CountText(ns.Lines()[1], " / "), "not needed")
+	Known[1225503] = nil
+	local real = C_Traits
+	local rank = 1
+	C_Traits = {
+		GetConfigIDByTreeID = function(tree)
+			return tree == 1189 and 55 or nil
+		end,
+		GetNodeInfo = function(config, node)
+			return config == 55 and node == 110309 and { activeRank = rank } or nil
+		end,
+	}
+	check("the talent's node counts when the spellbook does not list it", Free(ns.Lines()), "i:17030")
+	rank = 0
+	check("...unspent it does not", Free(ns.Lines()), "")
+	rank = Secret()
+	check("...nor a secret rank", Free(ns.Lines()), "")
+	C_Traits = real
+end
 check("a spell not known is not checked (Water Breathing)", has(Keys(lines), "i:" .. SCALES), false)
 check("the line names its spell", lines[1].spells[1], "Reincarnation")
 check("all short with empty bags", #ns.Short(lines), 4)

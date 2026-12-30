@@ -1020,6 +1020,7 @@ out.push("--     power, a hunter's), sd, heal, school damage sdArcane..sdShadow,
 out.push("--   proc[id] = \"key=value,...\": what a weapon's \"Chance on hit:\" gives on average over a fight (procstats.js): dps (damage a second), haste");
 out.push("--     (melee haste in percent, extra attacks too), a buff's str, agi, sta, int, spi, ap, rap, sd, heal, sdArcane..sdShadow, critp times its uptime,");
 out.push("--     and ppm, the procs a minute used (classic-db's rate, else 1). Forever's ItemEffect, SpellEffect, SpellMisc and SpellDuration tables.");
+out.push("--   speed[seconds] = \"item,item,...\": the melee weapons that swing at that speed (ItemSparse's ItemDelay, else classic-db's).");
 out.push("--   sets[id] = { name, \"item,item,...\", \"pieces;stats;text\", ... }: an item set, its pieces and its bonuses by how many pieces they take. stats:");
 out.push("--     as equip, with sta, str, agi, int, spi, armor, hp5 and bv too; empty when the bonus is not a flat stat (setbonus.js).");
 out.push("--   prof[CLASS] = { a = \"armor subclass:level,...\", w = \"weapon subclass:level,...\", dw = level it can dual wield (0 never) }.");
@@ -1033,7 +1034,7 @@ out.push("");
 const L = [];
 L.push(`ns.TabData.upgrades = { build = ${C.luaString(build)},`);
 L.push(`\tcol = "Gain",`);
-L.push(`\tcolTip = "How much better this is than what you wear in the slot, for the stats you picked.",`);
+L.push(`\tcolTip = "How much better this is than what you wear in the slot, for the stats you picked. In grey brackets: the gain with no hit cap, when the cap changes it.",`);
 L.push(`\tsearch = "Search this slot's items",`);
 L.push(`\tnote = "Gear that fits your class, scored on the stats you pick.",`);
 L.push(`\tcredits = { "Gear lists, item stats, class rules and quests: ForeverDB.net (https://foreverdb.net), GPL-3.0 with an attribution term; QuestieDB (GPL-3.0).", "Item data: Forever's own tables; AllTheThings (MIT) and cmangos classic-db (GPL-3.0) fill what the client lacks. Outdoor creature drops: AllTheThings (MIT); seen in Forever by Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables (CC BY-SA 4.0).", "A gain is a guess from the stats you pick: check an item's tooltip." },`);
@@ -1061,6 +1062,34 @@ for (const id of [...equip.stats.keys()].sort((a, b) => a - b)) {
   if (parts.length) L.push(`\t\t[${id}] = "${parts.join(",")}",`);
 }
 L.push("\t},");
+// Every melee weapon's speed (0.72.0), worn ones Upgrades does not list too: ItemSparse's ItemDelay, in thousandths of a second,
+// else classic-db's (the client's table lacks most of Classic's weapons; where a real weapon is in both, few differ: the count
+// is printed). In neither: the weapons only the server knows, whose speed Upgrades.lua reads off the game's tooltip.
+{
+  const jDelay = C.col(sh, "ItemDelay"), MELEE = new Set([13, 17, 21, 22]), bySpeed = new Map();
+  const ci = columns("item_template"), old = new Map();
+  for (const r of rows("item_template")) if (MELEE.has(+r[ci.inventorytype]) && +r[ci.delay] > 0) old.set(+r[ci.entry], +r[ci.delay]);
+  let count = 0, both = 0;
+  const changed = [];
+  for (const id of new Set([...items.keys(), ...old.keys()])) {
+    const it = items.get(id);
+    const now = it && it.sparse && MELEE.has(+it.sparse[jInv]) ? +it.sparse[jDelay] : 0;
+    if (now > 0 && old.has(id)) {
+      both++;
+      if (now !== old.get(id)) changed.push(`${id} ${it.name} ${old.get(id) / 1000} to ${now / 1000}`);
+    }
+    const delay = now > 0 ? now : it && it.sparse ? 0 : old.get(id) || 0;
+    if (!(delay > 0)) continue;
+    if (!bySpeed.has(delay)) bySpeed.set(delay, []);
+    bySpeed.get(delay).push(id);
+    count++;
+  }
+  if (count < 2000) throw new Error("only " + count + " melee weapons have a speed");
+  L.push("\tspeed = {");
+  for (const [delay, ids] of [...bySpeed].sort((a, b) => a[0] - b[0])) L.push(`\t\t["${delay / 1000}"] = "${ids.sort((a, b) => a - b).join(",")}",`);
+  L.push("\t},");
+  console.log("weapon speeds:", count, "melee weapons,", bySpeed.size, "speeds;", both, "in both tables, changed by Forever:", changed.length, changed.slice(0, 12).join("; "));
+}
 L.push("\tproc = {");
 const proc = PROC.load(build, { columns, rows });
 const PKEYS = ["dps", "haste", "str", "agi", "sta", "int", "spi", "ap", "rap", "sd", "heal", "sdArcane", "sdFire", "sdFrost", "sdHoly", "sdNature", "sdShadow", "critp"];

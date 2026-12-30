@@ -300,6 +300,8 @@ ns.Data = {
 		[10920]=40, [10921]=48, [10922]=56, [20844]=60, [217345]=60, [217346]=60, [217347]=60, [226374]=54,
 		[234444]=60,
 	},
+	-- The reagents a vendor sells (cmangos classic-db, GPL-3.0): Reagent Economy, a Legacy talent, frees them.
+	SOLD = { [5140] = true, [5565] = true, [16583] = true, [17020] = true, [17021] = true, [17026] = true, [17028] = true, [17029] = true, [17030] = true, [17031] = true, [17032] = true, [17033] = true, [17034] = true, [17035] = true, [17036] = true, [17037] = true, [17038] = true, [21177] = true },
 	-- Repairs: per item level, the copper a point of durability costs before quality, weapon subclasses 0-20 then
 	-- armor subclasses 0-7 (DurabilityCosts); per item quality, the multiplier (DurabilityQuality row (quality + 1) * 2).
 	REPAIR_COSTS = {

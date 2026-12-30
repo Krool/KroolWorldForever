@@ -301,8 +301,12 @@ local function NodeName(data)
 end
 
 -- "Vein value (~3 mines)": a vein or pool opens more than once, and the numbers count them all.
+-- "Vein value (each mine)": a vein only Forever has, whose mines nobody has counted (opens 0).
 local function NodeLabel(acc)
 	local word = OPEN_WORD[acc.kind]
+	if word and acc.opens == 0 then
+		return NODE_LABEL[acc.kind] .. " (each mine)"
+	end
 	if word and acc.opens >= 1.5 then
 		return ("%s (~%d %s)"):format(NODE_LABEL[acc.kind], math.floor(acc.opens + 0.5), word)
 	end
@@ -538,6 +542,9 @@ local function ReportNode(name)
 	end
 	local per = NODE_WORD[acc.kind]
 	local opens = OPEN_WORD[acc.kind] and acc.opens >= 1.5 and (", about %.1f %s"):format(acc.opens, OPEN_WORD[acc.kind]) or ""
+	if OPEN_WORD[acc.kind] and acc.opens == 0 then
+		opens = ", for each mine"
+	end
 	Print(("%s: %s per %s%s |cff888888(baseline)|r"):format(name, Money(acc.total), per, opens))
 	local n = 0
 	for _, c in ipairs(acc.top) do

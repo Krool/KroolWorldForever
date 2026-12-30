@@ -276,7 +276,20 @@ Pyrite, Bauxite, Pitchblende, Frilled Lichen, Rosecap, Stranglevine and the four
 which node gives each; EG Link's logs how many a pick or a mine, pooled over every node ATT lists the item on (Frilled Lichen 12%
 of 429 picks, Pyrite 1.5% of 815 mines). Every one logged was on a node ATT lists it for. Under 3 sightings (Pitchblende,
 Unusual Herb Seeds) it goes in `Nodes.added`: the tooltip names it, chance not known. The addon asks for their names once
-when the feature starts, since the client has none until asked. The nodes Forever added (Heavy Thorium Vein: 3 mines logged) still have no line.
+when the feature starts, since the client has none until asked.
+
+### Nodes only Forever has (0.72.0)
+
+Owner, 2026-12-30: "didnt see a expected value on heavy thorium veins". Classic-db has no such object. `gen-nodes.js` now takes
+herbs and veins only ATT's profession files name, with what EG Link logged on them: Heavy Thorium Vein (Mount Hyjal, object
+566779), Poor Copper Vein (87 mines), Wilted Peacebloom (26 picks), Stunted Silverleaf (20). Three more objects are second
+copies of Peacebloom, Silverleaf and Earthroot.
+
+- An item needs 3 sightings on the node to be valued. **Heavy Thorium rests on 3 mines**: 1 Thorium Ore and 1 Heavy Thorium
+  Ore each. Dense Stone (4 in 2 of the 3), Large Opal, Fel Crystal, Torbernite and Pitchblende are named without a chance.
+- How many times such a vein can be mined, and the skill it needs, are in no source: the label reads "Vein value (each mine)",
+  so the whole vein is worth more. Regenerate when EG Link has more logs.
+- Demonsage and Marefoil (0 and 1 pick logged) still have no line. Whether the tooltip's name matches is not seen in game.
 
 ## Gathering on creatures (0.33.0)
 

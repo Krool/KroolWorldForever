@@ -100,6 +100,14 @@ them. Shift-click a row links its best item in the bags, or the most worn piece.
   (CONFIRM_XP_LOSS, under `root.Answer` so quiet chat shows it; none below level 10, where the game's prompt
   says free), and a line in the window's Repairs row tooltip. Not seen in game yet.
 
+- **Reagent Economy** (0.72.0; owner, 2026-12-30: "i have the legacy talent to not need reagents sold by vendor"): Legacy
+  talent, spell 1225503, "Your class abilities no longer require reagents purchaseable from vendors." With it, a reagent in
+  the data's SOLD is never short: the window and the list say "not needed". SOLD is classic-db's vendor lists, creatures that
+  stand in the world only: Ankhs, candles, runes, seeds, symbols, Flash Powder and so on. **Fish Oil, Shiny Fish Scales and Light
+  Feathers have no vendor there, so they are still asked for.** The spell's effect names no spells, so the server decides which
+  reagents it frees: not checked in game. Read by `IsSpellKnown`, else the talent's node (110309, tree 1189) in `C_Traits`; which
+  of the two answers is not seen in game either.
+
 ## When it warns
 
 - **Leaving town**: `PLAYER_UPDATE_RESTING` with `IsResting()` going from true to false. Not on a

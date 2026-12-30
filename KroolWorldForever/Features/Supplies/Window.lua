@@ -118,7 +118,11 @@ local function RowLines(row)
 		if line.spells and line.kind ~= "petfood" then
 			GameTooltip:AddLine("Used by: " .. table.concat(line.spells, ", "), 0.6, 0.8, 1, true)
 		end
-		GameTooltip:AddLine(("Wanted: %d. In your bags: %d."):format(line.need, line.have), 1, 1, 1, true)
+		if line.free then
+			GameTooltip:AddLine("Not needed: with your Legacy talent Reagent Economy, your abilities do not take reagents that vendors sell.", 0.3, 1, 0.3, true)
+		else
+			GameTooltip:AddLine(("Wanted: %d. In your bags: %d."):format(line.need, line.have), 1, 1, 1, true)
+		end
 		local list = ns.InBags(line)
 		if not (#list == 1 and list[1].id == line.item and (line.kind == "reagent" or line.kind == "custom")) then
 			for i, e in ipairs(list) do
@@ -322,8 +326,8 @@ local function Fill(row, line)
 	local short = ns.IsShort(line)
 	local color = line.off and GREY or (short and RED or GREEN)
 	row.count:SetText(color .. ns.CountText(line, " / ") .. "|r")
-	UI.Enable(row.minus, not line.off and line.need > (line.min or 1))
-	UI.Enable(row.plus, not line.off and line.need < (line.max or ns.MAX_NEED))
+	UI.Enable(row.minus, not line.off and not line.free and line.need > (line.min or 1))
+	UI.Enable(row.plus, not line.off and not line.free and line.need < (line.max or ns.MAX_NEED))
 	row.remove:SetShown(line.kind == "custom")
 end
 

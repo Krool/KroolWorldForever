@@ -21,6 +21,7 @@
 //  * What Forever added to herbs and veins (0.71.0; Pyrite, Frilled Lichen, herb seeds): AllTheThings' gathering lists say
 //    which node gives it, EG Link's logs how many a pick or a mine, over every node ATT lists the item on (one node alone
 //    has few logs, and the ones with many agree). Logged under SEEN times: named in Nodes.added, no chance, not valued.
+//  * Herbs and veins only Forever has (0.72.0): the same two sources, per open (see foreverNodes below).
 //  * Nodes whose loot is only quest items are dropped (quest gatherables such as Doom Weed).
 //  * Loot objects (kind O): a chest-type object in the open world (Eastern Kingdoms or Kalimdor) that
 //    anyone can open, its lock only Open-type slots with no skill (or no lock at all): no Lockpicking,
@@ -303,9 +304,38 @@ for (const [object, list] of attNode) {
     r.opens += o.n; r.times += o.items.get(id) || 0; r.amount += o.amount.get(id) || 0;
   }
 }
+
+// Herbs and veins only Forever has (0.72.0; owner, 2026-12-30: "didnt see a expected value on heavy thorium veins"). ATT's
+// profession files name them and list their items, EG Link's logs say how many an open gave. An item needs SEEN sightings on
+// the node to be valued; the rest of ATT's list is named without a chance. No source says how often such a vein can be mined
+// or the skill it needs: opens 0 (the numbers are for one mine) and skill 0. One whose name Classic has keeps that yield.
+const GATHER_FILES = { "herbalism.lua": "H", "mining.lua": "M" };
+const classicObject = new Set(rows("gameobject_template").map((r) => +r[gi.entry]));
+const sameName = []; // [entry, name]: another object of a node already here
+const foreverNodes = [];
+for (const [file, kind] of Object.entries(GATHER_FILES)) {
+  const text = fs.readFileSync(path.join(ATT_CACHE, "att", "professions", file), "utf8");
+  for (const m of text.matchAll(/\bo\((\d+),\s*\{[ \t]*--[ \t]*([^\r\n(\[]+)/g)) {
+    const entry = +m[1], name = m[2].trim(), list = attNode.get(entry), log = opened.get(entry);
+    if (!name || !list || classicObject.has(entry)) continue;
+    if (byName.has(name)) {
+      if (byName.get(name).kind === kind) sameName.push([entry, name]);
+      continue;
+    }
+    const items = new Map(), unsure = [];
+    for (const id of list) {
+      if (foreverQuest.has(id) || !sparse.has(id) || sparse.get(id).bond === 4) continue;
+      if (log && (log.items.get(id) || 0) >= SEEN) items.set(id, log.amount.get(id) / log.n);
+      else unsure.push(id);
+    }
+    if (!items.size) continue;
+    byName.set(name, { kind, skill: 0, forever: true, unsure, templates: [{ entry, spawns: 0, opens: 1, items }] });
+    foreverNodes.push(`${name} (${log.n} logged)`);
+  }
+}
 const newOn = (n) => { // the new items of a node, its templates' lists together
   const out = new Set();
-  if (n.kind === "H" || n.kind === "M") for (const t of n.templates) for (const id of attNode.get(t.entry) || []) if (isNew(id)) out.add(id);
+  if (!n.forever && (n.kind === "H" || n.kind === "M")) for (const t of n.templates) for (const id of attNode.get(t.entry) || []) if (isNew(id)) out.add(id);
   return [...out].sort((a, b) => a - b);
 };
 
@@ -338,6 +368,11 @@ for (const [name, n] of [...byName].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     qty.set(id, (r.amount / r.opens) * opens);
     newItems.add(id);
   }
+  if (n.forever) {
+    unknown.push(...n.unsure.sort((a, b) => a - b));
+    for (const id of qty.keys()) newItems.add(id);
+    if (n.kind === "M") opens = 0;
+  }
   if (unknown.length) addedLines.push("[" + lua(name) + "]=\"" + unknown.join(",") + "\",");
   const parts = [];
   for (const [id, q] of [...qty].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
@@ -347,6 +382,8 @@ for (const [name, n] of [...byName].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
   nodeLines.push("[" + lua(name) + "]=\"" + n.kind + ":" + n.skill + ":" + fmt(opens) + "|" + parts.join(",") + "\",");
   for (const t of n.templates.sort((a, b) => a.entry - b.entry)) idLines.push("[" + t.entry + "]=" + lua(name) + ",");
 }
+
+for (const [entry, name] of sameName.sort((a, b) => a[0] - b[0])) idLines.push("[" + entry + "]=" + lua(name) + ",");
 
 const sellLines = [], metaLines = [];
 for (const id of [...usedItems].sort((a, b) => a - b)) {
@@ -363,7 +400,8 @@ const header = [
   "-- Nodes.node[name] = \"kind:skill:opens|item:expQty,...\"  kind H herb, M vein, F fishing pool,",
   "--   O loot object (anyone opens it: power crystals, dirt piles);",
   "--   skill = Herbalism or Mining needed (0 = none); opens = average loots per node (veins 2 to 4,",
-  "--   pools by their catches); expQty = expected quantity per node, all opens counted.",
+  "--   pools by their catches; 0 a vein only Forever has: how many is not known, expQty is for one mine);",
+  "--   expQty = expected quantity per node, all opens counted.",
   "-- Nodes.id[gameobjectEntry] = name, for a GameObject GUID's 6th field.",
   "-- Nodes.sell / Nodes.meta: vendor price and quality * 16 + bonding for every node item.",
   "-- Nodes.added[name] = \"item,...\": what Forever added to the node and too few logs show to give it a chance.",
@@ -385,8 +423,10 @@ const out = header.join("\n") +
   "local added = {\n" + addedLines.join("\n") + "\n}\n" +
   "ns.Nodes = { node = node, id = id, sell = sell, meta = meta, added = added, build = \"" + build + "\", herbs = " + counts.H +
   ", veins = " + counts.M + ", pools = " + counts.F + ", objects = " + counts.O + " }\n";
+if (!foreverNodes.some((s) => s.startsWith("Heavy Thorium Vein"))) throw new Error("Heavy Thorium Vein not read from ATT and EG Link");
+console.log("only Forever has: " + foreverNodes.join(", ") + "; more objects of nodes here: " + sameName.map((s) => s.join(" ")).join(", "));
 if (newItems.size < 5 || !newItems.has(249391)) throw new Error("Forever's gathering items not understood: " + [...newItems]);
-console.log("Forever's gathering items, a pick or mine: " + [...rates].filter(([id]) => newItems.has(id)).map(([id, r]) => `${id} ${(100 * r.amount / r.opens).toFixed(1)}% (${r.times} in ${r.opens})`).join(", ") +
+console.log("Forever's gathering items, a pick or mine: " + [...rates].filter(([id, r]) => newItems.has(id) && r.times >= SEEN).map(([id, r]) => `${id} ${(100 * r.amount / r.opens).toFixed(1)}% (${r.times} in ${r.opens})`).join(", ") +
   "; no chance yet on " + addedLines.length + " nodes");
 fs.writeFileSync(OUT, out);
 console.log("wrote " + OUT + ": " + counts.H + " herbs, " + counts.M + " veins, " + counts.F + " pools, " + counts.O +

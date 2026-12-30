@@ -136,6 +136,22 @@ local function Knows(spell)
 	return Plain(Call(fn, spell), "boolean") == true
 end
 
+-- Reagent Economy (0.72.0; owner, 2026-12-30: "i have the legacy talent to not need reagents sold by vendor"): a Legacy
+-- talent, "Your class abilities no longer require reagents purchaseable from vendors." Its spell, else its node in the
+-- Legacy tree (TraitNode 110309 of tree 1189, build 1.60.1.71619) in case the spellbook does not list a talent's passive.
+ns.REAGENT_ECONOMY = { spell = 1225503, tree = 1189, node = 110309 }
+function ns.HasReagentEconomy()
+	local E = ns.REAGENT_ECONOMY
+	if Knows(E.spell) then
+		return true
+	end
+	local T = C_Traits
+	local config = T and Plain(Call(T.GetConfigIDByTreeID, E.tree), "number")
+	local info = config and Call(T.GetNodeInfo, config, E.node)
+	local rank = not Secret(info) and type(info) == "table" and Plain(info.activeRank, "number")
+	return rank and rank > 0 or false
+end
+
 function ns.ItemName(id, fallback)
 	local name = C_Item and Plain(Call(C_Item.GetItemNameByID, id), "string")
 	if name and name ~= "" then
@@ -684,7 +700,7 @@ end
 -- Every line for this character: reagents, ammo, poisons, pet food, water, buff food, food, bandages,
 -- repairs, then added items. `all`: the lines turned off too (the window lists them unticked). Each
 -- line: { key, kind, label, item (the best one in the bags), icon, have, need, off, spells, items (what
--- counts: { [id] = level or rank it needs }), upto (the level or First Aid rank those are held to) }.
+-- counts: { [id] = level or rank it needs }), free (Reagent Economy: never short), upto (the level or First Aid rank those are held to) }.
 function ns.Lines(all)
 	local mine = ns.Mine()
 	local level, class = Level(), Class()
@@ -699,11 +715,13 @@ function ns.Lines(all)
 		line.upto = line.upto or level
 		out[#out + 1] = line
 	end
+	local economy = ns.HasReagentEconomy()
 	for _, line in ipairs(ReagentLines(class)) do
 		if mine.custom[line.item] == nil then -- an added item of the same id is the line instead
 			line.label = ns.ItemName(line.item)
 			line.icon = ItemIcon(line.item) or ns.ICON
 			line.have = Sum(line.items, level)
+			line.free = economy and ns.Data.SOLD[line.item] == true -- the talent: the spell does not take it
 			Add(line)
 		end
 	end
@@ -842,6 +860,9 @@ end
 -- Whether a line wants more: fewer than wanted. Ammo is short only once a whole stack is missing (half
 -- of it when it wants just one stack), so a quiver a few shots from full does not warn.
 function ns.IsShort(line)
+	if line.free then
+		return false
+	end
 	if line.kind == "ammo" then
 		return line.have <= line.need - math.min(ns.AMMO_STACK, line.need / 2)
 	end
@@ -867,6 +888,9 @@ end
 -- What the window and the chat list show for a line's count: "3 / 20"; "32% / 50%" for repairs (your
 -- most worn piece, Repair Below).
 function ns.CountText(line, sep)
+	if line.free then
+		return "not needed"
+	end
 	if line.kind == "repair" then
 		return line.have .. "%" .. sep .. line.need .. "%"
 	end

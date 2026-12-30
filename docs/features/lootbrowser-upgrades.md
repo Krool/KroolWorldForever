@@ -221,6 +221,32 @@ do it but it seems worth doing".
   "Equip: chance on hit" auras (Hand of Justice: an equip spell, not a chance-on-hit one).
 - Not checked in game: the rates, and that `UnitAttackPower` answers outside combat.
 
+## With and without the hit cap (0.72.0)
+
+Owner, 2026-12-30: "when we have hit cap issues, or any cap issues, we need to show upgrade value with and without the cap
+concern". Each swap is scored a second time with no cap, what you wear included (`BaseBoth`, `NoCap`), against the same ring or
+trinket. Where the two differ, the list shows "+29 (+44)", its tooltip "Without the hit cap: +44", and an item's tooltip
+"Upgrades: +29 points (+44 without the hit cap)". Order and what is listed still go by the capped gain, so an item that is an
+upgrade only without the cap is not in the list; its own tooltip shows both. Hit is the only cap Upgrades models (not expertise).
+
+## Weapon speed for Enhancement (0.72.0)
+
+Owner, 2026-12-30: "the loot browser doesnt take into account any value for slow attack speed for my enhance shaman. not sure
+how to incorporate". At the same damage a second, swings and the Windfury they set off are worth the same at any speed.
+Stormstrike is not: every 8 seconds it hits for the weapon's damage (100%, so DPS x speed), and it can set off Windfury too.
+`SpeedScore` (Upgrades.lua) has the formula; its amounts are the client's, its rules WoWSims' (sim/shaman at b493565).
+
+- **Worked out, not measured.** WoWSims has no weight for speed, and its test results cover too few weapons, nearly all 3.5 to
+  3.7 speed, to check it. Its weights were measured with The Unstoppable Force (3.6 in Forever, 3.8 in Classic), so a 3.6 weapon scores as before.
+- **Size:** a second slower at 50 DPS is worth 44 points with Stormstrike, 71 with Windfury Weapon rank 4 too (before your own
+  attack power, which adds to it): 3 to 5 points of weapon DPS.
+- **Counts only** with Enhancement's weights in use, in the main hand, once Stormstrike is known; Windfury once a rank is known
+  (whatever imbue is up). Other specs with instant weapon strikes (Arms, Retribution, rogues) are not done.
+- **Speeds:** `speed` in TabUpgrades.lua: ItemSparse's ItemDelay, else classic-db's (the client's table lacks 674 of the 1,131 melee
+  weapons Upgrades lists; of 803 in both, Forever changed 49). 192 are in neither: read off the game's tooltip once it is
+  loaded, and scored as 3.6 until then.
+- Left out: Windfury's 1.5 second cooldown, Flurry, and the attack power a two-hander gets more of from Stormstrike.
+
 ## Set bonuses (0.70.0)
 
 Owner, 2026-12-24: "in the gear compare score, it doesnt know about set bonus breaking like taking off my 3 piece

@@ -598,6 +598,42 @@ local function ProcData(id, hunter)
 	return into.p_ppm and into or nil
 end
 
+-- A melee weapon's speed in seconds, from the data's speed["3.8"] = "item,item,..."; nil for anything else. The index is
+-- built once per data table (the tests swap in their own).
+local function SpeedOf(id)
+	local d = D()
+	local src = d and type(d.speed) == "table" and d.speed or false
+	if S.speedSrc ~= src then
+		S.speedSrc, S.speedOf = src, {}
+		for sec, list in pairs(src or {}) do
+			for i in tostring(list):gmatch("%d+") do
+				S.speedOf[tonumber(i)] = tonumber(sec)
+			end
+		end
+	end
+	return id and S.speedOf[id] or nil
+end
+
+-- The speed on a weapon's tooltip ("Speed 3.80", on the right of the damage line; the word is the client's own SPEED), for
+-- the weapons neither the client's table nor classic-db has.
+local function TipSpeed(data)
+	local word = type(SPEED) == "string" and SPEED or "Speed"
+	local lines = type(data) == "table" and data.lines
+	if Secret(lines) or type(lines) ~= "table" then
+		return nil
+	end
+	for _, l in ipairs(lines) do
+		local text = type(l) == "table" and l.rightText
+		if not Secret(text) and type(text) == "string" and text:find(word, 1, true) then
+			local n = tonumber(((text:match("%d+[%.,]%d+") or ""):gsub(",", ".")))
+			if n and n > 0.5 and n < 10 then
+				return n
+			end
+		end
+	end
+	return nil
+end
+
 -- The stats in the data's line for an item (info's eighth field: "sta=4,int=10,armor=218,sp=6"), or nil when it does not
 -- know them. Reads only this item's line.
 local function StatText(id)
@@ -636,6 +672,7 @@ local function DataStats(id, text, hunter)
 	for k, v in pairs(ProcData(id, hunter) or {}) do
 		stats[k] = v
 	end
+	stats.speed = SpeedOf(id)
 	return stats
 end
 
@@ -661,6 +698,11 @@ local function Collect(link, tip)
 	end
 	for k, v in pairs(ProcData(ItemId(link), hunter) or {}) do
 		stats[k] = v
+	end
+	stats.speed = SpeedOf(ItemId(link))
+	if not stats.speed and stats.dps then
+		local ok, data = pcall(tip)
+		stats.speed = ok and TipSpeed(data) or nil
 	end
 	return stats
 end
@@ -1392,7 +1434,7 @@ end
 -- One school's damage: spec weights with schools (sdFire = ...) weigh each, as WoWSims does; otherwise Spell
 -- Damage counts the largest of your spells' schools (SchoolPart). room: the hit that counts (HitRoom), nil for all.
 -- A weapon's chance on hit adds its part (ProcScore).
-local ProcScore
+local ProcScore, SpeedScore
 local function Score(stats, chosen, slotKey, room)
 	local t = 0
 	local weighed = false
@@ -1421,7 +1463,7 @@ local function Score(stats, chosen, slotKey, room)
 	if not weighed and chosen.sd then
 		t = t + (type(chosen.sd) == "number" and chosen.sd or STAT_BY_KEY.sd.w) * SchoolPart(stats)
 	end
-	return t + ProcScore(stats, chosen, slotKey)
+	return t + ProcScore(stats, chosen, slotKey) + SpeedScore(stats, chosen, slotKey)
 end
 
 -- Your attack power (ranged for the ranged slot), read once per refresh (S.ap); 0 when the game cannot say.
@@ -1498,6 +1540,60 @@ ProcScore = function(stats, chosen, slotKey)
 	return t + Score(buff, chosen, slotKey, nil)
 end
 
+-- Weapon speed for Enhancement (0.72.0; owner, 2026-12-30: "doesnt take into account any value for slow attack speed for my
+-- enhance shaman"). Swings alone do not care: at the same damage a second a slow weapon hits harder and less often, and
+-- Windfury off swings evens out the same way. Stormstrike does: every 8 seconds, whatever the speed, it hits for the
+-- weapon's own damage (DPS x speed; its attack power part is normalized), and it can set off Windfury too. So in damage a
+-- second, with speed s, weapon DPS D and attack power A:
+--   swings and Windfury off them   (1 + W) x D
+--   Stormstrike                    D x s / 8
+--   Windfury off Stormstrike       W x s x (D + (A + Windfury's own) / 14) / 8
+-- W = 0.4: a 20% chance of 2 extra attacks. The amounts are the client's (Stormstrike 17364, the four Windfury Weapon ranks and
+-- the spells they set off, build 1.60.1.71619), the rules WoWSims' for Forever (sim/shaman at b493565). A point of weapon
+-- DPS is worth the spec's dps weight, which WoWSims measured on The Unstoppable Force (3.6 in Forever, 3.8 in Classic): that turns damage into points, and a
+-- weapon of that speed scores as before. Not modeled: misses and crits (alike for every part), Windfury's 1.5 second
+-- cooldown (slow weapons lose a little less to it), Flurry, and the attack power two-handers get more of from Stormstrike.
+local STORMSTRIKE, STORMSTRIKE_CD = 17364, 8
+local WINDFURY = { { 16362, 333 }, { 10486, 249 }, { 8235, 119 }, { 8232, 46 } } -- spell, its extra attacks' attack power
+local WINDFURY_HITS = 0.2 * 2
+local SPEED_REF = 3.6
+
+local function KnowsSpell(id)
+	local f = C_SpellBook and C_SpellBook.IsSpellKnown
+	if type(f) ~= "function" then
+		return false
+	end
+	local ok, known = pcall(f, id)
+	return ok and not Secret(known) and known == true
+end
+
+-- What speed is worth to you now: nil unless Enhancement's weights are in use, else { wf = the extra attacks a hit sets off,
+-- ap = attack power behind them }, or { off = true } before Stormstrike.
+local function Swing(W)
+	if not (W and W.key == "enhancement") then
+		return nil
+	end
+	if not KnowsSpell(STORMSTRIKE) then
+		return { off = true }
+	end
+	for _, r in ipairs(WINDFURY) do
+		if KnowsSpell(r[1]) then
+			return { wf = WINDFURY_HITS, ap = AttackPower(false) + r[2] }
+		end
+	end
+	return { wf = 0, ap = 0 }
+end
+
+SpeedScore = function(stats, chosen, slotKey)
+	local sw = S.swing
+	local s, dps = stats and stats.speed, stats and stats.dps
+	if not sw or sw.off or slotKey ~= "main" or not (s and dps) or type(chosen.dps) ~= "number" then
+		return 0
+	end
+	local perSecond = (dps + sw.wf * (dps + sw.ap / 14)) / STORMSTRIKE_CD -- damage a second for each second of speed
+	return chosen.dps * (s - SPEED_REF) * perSecond / ((1 + WINDFURY_HITS) * (1 + SPEED_REF / STORMSTRIKE_CD))
+end
+
 -- Does one school's damage count in these weights or stats?
 local function SchoolCounts(key, chosen)
 	for k, v in pairs(chosen) do
@@ -1557,7 +1653,8 @@ end
 -- off hand apart, { { stats, slot, room }, ... }, where stats adds them up. sid: the candidate's set. swap: the set
 -- bonuses the swap changes (SetSwap); score holds those it loses, and Gain adds those it brings. left: the hit room the
 -- lost ones had.
-local function Base(slot, inv, chosen, sid)
+-- only: the equipment slot to compare with, where there are two.
+local function Base(slot, inv, chosen, sid, only)
 	if slot.key == "main" and inv == TWO_HAND then
 		local m, o = Worn(16), Worn(17)
 		local swap = SetSwap({ 16, 17 }, sid)
@@ -1584,7 +1681,7 @@ local function Base(slot, inv, chosen, sid)
 		return { score = score, stats = stats, name = m and (WornName(m) .. " and " .. WornName(o)) or WornName(o), room = room, proc = proc, hands = hands, swap = swap, left = left }
 	end
 	local best, least
-	for _, e in ipairs(slot.equip) do
+	for _, e in ipairs(only and { only } or slot.equip) do
 		local w = Worn(e)
 		local swap = SetSwap({ e }, sid)
 		local hit = w and w.stats.hit or 0
@@ -1595,23 +1692,50 @@ local function Base(slot, inv, chosen, sid)
 		local net = sc - SetPoints(swap, 1, chosen, slot.key, room)
 		if not best or net < least then
 			least = net
-			best = { score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room, proc = w and ProcScore(w.stats, chosen, slot.key) or 0, swap = swap, left = left }
+			best = { equip = e, score = sc, stats = w and w.stats or nil, name = w and WornName(w) or nil, room = room, proc = w and ProcScore(w.stats, chosen, slot.key) or 0, swap = swap, left = left }
 		end
 	end
 	return best
+end
+
+-- A Base and, while hit is scored, raw: the same one with no hit cap (0.72.0; owner, 2026-12-30: "when we have hit cap
+-- issues ... we need to show upgrade value with and without the cap concern").
+local function BaseBoth(slot, inv, chosen, sid)
+	local base = Base(slot, inv, chosen, sid)
+	local hit = S.hit
+	if hit and base then
+		S.hit = nil
+		local ok, raw = pcall(Base, slot, inv, chosen, sid, base.equip)
+		S.hit = hit
+		base.raw = ok and raw or nil
+	end
+	return base
 end
 
 -- The Base of a slot's candidate, kept in bases for the others of its kind and set.
 local function BaseFor(bases, slot, rec, chosen)
 	local sid = SetOf(rec.id, rec.text ~= nil)
 	local key = rec.inv + (sid or 0) * 100
-	bases[key] = bases[key] or Base(slot, rec.inv, chosen, sid)
+	bases[key] = bases[key] or BaseBoth(slot, rec.inv, chosen, sid)
 	return bases[key]
 end
 
 -- The points a candidate adds over its Base, the set bonuses it brings counted.
 local function Gain(stats, base, chosen, slotKey)
 	return Score(stats, chosen, slotKey, base.room) - base.score + SetPoints(base.swap, 1, chosen, slotKey, RoomLeft(base.room, stats.hit))
+end
+
+-- The same gain with no hit cap, or nil when the cap does not change it.
+local function NoCap(stats, base, chosen, slotKey, gain)
+	if not base.raw then
+		return nil
+	end
+	local free = Gain(stats, base.raw, chosen, slotKey)
+	return math.abs(free - gain) >= 0.05 and free or nil
+end
+
+local function Signed(n)
+	return (n >= 0 and "+" or "") .. Fmt(n)
 end
 
 -- ---------------------------------------------------------------- the candidates
@@ -1716,6 +1840,8 @@ local function Signature(ctx, chosen, lo, hi)
 	add(table.concat(Keys(S.schools or {}), ","))
 	local h = S.hit
 	add(h and ("%s %.2f %.2f"):format(h.kind, h.cap, h.now) or "-")
+	local sw = S.swing
+	add(sw and ("%s %s"):format(tostring(sw.wf), tostring(sw.ap)) or "-")
 	add(math.floor(AttackPower(false)) .. " " .. math.floor(AttackPower(true)))
 	for _, name in ipairs(Keys(PROF_LINES)) do
 		add(ProfSkill(name))
@@ -2107,6 +2233,9 @@ local function SpecLines(spec, w, twoHand)
 	if (w.hit or 0) > 0 then
 		lines[#lines + 1] = "Hit is worth this much below the hit cap (8% for melee and ranged, 16% for spells) and nothing past it: Upgrades counts only the hit an item adds under the cap, from your hit now."
 	end
+	if spec == (ns.SpecWeights.specs or {}).enhancement then
+		lines[#lines + 1] = "A slow main-hand weapon counts for more once you know Stormstrike: it hits for the weapon's damage every 8 seconds whatever the speed, and can set off Windfury Weapon."
+	end
 	if spec.schools then
 		lines[#lines + 1] = ("One school's spell damage counts only for %s spells."):format(SchoolNames(spec.schools))
 	end
@@ -2341,6 +2470,21 @@ local function StatLines(lines, stats, base, W, chosen, slotKey)
 			end
 		end
 	end
+	-- Weapon speed, where the spec cares (SpeedScore).
+	local sw = S.swing
+	if sw and slotKey == "main" and stats.speed then
+		local m = base.hands and base.hands[1].stats or base.stats
+		local text = ("Weapon Speed: %.1f (you have %s)"):format(stats.speed, m and m.speed and ("%.1f"):format(m.speed) or (m and m.dps and "one of unknown speed" or "none"))
+		if sw.off then
+			lines[#lines + 1] = { text .. ": counts once you know Stormstrike", 0.5, 0.5, 0.5 }
+		else
+			local part = SpeedScore(stats, chosen, slotKey) - (m and SpeedScore(m, chosen, slotKey) or 0)
+			if math.abs(part) >= 0.05 then
+				text = text .. ", " .. Signed(part)
+			end
+			lines[#lines + 1] = { text, 0.8, 0.8, 0.8 }
+		end
+	end
 	-- A chance on hit, as an average over a fight, and its part of the gain (ProcScore).
 	local mine, theirs = ProcText(stats), ProcText(base.stats)
 	if mine or theirs then
@@ -2397,6 +2541,10 @@ end
 local function ItemLines(rec, stats, base, gain, wearLv, W, chosen, slotKey)
 	local lines = {}
 	lines[#lines + 1] = { ("Gain: %s%s"):format(gain >= 0 and "+" or "", Fmt(gain)), gain > 0 and 0.3 or 0.7, gain > 0 and 1 or 0.7, gain > 0 and 0.3 or 0.7 }
+	local free = NoCap(stats, base, chosen, slotKey, gain)
+	if free then
+		lines[#lines + 1] = { ("Without the hit cap: %s"):format(Signed(free)), 1, 0.82, 0 }
+	end
 	if W then
 		lines[#lines + 1] = ("In points of %s, by %s's weights."):format(W.spec.unit, W.spec.name)
 	end
@@ -2418,6 +2566,7 @@ end
 -- drawing. With Buyable on, the column beside the name is the price; the sources are in the tooltip either way.
 local function UpRow(e, slot, chosen, W, kit, buyable)
 	local rec = e.rec
+	local free = NoCap(e.stats, e.base, chosen, slot.key, e.gain)
 	local id = rec.id
 	local owned = ns.Owned(id)
 	local sub
@@ -2431,7 +2580,7 @@ local function UpRow(e, slot, chosen, W, kit, buyable)
 		icon = ns.ItemIconFile(id),
 		text = kit.DIM .. (rec.lv > 0 and rec.lv or rec.band) .. "|r " .. ns.Colored(id),
 		sub = sub,
-		right = ns.Marks(id, owned) .. GREEN .. "+" .. Fmt(e.gain) .. "|r",
+		right = ns.Marks(id, owned) .. GREEN .. "+" .. Fmt(e.gain) .. "|r" .. (free and (" " .. kit.DIM .. "(" .. Signed(free) .. ")|r") or ""),
 		item = id,
 		owned = owned,
 		onEnter = kit.ItemTip,
@@ -2646,6 +2795,7 @@ local function Prepare(keep)
 		chosen = up.stats
 	end
 	S.hit = HitState(ctx, W, chosen)
+	S.swing = Swing(W)
 	return up, ctx, W, chosen, shares, source
 end
 
@@ -2760,7 +2910,7 @@ function ns.SwapLines(id, link, data, shift)
 						return nil -- the item you wear (or its twin): nothing to swap
 					end
 				end
-				local base = Base(slot, rec.inv, chosen, SetOf(id))
+				local base = BaseBoth(slot, rec.inv, chosen, SetOf(id))
 				local gain = Gain(stats, base, chosen, slot.key)
 				-- A slot you can use now before one you cannot yet (a one-hander's off hand until you can dual
 				-- wield), else the one you can use first; between two the same, the bigger gain.
@@ -2786,6 +2936,10 @@ function ns.SwapLines(id, link, data, shift)
 		r, gr, b = 1, 0.4, 0.4
 	end
 	local text = ("Upgrades: %s%s points"):format(g >= 0 and "+" or "", Fmt(g))
+	local free = NoCap(stats, best.base, chosen, best.slot.key, g)
+	if free then
+		text = text .. (" (%s without the hit cap)"):format(Signed(free))
+	end
 	if rec.inv == 13 then
 		text = text .. ", " .. best.slot.name:lower()
 	end

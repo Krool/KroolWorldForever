@@ -659,15 +659,16 @@ do
 	end
 	Hit.bonus, Hit.mod, Hit.rating = 5, 2, 50 -- 5% from 50 rating, 2% from talents
 	ns.RefreshWindow()
-	check("7% hit: 1% more reaches the cap, so 10 count (10 x 1.5 + 14 = +29)", plain(bracers().right.text), "+29")
+	check("7% hit: 1% more reaches the cap, so 10 count (10 x 1.5 + 14 = +29); all 20 beside it (+44)", plain(bracers().right.text), "+29 (+44)")
 	do
 		local text = flat(bracers().entry.lines)
+		check("...the tooltip gives both", text:find("Gain: +29", 1, true) ~= nil and text:find("Without the hit cap: +44", 1, true) ~= nil, true)
 		check("...the tooltip says why", text:find("Your hit is 7.0% and the cap 8%: 10 of its 20 hit counts.", 1, true) ~= nil, true)
 		check("...and the hit line counts only that", text:find("Hit: 20 (you have 0), +15", 1, true) ~= nil, true)
 	end
 	Hit.bonus, Hit.mod, Hit.rating = 7, 2, 70
 	ns.RefreshWindow()
-	check("9% hit: the hit counts nothing, the crit still does (+14)", plain(bracers().right.text), "+14")
+	check("9% hit: the hit counts nothing, the crit still does (+14, +44 without the cap)", plain(bracers().right.text), "+14 (+44)")
 	ns.db.up.stats = { hit = true }
 	ns.RefreshWindow()
 	check("...so for hit alone they are no upgrade", bracers(), nil)
@@ -682,7 +683,7 @@ do
 	Worn[9] = nil
 	Hit.bonus, Hit.mod, Hit.rating = 5, 2, 40 -- 8 rating to 1%: 7% is 56 of the cap's 64
 	ns.RefreshWindow()
-	check("the rating 1% takes comes from the game (8 of the 20 count, +12)", plain(bracers().right.text), "+12")
+	check("the rating 1% takes comes from the game (8 of the 20 count, +12; +30 without the cap)", plain(bracers().right.text), "+12 (+30)")
 	ns.db.up.stats = { sd = true, hit = true }
 	ns.RefreshWindow()
 	check("a caster's hit is spell hit, under its own 16% cap: all 20 count (+30)", plain(bracers().right.text), "+30")
@@ -1316,7 +1317,7 @@ do
 		function GetHitModifier()
 			return 8 -- at the cap, 2% of it the set's
 		end
-		check("at the cap, 30 hit for a lost 2%: 20 count and 20 go (+0)", (swap(900342)) .. "|" .. under(900342), "Upgrades: +0 points|Loses Test Hit 2-piece bonus: -30, included")
+		check("at the cap, 30 hit for a lost 2%: 20 count and 20 go (+0; without the cap 30 for 20, +15)", (swap(900342)) .. "|" .. under(900342), "Upgrades: +0 points (+15 without the hit cap)|Loses Test Hit 2-piece bonus: -30, included")
 		GetHitModifier, GetCombatRatingBonus, GetCombatRating, CR_HIT_MELEE = nil, nil, nil, nil
 		check("...the game cannot say: your gear's and set's hit stand in, all 30 count (45 - 30 = +15)", (swap(900342)), "Upgrades: +15 points")
 		-- One bonus that gives crit for melee and for spells counts once.
@@ -1346,6 +1347,69 @@ do
 		Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
 		ns.db.up.weights = nil
 		Worn = { [10] = 900350, [6] = 900351 }
+		-- ------------------------------------------------------------ weapon speed for Enhancement (0.72.0)
+		-- Owner, 2026-12-30: "doesnt take into account any value for slow attack speed for my enhance shaman". Two maces of
+		-- 50 damage a second, 3.8 and 2.8 speed. Stormstrike alone: 50 / 8 more damage a second, x 14.44 / 2.03 = 44.5;
+		-- with Windfury rank 4: (50 + 0.4 x (50 + 333 / 14)) / 8 = 9.94, x 14.44 / 2.03 = 70.7.
+		do
+			local realSpeed, realBook, realAP, Known = d.speed, C_SpellBook, UnitAttackPower, {}
+			local function mace(id)
+				ItemCache[id] = { equip = "INVTYPE_WEAPON", class = 2, sub = 4 }
+				Stats[id], Loaded[id] = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 50 }, true
+			end
+			mace(900400)
+			mace(900401)
+			mace(900402)
+			d.speed = { ["3.8"] = "900400", ["2.8"] = "900401" }
+			C_SpellBook = { IsSpellKnown = function(id)
+				return Known[id] == true
+			end }
+			function UnitAttackPower()
+				return 0, 0, 0
+			end
+			Class[1], Class[2], Class[3] = "Shaman", "SHAMAN", 7
+			ns.db.up.weights = "enhancement"
+			Worn = { [16] = 900401 }
+			local function all(id)
+				local _, _, i, lines = swap(id, true)
+				return table.concat(lines, "\n", (i or 0) + 1)
+			end
+			check("before Stormstrike speed is worth nothing", (swap(900400)), "Upgrades: +0 points, main hand")
+			check("...and Shift says when it counts", all(900400):find("Weapon Speed: 3.8 (you have 2.8): counts once you know Stormstrike", 1, true) ~= nil, true)
+			Known[17364] = true
+			check("Stormstrike: 1 second slower at the same damage a second (+44)", (swap(900400)), "Upgrades: +44 points, main hand")
+			Known[16362] = true
+			check("...with Windfury Weapon (+71)", (swap(900400)), "Upgrades: +71 points, main hand")
+			check("...and Shift gives its part", all(900400):find("Weapon Speed: 3.8 (you have 2.8), +71", 1, true) ~= nil, true)
+			Worn = { [16] = 900400 }
+			check("...a faster weapon loses it (-71)", (swap(900401)), "Upgrades: -71 points, main hand")
+			C_SpellBook.IsSpellKnown = function()
+				return Secret()
+			end
+			check("a secret answer counts as not known", (swap(900401)), "Upgrades: +0 points, main hand")
+			C_SpellBook.IsSpellKnown = function(id)
+				return Known[id] == true
+			end
+			ns.db.up.weights = "elemental"
+			check("Elemental does not care", (swap(900401)), "Upgrades: +0 points, main hand")
+			check("...and says nothing of speed", all(900401):find("Weapon Speed", 1, true), nil)
+			-- A weapon in neither table: the game's tooltip has it.
+			ns.db.up.weights = "enhancement"
+			Worn = { [16] = 900401 }
+			local realInfo = C_TooltipInfo.GetInventoryItem
+			C_TooltipInfo.GetInventoryItem = function()
+				return { lines = { { leftText = "100 - 180 Damage", rightText = "Speed 2.80" } } }
+			end
+			Worn = { [16] = 900402 }
+			check("a speed only the tooltip knows is read there (+71)", (swap(900400)), "Upgrades: +71 points, main hand")
+			C_TooltipInfo.GetInventoryItem = realInfo
+			check("the data has Forever's speeds: The Unstoppable Force 3.6 (Classic 3.8), what the weights were measured with", ("," .. realSpeed["3.6"] .. ","):find(",19323,", 1, true) ~= nil and ("," .. realSpeed["3.8"] .. ","):find(",19323,", 1, true) == nil, true)
+			check("...and Classic's where the client's table has none: Sulfuras 3.7", ("," .. realSpeed["3.7"] .. ","):find(",17182,", 1, true) ~= nil, true)
+			d.speed, C_SpellBook, UnitAttackPower = realSpeed, realBook, realAP
+			Class[1], Class[2], Class[3] = "Warrior", "WARRIOR", 1
+			ns.db.up.weights = nil
+			Worn = { [10] = 900350, [6] = 900351 }
+		end
 		-- Sets the data has no bonuses for, and pieces only the game puts in a set.
 		d.sets = { [12] = { "", "900350,900351" } }
 		C_Item.GetItemSetInfo = function(id)
