@@ -24,16 +24,16 @@
                     "version":  "0.71.0"
                 },
     "killvalue":  {
-                      "hash":  "23bb72b32d4855a719ea656994581febe7cd3ebe114f13f058692abccf00ae79",
-                      "version":  "0.71.0"
+                      "hash":  "548e0e2900a64639aaa49a533e43658f07d5a1014bc88997e9432e706b007e3c",
+                      "version":  "0.72.0"
                   },
     "leastvaluable":  {
                           "hash":  "c4280904ec034f9de8e039d48e92629fd20d6b41336413704603f237c9ab280e",
                           "version":  "0.71.0"
                       },
     "lootbrowser":  {
-                        "hash":  "d3e08dd975f4c8450f550d26a10960247f15b1a20c923f013c12de6d51a23d43",
-                        "version":  "0.71.0"
+                        "hash":  "9a0f83c3b2a659bb45b87cc1d8c10c1f96410e4adae85fca5836ac40ab36da2e",
+                        "version":  "0.72.0"
                     },
     "mapicons":  {
                      "hash":  "8cb35b6749fe1c5fa034c7f3a7a8390002c092dd38101928bb82e67eadbdd2eb",
@@ -48,8 +48,8 @@
                        "version":  "0.71.0"
                    },
     "rares":  {
-                  "hash":  "8e9f5f7702292289cad9c6b052f2e77a55435b694562cecc2fb0ec08b448ebbe",
-                  "version":  "0.71.0"
+                  "hash":  "5d397ea4f3b5be51a6edcd601c50cacc36a357edbd65bdec9a5fdcc76a6a7f7c",
+                  "version":  "0.72.0"
               },
     "reagents":  {
                      "hash":  "797a2c832e65cbc297a67382cdbe40f32c408234e0e10db6f16b14a2d0028db4",
@@ -68,8 +68,8 @@
                     "version":  "0.71.0"
                 },
     "supplies":  {
-                     "hash":  "54f728a9f4abde237e160f9808052924e5fd582652f1ddf61840e5c8262f721e",
-                     "version":  "0.71.0"
+                     "hash":  "41216d3c97d84957dd08ed5773230aae5230f1d46a6e6358a11efe25d85b66c5",
+                     "version":  "0.72.0"
                  },
     "transports":  {
                        "hash":  "2abaf37ddf06bb43b307da2162ac33eb3410091be02c23cb9eb474271bcab2ba",
