@@ -1550,8 +1550,8 @@ end
 --   Windfury off Stormstrike       W x s x (D + (A + Windfury's own) / 14) / 8
 -- W = 0.4: a 20% chance of 2 extra attacks. The amounts are the client's (Stormstrike 17364, the four Windfury Weapon ranks and
 -- the spells they set off, build 1.60.1.71619), the rules WoWSims' for Forever (sim/shaman at b493565). A point of weapon
--- DPS is worth the spec's dps weight, which WoWSims measured on The Unstoppable Force (3.6 in Forever, 3.8 in Classic): that turns damage into points, and a
--- weapon of that speed scores as before. Not modeled: misses and crits (alike for every part), Windfury's 1.5 second
+-- DPS is worth the spec's dps weight, which WoWSims measured on The Unstoppable Force (3.6 in Forever, 3.8 in Classic):
+-- that turns damage into points, and a weapon of that speed scores as before. Not modeled: misses and crits (alike for every part), Windfury's 1.5 second
 -- cooldown (slow weapons lose a little less to it), Flurry, and the attack power two-handers get more of from Stormstrike.
 local STORMSTRIKE, STORMSTRIKE_CD = 17364, 8
 local WINDFURY = { { 16362, 333 }, { 10486, 249 }, { 8235, 119 }, { 8232, 46 } } -- spell, its extra attacks' attack power

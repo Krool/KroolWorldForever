@@ -543,7 +543,7 @@ local function ReportNode(name)
 	local per = NODE_WORD[acc.kind]
 	local opens = OPEN_WORD[acc.kind] and acc.opens >= 1.5 and (", about %.1f %s"):format(acc.opens, OPEN_WORD[acc.kind]) or ""
 	if OPEN_WORD[acc.kind] and acc.opens == 0 then
-		opens = ", for each mine"
+		per = "mine" -- how many a vein gives is not known
 	end
 	Print(("%s: %s per %s%s |cff888888(baseline)|r"):format(name, Money(acc.total), per, opens))
 	local n = 0
